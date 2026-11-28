@@ -22,6 +22,82 @@ a patch.
 
 ---
 
+## v0.35.0 — 2026-11-28
+
+D297 to D305: what a consumer project's agents met over two days. The verifier signs the test
+sheet in a comment of their own; an agent's merge names its session; a contract named in a code
+comment is no read; an agent follows its repository's rename and keeps its person's settings.
+
+This is a minor version: a pull request that was green can turn red. An agent's merge commit
+with no `Agent-Session` trailer now leaves a session verifier untold from the author (D301), and
+a sheet signed in a comment must hold every scenario of the description in its words (D305).
+
+**In the engine**
+
+- **The verifier signs the sheet in a comment or a review of their own** (D305, #562, PDR-0026).
+  The description is edited by author and verifier alike, and an edit made from an older copy
+  erased a filled sheet. `pr-check` judges the latest comment or review holding a filled
+  `## Test sheet` posted by a verifier it names — a collaborator's own account, or an agent's App
+  for `session …` — never edited since (a correction is a new comment), not a dismissed or
+  pending review. Every scenario the description lists must be in it, in the same words (T1);
+  the verifier's earlier signatures are the sheet's history (T4). A sheet not counted is said,
+  with why. The `verified` label starts the run, since a comment starts none (D218); it joins the
+  forge's labels (G11). Where checks are attested, `nstack attest` reads the signed sheet itself,
+  hands it to its pr-check and records its rows.
+- **An agent's merge names its session** (D301, #557). T2 reads the pull request's merges for
+  their session: a session that merged cannot verify, and an agent's merge naming none is
+  unnamed, as an unnamed commit is. The forge's own "Update branch" merge is never asked. The
+  `agent-session-trailer` hook says it earlier in an agent's session, with the forms to use.
+- **`nstack deliver` counts a merge titled with a part letter or a scope** (D300, #560):
+  `D125a — …`, `(D125b)`, `D120: …` and `D120 export: …` name D125 and D120, for `deliver` and for
+  what `nstack plan` reads as landed.
+- **B1 reads nothing in a line that is a code comment** (D302, #558): `//`, `///`, `//!` and
+  `/* … */` in the C family; `#` in Python, Ruby, Elixir, PHP, shell, YAML and TOML. A string is
+  still read.
+- **An agent made before its repository was renamed follows the rename** (D303, #559): when the
+  scoped token is refused, `mint` asks the forge where the repository is now, with a token limited
+  to `metadata: read` and revoked after; same owner only.
+- **`nstack agent run` keeps the person's keys in the agent's Claude Code settings** (D299, #561):
+  it lays again only the keys it owns (`sandbox.network`, `sandbox.filesystem.allowWrite`, its
+  `env` keys); `model`, `effortLevel` and the rest stay.
+- **An `Out of cycle:` reason that names a deferred deliverable is told to re-frame** (D298,
+  #555): a warning, never a refusal (K3).
+
+**In your project** — 15 files
+
+- **`.github/pull_request_template.md`**: the results go in the verifier's comment; the
+  `Verifier:` line here is left as it is.
+- **`.github/workflows/pull-request.yml`**: the header says where the sheet is signed and what
+  starts the run; the triggers are unchanged.
+- **`.nstack/handbook/05-workflow.md`** §7: where the sheet is signed and what counts as signed;
+  a merge an agent makes is read for its session.
+- **`.nstack/playbooks/verification.md`**: *Where you sign* — a new comment, from your own
+  account, covering every scenario; the `verified` label; attest again where checks are attested.
+- **`.nstack/handbook/RULES.md`** (T1), **`.nstack/handbook/glossary.md`**,
+  **`.nstack/handbook/INSTALL.md`** (the `verified` label in G11; where a person sets an agent's
+  model and effort).
+- **`AGENTS.md`**: every commit, a merge too, carries its `Agent-Session` trailer.
+- **`.pre-commit-config.yaml`**: the trailer hook says the merge forms.
+- **`.nstack/playbooks/pause-and-resume.md`** and **`.nstack/skills.yaml`**: when to restart a
+  session, and what to check once restarted.
+- **`.nstack/playbooks/framing.md`** and **`.nstack/handbook/project.md`**: the title forms
+  `deliver` reads; a deferred deliverable coming back is re-framed.
+- **`.nstack/handbook/03-contracts.md`**: a comment line is no read.
+- **`.nstack/handbook/02-modules.md`** §6: `proposed → active` is decided by the module's ADR.
+
+**Migration**
+
+- **Run `nstack settings --apply`** (or create the label by hand): `nstack doctor` reports G11
+  until the `verified` label exists, and a verifier cannot add a label that does not exist. G11
+  blocks nothing.
+- **Sheets already signed in the description keep passing**, with a `[T2]` warning; nothing ends
+  that. No open pull request needs signing again — unless a comment or a review on it already
+  holds a filled `## Test sheet` posted, unedited, by the verifier it names: that one is then
+  judged, and must hold every scenario of the description in the same words.
+- **An agent's merge without its trailer**: on an open pull request whose verifier is a session,
+  merge again with `git merge origin/main -m "<message>" -m "Agent-Session: <id>"`, or amend the
+  merge's message, before its next run.
+
 ## v0.34.13 — 2026-11-26
 
 D295 and D296: a verified row survives a merge that touches nothing its modules read. Both were
