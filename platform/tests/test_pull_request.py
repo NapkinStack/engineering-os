@@ -1113,11 +1113,13 @@ def test_a_sheet_edited_by_another_dismissed_or_empty_is_not_a_signature(tmp_pat
              node("## Test sheet\n\nVerifier: @dana\n", "2026-11-28T11:00:00Z")]
     review = node(sheet(PASSED, verifier="@dana"), "2026-11-28T08:00:00Z", state="DISMISSED",
                   submittedAt="2026-11-28T12:00:00Z")
-    _graphql_answer(monkeypatch, [dana, *later], [review])
+    pending = node(sheet(PASSED, verifier="@dana"), "2026-11-28T13:00:00Z", state="PENDING")
+    _graphql_answer(monkeypatch, [dana, *later], [review, pending])
     found = pull_request.signed_sheet(tmp_path)
     assert found["at"] == "2026-11-28T09:00:00Z", found
     assert [why.split(": ", 1)[1] for why in found["refused"]] == [
-        "the review is dismissed", "it was edited after it was posted: a signature is posted again, in a new comment"], found
+        "the review is dismissed", "the review is pending",
+        "it was edited after it was posted: a signature is posted again, in a new comment"], found
 
 
 def test_a_review_dates_from_its_submission(tmp_path, monkeypatch):

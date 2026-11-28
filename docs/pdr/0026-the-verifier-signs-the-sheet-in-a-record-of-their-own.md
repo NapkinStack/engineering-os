@@ -117,4 +117,5 @@ or if the signed sheet is read as a check run or a status the forge keeps per au
   `nstack settings`; a project whose forge lacks it fails G11 until the settings are applied.
 - **The engine and the skeleton**: one more read of the pull request, the T1 coverage rule, and
   the guidance of the playbook, the handbook and the template.
-- **Attest**: unchanged. It reads no pull request, so it judges the description's sheet.
+- **Attest**: on GitHub with a token and an open pull request, it reads the signed sheet itself,
+  hands it to its pr-check and records its rows; otherwise it judges the description's sheet, as before.

@@ -757,6 +757,7 @@ def run(root: Path, base: str, body_file: Path | None, labels: str | None, accep
             # without asking for the record this run is making (A1, A2) — found rehearsing v0.10.0.
             env.update(NSTACK_BASE=base, NSTACK_BODY=str(Path(body).resolve()), NSTACK_TMP=tmp,
                        NSTACK_ATTESTING=commit)
+            env.pop("NSTACK_SIGNED", None)  # only this run's reading is handed over, never one inherited
             if signed is not None:
                 Path(tmp, "signed.json").write_text(json.dumps(signed), encoding="utf-8")
                 env["NSTACK_SIGNED"] = str(Path(tmp, "signed.json").resolve())

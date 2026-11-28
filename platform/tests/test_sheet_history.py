@@ -350,3 +350,22 @@ def test_attest_judges_and_records_the_sheet_signed_in_a_comment(verified_then_f
     record = attest.latest(root, second)
     assert [check["passed"] for check in record["checks"]] == [True], record["checks"]
     assert record["sheet"]["S2"]["commit"] == second[:7] and record["sheet"]["S2"]["result"] == "passed", record["sheet"]
+
+
+def test_attest_hands_over_its_own_reading_never_an_inherited_one(verified_then_fixed, monkeypatch, capsys, tmp_path):
+    """A NSTACK_SIGNED left in the shell is no reading of the pull request: where attest reads none, its
+    pr-check judges the description."""
+    root, base, _, second = verified_then_fixed
+    forged = tmp_path / "forged.json"
+    forged.write_text('{"body": "## Test sheet\\n", "author": "x", "at": "", "more": false, "refused": [], "earlier": []}',
+                      encoding="utf-8")
+    for name in ("PR_HEAD_SHA", "PR_BODY"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("NSTACK_SIGNED", str(forged))
+    seen = []
+    monkeypatch.setattr(attest, "CHECKS", (attest.Check("Handed", (attest.Step(
+        "env", "what is handed", 'echo "handed=${NSTACK_SIGNED:-none}"'),)),))
+    attest.run(root, base, _body(root, "plain", ("S2", GIVEN, "", "", "", "")), "")
+    record = attest.latest(root, second)
+    seen = record["checks"][0]["steps"][0]["output"]
+    assert "handed=none" in seen, seen

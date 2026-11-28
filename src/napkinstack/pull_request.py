@@ -400,8 +400,8 @@ def _signer(node: dict, verifier: str) -> str | None:
     login = str(author.get("login") or "").lower().removesuffix("[bot]")
     if not login:
         return "its account is deleted"
-    if node.get("state") == "DISMISSED":
-        return "the review is dismissed"
+    if node.get("state") in {"DISMISSED", "PENDING"}:
+        return f"the review is {node['state'].lower()}"  # a pending one only its author's token reads
     if node.get("lastEditedAt"):
         return "it was edited after it was posted: a signature is posted again, in a new comment"
     bot = author.get("__typename") == "Bot"
