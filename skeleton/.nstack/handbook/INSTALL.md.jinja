@@ -114,9 +114,14 @@ carries the trailer every commit of an agent carries (`AGENTS.md`, *Identity*). 
 **When: at a cycle's boundary** — close the cycle, take the update, then accept the next one.
 Upgrading mid-cycle changes the judge while a cycle is being judged.
 
-**Everyone else, once that pull request is merged**, installs the same version — the first
-command above. Until then every `nstack` command says, before anything else, that the
-workstation is behind the project.
+**Everyone else, once that pull request is merged**, installs the same version —
+`bash .nstack/install-engine.sh`, which installs the version the project records, published or
+not. Until then every `nstack` command says, before anything else, that the workstation is
+behind the project, and pre-push refuses. `nstack update` ends with these steps (*After the
+merge*), a conflict's refusal too{% if forge == "github" %}, and with the forge's: `nstack settings` prints what
+the repository lacks for the new version — a label, a rule — and `nstack settings --apply` makes
+it under your own credential; pr-check says a missing `verified` label (G11) on every pull request
+that owes a sheet{% endif %}.
 
 The merge keeps the project's adaptations and never touches the modules' code. A conflict
 stays marked in the file, uncommitted: the team decides, and both the hook and {{ ci }} reject

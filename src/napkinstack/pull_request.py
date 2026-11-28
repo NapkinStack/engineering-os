@@ -351,9 +351,15 @@ def _pull_request(root: Path, query: str, given: int | None = None) -> dict | st
     try:
         with urllib.request.urlopen(request, timeout=10) as response:
             answer = json.loads(response.read())
-        if answer.get("errors"):  # a field refused leaves the rest of the answer partial
-            return f"the forge refused part of the query ({answer['errors'][0].get('type', 'error')})"
-        found = answer["data"]["repository"]["pullRequest"]
+        errors = answer.get("errors") or []
+        # The label is a warning's (G11): a token refused it leaves the pull request read, the label unknown.
+        unread = [error for error in errors if (error.get("path") or [])[:2] == ["repository", "label"]]
+        if len(unread) < len(errors):  # a field refused leaves the rest of the answer partial
+            return f"the forge refused part of the query ({errors[0].get('type', 'error')})"
+        held = answer["data"]["repository"]
+        found = held["pullRequest"]
+        if isinstance(found, dict) and "label" in held:  # asked by SIGNED: the verifier's label exists (G11)
+            found = {**found, "_labelled": None if unread else held["label"] is not None}
         return found if isinstance(found, dict) else "the forge did not answer (no pull request)"
     except (OSError, ValueError, KeyError, TypeError, AttributeError, IndexError) as error:
         return f"the forge did not answer ({type(error).__name__})"
@@ -385,7 +391,7 @@ def traces(root: Path) -> set[str] | str | None:
 # signature is a new comment, the earlier ones the history T4 reads. The latest hundred of each; a
 # review dates from its submission.
 SIGNED = """query($owner: String!, $name: String!, $number: Int!) {
-  repository(owner: $owner, name: $name) { pullRequest(number: $number) {
+  repository(owner: $owner, name: $name) { label(name: "verified") { name } pullRequest(number: $number) {
     reviews(last: 100) { totalCount nodes { body createdAt submittedAt lastEditedAt state authorAssociation
       author { __typename login } } }
     comments(last: 100) { totalCount nodes { body createdAt lastEditedAt authorAssociation
@@ -452,7 +458,7 @@ def signed_sheet(root: Path, number: int | None = None) -> dict | str | None:
     signed.sort(key=lambda one: one[0])
     at, body, author = signed[-1] if signed else ("", None, "")
     return {"body": body, "author": author, "at": at, "more": more, "refused": refused,
-            "earlier": [[one[0], one[1]] for one in signed[:-1]]}
+            "earlier": [[one[0], one[1]] for one in signed[:-1]], "labelled": found.get("_labelled")}
 
 
 def _scenario(text: str) -> str:
@@ -1319,6 +1325,13 @@ def run(root: Path, base: str, body_file: Path | None = None, labels_given: str 
         warnings.append("[T2] a sheet in a comment or a review is not counted as signed: " + "; ".join(signed["refused"])
                         + ".\n      Action: the verifier named signs it from their own account — an agent from its App — "
                         "in a new comment nobody else edits (.nstack/playbooks/verification.md).")
+    if (isinstance(signed, dict) and signed.get("labelled") is False and carried and reasons
+            and not (signed["body"] is None and described)):  # the [T2] warning below names it there
+        # D307 (#574): a verifier who signs in a comment starts this check with the label; without it, nothing
+        # runs again, wherever the sheet is signed — said before the verifier needs it.
+        warnings.append("[G11] this repository has no `verified` label: a verifier who signs the sheet in a comment "
+                        "cannot start this check again.\n      Action: nstack settings --apply creates it, under the "
+                        "person's own credential (nstack settings prints the call first).")
     if isinstance(signed, dict) and signed["more"]:
         warnings.append("[T2] this pull request holds more than one page of comments or reviews: the latest hundred "
                         "of each are read for a signed sheet.")

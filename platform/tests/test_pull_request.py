@@ -1037,7 +1037,7 @@ def test_the_latest_comment_or_review_holding_a_signed_sheet_is_the_one_read(tmp
                    [node(theirs, "2026-11-28T11:00:00Z", "erin")]))
     found = pull_request.signed_sheet(tmp_path)
     assert found == {"body": theirs, "author": "erin", "at": "2026-11-28T11:00:00Z", "more": False, "refused": [],
-                     "earlier": [["2026-11-28T10:00:00Z", mine]]}  # a review, the latest; the earlier signature kept
+                     "earlier": [["2026-11-28T10:00:00Z", mine]], "labelled": None}  # a review, the latest; the earlier kept
     assert "reviews(last: 100)" in sent["query"] and "comments(last: 100)" in sent["query"], sent
     answer(graphql([node(mine, "2026-11-28T10:00:00Z"), node(theirs, "2026-11-28T09:00:00Z", None)], []))
     found = pull_request.signed_sheet(tmp_path)
@@ -1045,11 +1045,66 @@ def test_the_latest_comment_or_review_holding_a_signed_sheet_is_the_one_read(tmp
         "@a deleted account's of 2026-11-28T09:00:00Z: its account is deleted"], found
     answer(graphql([node("looks good", "2026-11-28T09:00:00Z")], [], total=(0, 130)))
     assert pull_request.signed_sheet(tmp_path) == {"body": None, "author": "", "at": "", "more": True, "refused": [],
-                                                   "earlier": []}
+                                                   "earlier": [], "labelled": None}
     answer({"data": {"repository": {"pullRequest": {"reviews": None, "comments": {"totalCount": 0, "nodes": []}}}}})
     assert "did not answer (TypeError)" in pull_request.signed_sheet(tmp_path)
     monkeypatch.delenv("PR_NUMBER")
     assert pull_request.signed_sheet(tmp_path) is None  # a run on a workstation
+
+
+def test_whether_the_verified_label_exists_is_read_in_the_same_query(tmp_path, monkeypatch):
+    """D307 (#574): the label the verifier adds is a repository's; SIGNED asks it beside the pull request."""
+    for name in ("GH_TOKEN", "GITHUB_TOKEN", "GITHUB_GRAPHQL_URL"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("PR_NUMBER", "643")
+    monkeypatch.setenv("GITHUB_REPOSITORY", "acme/app")
+    monkeypatch.setenv("GITHUB_TOKEN", "t0ken")
+    sent = []
+
+    def answer(label):
+        data = graphql([], [])
+        data["data"]["repository"]["label"] = label
+
+        def urlopen(request, timeout):
+            import json
+            sent.append(json.loads(request.data)["query"])
+            return Answer(data)
+        monkeypatch.setattr(pull_request.urllib.request, "urlopen", urlopen)
+
+    answer(None)
+    assert pull_request.signed_sheet(tmp_path)["labelled"] is False
+    answer({"name": "verified"})
+    assert pull_request.signed_sheet(tmp_path)["labelled"] is True
+    assert len(sent) == 2 and all('label(name: "verified")' in query for query in sent), "one query, no new call"
+    refused = graphql([], [])
+    refused["data"]["repository"]["label"] = None
+    refused["errors"] = [{"type": "FORBIDDEN", "path": ["repository", "label"]}]
+    monkeypatch.setattr(pull_request.urllib.request, "urlopen", lambda request, timeout: Answer(refused))
+    found = pull_request.signed_sheet(tmp_path)  # a token refused the label: the sheet is read, the label unknown
+    assert isinstance(found, dict) and found["labelled"] is None, found
+    refused["errors"].append({"type": "FORBIDDEN", "path": ["repository", "pullRequest", "reviews"]})
+    assert "refused part of the query (FORBIDDEN)" in pull_request.signed_sheet(tmp_path)
+
+
+def test_a_repository_without_the_verified_label_is_told_wherever_the_sheet_is_signed(tmp_path, monkeypatch, capsys):
+    """#574: a project took v0.35.0, its verifier signed in a comment, and no label could start the check."""
+    base, head = change(tmp_path, USER_FACING)
+    for description in (sheet(PASSED), "No sheet in the description."):  # signed in a comment
+        result, out = signed_check(tmp_path, base, head, monkeypatch, description,
+                                   {**signed(PASSED, head=head), "labelled": False}, capsys)
+        assert "WARNING [G11] this repository has no `verified` label" in out, out
+        assert "nstack settings --apply creates it" in out, out
+    for answer in ({**signed(PASSED, head=head), "labelled": True}, signed(PASSED, head=head)):  # held, or not read
+        result, out = signed_check(tmp_path, base, head, monkeypatch, sheet(PASSED), answer, capsys)
+        assert "[G11]" not in out, out
+    result, out = signed_check(tmp_path, base, head, monkeypatch, sheet(PASSED), {**UNSIGNED, "labelled": False},
+                               capsys)
+    assert out.count("nstack settings --apply") == 1, "signed in the description: the [T2] warning names it, once"
+    (tmp_path / "plain").mkdir()
+    docs, docs_head = change(tmp_path / "plain")  # a module that owes no sheet
+    result, out = signed_check(tmp_path / "plain", docs, docs_head, monkeypatch, "No sheet.", {**UNSIGNED, "labelled": False},
+                               capsys)
+    assert "[G11]" not in out, "no sheet owed, no label needed"
 
 
 def test_more_than_one_page_is_said(tmp_path, monkeypatch, capsys):

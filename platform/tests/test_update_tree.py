@@ -72,6 +72,34 @@ def test_a_worktree_detached_at_the_default_branch_s_tip_is_updated(old, tmp_pat
     assert git(clean, "branch", "--show-current") == "nstack/update-HEAD"
 
 
+def test_an_update_names_what_is_left_to_people_once_merged(old, capsys):
+    """D307 (#574): each workstation's engine, and the settings a version adds, said by the command that
+    makes them due."""
+    capsys.readouterr()
+    assert project.update(old, "HEAD") == 0
+    out = capsys.readouterr().out
+    after = out.split("After the merge: ", 1)[1]
+    assert after.startswith("on each workstation, bash .nstack/install-engine.sh"), out
+    assert "nstack settings --apply makes it, under your own credential" in after, out
+
+
+def test_an_update_stopped_on_a_conflict_names_the_same_steps(old, monkeypatch, capsys):
+    """The update is made once the person resolves it: the steps are due all the same."""
+    monkeypatch.setattr(project, "_carry", lambda root, base, previous: ([], ["old/README.md -> README.md"]))
+    capsys.readouterr()
+    assert project.update(old, "HEAD") == 1
+    out = capsys.readouterr().out
+    assert "conflicts with the project's adaptations" in out and "After the merge: on each workstation" in out, out
+
+
+def test_what_is_left_after_the_merge_follows_the_forge(old, monkeypatch):
+    for forge, settings in (("github", True), ("gitlab", False), ("none", False)):
+        monkeypatch.setattr(project, "forge", lambda root, forge=forge: forge)
+        said = project.after_merge(old, "v9.9.9")
+        assert "bash .nstack/install-engine.sh — the engine at v9.9.9" in said, said
+        assert ("nstack settings" in said) is settings, (forge, said)
+
+
 def test_a_detached_head_elsewhere_is_still_refused(old, tmp_path, capsys):
     git(old, "commit", "-q", "--allow-empty", "-m", "a second commit")
     elsewhere = tmp_path / "elsewhere"

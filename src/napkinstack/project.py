@@ -653,6 +653,7 @@ def update(root: Path, ref: str, session: str | None = None) -> int:
         print("      Action: in each file, keep the right version between <<<<<<< and >>>>>>>, "
               "then nstack skills — the skills follow the playbooks —, then git add --all && git commit.\n"
               "      The check-merge-conflict hook and CI reject any remaining marker.")
+        print(after_merge(root, current))  # the update is made once the conflicts are resolved: the same steps
         return 1
     refreshed = _refresh_skills(root)  # in the update's own commit (D252), beside the playbooks it follows
     # An agent's update carries the kernel's trailer, as every commit it makes (D135).
@@ -691,6 +692,7 @@ def update(root: Path, ref: str, session: str | None = None) -> int:
     if refreshed:
         print(refreshed)
     print(f"\n{next_step(root, branch)}")
+    print(after_merge(root, current))
     return 0
 
 
@@ -1041,6 +1043,19 @@ def change_answer(root: Path, name: str, wanted: object, was: str, session: str 
           "approves.")
     print(f"\n{next_step(root, branch)}")
     return 0
+
+
+def after_merge(root: Path, current: str) -> str:
+    """What an update leaves to people once it is merged (D307, #574): each workstation's engine, which
+    pre-push refuses behind the version the project records, and — on GitHub — the settings a version
+    may add (a label, a rule), which only the person's own credential makes (ADR-0004). Said by the
+    command that makes them due, every time, never done by it."""
+    steps = [f"on each workstation, bash .nstack/install-engine.sh — the engine at {current}, which the project "
+             "now records: pre-push refuses one behind it"]
+    if forge(root) == "github":
+        steps.append(f"on the forge, nstack settings — it prints what the repository lacks for {current} (a "
+                     "label, a rule); nstack settings --apply makes it, under your own credential")
+    return "After the merge: " + "; ".join(steps) + "."
 
 
 def next_step(root: Path, branch: str) -> str:
