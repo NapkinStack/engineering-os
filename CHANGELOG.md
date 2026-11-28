@@ -22,6 +22,50 @@ a patch.
 
 ---
 
+## v0.35.1 — 2026-11-29
+
+D306 and D307: what a consumer project met taking v0.35.0. An update run in an agent's sandbox
+refuses before it changes anything, and an update says what is left to people once merged.
+
+A patch: nothing that was green turns red. The commands that refuse now did not work there
+before (they left the project between two versions); the rest is said, or warned.
+
+**In the engine**
+
+- **`nstack update`, `nstack update --forge` and `nstack config` refuse in an agent's sandbox
+  before they change anything** (D306, #572). Run inside a sandbox, an update merged around the
+  paths it protects and broke at `git add` (`.mcp.json: can only add regular files`), with
+  framework files deleted on the update branch. Each command now tries what the session can
+  write — an entry made and removed in git's folder and the tree's root, each tracked file opened
+  to append and never truncated, the devices a sandbox mounts beside tracked files — as any
+  agent tool's sandbox decides it (a read-only mount, Landlock, Seatbelt), never by the
+  permission bits alone. It names the paths, git's folder first, and the way out: a sandbox's
+  protection, the person in a terminal of their own outside the agent's session, or the
+  decider; a file its own mode closes, `chmod u+w`; a file another program holds (a running
+  program of the tree, a file locked on Windows), close that program. Not asked: the skills
+  folders, sparse paths, submodules, links, and the fifos and sockets a project's tools leave.
+  `update` and the change of forge also undo a merge stopped midway, as `config` did.
+- **An update says what is left to people once merged** (D307, #574): `nstack update` ends
+  with *After the merge* — on each workstation `bash .nstack/install-engine.sh`, which pre-push
+  otherwise refuses behind the project's version; on GitHub, `nstack settings` (`--apply` under
+  your own credential) for what the new version adds, a label or a rule. A conflict's refusal
+  says it too. pr-check reads whether the repository has the `verified` label, in the query it
+  already makes, and warns `[G11]` on a pull request that owes a sheet while it is missing.
+
+**In your project** — 1 file
+
+- **`.nstack/handbook/INSTALL.md`**: the commands that rewrite the framework's files refuse in
+  an agent's sandbox, and how they are run outside it; once an update is merged, each
+  workstation runs `install-engine.sh`, and on GitHub `nstack settings --apply` makes what the
+  version adds.
+
+**Migration**
+
+- **Run `nstack update` outside the agent's sandbox**, in a terminal of your own: inside it, the
+  update now refuses and names the paths, instead of leaving a half-merged branch.
+
+---
+
 ## v0.35.0 — 2026-11-28
 
 D297 to D305: what a consumer project's agents met over two days. The verifier signs the test
