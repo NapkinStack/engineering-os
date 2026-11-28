@@ -216,7 +216,8 @@ def test_the_verifier_is_not_an_author(tmp_path, capsys, monkeypatch, identity, 
 
 def test_the_authors_are_the_commits_the_pull_request_brings(tmp_path, capsys, monkeypatch):
     """CI checks out a merge commit, and updating a branch merges the base in: neither is the
-    change's author, and the base's own commits are not either."""
+    change's author, and the base's own commits are not either. An agent's merge names its
+    session, as every commit it makes (D301)."""
     agent = {**os.environ, **IDENTITY, "GIT_AUTHOR_EMAIL": AGENT, "GIT_COMMITTER_EMAIL": AGENT}
     base, _ = change(tmp_path, USER_FACING)
     git(tmp_path, "checkout", "-q", "-b", "feature")
@@ -229,7 +230,8 @@ def test_the_authors_are_the_commits_the_pull_request_brings(tmp_path, capsys, m
     git(tmp_path, "add", "-A")
     subprocess.run(["git", "commit", "-q", "-m", "main moves on"], cwd=tmp_path, env=agent, check=True)
     git(tmp_path, "checkout", "-q", "feature")
-    subprocess.run(["git", "merge", "-q", "--no-edit", "main"], cwd=tmp_path, env=agent, check=True)
+    subprocess.run(["git", "merge", "-q", "main", "-m", "Merge main", "-m", "Agent-Session: author-1"],
+                   cwd=tmp_path, env=agent, check=True)
     head = git(tmp_path, "rev-parse", "HEAD")
     monkeypatch.setenv("PR_AUTHOR", "napkinstack-agent[bot]")
     result = check(tmp_path, "main", head, sheet(PASSED, verifier="session verifier-7"), monkeypatch)
@@ -582,6 +584,43 @@ def agent_change(tmp_path, trailer: str | None) -> tuple[str, str]:
     subprocess.run(["git", "commit", "-q", "-m", "fix", *(["-m", trailer] if trailer else [])], cwd=tmp_path,
                    env={**os.environ, **IDENTITY, "GIT_AUTHOR_EMAIL": AGENT}, check=True)
     return base, git(tmp_path, "rev-parse", "HEAD")
+
+
+def _merge_in(tmp_path, base: str, trailer: str | None, committer: str = AGENT) -> str:
+    """The base merged into the change's branch by an agent, as `git merge origin/main` makes it."""
+    head = git(tmp_path, "rev-parse", "HEAD")
+    git(tmp_path, "checkout", "-q", base)
+    (tmp_path / "other.txt").write_text("the default branch moved\n", encoding="utf-8")
+    git(tmp_path, "add", "-A")
+    subprocess.run(["git", "commit", "-q", "-m", "elsewhere"], cwd=tmp_path, env={**os.environ, **IDENTITY}, check=True)
+    moved = git(tmp_path, "rev-parse", "HEAD")
+    git(tmp_path, "checkout", "-q", head)
+    subprocess.run(["git", "merge", "-q", "--no-ff", moved, "-m", "Merge the default branch",
+                    *(["-m", trailer] if trailer else [])], cwd=tmp_path, check=True,
+                   env={**os.environ, **IDENTITY, "GIT_AUTHOR_EMAIL": AGENT, "GIT_COMMITTER_EMAIL": committer})
+    return git(tmp_path, "rev-parse", "HEAD")
+
+
+def test_an_agent_s_merge_with_no_session_is_read_in_ci(tmp_path, capsys, monkeypatch):
+    """D301, #557: the hook says it early; CI holds it (P3). An agent's merge naming no session leaves
+    the verifier untold from the author; the forge's own merge, committed by GitHub, is not asked."""
+    base, _ = agent_change(tmp_path, "Agent-Session: author-1")
+    monkeypatch.setenv("PR_AUTHOR", "napkinstack-agent[bot]")
+    head = _merge_in(tmp_path, base, None)
+    assert check(tmp_path, base, head, sheet(PASSED, verifier="session verifier-7"), monkeypatch) == 1
+    assert "an agent's commits name no session" in capsys.readouterr().out
+    git(tmp_path, "reset", "-q", "--hard", "HEAD~1")
+    named = _merge_in(tmp_path, base, "Agent-Session: author-1")
+    assert check(tmp_path, base, named, sheet(PASSED, verifier="session verifier-7"), monkeypatch) == 0, \
+        capsys.readouterr().out
+    git(tmp_path, "reset", "-q", "--hard", "HEAD~1")
+    own = _merge_in(tmp_path, base, "Agent-Session: verifier-7")  # the verifier resolved a conflict
+    assert check(tmp_path, base, own, sheet(PASSED, verifier="session verifier-7"), monkeypatch) == 1
+    assert "wrote commits of this change" in capsys.readouterr().out
+    git(tmp_path, "reset", "-q", "--hard", "HEAD~1")
+    forge = _merge_in(tmp_path, base, None, committer="noreply@github.com")
+    assert check(tmp_path, base, forge, sheet(PASSED, verifier="session verifier-7"), monkeypatch) == 0, \
+        capsys.readouterr().out
 
 
 def test_the_check_says_what_it_read_of_the_sheet(tmp_path, capsys, monkeypatch):
