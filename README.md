@@ -5,7 +5,7 @@ modules, contracts, guardrails in CI. On the Django or Rails model, one command 
 the project, which then receives new versions on demand; no application stack is imposed.
 Positioning and vocabulary: [`PRODUCT.md`](PRODUCT.md) §1.
 
-> **Status: v0.35.0, published** on [PyPI](https://pypi.org/project/napkinstack/).
+> **Status: v0.35.1, published** on [PyPI](https://pypi.org/project/napkinstack/).
 > What each version changes, engine and project apart: [`CHANGELOG.md`](CHANGELOG.md).
 > What is open: [`docs/governance/workstreams.md`](docs/governance/workstreams.md).
 
@@ -69,8 +69,8 @@ To try it without installing anything, or to install it from this repository ins
 registry — always pinned to a release tag:
 
 ```bash
-uvx --from "git+https://github.com/NapkinStack/engineering-os@v0.35.0" nstack init my-project
-uv tool install "napkinstack @ git+https://github.com/NapkinStack/engineering-os@v0.35.0"
+uvx --from "git+https://github.com/NapkinStack/engineering-os@v0.35.1" nstack init my-project
+uv tool install "napkinstack @ git+https://github.com/NapkinStack/engineering-os@v0.35.1"
 ```
 
 **Two channels, one published artefact.** The registry publishes: the PyPI artefact of a
@@ -112,7 +112,7 @@ Each project then pins its version and changes it through `nstack update`.
 | `nstack attest --base <base> --body-file <description>` | The CI's checks run here, on a clean head — on GitHub, the verifier's signed sheet read as CI reads it; the run recorded on the commit, in git (`refs/notes/nstack/checks`), and shown on GitHub as `nstack / local checks`; the module checks a run passed are kept while what they read is unchanged (`--again` runs them); a failed check names its tool's last lines and keeps its whole output under `.git/nstack/attest/`; each step and each module is said as it starts, and a run stopped from outside says where it was and that it wrote no record; `--void <commit> --reason <why>` marks a record known unsound, never kept from again |
 | `nstack skills` | Exposes the playbooks as skills for the agents: `.claude/skills/` for Claude Code, `.agents/skills/` for Codex and the open layout; committed, so a fresh clone has them |
 | `nstack config [<setting> [<value>]] [--session <id>]` | Lists the project's settings — `checks`, `approval`, `hold_days`, `agent_sockets`, the review budget — each with its value and whether it is the default; a new value is laid on a branch, the files written from it following, for a pull request a human approves |
-| `nstack update [--session <id>] [--forge <name>]` | Lays the new version on a branch to review; an agent's session as the commit's `Agent-Session` trailer; `--forge` moves the project to another forge, its own lines kept |
+| `nstack update [--session <id>] [--forge <name>]` | Lays the new version on a branch to review; an agent's session as the commit's `Agent-Session` trailer; `--forge` moves the project to another forge, its own lines kept; refuses before it writes where an agent's sandbox closes what it rewrites; ends with what each workstation and the forge do once it is merged |
 
 **Prerequisites**: uv and git. The guardrails really block on a public GitHub repository,
 or on a private one under the Team or Pro plan; on a private repository on the Free plan
