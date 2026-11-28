@@ -347,7 +347,8 @@ acceptance criteria of its deliverable.
   the sessions their `Agent-Session` trailers name — and refuses a match: a declaration
   checked against the history, not a proof of identity. Each person named must have a hand on
   the pull request — an edit of its description, a review or a comment —: a name written over
-  the author's own results is refused. The trailers are read on the pull request's own commits:
+  the author's own results is refused. The trailers are read on the pull request's own commits —
+  an agent's merge for its session alone, never the forge's own "Update branch" merge:
   a squash merge writes the default branch's commit itself, and GitHub puts its co-authors in a
   paragraph after them — the session stays in the message, no longer as git reads a trailer.
   `git log -E --grep '^Agent-Session: <id>$'` finds a session's changes there.

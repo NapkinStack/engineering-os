@@ -115,6 +115,7 @@ HANDLES = re.compile(rf"(?<![\w@])@(?P<handle>{LOGIN}(?:\[bot\])?)(?![\w-])")
 SESSION = re.compile(r"^\s*session[ \t]+(?P<session>[\w.:/-]*\w)", re.I)
 NOREPLY = re.compile(r"(?:\d+\+)?(?P<login>[^@<>\s]+)@users\.noreply\.github\.com", re.I)
 SESSION_TRAILER = "Agent-Session"
+FORGE_COMMITTER = "noreply@github.com"  # GitHub's web-flow: the forge's own merges and squashes
 LOG = (f"%h%x1f%ae%x1f%ce%x1f%(trailers:key={SESSION_TRAILER},valueonly,separator=%x1d)"
        "%x1f%(trailers:key=Co-authored-by,valueonly,separator=%x1d)%x1e")
 
@@ -280,6 +281,19 @@ def authors(root: Path, base: str, head: str, opener: str) -> tuple[set[str], se
         sessions |= {session.casefold() for session in named}
         if not named and any(login.endswith("[bot]") for login in found):
             unnamed.append(commit)
+    # An agent's merge names its session too (D301, #557): the session that resolved a conflict wrote
+    # code of the change, so it cannot verify it — read for the session, never as a person's authorship.
+    # The forge's own merge ("Update branch", committed by GitHub) carries none it could write.
+    for record in _git(root, "log", "--merges", f"--format={LOG}", f"{base}..{head}").stdout.split("\x1e"):
+        if not record.strip():
+            continue
+        commit, author, committer, named, _ = record.strip("\n").split("\x1f")
+        if committer.strip().lower() == FORGE_COMMITTER:
+            continue
+        if found := {value.strip().casefold() for value in named.split("\x1d") if value.strip()}:
+            sessions |= found
+        elif any(m["login"].lower().endswith("[bot]") for m in NOREPLY.finditer(f"{author} {committer}")):
+            unnamed.append(commit)
     return logins, sessions, unnamed
 
 
@@ -287,7 +301,8 @@ def authors(root: Path, base: str, head: str, opener: str) -> tuple[set[str], se
 # made (D93). Said as two ways out, because rewriting a reviewed branch is not always allowed.
 UNNAMED_ACTION = (f"every commit an agent made carries \"{SESSION_TRAILER}: <id>\" (AGENTS.md §0) — "
                   "a commit added now does not name the earlier ones: recommit them, on a new branch "
-                  "where the history is not rewritten; or have a person run the sheet.")
+                  "where the history is not rewritten — a merge: git merge origin/main -m \"<message>\" -m "
+                  f"\"{SESSION_TRAILER}: <id>\" —; or have a person run the sheet.")
 
 
 def summary(body: str, authorship: tuple[set[str], set[str], list[str]]) -> list[str]:
