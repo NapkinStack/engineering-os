@@ -66,6 +66,38 @@ IMPORT_HINTS = re.compile(
     r"^\s*(import|from)\s", re.IGNORECASE
 )
 TOO_LARGE = 1_000_000  # bytes: a generated file or a data dump, not code
+# A line that is a comment from its first character on reads nothing (D302, #558): the markers of
+# each language B1 reads, as line counters such as tokei keep them. A string is still read (D259);
+# a comment after code on the same line is not told apart, which would need a lexer.
+SLASHED = {".ts", ".tsx", ".js", ".jsx", ".go", ".rs", ".java", ".kt", ".php", ".cs", ".swift", ".scala"}
+HASHED = {".py", ".rb", ".ex", ".exs", ".php", ".sh", ".bash", ".yaml", ".yml", ".toml"}
+HASH_COMMENT = re.compile(r"\s*#(?![\[!])")
+
+
+def comment_lines(suffix: str, lines: list[str]) -> set[int]:
+    """The 1-based numbers of the lines that are comments from their first character on: `//`, and a
+    `/* … */` block's lines — a `*` line only inside one, where it is no multiplication — in the
+    C-family languages; `#` in the others, never `#[` (an attribute) or `#!` (a shebang)."""
+    found: set[int] = set()
+    block = False
+    for number, line in enumerate(lines, 1):
+        text = line.strip()
+        if suffix in SLASHED:
+            if not block and text.startswith("/*"):
+                block, text = True, text[2:]
+            if block:
+                if "*/" in text:
+                    block = False
+                    if text.rsplit("*/", 1)[1].strip():
+                        continue  # code after the block's end: read
+                found.add(number)
+                continue
+            if text.startswith("//"):
+                found.add(number)
+                continue
+        if suffix in HASHED and HASH_COMMENT.match(line):
+            found.add(number)
+    return found
 
 failures: list[str] = []
 warnings: list[str] = []
@@ -251,7 +283,10 @@ def check_contracts(root: Path, modules: dict[str, dict]) -> dict[str, dict[str,
         declared = {contract for contract, _ in consumed}
         seen: set[tuple[str, str | None]] = set()
         for relative, lines in read_files(mod):
+            prose = comment_lines(Path(relative).suffix, lines)
             for lineno, line in enumerate(lines, 1):
+                if lineno in prose:
+                    continue
                 for contract, version, pattern, pieces in patterns:
                     if contract in own or not pattern.search(line):
                         continue
