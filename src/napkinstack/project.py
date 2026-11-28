@@ -653,6 +653,7 @@ def update(root: Path, ref: str, session: str | None = None) -> int:
         print("      Action: in each file, keep the right version between <<<<<<< and >>>>>>>, "
               "then nstack skills — the skills follow the playbooks —, then git add --all && git commit.\n"
               "      The check-merge-conflict hook and CI reject any remaining marker.")
+        print(after_merge(root, current))  # the update is made once the conflicts are resolved: the same steps
         return 1
     refreshed = _refresh_skills(root)  # in the update's own commit (D252), beside the playbooks it follows
     # An agent's update carries the kernel's trailer, as every commit it makes (D135).

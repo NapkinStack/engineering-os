@@ -1076,18 +1076,35 @@ def test_whether_the_verified_label_exists_is_read_in_the_same_query(tmp_path, m
     answer({"name": "verified"})
     assert pull_request.signed_sheet(tmp_path)["labelled"] is True
     assert len(sent) == 2 and all('label(name: "verified")' in query for query in sent), "one query, no new call"
+    refused = graphql([], [])
+    refused["data"]["repository"]["label"] = None
+    refused["errors"] = [{"type": "FORBIDDEN", "path": ["repository", "label"]}]
+    monkeypatch.setattr(pull_request.urllib.request, "urlopen", lambda request, timeout: Answer(refused))
+    found = pull_request.signed_sheet(tmp_path)  # a token refused the label: the sheet is read, the label unknown
+    assert isinstance(found, dict) and found["labelled"] is None, found
+    refused["errors"].append({"type": "FORBIDDEN", "path": ["repository", "pullRequest", "reviews"]})
+    assert "refused part of the query (FORBIDDEN)" in pull_request.signed_sheet(tmp_path)
 
 
 def test_a_repository_without_the_verified_label_is_told_wherever_the_sheet_is_signed(tmp_path, monkeypatch, capsys):
     """#574: a project took v0.35.0, its verifier signed in a comment, and no label could start the check."""
     base, head = change(tmp_path, USER_FACING)
-    for answer in ({**signed(PASSED, head=head), "labelled": False}, {**UNSIGNED, "labelled": False}):
-        result, out = signed_check(tmp_path, base, head, monkeypatch, sheet(PASSED), answer, capsys)
-        assert result == 0 and "WARNING [G11] this repository has no `verified` label" in out, out
+    for description in (sheet(PASSED), "No sheet in the description."):  # signed in a comment
+        result, out = signed_check(tmp_path, base, head, monkeypatch, description,
+                                   {**signed(PASSED, head=head), "labelled": False}, capsys)
+        assert "WARNING [G11] this repository has no `verified` label" in out, out
         assert "nstack settings --apply creates it" in out, out
     for answer in ({**signed(PASSED, head=head), "labelled": True}, signed(PASSED, head=head)):  # held, or not read
         result, out = signed_check(tmp_path, base, head, monkeypatch, sheet(PASSED), answer, capsys)
         assert "[G11]" not in out, out
+    result, out = signed_check(tmp_path, base, head, monkeypatch, sheet(PASSED), {**UNSIGNED, "labelled": False},
+                               capsys)
+    assert out.count("nstack settings --apply") == 1, "signed in the description: the [T2] warning names it, once"
+    (tmp_path / "plain").mkdir()
+    docs, docs_head = change(tmp_path / "plain")  # a module that owes no sheet
+    result, out = signed_check(tmp_path / "plain", docs, docs_head, monkeypatch, "No sheet.", {**UNSIGNED, "labelled": False},
+                               capsys)
+    assert "[G11]" not in out, "no sheet owed, no label needed"
 
 
 def test_more_than_one_page_is_said(tmp_path, monkeypatch, capsys):

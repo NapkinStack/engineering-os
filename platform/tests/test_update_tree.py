@@ -83,6 +83,15 @@ def test_an_update_names_what_is_left_to_people_once_merged(old, capsys):
     assert "nstack settings --apply makes it, under your own credential" in after, out
 
 
+def test_an_update_stopped_on_a_conflict_names_the_same_steps(old, monkeypatch, capsys):
+    """The update is made once the person resolves it: the steps are due all the same."""
+    monkeypatch.setattr(project, "_carry", lambda root, base, previous: ([], ["old/README.md -> README.md"]))
+    capsys.readouterr()
+    assert project.update(old, "HEAD") == 1
+    out = capsys.readouterr().out
+    assert "conflicts with the project's adaptations" in out and "After the merge: on each workstation" in out, out
+
+
 def test_what_is_left_after_the_merge_follows_the_forge(old, monkeypatch):
     for forge, settings in (("github", True), ("gitlab", False), ("none", False)):
         monkeypatch.setattr(project, "forge", lambda root, forge=forge: forge)
