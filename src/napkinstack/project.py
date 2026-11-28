@@ -410,6 +410,13 @@ def _held(root: Path, command: str, default: str | None) -> str | None:
             f"then git stash pop — {worktree}.")
 
 
+def _undo(root: Path, base: str) -> None:
+    """What a merge wrote before it stopped, undone: the tree was clean when it began (`_held`), so the
+    project is back at its commit, not between two versions. The ignored files are left alone."""
+    _git(root, "reset", "--quiet", "--hard", base)
+    _git(root, "clean", "-fdq")
+
+
 def _merge(**update) -> None:
     """Copier's update, without its "Make sure Git >= 2.24" line: it prints it when a diff option
     newer gits reject fails, falls back, and merges all the same — not a broken workstation."""
@@ -593,6 +600,11 @@ def update(root: Path, ref: str, session: str | None = None) -> int:
         print(f"FAIL [update] Branch {branch} already exists in {root}.\n"
               "      Action: merge it or delete it (git branch -D), then run again.")
         return 1
+    from napkinstack import attest
+
+    if (closed := attest.sandboxed(root, "update", "the update", f"nstack update --ref {ref}")) is not None:
+        print(closed)
+        return 1
     default = _default_branch(root)
     if (held := _held(root, "update", default)) is not None:
         print(held)
@@ -616,7 +628,9 @@ def update(root: Path, ref: str, session: str | None = None) -> int:
         contracts_kept = _keep_contracts(root, base)
         readdressed, left = _readdress(root) if crossed else ([], [])
     except (CopierError, ValueError, OSError) as exc:
-        print(_explain(exc, "update", root, str(_answers(root).get("_src_path")), ref))
+        said = _explain(exc, "update", root, str(_answers(root).get("_src_path")), ref)
+        _undo(root, base)
+        print(said)
         return 1
 
     if not _git(root, "status", "--porcelain").stdout.strip():
@@ -857,6 +871,13 @@ def change_forge(root: Path, new: str, github_repo: str | None = None, repositor
         print(f"FAIL [update] Branch {branch} already exists in {root}.\n"
               "      Action: merge it or delete it (git branch -D), then run again.")
         return 1
+    from napkinstack import attest
+
+    asked = " ".join([f"nstack update --forge {new}"] + [f"--{key.replace('_', '-')} {data[key]}"
+                                                         for key in ("github_repo", "repository") if key in data])
+    if (closed := attest.sandboxed(root, "update", "the change of forge", asked)) is not None:
+        print(closed)
+        return 1
     default = _default_branch(root)
     if (held := _held(root, "update", default)) is not None:
         print(held)
@@ -886,7 +907,9 @@ def change_forge(root: Path, new: str, github_repo: str | None = None, repositor
         reseated, seat_conflicts = _reseat(root, base)
         contact = _contact(root, old, new, answers, data.get("github_repo"))
     except (CopierError, ValueError, OSError) as exc:
-        print(_explain(exc, "update", root, str(answers.get("_src_path")), version))
+        said = _explain(exc, "update", root, str(answers.get("_src_path")), version)
+        _undo(root, base)
+        print(said)
         return 1
     switch = _git(root, "switch", "--create", branch)
     if switch.returncode:
@@ -947,6 +970,11 @@ def change_answer(root: Path, name: str, wanted: object, was: str, session: str 
     if _git(root, "rev-parse", "--verify", "--quiet", f"refs/heads/{branch}").returncode == 0:
         print(f"FAIL [config] Branch {branch} already exists in {root}.\n"
               "      Action: merge it or delete it (git branch -D), then run again.")
+        return 1
+    from napkinstack import attest
+
+    if (closed := attest.sandboxed(root, "config", "the change of setting", f"nstack config {name} {shown}")) is not None:
+        print(closed)
         return 1
     default = _default_branch(root)
     if (held := _held(root, "config", default)) is not None:

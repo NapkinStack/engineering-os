@@ -606,9 +606,123 @@ def _masked(root: Path) -> list[str]:
     return hidden
 
 
-OUTSIDE = ("attest outside the sandbox — the person runs nstack attest in a terminal of their own, outside the "
-           "agent's session, or the decider does (.nstack/handbook/INSTALL.md, *Your agent tool's configuration is "
-           "still yours*).")
+def outside(verb: str, command: str) -> str:
+    """The way out of an agent's sandbox, one wording for every command that cannot work in it."""
+    return (f"{verb} outside the sandbox — the person runs {command} in a terminal of their own, outside the "
+            "agent's session, or the decider does (.nstack/handbook/INSTALL.md, *Your agent tool's configuration is "
+            "still yours*).")
+
+
+OUTSIDE = outside("attest", "nstack attest")
+
+
+def _probe(folder: Path) -> bool:
+    """Whether this session may create and remove an entry in `folder`, as the sandbox decides it."""
+    try:
+        made = tempfile.mkstemp(prefix=".nstack-probe-", dir=folder)
+    except OSError:
+        return False
+    os.close(made[0])
+    try:
+        os.unlink(made[1])
+    except OSError:
+        return False
+    return True
+
+
+def _writable(path: Path) -> bool:
+    """A regular file this session may open for writing: opened to append, never truncated, closed at
+    once — content and mtime unchanged. Every agent tool's sandbox decides there (a read-only mount,
+    Landlock, Seatbelt), where the permission bits `access()` reads may say otherwise."""
+    try:
+        os.close(os.open(path, os.O_WRONLY | os.O_APPEND | getattr(os, "O_NOFOLLOW", 0)))
+    except OSError:
+        return False
+    return True
+
+
+def unwritable(root: Path) -> list[str]:
+    """What a command that rewrites the tree and commits it (`nstack update`, `nstack config`) cannot write
+    here, as any agent tool's sandbox makes it (#572): git's folder first, then the tree's root, the tracked
+    paths masked or closed to writing, and the entries beside them that are no file — a device or a fifo
+    mounted over a path the sandbox protects, tracked or not, ignored or not. The skills' folders are left out: `nstack
+    skills` says when it cannot write them, and the rest of an update stands (D261). Empty: nothing holds."""
+    from napkinstack import skills
+
+    found: list[str] = []
+    git_dir = _git(root, "rev-parse", "--absolute-git-dir").stdout.strip()
+    if git_dir and not _probe(Path(git_dir)):
+        found.append(".git")
+    if not _probe(root):
+        found.append(".")
+    spared = tuple(folder.as_posix() for folder in skills.FOLDERS)
+
+    def kept(name: str) -> bool:
+        return not any(name == folder or name.startswith(folder + "/") for folder in spared)
+
+    found += [name for name in _masked(root) if kept(name) and name not in found]
+    listed = [entry.split(" ", 1) for entry in _git(root, "ls-files", "-z", "-t").stdout.split("\0") if " " in entry]
+    sparse = {path for tag, path in listed if tag == "S"}  # meant to be absent: what stands there is not asked
+    closed: dict[str, bool] = {}
+
+    def cover(name: str) -> str | None:
+        """The topmost folder above `name` that this session cannot write in, named for all it holds."""
+        parts = Path(name).parts[:-1]
+        for n in range(1, len(parts) + 1):
+            folder = Path(*parts[:n]).as_posix()
+            if folder not in closed:
+                closed[folder] = (root / folder).is_dir() and not _probe(root / folder)
+            if closed[folder]:
+                return folder
+        return None
+
+    for name in (path for tag, path in listed if tag != "S" and kept(path)):
+        path = root / name
+        try:
+            mode = os.lstat(path).st_mode
+        except OSError:
+            continue  # deleted, or under a cover `_masked` named: a change, or said already
+        if stat.S_ISLNK(mode) or name in found:
+            continue
+        if not stat.S_ISREG(mode) or not _writable(path):
+            folder = cover(name)
+            if folder is None:
+                found.append(name)
+            elif folder not in found:
+                found.append(folder)
+    # git lists no device and no fifo, ignored or not: the folders that hold tracked files are read
+    # themselves, where a sandbox mounts its stubs beside the files it protects.
+    tracked = [path for path in _git(root, "ls-files", "-z").stdout.split("\0") if path]
+    folders = sorted({Path(path).parent.as_posix() for path in tracked} | {"."})
+    for folder in folders:
+        try:
+            entries = list(os.scandir(root / folder))
+        except OSError:
+            continue  # a folder this session may not read: `_masked` names it
+        for entry in entries:
+            name = entry.name if folder == "." else f"{folder}/{entry.name}"
+            try:
+                mode = entry.stat(follow_symlinks=False).st_mode
+            except OSError:
+                continue
+            if kept(name) and name not in sparse and name not in found and not (stat.S_ISDIR(mode) or stat.S_ISREG(mode) or stat.S_ISLNK(mode)):
+                found.append(name)
+    return found
+
+
+def sandboxed(root: Path, command: str, what: str, literal: str) -> str | None:
+    """The refusal of `command` where this session cannot write what it rewrites, before anything changes;
+    None where it can."""
+    found = unwritable(root)
+    if not found:
+        return None
+    named = ", ".join(found[:5]) + (f", and {len(found) - 5} more" if len(found) > 5 else "")
+    first = ("git's own folder cannot be written: no branch and no commit can be made here; " if found[0] == ".git"
+             else "")
+    return (f"FAIL [{command}] this session cannot write what {what} rewrites: {named} — {first}paths this "
+            "session's sandbox protects, or files closed to writing. Nothing was changed: the merge would go "
+            "around them and leave the project between two versions.\n"
+            f"      Action: {outside('change it' if command == 'config' else command, literal)}")
 
 
 def _plain(path: Path) -> bool:
