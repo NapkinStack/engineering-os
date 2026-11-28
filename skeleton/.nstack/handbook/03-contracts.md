@@ -137,8 +137,8 @@ sequenceDiagram
 | **3 — Migration** | Each consumer | Switches to v2, at its own pace | Manifest updated: version consumed |
 | **4 — Contract** | Producer | Removal of v1 | v1 consumers = 0, checked (B6) |
 
-**The order holds for a version's name too.** B1 reads a version named in a consumer's files
-as that version consumed, and B6 refuses a consumer declared before its producer: a consumer
+**The order holds for a version's name too.** B1 reads a version named in a consumer's files —
+a line that is a comment aside — as that version consumed, and B6 refuses a consumer declared before its producer: a consumer
 that names v2 before step 1 is merged — even in a test that shows v2 refused — fails B1 in
 every pull request, and cannot declare it. Write the name after step 1.
 
@@ -155,7 +155,7 @@ Each step passes B1 and B6 on its own: no consumer names a version before it is 
 nothing asks both manifests in one pull request.
 
 **A test that a consumer refuses a later version** names one that will never be declared —
-`minutes/vnext` — never the next number. B1 reads any declared version a module names, refused or not: a
+`minutes/vnext` — never the next number. B1 reads any declared version a module names outside a comment, refused or not: a
 test naming `minutes/v3` fails the producer's declaration of v3, and costs the consumer a pull request of its own.
 
 ### The three guardrails
