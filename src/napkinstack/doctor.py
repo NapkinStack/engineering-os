@@ -97,7 +97,8 @@ THIRD_PARTY_ACTIONS = ("astral-sh/setup-uv",)  # non-GitHub actions of the skele
 # label that does not exist is dropped by GitHub without a word (D128).
 EXCEPTIONS = ("cross-module", "over-budget", "out-of-cycle")
 ISSUES = ("request", "bug", "architecture", "debt", "acceptance")
-LABELS = EXCEPTIONS + ISSUES
+SIGNALS = ("verified",)  # the verifier's gesture: a signed sheet is read at the next run (D305)
+LABELS = EXCEPTIONS + SIGNALS + ISSUES
 PUBLISHED = provenance.PUBLISHED  # a published version is a vX.Y.Z tag (ADR-0002), as CI installs it
 REMOTE = re.compile(r"https://|ssh://|git@[^:/]+:|gh:|gl:")  # as .nstack/install-engine.sh reads them
 # A user in the address is read past, as git reads it: an agent's clone names x-access-token there,

@@ -323,7 +323,8 @@ personal data is `critical`; one whose failure costs a day is `high`.
 Reading a diff tells nobody whether the product behaves as needed; an agent reads code as
 well as a human. So a pull request that changes a module the table above asks a sheet of —
 one a user sees, from `standard` up, and any module of criticality `high` or `critical` —
-carries a **test sheet** in its description. Editing
+carries a **test sheet**: its scenarios in the description, written by the author, and the sheet *signed*
+by the verifier in a comment of their own (below). Editing
 only a module's description — its manifest, `AGENTS.md`, `README.md`, `docs/` — changes no
 behaviour and needs no sheet, a framework update included; a manifest that moves the module's
 criticality or its user-visible surface does change the module. Both are read before and after
@@ -339,6 +340,24 @@ acceptance criteria of its deliverable.
 | S8 | Given a real mailbox, when a reset is asked, then the email arrives | human only — no test mailbox | not verified | — | — | — |
 
 - **Written before the code**, from the acceptance criteria: it is part of the oracle.
+- **Signed by the verifier in an object of their own**: the description is edited
+  by the author and the verifier alike, and nothing serialises the two writes — an edit made from
+  an older copy erased a verifier's filled sheet. The verifier posts the sheet, with their
+  `Verifier:` line and the results, as a **comment** of the pull request, or the body of a
+  **review**. It counts as signed only posted by a verifier it names — a person from their own
+  account, a collaborator of the repository; an agent session from its App — and never edited
+  since: anyone may comment, and a collaborator may edit another's comment. A dismissed review
+  signs nothing; the verifier's earlier signatures are the sheet's history (T4). The check judges the **latest** such comment or review, a review dated from its
+  submission, in place of the description's sheet, and says each sheet it did not count; every
+  scenario the description lists must be in it, in the same words (T1) — an author's later edit
+  of the rows shows as a scenario the signed sheet lacks or words otherwise, and the verifier
+  signs again, in a new comment. A comment
+  starts no run: the verifier **adds the `verified` label** to start the check — removes
+  it and adds it again for a later signature. A sheet signed in the description is read while no
+  comment holds one, with a warning. Read where the forge is GitHub and the run reads the pull
+  request — CI's run, and `nstack attest` with a token, whose record then holds the signed sheet's
+  rows: once the verifier has signed, attest the head again. Off GitHub, the description's sheet
+  is the one judged.
 - **Run by a verifier who is not the author**: another agent session with a fresh
   context, or a human (`.nstack/playbooks/verification.md`). The session that wrote the code
   shares its misunderstandings. CI compares the verifier's name with the change's authors —
@@ -346,7 +365,7 @@ acceptance criteria of its deliverable.
   no other address names a person), and
   the sessions their `Agent-Session` trailers name — and refuses a match: a declaration
   checked against the history, not a proof of identity. Each person named must have a hand on
-  the pull request — an edit of its description, a review or a comment —: a name written over
+  the pull request — a comment or a review of their own, an edit of its description —: a name written over
   the author's own results is refused. The trailers are read on the pull request's own commits —
   an agent's merge for its session alone, never the forge's own "Update branch" merge:
   a squash merge writes the default branch's commit itself, and GitHub puts its co-authors in a

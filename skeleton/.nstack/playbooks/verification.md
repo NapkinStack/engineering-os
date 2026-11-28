@@ -24,10 +24,26 @@ still applies.
 The session that wrote the change cannot verify it: start another session, with a fresh
 context, or hand the sheet to a human. Sign the sheet with your session's identifier —
 `Verifier: session <id>` — or, as a person, `Verifier: @<handle>`. CI compares it with the
-change's authors and refuses a match; each person named must have written the sheet into the
-description or reviewed or commented on the pull request, under their own account. Writing the
-sheet starts the check again; a review or a comment is read at the next run, which any edit of the
-description starts.
+change's authors and refuses a match; each person named must have signed the sheet, or reviewed or
+commented on the pull request, under their own account.
+
+### Where you sign
+
+**In a comment of your own** — or a review's body — never in the description, which the author
+edits too: nothing serialises the two writes, and an edit made from an older copy erases the
+other's. Copy the author's sheet from the description into a new comment, under a
+`## Test sheet` heading with your `Verifier:` line, fill the results and the evidence, and post it.
+Post it from your own account — an agent from its App, a person as a collaborator of the
+repository —, naming yourself on the `Verifier:` line: a sheet posted by anyone else, or edited
+after it was posted, is not counted, and the check says so; a correction is a new comment. Cover every scenario the
+description lists, in its words: the check refuses a signed sheet that lacks one or words it
+otherwise (T1), which is how an author's later edit of the rows shows. The **latest** comment or review holding
+such a sheet is the one judged: a fix, or a scenario added, is signed again in a new comment, never
+by editing the old one. A comment starts no check: **add the `verified` label** to start it —
+to sign again later, remove it and add it again (missing from a project made before it:
+`nstack settings --apply` creates it, G11). Where checks are attested, the author runs
+`nstack attest` again once you have signed: it reads your comment, as CI does. A sheet signed in
+the description is still read while no comment holds one, with a warning.
 
 ### Your own ground
 
@@ -47,15 +63,15 @@ You verify on someone's machine, beside work that goes on. Leave it as you found
   never touched.
 - **What you start, you stop, by its process number** — never by a name or a pattern, which
   also matches what is not yours. When you leave, nothing of yours is left running.
-- **The description is fetched again just before you write it**: the author may have edited
-  it since you read it, and your edit must keep theirs.
+- **The description is yours to read, never to write**: the author edits it; what you sign goes in
+  a comment of your own (above).
 
 ---
 
 ## The procedure
 
-1. **Read the need** — the deliverable, its acceptance criteria, the test sheet in the
-   pull request's description. Nothing else yet.
+1. **Read the need** — the deliverable, its acceptance criteria, the author's test sheet in
+   the pull request's description. Nothing else yet.
 2. **Start the change** — the module's `run` verb, or the environment named in
    `.nstack/tooling-profile.md`. A module with no `run` verb — a library, a contract — has
    nothing to start: its scenarios run through its tests, and you say so in your report.
@@ -72,7 +88,7 @@ You verify on someone's machine, beside work that goes on. Leave it as you found
      result;
    - *human only* — do not run it; check that its reason is stated and, when the
      deliverable's acceptance rests on it, that an acceptance issue asks it of a person.
-4. **Record** each result in the sheet — `passed`, `failed — <what you observed>`, or
+4. **Record** each result in your signed sheet — `passed`, `failed — <what you observed>`, or
    `not verified` — with its evidence and the short hash of the commit you tested; a `|` in a cell,
    in a code span too, is written `\|`. What you
    have to add goes on the line **`Verifier's remarks:`** under the table, never in a cell: a

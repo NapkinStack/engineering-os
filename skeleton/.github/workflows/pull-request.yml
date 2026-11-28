@@ -1,10 +1,12 @@
 name: Pull request
 
-# The rules read from the pull request's description: the test sheet
-# (.nstack/handbook/05-workflow.md §7) and the cycle (.nstack/handbook/project.md). Editing the
-# description or a label re-evaluates them on the same head commit. A review or a comment is a
-# person's hand on the pull request when they are its named verifier (T2), read at the next run:
-# never a trigger, since a review's failed run stays beside the later ones and blocks the merge,
+# The rules read from the pull request — its description, and the sheet its verifier signs in a
+# comment: the test sheet (.nstack/handbook/05-workflow.md §7) and the cycle
+# (.nstack/handbook/project.md). Editing the description or a label re-evaluates them on the same
+# head commit. The verifier signs the sheet in
+# a comment or a review of their own, counted only when posted by the verifier it names and edited by
+# no one else: it is read at the next run, which the `verified` label starts. A comment or a review
+# is never a trigger, since a review's failed run stays beside the later ones and blocks the merge,
 # and an attested record, pushed as notes, is no event that could replace it (D218, #394): its
 # event is its own status, `nstack / local checks`, when a ruleset requires it (D221, #399).
 #

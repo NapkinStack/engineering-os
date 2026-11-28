@@ -332,12 +332,12 @@ TRACES = """query($owner: String!, $name: String!, $number: Int!) {
     userContentEdits(first: 100) { totalCount nodes { editor { login } } } } } }"""
 
 
-def _pull_request(root: Path, query: str) -> dict | str | None:
+def _pull_request(root: Path, query: str, given: int | None = None) -> dict | str | None:
     """The pull request as one GraphQL query reads it; why it is not read; None with no pull
     request number, on a workstation, and while `nstack attest` records the head: what the forge
     holds is judged on the forge's own run."""
-    number = os.environ.get("PR_NUMBER", "").strip()
-    if not re.fullmatch(r"[0-9]+", number) or os.environ.get("NSTACK_ATTESTING"):
+    number = str(given) if given else os.environ.get("PR_NUMBER", "").strip()
+    if not re.fullmatch(r"[0-9]+", number) or (os.environ.get("NSTACK_ATTESTING") and not given):
         return None
     repository = os.environ.get("GITHUB_REPOSITORY") or project.answer(root, "github_repo") or ""
     token = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN")
@@ -376,6 +376,112 @@ def traces(root: Path) -> set[str] | str | None:
                 for node in connection["nodes"] if node and node.get(key)}
     except (KeyError, TypeError, AttributeError) as error:
         return f"the forge did not answer ({type(error).__name__})"
+
+
+# The sheet the verifier signs in an object of their own (D305, #562): the description is edited by the
+# author and the verifier alike, and nothing serialises their writes; a comment or a review body is the
+# verifier's own. Anyone may comment, and a collaborator may edit another's comment: a sheet counts only
+# posted by the verifier it names, a collaborator or an agent's App, and never edited since — a later
+# signature is a new comment, the earlier ones the history T4 reads. The latest hundred of each; a
+# review dates from its submission.
+SIGNED = """query($owner: String!, $name: String!, $number: Int!) {
+  repository(owner: $owner, name: $name) { pullRequest(number: $number) {
+    reviews(last: 100) { totalCount nodes { body createdAt submittedAt lastEditedAt state authorAssociation
+      author { __typename login } } }
+    comments(last: 100) { totalCount nodes { body createdAt lastEditedAt authorAssociation
+      author { __typename login } } } } } }"""
+WORKFLOW_BOT = "github-actions"  # the workflows' own account: it posts what a step writes, never a signature
+TRUSTED = {"OWNER", "MEMBER", "COLLABORATOR"}
+
+
+def _signer(node: dict, verifier: str) -> str | None:
+    """Why a comment or a review holding a sheet is not the named verifier's signature; None when it is."""
+    author = node.get("author") or {}
+    login = str(author.get("login") or "").lower().removesuffix("[bot]")
+    if not login:
+        return "its account is deleted"
+    if node.get("state") in {"DISMISSED", "PENDING"}:
+        return f"the review is {node['state'].lower()}"  # a pending one only its author's token reads
+    if node.get("lastEditedAt"):
+        return "it was edited after it was posted: a signature is posted again, in a new comment"
+    bot = author.get("__typename") == "Bot"
+    if SESSION.match(verifier):
+        return (None if bot and login != WORKFLOW_BOT else
+                "a session's sheet is signed by an agent's App, not a person's account nor the workflows'")
+    if not bot and node.get("authorAssociation") not in TRUSTED:
+        return ("its author is not read as a collaborator of the repository (a private organisation membership "
+                "reads so: make it public)")
+    named = {found["handle"].lower().removesuffix("[bot]") for found in HANDLES.finditer(verifier)}
+    return None if login in named else f"its author is not the verifier it names ({verifier})"
+
+
+def signed_sheet(root: Path, number: int | None = None) -> dict | str | None:
+    """The latest comment or review of the pull request that holds a filled "Test sheet" section signed
+    by the verifier it names (`_signer`), as {"body", "author", "at", "more", "refused", "earlier"} (body
+    None when none does; more: the forge holds more than the page read; refused: the sheets not counted,
+    and why; earlier: [at, body] of the signed ones before it, oldest first); why it is not read; None
+    where the pull request is not read."""
+    if os.environ.get("NSTACK_ATTESTING") and os.environ.get("NSTACK_SIGNED"):
+        # nstack attest read it once for the record, and hands it to this run (`attest.run`).
+        try:
+            handed = json.loads(Path(os.environ["NSTACK_SIGNED"]).read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return "nstack attest's reading of the pull request is unreadable"
+        return handed if isinstance(handed, (dict, str)) else None
+    found = _pull_request(root, SIGNED, number)
+    if not isinstance(found, dict):
+        return found
+    try:
+        connections = [found["reviews"], found["comments"]]
+        signed, refused = [], []
+        for node in (node for connection in connections for node in connection["nodes"]):
+            if not (node and isinstance(node.get("body"), str) and SECTION.search(node["body"])):
+                continue
+            verifier, _, rows = read_sheet(node["body"])
+            if not (verifier and rows):
+                continue
+            login = (node.get("author") or {}).get("login") or "a deleted account"
+            at = str(node.get("submittedAt") or node.get("createdAt") or "")
+            if why := _signer(node, verifier):
+                refused.append(f"@{login}'s of {at or 'no date'}: {why}")
+            else:
+                signed.append((at, node["body"], login))
+        more = any(connection["totalCount"] > len(connection["nodes"]) for connection in connections)
+    except (KeyError, TypeError, AttributeError) as error:
+        return f"the forge did not answer ({type(error).__name__})"
+    signed.sort(key=lambda one: one[0])
+    at, body, author = signed[-1] if signed else ("", None, "")
+    return {"body": body, "author": author, "at": at, "more": more, "refused": refused,
+            "earlier": [[one[0], one[1]] for one in signed[:-1]]}
+
+
+def _scenario(text: str) -> str:
+    return " ".join(text.split()).casefold()
+
+
+def check_covered(described: str, signed: str, fail: Fail) -> None:
+    """T1 (D305): every scenario the description lists is in the signed sheet, in the same words. The
+    author edits the description after the verifier signed — a row added, one rewritten — and the signed
+    sheet, read alone, would not say it: a scenario it lacks, or holds in other words, was never run by
+    this signature."""
+    if "#" not in read_sheet(signed)[1] or "#" not in read_sheet(described)[1]:
+        return  # T2 says which column is missing
+    had = {row["#"].strip().casefold(): _scenario(row.get("given · when · then", "")) for row in read_sheet(signed)[2]}
+    absent, changed = [], []
+    for row in read_sheet(described)[2]:
+        ident = row["#"].strip()
+        if not ident:
+            continue
+        if ident.casefold() not in had:
+            absent.append(ident)
+        elif _scenario(row.get("given · when · then", "")) != had[ident.casefold()]:
+            changed.append(ident)
+    if absent or changed:
+        said = "; ".join(part for part in (f"lists scenario(s) {', '.join(absent)} that the signed sheet does not hold" if absent else "",
+                                           f"words scenario(s) {', '.join(changed)} otherwise than the signed sheet" if changed else "") if part)
+        fail("T1", f"Test sheet: the description {said}.\n      Action: the verifier signs again, in a new comment, "
+                   "covering them as the description words them — the latest signed sheet is the one judged, and the "
+                   "description's rows are the ones it answers (.nstack/playbooks/verification.md).")
 
 
 # Each reviewer's latest review that approved or asked for changes: a dismissed one is not APPROVED,
@@ -481,9 +587,9 @@ def check_verifier(verifier: str, authorship: tuple[set[str], set[str], list[str
         named = ", @".join(absent)
         fail("T2", f"Test sheet: the verifier @{named} left no trace on this pull request — no edit of its "
                    "description, no review, no comment: the sheet says who should have verified, not who did.\n"
-                   f"      Action: @{named} runs the sheet and writes it in the description, or reviews it; or the "
+                   f"      Action: @{named} runs the sheet and signs it in a comment or a review of their own; or the "
                    "sheet names only who did (.nstack/playbooks/verification.md). A review or a comment is read at "
-                   "the next run: an edit of the description starts one.")
+                   "the next run: adding or removing the `verified` label starts one.")
 
 
 def _result(cell: str) -> str:
@@ -848,7 +954,7 @@ REMOVED = re.compile(r"^\s*Removed:\s*([^\s—–-][^—–]*?)\s+[—–-]\s+\S
 
 def check_moved(body: str, recorded: list[tuple[str, str, dict]], fail: Fail, warn: Callable[[str], None],
                 same_files: Callable[[str, str], bool] = lambda one, other: False,
-                before_it: Callable[[str, str], bool] = lambda older, newer: False) -> None:
+                before_it: Callable[[str, str], bool] = lambda older, newer: False, described: str = "") -> None:
     """T4, the sheet's history (D214, #384): the description is edited by author and verifier alike.
     A row explored at one commit whose Commit cell now names another, its evidence unchanged, was
     never explored again — as a forge dismisses an approval the head moved past. The row's commit is
@@ -875,7 +981,8 @@ def check_moved(body: str, recorded: list[tuple[str, str, dict]], fail: Fail, wa
                        "evidence unchanged: nothing shows it was explored again.\n"
                        f"      Action: the verifier explores it at the head and links that run's own evidence — or puts "
                        f"{before['commit'][:7]} back and confirms the head in the Confirmed column.")
-    said = {ident.strip() for found in REMOVED.finditer(body) for ident in found.group(1).split(",")}
+    # A removal is the author's to say, in the description, even where the verifier signed elsewhere (D305).
+    said = {ident.strip() for found in REMOVED.finditer(body + "\n" + described) for ident in found.group(1).split(",")}
     gone = sorted({was["#"] for _, _, was in recorded
                    if was["#"] not in now and was["#"] not in said and was.get("result") in {"passed", "failed"}})
     if gone:
@@ -1195,15 +1302,38 @@ def run(root: Path, base: str, body_file: Path | None = None, labels_given: str 
     # With no forge there is no pull request to carry a sheet: one filled in the form's file and
     # passed with --body-file is judged; none at all is said, not failed (ADR-0010 §6).
     carried = forge != "none" or bool(body.strip())
-    verifier = read_sheet(body)[0]
+    # The verifier signs in a comment or a review of their own (D305): that sheet, when there is one, is the
+    # one judged, and the description's scenarios must all be in it. Where the forge is not read, or holds
+    # none, the description's sheet is judged as it always was.
+    signed = signed_sheet(root) if forge == "github" else None
+    described = read_sheet(body)[0]
+    judged = signed["body"] if isinstance(signed, dict) and signed["body"] else body
+    verifier = read_sheet(judged)[0]
     hands = traces(root) if forge == "github" and HANDLES.search(verifier) and not SESSION.match(verifier) else None
     if isinstance(hands, str):
         warnings.append(f"[T2] whether {', '.join(m[0] for m in HANDLES.finditer(verifier))}'s hand is on this pull "
                         f"request is not read: {hands}.")
+    if isinstance(signed, str) and (reasons or described):
+        warnings.append(f"[T2] whether the verifier signed the sheet in a comment or a review is not read: {signed}.")
+    if isinstance(signed, dict) and signed.get("refused"):
+        warnings.append("[T2] a sheet in a comment or a review is not counted as signed: " + "; ".join(signed["refused"])
+                        + ".\n      Action: the verifier named signs it from their own account — an agent from its App — "
+                        "in a new comment nobody else edits (.nstack/playbooks/verification.md).")
+    if isinstance(signed, dict) and signed["more"]:
+        warnings.append("[T2] this pull request holds more than one page of comments or reviews: the latest hundred "
+                        "of each are read for a signed sheet.")
+    if isinstance(signed, dict) and signed["body"] is None and described and carried and reasons:
+        warnings.append("[T2] the sheet is signed in the description: sign it in a comment of your own "
+                        "(.nstack/playbooks/verification.md), which no edit of the description touches "
+                        "(.nstack/handbook/05-workflow.md §7).\n      Action: the verifier signs a comment holding the "
+                        "sheet, then adds the `verified` label — removes it and adds it again for a later signature — "
+                        "to start this check; nstack settings --apply creates the label where it is missing (G11).")
+    if carried and reasons and isinstance(signed, dict) and signed["body"]:
+        check_covered(body, signed["body"], fail)
     if carried and (left := template_text(body)):
         quoted = ", ".join(f"'{t if len(t) <= 60 else t[:57] + '...'}'" for t in left)
         warnings.append(f"[template] the template's text is still in the description: {quoted} — replace it or delete it.")
-    human_only = check_sheet(body, head, reasons, fail, authorship, rerun_at_head(modules),
+    human_only = check_sheet(judged, head, reasons, fail, authorship, rerun_at_head(modules),
                              lambda commit: bool(tree_of(commit)) and tree_of(commit) == tree_of(head),
                              hands if isinstance(hands, set) else None, same_inputs(root, head, base, warnings.append)) if carried else []
     if modules:
@@ -1217,18 +1347,28 @@ def run(root: Path, base: str, body_file: Path | None = None, labels_given: str 
         check_approvals(root, base, head, found, warnings.append)
         check_copilot(found, warnings.append)
     if carried and reasons:
-        check_moved(body, recorded_rows(root, fork, head, this_pull(root, head)), fail, warnings.append,
+        from napkinstack import attest
+
+        # The verifier's earlier signatures are the sheet's history too: a Commit cell moved from one to
+        # the next, its evidence unchanged, was never explored again.
+        signatures = [("", str(at), {**row, "#": ident}) for at, earlier in
+                      (signed.get("earlier") or [] if isinstance(signed, dict) else [])
+                      for ident, row in (attest.sheet_of(earlier) or {}).items()]
+        check_moved(judged, signatures + recorded_rows(root, fork, head, this_pull(root, head)), fail, warnings.append,
                     lambda one, other: bool(tree_of(one)) and tree_of(one) == tree_of(other),
-                    lambda older, newer: _git(root, "merge-base", "--is-ancestor", older, newer).returncode == 0)
+                    lambda older, newer: _git(root, "merge-base", "--is-ancestor", older, newer).returncode == 0,
+                    body if judged is not body else "")
 
     print(f"Modules touched : {len(modules)}" + "".join(f"\n  - {folder}" for folder in modules))
     print(f"Test sheet      : {'required' if reasons else 'not required'}"
           + ("" if carried or not reasons else " — no carrier: forge none has no pull request. T1 to T5 "
              "judge a sheet filled in docs/pull_request_template.md — with its Deliverable line — passed by "
              "nstack attest --body-file <file>"))
+    if isinstance(signed, dict) and signed["body"]:
+        print(f"Signed sheet    : the latest comment or review of @{signed['author']}, {signed['at'] or 'undated'}")
     print(f"Labels          : {', '.join(sorted(labels)) or 'none'} — {labels_from}")
     print(f"Checks          : {checks}")
-    for line in summary(body, authorship) if reasons and carried else []:
+    for line in summary(judged, authorship) if reasons and carried else []:
         print(line)
     if reasons and carried and forge != "github":
         print(f"  Off GitHub (forge {forge}): the verifier compared with the change's agent sessions and "

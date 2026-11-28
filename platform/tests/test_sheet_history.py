@@ -292,3 +292,80 @@ def test_a_verifier_s_branch_named_after_the_pull_request_s_tracks_it(tmp_path):
     assert pull_request.this_pull(verifier, git(verifier, "rev-parse", "HEAD")) == {"branch": "d1-docx"}
     git(verifier, "checkout", "-q", "--detach")
     assert pull_request.this_pull(verifier, git(verifier, "rev-parse", "HEAD")) == {}
+
+
+def _signed(monkeypatch, *rows: tuple[str, ...], confirmed: bool = False) -> None:
+    """The verifier signs in a comment of their own (D305): that sheet is the one judged."""
+    from napkinstack import pull_request
+
+    body = sheet(*rows, confirmed=confirmed)
+    monkeypatch.setattr(pull_request, "signed_sheet",
+                        lambda path: {"body": body, "author": "dana", "at": "2026-11-28T10:00:00Z", "more": False})
+
+
+def test_a_signed_sheet_whose_explored_row_moved_is_said(verified_then_fixed, monkeypatch, capsys):
+    """T4 reads the signed sheet against the records: the move is the same, wherever it is written."""
+    root, base, first, second = verified_then_fixed
+    _signed(monkeypatch, ("S2", GIVEN, "explored", "passed", "https://ci.example/shot/2", second[:7]),
+            ("S3", OTHER, "automated", "passed", "the CI run's trace", second[:7]))
+    code, out = _after(root, base, second, _body(root, "after", ("S2", GIVEN, "", "", "", ""), ("S3", OTHER, "", "", "", "")),
+                       monkeypatch, capsys)
+    assert code == 1 and f"[T4] scenario S2: its Commit cell moved from {first[:7]} to {second[:7]}" in out, out
+
+
+def test_a_removal_the_description_says_clears_a_signed_sheet_s_gone_row(verified_then_fixed, monkeypatch, capsys):
+    """The author says the removal in the description; the verifier's signed sheet holds the rows left."""
+    root, base, _, second = verified_then_fixed
+    _signed(monkeypatch, ("S2", GIVEN, "explored", "passed", "https://ci.example/shot/9", second[:7]))
+    fewer = _body(root, "fewer", ("S2", GIVEN, "", "", "", ""))
+    code, out = _after(root, base, second, fewer, monkeypatch, capsys)
+    assert "WARNING [T5] scenario(s) S3 were in the sheet" in out, out
+    code, out = _after(root, base, second, _removed(fewer, "Removed: S3 — the page it read is no longer changed"),
+                       monkeypatch, capsys)
+    assert code == 0 and "[T5]" not in out, out
+
+
+
+def test_attest_judges_and_records_the_sheet_signed_in_a_comment(verified_then_fixed, monkeypatch, capsys):
+    """B1 of the audit: where checks are attested, the verifier signs in a comment as everywhere — attest
+    reads it on the forge, its pr-check judges it, and the record holds its rows for T4."""
+    from napkinstack import pull_request
+
+    root, base, _, second = verified_then_fixed
+    signed_body = sheet(("S2", GIVEN, "explored", "passed", "https://ci.example/shot/9", second[:7]),
+                        ("S3", OTHER, "automated", "passed", "the CI run's trace", second[:7]))
+    asked = []
+    monkeypatch.setattr(pull_request, "this_pull", lambda path, head: {"number": 7, "branch": "d1"})
+    monkeypatch.setattr(pull_request, "signed_sheet", lambda path, number=None: asked.append(number) or {
+        "body": signed_body, "author": "dana", "at": "2026-11-28T10:00:00Z", "more": False, "refused": [], "earlier": []})
+    for name in ("PR_HEAD_SHA", "PR_BODY"):  # the fixture's pr-check run set them: attest reads its own head
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setattr(attest, "CHECKS", (attest.Check("Test sheet and cycle", (attest.Step(
+        "nstack pr-check", "Test sheet and cycle", 'nstack pr-check --root . --base "$NSTACK_BASE" --body-file "$NSTACK_BODY"'),)),))
+    unfilled = _body(root, "unfilled", ("S2", GIVEN, "", "", "", ""), ("S3", OTHER, "", "", "", ""))
+    attest.run(root, base, unfilled, "")
+    out = capsys.readouterr().out
+    assert asked == [7] and "Signed sheet: the latest comment or review of @dana" in out, out
+    assert "ok   [attest] Test sheet and cycle" in out, out  # the real pr-check, judging the signed sheet
+    record = attest.latest(root, second)
+    assert [check["passed"] for check in record["checks"]] == [True], record["checks"]
+    assert record["sheet"]["S2"]["commit"] == second[:7] and record["sheet"]["S2"]["result"] == "passed", record["sheet"]
+
+
+def test_attest_hands_over_its_own_reading_never_an_inherited_one(verified_then_fixed, monkeypatch, capsys, tmp_path):
+    """A NSTACK_SIGNED left in the shell is no reading of the pull request: where attest reads none, its
+    pr-check judges the description."""
+    root, base, _, second = verified_then_fixed
+    forged = tmp_path / "forged.json"
+    forged.write_text('{"body": "## Test sheet\\n", "author": "x", "at": "", "more": false, "refused": [], "earlier": []}',
+                      encoding="utf-8")
+    for name in ("PR_HEAD_SHA", "PR_BODY"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("NSTACK_SIGNED", str(forged))
+    seen = []
+    monkeypatch.setattr(attest, "CHECKS", (attest.Check("Handed", (attest.Step(
+        "env", "what is handed", 'echo "handed=${NSTACK_SIGNED:-none}"'),)),))
+    attest.run(root, base, _body(root, "plain", ("S2", GIVEN, "", "", "", "")), "")
+    record = attest.latest(root, second)
+    seen = record["checks"][0]["steps"][0]["output"]
+    assert "handed=none" in seen, seen
