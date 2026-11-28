@@ -100,7 +100,9 @@ other: <specify>
 > criticality or its user-visible surface. The
 > scenarios come from the acceptance
 > criteria and are written before the code; the results are filled in by a verifier who is
-> not the author (`.nstack/playbooks/verification.md`). Kind: automated · explored · human only —
+> not the author, in a comment of their own — not here, where your edits would meet theirs — and
+> the `verified` label starts the check (`.nstack/playbooks/verification.md`). Leave the
+> `Verifier:` line below as it is: the verifier writes theirs in their comment. Kind: automated · explored · human only —
 > reason. Result: passed · failed — what was observed · not verified.
 >
 > **Confirmed** is for a fix landed after the verification: an *automated* scenario is simply run

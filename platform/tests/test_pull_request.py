@@ -918,3 +918,254 @@ def test_an_unconfirmed_scenario_s_refusal_quotes_its_cell(tmp_path, capsys, mon
     assert check(tmp_path, base, head, body, monkeypatch) == 1
     output = capsys.readouterr().out
     assert "not confirmed on it: S2" in output and f"Read — {quoted.replace('{head}', head[:7])}" in output, output
+
+
+def signed(*rows, verifier: str = "session verifier-7 — ran the sheet before the diff", at: str = "2026-11-28T10:00:00Z",
+           author: str = "dana", more: bool = False, head: str = "") -> dict:
+    """What `signed_sheet` returns for a comment or a review that holds a sheet (D305)."""
+    body = sheet(*rows, verifier=verifier).replace("{head}", head[:7])
+    return {"body": body, "author": author, "at": at, "more": more}
+
+
+S4 = ("S4", "Given a locked account, when it signs in, then a message says so", "automated", "passed",
+      "https://ci.example/run/4", "{head}")
+UNSIGNED = {"body": None, "author": "", "at": "", "more": False}
+
+
+def signed_check(root, base, head, monkeypatch, description: str, answer, capsys) -> tuple[int, str]:
+    monkeypatch.setenv("PR_AUTHOR", "alice")
+    monkeypatch.setattr(pull_request, "signed_sheet", lambda path: answer)
+    monkeypatch.setattr(pull_request, "traces", lambda path: {"alice", "dana"})
+    result = check(root, base, head, description, monkeypatch)
+    return result, capsys.readouterr().out
+
+
+def test_a_sheet_signed_in_a_comment_is_judged_in_place_of_the_description_s(tmp_path, monkeypatch, capsys):
+    """#562: the author's edit erased the verifier's sheet in the description. Signed in a comment, it
+    stands whatever the description holds — erased, or never signed."""
+    base, head = change(tmp_path, USER_FACING)
+    answer = signed(PASSED, head=head)
+    for description in (sheet(PASSED, verifier="<@handle, or session and the agent session's identifier>"),
+                        sheet(("S1", "Given an account, when the password is valid, then the dashboard", "", "", "", "")),
+                        "No sheet here."):
+        result, out = signed_check(tmp_path, base, head, monkeypatch, description, answer, capsys)
+        assert result == 0 and "Signed sheet    : the latest comment or review of @dana" in out, out
+        assert "WARNING [T2] the sheet is signed in the description" not in out, out
+    result, out = signed_check(tmp_path, base, head, monkeypatch, sheet(PASSED),
+                               signed(("S1", "Given x", "explored", "passed", "—", head[:7]), head=head), capsys)
+    assert result == 1 and "FAIL [T3] scenario S1" in out, out  # the signed sheet is the one judged
+
+
+def test_the_verifier_named_is_the_signed_sheet_s_not_the_description_s(tmp_path, monkeypatch, capsys):
+    base, head = change(tmp_path, USER_FACING)
+    result, out = signed_check(tmp_path, base, head, monkeypatch, sheet(PASSED, verifier="session verifier-7"),
+                               signed(PASSED, verifier="@alice", head=head), capsys)
+    assert result == 1 and "FAIL [T2] Test sheet: the verifier @alice is an author" in out, out
+
+
+def test_a_scenario_the_description_lists_and_the_signed_sheet_lacks_fails(tmp_path, monkeypatch, capsys):
+    """An author adds S4 after the verifier signed: the signed sheet, read alone, would not say it."""
+    base, head = change(tmp_path, USER_FACING)
+    result, out = signed_check(tmp_path, base, head, monkeypatch, sheet(PASSED, S4), signed(PASSED, head=head), capsys)
+    assert result == 1, out
+    assert "FAIL [T1] Test sheet: the description lists scenario(s) S4 that the signed sheet does not hold" in out, out
+    assert "signs again, in a new comment" in out, out
+    result, out = signed_check(tmp_path, base, head, monkeypatch, sheet(PASSED, S4), signed(PASSED, S4, head=head), capsys)
+    assert result == 0, out
+    # The signed sheet may hold more than the description: the author's rows are the floor.
+    result, out = signed_check(tmp_path, base, head, monkeypatch, sheet(PASSED), signed(PASSED, S4, head=head), capsys)
+    assert result == 0, out
+
+
+def test_no_signed_sheet_judges_the_description_and_names_the_new_place(tmp_path, monkeypatch, capsys):
+    base, head = change(tmp_path, USER_FACING)
+    result, out = signed_check(tmp_path, base, head, monkeypatch, sheet(PASSED, verifier="@dana"), UNSIGNED, capsys)
+    assert result == 0, out
+    assert "WARNING [T2] the sheet is signed in the description: sign it in a comment of your own" in out, out
+    assert "`verified` label" in out and "Signed sheet" not in out, out
+    # Nothing to warn about where the description holds no verifier: the sheet is not signed anywhere.
+    result, out = signed_check(tmp_path, base, head, monkeypatch, "No sheet here.", UNSIGNED, capsys)
+    assert result == 1 and "FAIL [T1] Test sheet missing" in out and "signed in the description" not in out, out
+
+
+def test_where_the_pull_request_is_not_read_the_description_is_judged_as_ever(tmp_path, monkeypatch, capsys):
+    base, head = change(tmp_path, USER_FACING)
+    monkeypatch.setenv("PR_AUTHOR", "alice")
+    monkeypatch.setattr(pull_request, "traces", lambda path: {"alice", "dana"})
+    for answer in (None, "no token (GH_TOKEN or GITHUB_TOKEN) or no repository"):
+        monkeypatch.setattr(pull_request, "signed_sheet", lambda path, answer=answer: answer)
+        assert check(tmp_path, base, head, sheet(PASSED, verifier="@dana"), monkeypatch) == 0
+        out = capsys.readouterr().out
+        assert "signed in the description" not in out and "Signed sheet" not in out, out
+        assert ("is not read: no token" in out) is bool(answer), out
+    monkeypatch.setattr(pull_request.project, "forge", lambda root: "gitlab")
+    monkeypatch.setattr(pull_request, "signed_sheet", lambda path: pytest.fail("read off GitHub"))
+    assert check(tmp_path, base, head, sheet(PASSED, verifier="@dana"), monkeypatch) == 0, capsys.readouterr().out
+
+
+def graphql(comments: list, reviews: list, total: tuple[int, int] | None = None) -> dict:
+    return {"data": {"repository": {"pullRequest": {
+        "reviews": {"totalCount": total[0] if total else len(reviews), "nodes": reviews},
+        "comments": {"totalCount": total[1] if total else len(comments), "nodes": comments}}}}}
+
+
+def node(body: str, at: str, login: str | None = "dana", kind: str = "User", association: str = "COLLABORATOR",
+         **more) -> dict:
+    return {"body": body, "createdAt": at, "authorAssociation": association,
+            "author": {"__typename": kind, "login": login} if login else None, **more}
+
+
+def test_the_latest_comment_or_review_holding_a_signed_sheet_is_the_one_read(tmp_path, monkeypatch):
+    mine, theirs = sheet(PASSED, verifier="@dana"), sheet(PASSED, verifier="@erin")
+    unsigned = sheet(PASSED, verifier="<@handle>")
+    for name in ("GH_TOKEN", "GITHUB_TOKEN", "GITHUB_GRAPHQL_URL"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("PR_NUMBER", "643")
+    monkeypatch.setenv("GITHUB_REPOSITORY", "acme/app")
+    monkeypatch.setenv("GITHUB_TOKEN", "t0ken")
+    sent = {}
+
+    def answer(data):
+        def urlopen(request, timeout):
+            import json
+            sent.update(json.loads(request.data))
+            return Answer(data)
+        monkeypatch.setattr(pull_request.urllib.request, "urlopen", urlopen)
+
+    answer(graphql([node("looks good", "2026-11-28T09:00:00Z"), node(mine, "2026-11-28T10:00:00Z"),
+                    node(unsigned, "2026-11-28T12:00:00Z"), node(None, "2026-11-28T13:00:00Z")],
+                   [node(theirs, "2026-11-28T11:00:00Z", "erin")]))
+    found = pull_request.signed_sheet(tmp_path)
+    assert found == {"body": theirs, "author": "erin", "at": "2026-11-28T11:00:00Z", "more": False, "refused": [],
+                     "earlier": [["2026-11-28T10:00:00Z", mine]]}  # a review, the latest; the earlier signature kept
+    assert "reviews(last: 100)" in sent["query"] and "comments(last: 100)" in sent["query"], sent
+    answer(graphql([node(mine, "2026-11-28T10:00:00Z"), node(theirs, "2026-11-28T09:00:00Z", None)], []))
+    found = pull_request.signed_sheet(tmp_path)
+    assert found["author"] == "dana" and found["refused"] == [  # a deleted account signs nothing
+        "@a deleted account's of 2026-11-28T09:00:00Z: its account is deleted"], found
+    answer(graphql([node("looks good", "2026-11-28T09:00:00Z")], [], total=(0, 130)))
+    assert pull_request.signed_sheet(tmp_path) == {"body": None, "author": "", "at": "", "more": True, "refused": [],
+                                                   "earlier": []}
+    answer({"data": {"repository": {"pullRequest": {"reviews": None, "comments": {"totalCount": 0, "nodes": []}}}}})
+    assert "did not answer (TypeError)" in pull_request.signed_sheet(tmp_path)
+    monkeypatch.delenv("PR_NUMBER")
+    assert pull_request.signed_sheet(tmp_path) is None  # a run on a workstation
+
+
+def test_more_than_one_page_is_said(tmp_path, monkeypatch, capsys):
+    base, head = change(tmp_path, USER_FACING)
+    result, out = signed_check(tmp_path, base, head, monkeypatch, sheet(PASSED), {**signed(PASSED, head=head), "more": True}, capsys)
+    assert result == 0 and "WARNING [T2] this pull request holds more than one page of comments or reviews" in out, out
+
+
+def test_the_forge_declares_the_label_the_verifier_adds():
+    from napkinstack import doctor, settings
+    assert "verified" in doctor.LABELS and {"verified"} <= set(settings.LABEL_COLOURS) & set(settings.LABEL_MEANING)
+    skeleton = Path(__file__).resolve().parents[2] / "skeleton"
+    assert "types: [opened, edited, synchronize, reopened, labeled, unlabeled]" in (
+        skeleton / ".github/workflows/pull-request.yml").read_text(encoding="utf-8")  # a label starts the run; a comment never
+
+
+FAILED = (PASSED[0], PASSED[1], "automated", "failed — the dashboard did not open", PASSED[4], PASSED[5])
+
+
+def _graphql_answer(monkeypatch, comments: list, reviews: list) -> None:
+    for name in ("GH_TOKEN", "GITHUB_GRAPHQL_URL"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("PR_NUMBER", "643")
+    monkeypatch.setenv("GITHUB_REPOSITORY", "acme/app")
+    monkeypatch.setenv("GITHUB_TOKEN", "t0ken")
+    monkeypatch.setattr(pull_request.urllib.request, "urlopen", lambda request, timeout: Answer(graphql(comments, reviews)))
+
+
+def test_a_sheet_counts_only_signed_by_the_verifier_it_names(tmp_path, monkeypatch):
+    """F1 of the verification: anyone may comment. A sheet written by another than the verifier it names,
+    by an outsider, or naming a session from a person's account, replaces nothing."""
+    dana = node(sheet(FAILED, verifier="@dana"), "2026-11-28T09:00:00Z")
+    spoofs = [node(sheet(PASSED, verifier="@mallory"), "2026-11-28T10:00:00Z", "mallory", association="NONE"),
+              node(sheet(PASSED, verifier="@dana"), "2026-11-28T11:00:00Z", "alice"),
+              node(sheet(PASSED, verifier="session verifier-9"), "2026-11-28T12:00:00Z", "alice"),
+              node(sheet(PASSED, verifier="@erin"), "2026-11-28T13:00:00Z", "erin", association="CONTRIBUTOR")]
+    _graphql_answer(monkeypatch, [dana, *spoofs], [])
+    found = pull_request.signed_sheet(tmp_path)
+    assert found["author"] == "dana" and found["body"] == dana["body"], found
+    assert [why.split(": ", 1)[1] for why in found["refused"]] == [
+        "its author is not read as a collaborator of the repository (a private organisation membership reads so: "
+        "make it public)", "its author is not the verifier it names (@dana)",
+        "a session's sheet is signed by an agent's App, not a person's account nor the workflows'",
+        "its author is not read as a collaborator of the repository (a private organisation membership reads so: "
+        "make it public)"], found
+    agent = node(sheet(PASSED, verifier="session verifier-9"), "2026-11-28T14:00:00Z", "napkinstack-agent", kind="Bot",
+                 association="NONE")
+    _graphql_answer(monkeypatch, [dana, agent], [])
+    assert pull_request.signed_sheet(tmp_path)["author"] == "napkinstack-agent"  # an agent signs from its App
+    echoed = node(sheet(PASSED, verifier="session verifier-9"), "2026-11-28T15:00:00Z", "github-actions", kind="Bot")
+    _graphql_answer(monkeypatch, [dana, echoed], [])
+    assert pull_request.signed_sheet(tmp_path)["author"] == "dana"  # the workflows' account posts what a step writes
+
+
+def test_a_sheet_edited_by_another_dismissed_or_empty_is_not_a_signature(tmp_path, monkeypatch):
+    """F2, F5, F6: a collaborator may edit another's comment, and one editor read hides a sequence of them: a
+    signature is never edited, it is posted again. A dismissed review is withdrawn; a heading and a verifier
+    with no rows sign nothing."""
+    dana = node(sheet(PASSED, verifier="@dana"), "2026-11-28T09:00:00Z")
+    later = [node(sheet(PASSED, verifier="@dana"), "2026-11-28T10:00:00Z", lastEditedAt="2026-11-28T10:30:00Z"),
+             node("## Test sheet\n\nVerifier: @dana\n", "2026-11-28T11:00:00Z")]
+    review = node(sheet(PASSED, verifier="@dana"), "2026-11-28T08:00:00Z", state="DISMISSED",
+                  submittedAt="2026-11-28T12:00:00Z")
+    _graphql_answer(monkeypatch, [dana, *later], [review])
+    found = pull_request.signed_sheet(tmp_path)
+    assert found["at"] == "2026-11-28T09:00:00Z", found
+    assert [why.split(": ", 1)[1] for why in found["refused"]] == [
+        "the review is dismissed", "it was edited after it was posted: a signature is posted again, in a new comment"], found
+
+
+def test_a_review_dates_from_its_submission(tmp_path, monkeypatch):
+    """F4: a review begun before a comment and submitted after it is the later signature."""
+    comment = node(sheet(FAILED, verifier="@dana"), "2026-11-28T10:00:00Z")
+    review = node(sheet(PASSED, verifier="@dana"), "2026-11-28T09:00:00Z", state="COMMENTED", submittedAt="2026-11-28T11:00:00Z")
+    _graphql_answer(monkeypatch, [comment], [review])
+    found = pull_request.signed_sheet(tmp_path)
+    assert found["body"] == review["body"] and found["at"] == "2026-11-28T11:00:00Z", found
+
+
+def test_a_scenario_reworded_in_the_description_is_not_covered(tmp_path, monkeypatch, capsys):
+    """F3: the author rewrites S1 after the signature; its number alone would cover it."""
+    base, head = change(tmp_path, USER_FACING)
+    reworded = (PASSED[0], "Given a completely different scenario, when it runs, then it passes", *PASSED[2:])
+    result, out = signed_check(tmp_path, base, head, monkeypatch, sheet(reworded), signed(PASSED, head=head), capsys)
+    assert result == 1 and "the description words scenario(s) S1 otherwise than the signed sheet" in out, out
+    spaced = (PASSED[0], "  " + PASSED[1].upper().replace(" ", "  "), *PASSED[2:])
+    result, out = signed_check(tmp_path, base, head, monkeypatch, sheet(spaced), signed(PASSED, head=head), capsys)
+    assert result == 0, out  # case and spacing are not words
+
+
+def test_a_sheet_not_counted_is_said(tmp_path, monkeypatch, capsys):
+    base, head = change(tmp_path, USER_FACING)
+    answer = {**signed(PASSED, head=head), "refused": ["@mallory's of 2026-11-28T10:00:00Z: its author is not a collaborator"]}
+    result, out = signed_check(tmp_path, base, head, monkeypatch, sheet(PASSED), answer, capsys)
+    assert result == 0 and "WARNING [T2] a sheet in a comment or a review is not counted as signed: @mallory's" in out, out
+
+
+def test_a_table_without_its_number_column_is_said_not_raised(tmp_path, monkeypatch, capsys):
+    """S1 of the audit: the coverage compares rows by their `#`; a sheet headed otherwise is T2's to say."""
+    base, head = change(tmp_path, USER_FACING)
+    renamed = sheet(PASSED).replace("| # |", "| ID |")
+    assert "| ID |" in renamed
+    for description, answer in ((renamed, signed(PASSED, head=head)), (sheet(PASSED), {**signed(PASSED, head=head),
+                                                                                       "body": renamed.replace("{head}", head[:7])})):
+        result, out = signed_check(tmp_path, base, head, monkeypatch, description, answer, capsys)
+        assert "Traceback" not in out and "KeyError" not in out, out
+
+
+def test_a_commit_cell_moved_from_one_signature_to_the_next_is_said(tmp_path, monkeypatch, capsys):
+    """S2 of the audit: the verifier's earlier signatures are the sheet's history (T4), where no record holds it."""
+    base, head = change(tmp_path, USER_FACING)
+    older = git(tmp_path, "rev-parse", "HEAD~1")
+    explored = ("S2", "Given the form, when it is submitted, then the page confirms", "explored", "passed",
+                "https://ci.example/shot/2")
+    first = sheet((*explored, older[:7]), verifier="session verifier-7")
+    answer = {**signed((*explored, head[:7]), head=head), "earlier": [["2026-11-28T09:00:00Z", first]]}
+    monkeypatch.setattr(pull_request, "recorded_rows", lambda *args, **kwargs: [])
+    result, out = signed_check(tmp_path, base, head, monkeypatch, sheet((*explored[:2], "", "", "", "")), answer, capsys)
+    assert result == 1 and f"[T4] scenario S2: its Commit cell moved from {older[:7]} to {head[:7]}" in out, out

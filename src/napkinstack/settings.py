@@ -58,13 +58,14 @@ RULESET_NAME = "nstack-checklist"
 HOLDS_RULESET = "nstack-holds"  # the holds of deliverables: never forced, never deleted (G20)
 IN_RULESET = ("G1", "G2", "G3", "G4", "G13", "G17", "G18", "G21", "G22")
 PULL_REQUEST = ("G1", "G2", "G3", "G13", "G21")
-LABEL_COLOURS = {"cross-module": "d93f0b", "over-budget": "fbca04", "out-of-cycle": "5319e7",
+LABEL_COLOURS = {"cross-module": "d93f0b", "over-budget": "fbca04", "out-of-cycle": "5319e7", "verified": "2ea44f",
                  "request": "0e8a16", "bug": "d73a4a", "architecture": "1d76db", "debt": "c5def5",
                  "acceptance": "bfdadc"}
 # An issue label means what its template says: the same words, the template being the source.
 LABEL_MEANING = {"cross-module": "A pull request touching several modules, with its justification",
                  "over-budget": "A pull request beyond the review budget, with its justification",
                  "out-of-cycle": "Work outside the current cycle, with its justification",
+                 "verified": "The verifier signed the test sheet in a comment: add it to start the check",
                  "request": "Something asked for that no cycle plans yet",
                  "bug": "Incorrect behaviour in production or in test",
                  "architecture": "Boundary, contract, coupling, structuring decision",

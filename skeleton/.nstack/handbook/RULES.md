@@ -95,8 +95,8 @@ a family, a number a rule; a retired rule's number is never reused.
 
 | Code | Refuses | Why |
 |---|---|---|
-| `T1` | A change that owes a test sheet and carries none | `05-workflow.md` §7, *The test sheet* |
-| `T2` | A sheet with no verifier, a verifier who is an author, a person named verifier with no hand on the pull request — no edit of its description, no review, no comment —, a row left empty, or a row with more cells than its header | `05-workflow.md` §7, *The test sheet* |
+| `T1` | A change that owes a test sheet and carries none, or whose description lists a scenario the verifier's signed sheet (a comment or a review of their own) does not hold in the same words | `05-workflow.md` §7, *The test sheet* |
+| `T2` | A sheet with no verifier, a verifier who is an author, a person named verifier with no hand on the pull request — no signed sheet, no edit of its description, no review, no comment —, a row left empty, or a row with more cells than its header | `05-workflow.md` §7, *The test sheet* |
 | `T3` | A scenario passed with no evidence, or no commit it was verified on | `05-workflow.md` §7, *The test sheet* |
 | `T4` | Evidence older than the head commit | `05-workflow.md` §7, *The test sheet* |
 | `T5` | A scenario failed, or left not verified with no `human only — <reason>` | `05-workflow.md` §7, *The test sheet* |
@@ -178,7 +178,7 @@ repository *unguarded*; `W1` does not run.
 | `G8` | Actions not pinned to a commit | `07-governance.md` §7 |
 | `G9` | A workflow runs for an outside contributor without approval, on a public repository | `07-governance.md` §7 |
 | `G10` | A workflow token that writes, or that approves pull requests | `07-governance.md` §7 |
-| `G11` | A label missing: one of the three exceptions, or one a shipped issue template puts on an issue | `10-measurement.md` §3 |
+| `G11` | A label missing: one of the three exceptions, `verified`, or one a shipped issue template puts on an issue | `10-measurement.md` §3 |
 | `G12` | Somebody on the bypass list | `07-governance.md` §7 |
 | `G13` | An approval that survives a new commit | `07-governance.md` §7 |
 | `G14` | Auto-merge not available | `07-governance.md` §7 |

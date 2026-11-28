@@ -733,6 +733,13 @@ def run(root: Path, base: str, body_file: Path | None, labels: str | None, accep
         print(f"FAIL [attest] {refused}")
         return 1
     print(f"Labels: {', '.join(sorted(judged)) or 'none'} — {labels_from}", flush=True)
+    # The sheet the verifier signed in a comment or a review, read once on the forge (D305): pr-check,
+    # run below, judges it as the forge's own run would, and the record holds its rows for T4.
+    from napkinstack import project as _project
+    from napkinstack.pull_request import signed_sheet
+
+    pull = this_pull(root, commit)
+    signed = signed_sheet(root, pull["number"]) if pull.get("number") and _project.forge(root) == "github" else None
     env = dict(os.environ, PR_LABELS=",".join(sorted(judged)))
     # The engine that runs this command runs the checks: its folder first on the path.
     env["PATH"] = os.pathsep.join([str(Path(sys.argv[0]).resolve().parent), env.get("PATH", "")])
@@ -750,6 +757,11 @@ def run(root: Path, base: str, body_file: Path | None, labels: str | None, accep
             # without asking for the record this run is making (A1, A2) — found rehearsing v0.10.0.
             env.update(NSTACK_BASE=base, NSTACK_BODY=str(Path(body).resolve()), NSTACK_TMP=tmp,
                        NSTACK_ATTESTING=commit)
+            if signed is not None:
+                Path(tmp, "signed.json").write_text(json.dumps(signed), encoding="utf-8")
+                env["NSTACK_SIGNED"] = str(Path(tmp, "signed.json").resolve())
+            if isinstance(signed, dict) and signed["body"]:
+                print(f"Signed sheet: the latest comment or review of @{signed['author']}, {signed['at']}", flush=True)
             digest = inputs(root, base, json.dumps([engine, unplaced(origin, root), origin is None, who]))
             env["NSTACK_INPUTS"] = digest or ""  # the head's, for pr-check's T4 while this record is made (D223)
             for check in CHECKS:
@@ -798,7 +810,7 @@ def run(root: Path, base: str, body_file: Path | None, labels: str | None, accep
               "at": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="microseconds"),
               "engine": engine, "origin": origin, "published": origin is None, "by": who, "session": _session(root, commit),
               "base": base, "base_commit": base_commit, "checks": results,
-              "sheet": sheet_of(body_text), "pull": this_pull(root, commit),
+              "sheet": sheet_of(signed["body"] if isinstance(signed, dict) and signed["body"] else body_text), "pull": pull,
               "labels": {"names": sorted(judged), "from": labels_from},
               # The audits of the run the module checks come from: kept with them, never read again (#275).
               "evidence": (previous.get("evidence") if isinstance(previous.get("evidence"), list) else [])

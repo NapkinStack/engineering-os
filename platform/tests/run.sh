@@ -1225,7 +1225,7 @@ rules = [
         {"context": "Test sheet and cycle"}, {"context": "Module checks"}],
         "strict_required_status_checks_policy": True}},  # G22
 ]
-labels = {f"/labels/{name}": {"name": name} for name in ("cross-module", "over-budget", "out-of-cycle",
+labels = {f"/labels/{name}": {"name": name} for name in ("cross-module", "over-budget", "out-of-cycle", "verified",
                                                           "request", "bug", "architecture", "debt", "acceptance")}
 ruleset = {"/rulesets/1?includes_parents=true": {"id": 1, "bypass_actors": []},
            "/rulesets/2?includes_parents=true": {"id": 2, "bypass_actors": []}}  # nstack-holds (G20)
@@ -1618,7 +1618,7 @@ grep_text "$OUT" -qF "gh api --method POST repos/acme/bare/rulesets" \
   && grep_text "$OUT" -qF '"allow_merge_commit": false' \
   && grep_text "$OUT" -qF "gh api --method PUT repos/acme/bare/private-vulnerability-reporting" \
   && grep_text "$OUT" -qF '"sha_pinning_required": true' \
-  && grep_text "$OUT" -qF '"name": "out-of-cycle"' \
+  && grep_text "$OUT" -qF '"name": "out-of-cycle"' && grep_text "$OUT" -qF '"name": "verified"' \
   && grep_text "$OUT" -qF '"name": "request"' && grep_text "$OUT" -qF '"name": "acceptance"' \
   && grep_text "$OUT" -qF "Nothing was changed" && grep_text "$OUT" -qF "Then: nstack doctor" \
   || { echo "FAIL: the plan of a bare repository is incomplete."; echo "$OUT"; exit 1; }
