@@ -616,8 +616,9 @@ def outside(verb: str, command: str) -> str:
 OUTSIDE = outside("attest", "nstack attest")
 
 
-def _probe(folder: Path) -> bool:
-    """Whether this session may create and remove an entry in `folder`, as the sandbox decides it."""
+def _probe(folder: Path, left: list[str] | None = None) -> bool:
+    """Whether this session may create and remove an entry in `folder`, as the sandbox decides it. An entry
+    it made and could not remove is added to `left`, for the person to remove."""
     try:
         made = tempfile.mkstemp(prefix=".nstack-probe-", dir=folder)
     except OSError:
@@ -626,8 +627,13 @@ def _probe(folder: Path) -> bool:
     try:
         os.unlink(made[1])
     except OSError:
+        if left is not None:
+            left.append(made[1])
         return False
     return True
+
+
+DEVICES = (stat.S_ISCHR, stat.S_ISBLK)  # what a sandbox mounts over a path it protects: /dev/null, a device
 
 
 def _writable(path: Path) -> bool:
@@ -641,19 +647,28 @@ def _writable(path: Path) -> bool:
     return True
 
 
-def unwritable(root: Path) -> list[str]:
+class Unreadable(Exception):
+    """git cannot read this repository from this session (another owner, a broken folder): said, not traced."""
+
+
+def unwritable(root: Path, left: list[str] | None = None) -> list[str]:
     """What a command that rewrites the tree and commits it (`nstack update`, `nstack config`) cannot write
     here, as any agent tool's sandbox makes it (#572): git's folder first, then the tree's root, the tracked
-    paths masked or closed to writing, and the entries beside them that are no file — a device or a fifo
-    mounted over a path the sandbox protects, tracked or not, ignored or not. The skills' folders are left out: `nstack
-    skills` says when it cannot write them, and the rest of an update stands (D261). Empty: nothing holds."""
+    paths masked or closed to writing, and the devices beside them — what a sandbox mounts over a path it
+    protects, tracked or not, ignored or not; a fifo or a socket a tool of the project left is no sandbox's. A
+    submodule is its own repository, not asked. The skills' folders are left out: `nstack skills` says when it
+    cannot write them, and the rest of an update stands (D261). Empty: nothing holds. Raises `Unreadable` where
+    git cannot read the repository."""
     from napkinstack import skills
 
     found: list[str] = []
-    git_dir = _git(root, "rev-parse", "--absolute-git-dir").stdout.strip()
-    if git_dir and not _probe(Path(git_dir)):
+    asked = _git(root, "rev-parse", "--absolute-git-dir", "--git-common-dir", check=False)
+    if asked.returncode:
+        raise Unreadable(asked.stderr.strip().splitlines()[0] if asked.stderr.strip() else "git rev-parse failed")
+    folders = {(root / line).resolve() for line in asked.stdout.splitlines() if line}  # a worktree's and the shared one
+    if not all([_probe(folder, left) for folder in sorted(folders)]):
         found.append(".git")
-    if not _probe(root):
+    if not _probe(root, left):
         found.append(".")
     spared = tuple(folder.as_posix() for folder in skills.FOLDERS)
 
@@ -661,7 +676,8 @@ def unwritable(root: Path) -> list[str]:
         return not any(name == folder or name.startswith(folder + "/") for folder in spared)
 
     found += [name for name in _masked(root) if kept(name) and name not in found]
-    listed = [entry.split(" ", 1) for entry in _git(root, "ls-files", "-z", "-t").stdout.split("\0") if " " in entry]
+    listed = [entry.split(" ", 1) for entry in _git(root, "ls-files", "-z", "-t", check=False).stdout.split("\0")
+              if " " in entry]
     sparse = {path for tag, path in listed if tag == "S"}  # meant to be absent: what stands there is not asked
     closed: dict[str, bool] = {}
 
@@ -671,7 +687,7 @@ def unwritable(root: Path) -> list[str]:
         for n in range(1, len(parts) + 1):
             folder = Path(*parts[:n]).as_posix()
             if folder not in closed:
-                closed[folder] = (root / folder).is_dir() and not _probe(root / folder)
+                closed[folder] = (root / folder).is_dir() and not _probe(root / folder, left)
             if closed[folder]:
                 return folder
         return None
@@ -682,17 +698,17 @@ def unwritable(root: Path) -> list[str]:
             mode = os.lstat(path).st_mode
         except OSError:
             continue  # deleted, or under a cover `_masked` named: a change, or said already
-        if stat.S_ISLNK(mode) or name in found:
-            continue
+        if stat.S_ISLNK(mode) or stat.S_ISDIR(mode) or name in found:
+            continue  # a link is written as a link; a folder tracked is a submodule, a repository of its own
         if not stat.S_ISREG(mode) or not _writable(path):
             folder = cover(name)
             if folder is None:
                 found.append(name)
             elif folder not in found:
                 found.append(folder)
-    # git lists no device and no fifo, ignored or not: the folders that hold tracked files are read
-    # themselves, where a sandbox mounts its stubs beside the files it protects.
-    tracked = [path for path in _git(root, "ls-files", "-z").stdout.split("\0") if path]
+    # git lists no device, ignored or not: the folders that hold tracked files are read themselves, where a
+    # sandbox mounts its stubs beside the files it protects.
+    tracked = [path for path in _git(root, "ls-files", "-z", check=False).stdout.split("\0") if path]
     folders = sorted({Path(path).parent.as_posix() for path in tracked} | {"."})
     for folder in folders:
         try:
@@ -705,24 +721,51 @@ def unwritable(root: Path) -> list[str]:
                 mode = entry.stat(follow_symlinks=False).st_mode
             except OSError:
                 continue
-            if kept(name) and name not in sparse and name not in found and not (stat.S_ISDIR(mode) or stat.S_ISREG(mode) or stat.S_ISLNK(mode)):
+            if kept(name) and name not in sparse and name not in found and any(device(mode) for device in DEVICES):
                 found.append(name)
     return found
+
+
+def _by_mode(root: Path, name: str) -> bool:
+    """A file or a folder its own mode closes to its owner: `chmod` opens it, inside a sandbox or out."""
+    if hasattr(os, "geteuid") and os.geteuid() == 0:
+        return False
+    try:
+        mode = os.lstat(root / name).st_mode
+    except OSError:
+        return False
+    return (stat.S_ISREG(mode) or stat.S_ISDIR(mode)) and not mode & stat.S_IWUSR
 
 
 def sandboxed(root: Path, command: str, what: str, literal: str) -> str | None:
     """The refusal of `command` where this session cannot write what it rewrites, before anything changes;
     None where it can."""
-    found = unwritable(root)
+    left: list[str] = []
+    try:
+        found = unwritable(root, left)
+    except Unreadable as exc:
+        return (f"FAIL [{command}] git cannot read this repository from this session: {exc}. Nothing was changed.\n"
+                f"      Action: run git status here and do what git says, or {outside(command, literal)}")
     if not found:
         return None
     named = ", ".join(found[:5]) + (f", and {len(found) - 5} more" if len(found) > 5 else "")
     first = ("git's own folder cannot be written: no branch and no commit can be made here; " if found[0] == ".git"
              else "")
+    moded = [name for name in found if _by_mode(root, name)]
+    rest = [name for name in found if name not in moded]
+    actions = []
+    if moded:
+        actions.append(f"chmod u+w {' '.join(moded)} — {'its' if len(moded) == 1 else 'their'} own mode closes "
+                       f"{'it' if len(moded) == 1 else 'them'} to writing — then run {literal} again")
+    if rest:
+        actions.append(("for the rest, " if moded else "") + outside("change it" if command == "config" else command,
+                                                                     literal))
+    if left:
+        actions.append(f"remove {' '.join(left)}, left by this check where this session may create but not remove")
     return (f"FAIL [{command}] this session cannot write what {what} rewrites: {named} — {first}paths this "
             "session's sandbox protects, or files closed to writing. Nothing was changed: the merge would go "
             "around them and leave the project between two versions.\n"
-            f"      Action: {outside('change it' if command == 'config' else command, literal)}")
+            f"      Action: {'; '.join(actions)}")
 
 
 def _plain(path: Path) -> bool:

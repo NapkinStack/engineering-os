@@ -48,19 +48,54 @@ def _repo(tmp_path: Path) -> Path:
     return root
 
 
-def _stub(path: Path) -> None:
-    """A device-like entry where a file should be, as a sandbox mounts one: a fifo, which is no file."""
-    os.mkfifo(path)
+@pytest.fixture
+def stub(monkeypatch):
+    """A device where a file should be, as a sandbox mounts one (/dev/null): a test cannot make a device
+    without the superuser, so a fifo stands for one here; the real sandbox's below mounts /dev/null itself."""
+    monkeypatch.setattr(attest, "DEVICES", (*attest.DEVICES, __import__("stat").S_ISFIFO))
+    return os.mkfifo
 
 
 def test_a_clean_tree_this_session_writes_holds_nothing(tmp_path):
     assert attest.unwritable(_repo(tmp_path)) == []
 
 
-def test_an_ignored_stub_is_named(tmp_path):
+def test_an_ignored_stub_is_named(tmp_path, stub):
     root = _repo(tmp_path)
-    _stub(root / ".mcp.json")
+    stub(root / ".mcp.json")
     assert attest.unwritable(root) == [".mcp.json"]
+
+
+def test_a_fifo_or_a_socket_a_tool_left_is_no_sandbox_s(tmp_path):
+    import socket
+
+    root = _repo(tmp_path)
+    os.mkfifo(root / ".github/dev.fifo")
+    with socket.socket(socket.AF_UNIX) as sock:
+        sock.bind(str(root / "dev.sock"))
+        assert attest.unwritable(root) == []
+
+
+def test_a_submodule_is_not_asked(tmp_path):
+    sub = tmp_path / "sub"
+    git(tmp_path, "init", "-q", "-b", "main", str(sub))
+    (sub / "f").write_text("f\n", encoding="utf-8")
+    git(sub, "add", "f")
+    git(sub, "commit", "-q", "-m", "sub")
+    root = _repo(tmp_path)
+    git(root, "-c", "protocol.file.allow=always", "submodule", "add", "-q", str(sub), "sub")
+    git(root, "commit", "-q", "-m", "submodule")
+    assert attest.unwritable(root) == []
+    git(root, "worktree", "add", "-q", str(tmp_path / "wt"))  # there the submodule is an empty folder
+    assert attest.unwritable(tmp_path / "wt") == []
+
+
+def test_git_that_cannot_read_the_repository_is_said(tmp_path, capsys):
+    root = tmp_path / "plain"
+    root.mkdir()
+    said = attest.sandboxed(root, "update", "the update", "nstack update --ref v1")
+    assert said and said.startswith("FAIL [update] git cannot read this repository from this session:"), said
+    assert "Nothing was changed" in said
 
 
 @needs_bits
@@ -68,6 +103,10 @@ def test_a_tracked_file_closed_to_writing_is_named(tmp_path):
     root = _repo(tmp_path)
     (root / ".github/CODEOWNERS").chmod(0o444)
     assert attest.unwritable(root) == [".github/CODEOWNERS"]
+    said = attest.sandboxed(root, "update", "the update", "nstack update --ref v1")
+    assert "Action: chmod u+w .github/CODEOWNERS — its own mode closes it to writing — then run nstack update" \
+           " --ref v1 again" in said, said
+    assert "outside the sandbox" not in said, "chmod opens it, outside the sandbox or in"
 
 
 @needs_bits
@@ -108,11 +147,11 @@ def test_the_skills_folders_are_left_to_nstack_skills(tmp_path):
     assert attest.unwritable(root) == []
 
 
-def test_a_path_a_sparse_checkout_leaves_out_is_not_asked(tmp_path):
+def test_a_path_a_sparse_checkout_leaves_out_is_not_asked(tmp_path, stub):
     root = _repo(tmp_path)
     git(root, "update-index", "--skip-worktree", "README.md")
     (root / "README.md").unlink()
-    _stub(root / "README.md")
+    stub(root / "README.md")
     assert attest.unwritable(root) == []
 
 
@@ -132,9 +171,9 @@ def _state(root: Path) -> tuple[str, str, str]:
 
 
 @pytest.fixture
-def sandboxed(tmp_path, made):  # noqa: F811
+def sandboxed(tmp_path, made, stub):  # noqa: F811
     root = _project(tmp_path, made)
-    _stub(root / ".mcp.json")
+    stub(root / ".mcp.json")
     return root
 
 
@@ -220,3 +259,46 @@ def test_a_real_sandbox_refuses_the_update_and_changes_nothing(tmp_path, made, b
                          cwd=root, capture_output=True, text=True)
     assert run.returncode == 1 and "this session cannot write what the update rewrites" in run.stdout, run.stdout + run.stderr
     assert _state(root) == before and not git(root, "status", "--porcelain")
+
+
+# Landlock, as Codex and Gemini CLI use it on Linux: the kernel refuses at open, where the permission
+# bits `access()` reads still say yes — what tells a probe from a reading of the bits.
+LANDLOCKED = """
+import ctypes, json, os, sys
+libc = ctypes.CDLL(None, use_errno=True)
+WRITES = (1 << 1) | (1 << 4) | (1 << 5) | (1 << 6) | (1 << 7) | (1 << 8) | (1 << 9) | (1 << 10) | (1 << 11) | (1 << 12)
+attr = ctypes.c_uint64(WRITES)
+ruleset = libc.syscall(444, ctypes.byref(attr), ctypes.c_size_t(8), 0)  # landlock_create_ruleset
+class Beneath(ctypes.Structure):
+    _pack_ = 1
+    _layout_ = "ms"
+    _fields_ = [("allowed_access", ctypes.c_uint64), ("parent_fd", ctypes.c_int32)]
+null = Beneath(1 << 1, os.open("/dev/null", os.O_PATH))  # git opens it for writing, as every sandbox allows
+if ruleset < 0 or libc.syscall(445, ruleset, 1, ctypes.byref(null), 0) or libc.prctl(38, 1, 0, 0, 0) or libc.syscall(446, ruleset, 0):  # no_new_privs, restrict_self
+    sys.exit(77)
+from napkinstack import attest
+root = sys.argv[1]
+print(json.dumps([attest.unwritable(__import__("pathlib").Path(root)), os.access(root + "/README.md", os.W_OK)]))
+"""
+
+
+def _landlock() -> bool:
+    import platform
+
+    return (platform.system() == "Linux" and platform.machine() == "x86_64"
+            and "landlock" in Path("/sys/kernel/security/lsm").read_text(encoding="utf-8")
+            if Path("/sys/kernel/security/lsm").exists() else False)
+
+
+@pytest.mark.skipif(not _landlock(), reason="no Landlock here")
+def test_landlock_is_found_where_the_bits_say_yes(tmp_path):
+    import json
+    import sys
+
+    root = _repo(tmp_path)
+    run = subprocess.run([sys.executable, "-c", LANDLOCKED, str(root)], capture_output=True, text=True)
+    if run.returncode == 77:
+        pytest.skip("Landlock refused to start here")
+    found, bits = json.loads(run.stdout)
+    assert bits, "the bits say yes: only a probe sees Landlock"
+    assert found[:2] == [".git", "."] and "README.md" in found and ".github" in found, found
