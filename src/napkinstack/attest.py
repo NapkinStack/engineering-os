@@ -606,9 +606,189 @@ def _masked(root: Path) -> list[str]:
     return hidden
 
 
-OUTSIDE = ("attest outside the sandbox — the person runs nstack attest in a terminal of their own, outside the "
-           "agent's session, or the decider does (.nstack/handbook/INSTALL.md, *Your agent tool's configuration is "
-           "still yours*).")
+def outside(verb: str, command: str) -> str:
+    """The way out of an agent's sandbox, one wording for every command that cannot work in it."""
+    return (f"{verb} outside the sandbox — the person runs {command} in a terminal of their own, outside the "
+            "agent's session, or the decider does (.nstack/handbook/INSTALL.md, *Your agent tool's configuration is "
+            "still yours*).")
+
+
+OUTSIDE = outside("attest", "nstack attest")
+
+
+def _probe(folder: Path, left: list[str] | None = None) -> bool:
+    """Whether this session may create and remove an entry in `folder`, as the sandbox decides it. An entry
+    it made and could not remove is added to `left`, for the person to remove."""
+    try:
+        made = tempfile.mkstemp(prefix=".nstack-probe-", dir=folder)
+    except OSError:
+        return False
+    os.close(made[0])
+    try:
+        os.unlink(made[1])
+    except OSError:
+        if left is not None:
+            left.append(made[1])
+        return False
+    return True
+
+
+DEVICES = (stat.S_ISCHR, stat.S_ISBLK)  # what a sandbox mounts over a path it protects: /dev/null, a device
+
+
+BUSY = 26  # ETXTBSY: a program of the tree runs (Linux)
+LOCKED = (32, 33)  # ERROR_SHARING_VIOLATION, ERROR_LOCK_VIOLATION: another program holds the file (Windows)
+
+
+def _in_use(exc: OSError) -> bool:
+    """The file is held by another program now, not closed by a sandbox: closing that program opens it."""
+    return exc.errno == BUSY or getattr(exc, "winerror", None) in LOCKED
+
+
+def _writable(path: Path, busy: list[str] | None = None, name: str = "") -> bool:
+    """A regular file this session may open for writing: opened to append, never truncated, closed at
+    once — content and mtime unchanged. Every agent tool's sandbox decides there (a read-only mount,
+    Landlock, Seatbelt), where the permission bits `access()` reads may say otherwise. A file another
+    program holds now is added to `busy`."""
+    try:
+        os.close(os.open(path, os.O_WRONLY | os.O_APPEND | getattr(os, "O_NOFOLLOW", 0)))
+    except OSError as exc:
+        if busy is not None and _in_use(exc):
+            busy.append(name)
+        return False
+    return True
+
+
+class Unreadable(Exception):
+    """git cannot read this repository from this session (another owner, a broken folder): said, not traced."""
+
+
+def unwritable(root: Path, left: list[str] | None = None, busy: list[str] | None = None) -> list[str]:
+    """What a command that rewrites the tree and commits it (`nstack update`, `nstack config`) cannot write
+    here, as any agent tool's sandbox makes it (#572): git's folder first, then the tree's root, the tracked
+    paths masked or closed to writing, and the devices beside them — what a sandbox mounts over a path it
+    protects, tracked or not, ignored or not; a fifo or a socket a tool of the project left is no sandbox's. A
+    submodule is its own repository, not asked. The skills' folders are left out: `nstack skills` says when it
+    cannot write them, and the rest of an update stands (D261). Empty: nothing holds. Raises `Unreadable` where
+    git cannot read the repository. A file another program holds now is named too, and added to `busy`."""
+    from napkinstack import skills
+
+    found: list[str] = []
+    asked = _git(root, "rev-parse", "--absolute-git-dir", "--git-common-dir", check=False)
+    if asked.returncode:
+        raise Unreadable(asked.stderr.strip().splitlines()[0] if asked.stderr.strip() else "git rev-parse failed")
+    folders = {(root / line).resolve() for line in asked.stdout.splitlines() if line}  # a worktree's and the shared one
+    if not all([_probe(folder, left) for folder in sorted(folders)]):
+        found.append(".git")
+    if not _probe(root, left):
+        found.append(".")
+    spared = tuple(folder.as_posix() for folder in skills.FOLDERS)
+
+    def kept(name: str) -> bool:
+        return not any(name == folder or name.startswith(folder + "/") for folder in spared)
+
+    found += [name for name in _masked(root) if kept(name) and name not in found]
+    listed = [entry.split(" ", 1) for entry in _git(root, "ls-files", "-z", "-t", check=False).stdout.split("\0")
+              if " " in entry]
+    sparse = {path for tag, path in listed if tag == "S"}  # meant to be absent: what stands there is not asked
+    closed: dict[str, bool] = {}
+
+    def cover(name: str) -> str | None:
+        """The topmost folder above `name` that this session cannot write in, named for all it holds."""
+        parts = Path(name).parts[:-1]
+        for n in range(1, len(parts) + 1):
+            folder = Path(*parts[:n]).as_posix()
+            if folder not in closed:
+                closed[folder] = (root / folder).is_dir() and not _probe(root / folder, left)
+            if closed[folder]:
+                return folder
+        return None
+
+    for name in (path for tag, path in listed if tag != "S" and kept(path)):
+        path = root / name
+        try:
+            mode = os.lstat(path).st_mode
+        except OSError:
+            continue  # deleted, or under a cover `_masked` named: a change, or said already
+        if stat.S_ISLNK(mode) or stat.S_ISDIR(mode) or name in found:
+            continue  # a link is written as a link; a folder tracked is a submodule, a repository of its own
+        held: list[str] = []
+        if stat.S_ISREG(mode) and _writable(path, held, name):
+            continue
+        if held:  # another program holds it now: neither the sandbox nor its folder
+            found.append(name)
+            if busy is not None:
+                busy += held
+        else:
+            folder = cover(name)
+            if folder is None:
+                found.append(name)
+            elif folder not in found:
+                found.append(folder)
+    # git lists no device, ignored or not: the folders that hold tracked files are read themselves, where a
+    # sandbox mounts its stubs beside the files it protects.
+    tracked = [path for path in _git(root, "ls-files", "-z", check=False).stdout.split("\0") if path]
+    folders = sorted({Path(path).parent.as_posix() for path in tracked} | {"."})
+    for folder in folders:
+        try:
+            entries = list(os.scandir(root / folder))
+        except OSError:
+            continue  # a folder this session may not read: `_masked` names it
+        for entry in entries:
+            name = entry.name if folder == "." else f"{folder}/{entry.name}"
+            try:
+                mode = entry.stat(follow_symlinks=False).st_mode
+            except OSError:
+                continue
+            if kept(name) and name not in sparse and name not in found and any(device(mode) for device in DEVICES):
+                found.append(name)
+    return found
+
+
+def _by_mode(root: Path, name: str) -> bool:
+    """A file or a folder its own mode closes to its owner: `chmod` opens it, inside a sandbox or out."""
+    if hasattr(os, "geteuid") and os.geteuid() == 0:
+        return False
+    try:
+        mode = os.lstat(root / name).st_mode
+    except OSError:
+        return False
+    return (stat.S_ISREG(mode) or stat.S_ISDIR(mode)) and not mode & stat.S_IWUSR
+
+
+def sandboxed(root: Path, command: str, what: str, literal: str) -> str | None:
+    """The refusal of `command` where this session cannot write what it rewrites, before anything changes;
+    None where it can."""
+    left: list[str] = []
+    busy: list[str] = []
+    try:
+        found = unwritable(root, left, busy)
+    except Unreadable as exc:
+        return (f"FAIL [{command}] git cannot read this repository from this session: {exc}. Nothing was changed.\n"
+                f"      Action: run git status here and do what git says, or {outside(command, literal)}")
+    if not found:
+        return None
+    named = ", ".join(found[:5]) + (f", and {len(found) - 5} more" if len(found) > 5 else "")
+    first = ("git's own folder cannot be written: no branch and no commit can be made here; " if found[0] == ".git"
+             else "")
+    moded = [name for name in found if name not in busy and _by_mode(root, name)]
+    rest = [name for name in found if name not in moded and name not in busy]
+    actions = []
+    if busy:
+        actions.append(f"close the program that uses {' '.join(busy)} — it holds "
+                       f"{'it' if len(busy) == 1 else 'them'} now — then run {literal} again")
+    if moded:
+        actions.append(f"chmod u+w {' '.join(moded)} — {'its' if len(moded) == 1 else 'their'} own mode closes "
+                       f"{'it' if len(moded) == 1 else 'them'} to writing — then run {literal} again")
+    if rest:
+        actions.append(("for the rest, " if moded else "") + outside("change it" if command == "config" else command,
+                                                                     literal))
+    if left:
+        actions.append(f"remove {' '.join(left)}, left by this check where this session may create but not remove")
+    return (f"FAIL [{command}] this session cannot write what {what} rewrites: {named} — {first}paths this "
+            "session's sandbox protects, files closed to writing, or files another program uses now. Nothing was changed: the merge would go "
+            "around them and leave the project between two versions.\n"
+            f"      Action: {'; '.join(actions)}")
 
 
 def _plain(path: Path) -> bool:
