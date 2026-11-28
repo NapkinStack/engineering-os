@@ -90,6 +90,51 @@ def test_a_submodule_is_not_asked(tmp_path):
     assert attest.unwritable(tmp_path / "wt") == []
 
 
+@pytest.mark.skipif(not Path("/usr/bin/sleep").exists() or os.name != "posix", reason="no sleep to run")
+def test_a_program_of_the_tree_that_runs_is_said_in_use(tmp_path):
+    import shutil
+
+    root = _repo(tmp_path)
+    shutil.copy("/usr/bin/sleep", root / "tool")
+    git(root, "add", "tool")
+    git(root, "commit", "-q", "-m", "tool")
+    running = subprocess.Popen([str(root / "tool"), "30"])
+    try:
+        try:
+            os.close(os.open(root / "tool", os.O_WRONLY | os.O_APPEND))
+            pytest.skip("this kernel lets a running program be opened for writing")
+        except OSError:
+            pass  # the kernel says it is busy: nstack must say so too
+        busy: list[str] = []
+        found = attest.unwritable(root, busy=busy)
+        assert found == ["tool"] and busy == ["tool"], found
+        said = attest.sandboxed(root, "update", "the update", "nstack update --ref v1")
+    finally:
+        running.kill()
+        running.wait()
+    assert "Action: close the program that uses tool — it holds it now — then run nstack update --ref v1 again" \
+           in said, said
+    assert "outside the sandbox" not in said and "chmod" not in said, said
+
+
+def test_a_file_another_program_locks_is_said_in_use(tmp_path, monkeypatch):
+    """Windows: a file another program opened without sharing its writing (an editor, an indexer)."""
+    root = _repo(tmp_path)
+    real = os.open
+
+    def locked(path, flags, *rest):
+        if str(path).endswith("CODEOWNERS") and flags & os.O_WRONLY:
+            error = PermissionError(13, "The process cannot access the file because it is being used by another process")
+            error.winerror = 32
+            raise error
+        return real(path, flags, *rest)
+
+    monkeypatch.setattr(attest.os, "open", locked)
+    said = attest.sandboxed(root, "config", "the change of setting", "nstack config approval agent")
+    assert ".github/CODEOWNERS" in said and "close the program that uses .github/CODEOWNERS" in said, said
+    assert "outside the sandbox" not in said, said
+
+
 def test_git_that_cannot_read_the_repository_is_said(tmp_path, capsys):
     root = tmp_path / "plain"
     root.mkdir()

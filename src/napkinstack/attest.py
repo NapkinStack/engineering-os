@@ -636,13 +636,25 @@ def _probe(folder: Path, left: list[str] | None = None) -> bool:
 DEVICES = (stat.S_ISCHR, stat.S_ISBLK)  # what a sandbox mounts over a path it protects: /dev/null, a device
 
 
-def _writable(path: Path) -> bool:
+BUSY = 26  # ETXTBSY: a program of the tree runs (Linux)
+LOCKED = (32, 33)  # ERROR_SHARING_VIOLATION, ERROR_LOCK_VIOLATION: another program holds the file (Windows)
+
+
+def _in_use(exc: OSError) -> bool:
+    """The file is held by another program now, not closed by a sandbox: closing that program opens it."""
+    return exc.errno == BUSY or getattr(exc, "winerror", None) in LOCKED
+
+
+def _writable(path: Path, busy: list[str] | None = None, name: str = "") -> bool:
     """A regular file this session may open for writing: opened to append, never truncated, closed at
     once — content and mtime unchanged. Every agent tool's sandbox decides there (a read-only mount,
-    Landlock, Seatbelt), where the permission bits `access()` reads may say otherwise."""
+    Landlock, Seatbelt), where the permission bits `access()` reads may say otherwise. A file another
+    program holds now is added to `busy`."""
     try:
         os.close(os.open(path, os.O_WRONLY | os.O_APPEND | getattr(os, "O_NOFOLLOW", 0)))
-    except OSError:
+    except OSError as exc:
+        if busy is not None and _in_use(exc):
+            busy.append(name)
         return False
     return True
 
@@ -651,14 +663,14 @@ class Unreadable(Exception):
     """git cannot read this repository from this session (another owner, a broken folder): said, not traced."""
 
 
-def unwritable(root: Path, left: list[str] | None = None) -> list[str]:
+def unwritable(root: Path, left: list[str] | None = None, busy: list[str] | None = None) -> list[str]:
     """What a command that rewrites the tree and commits it (`nstack update`, `nstack config`) cannot write
     here, as any agent tool's sandbox makes it (#572): git's folder first, then the tree's root, the tracked
     paths masked or closed to writing, and the devices beside them — what a sandbox mounts over a path it
     protects, tracked or not, ignored or not; a fifo or a socket a tool of the project left is no sandbox's. A
     submodule is its own repository, not asked. The skills' folders are left out: `nstack skills` says when it
     cannot write them, and the rest of an update stands (D261). Empty: nothing holds. Raises `Unreadable` where
-    git cannot read the repository."""
+    git cannot read the repository. A file another program holds now is named too, and added to `busy`."""
     from napkinstack import skills
 
     found: list[str] = []
@@ -700,7 +712,14 @@ def unwritable(root: Path, left: list[str] | None = None) -> list[str]:
             continue  # deleted, or under a cover `_masked` named: a change, or said already
         if stat.S_ISLNK(mode) or stat.S_ISDIR(mode) or name in found:
             continue  # a link is written as a link; a folder tracked is a submodule, a repository of its own
-        if not stat.S_ISREG(mode) or not _writable(path):
+        held: list[str] = []
+        if stat.S_ISREG(mode) and _writable(path, held, name):
+            continue
+        if held:  # another program holds it now: neither the sandbox nor its folder
+            found.append(name)
+            if busy is not None:
+                busy += held
+        else:
             folder = cover(name)
             if folder is None:
                 found.append(name)
@@ -741,8 +760,9 @@ def sandboxed(root: Path, command: str, what: str, literal: str) -> str | None:
     """The refusal of `command` where this session cannot write what it rewrites, before anything changes;
     None where it can."""
     left: list[str] = []
+    busy: list[str] = []
     try:
-        found = unwritable(root, left)
+        found = unwritable(root, left, busy)
     except Unreadable as exc:
         return (f"FAIL [{command}] git cannot read this repository from this session: {exc}. Nothing was changed.\n"
                 f"      Action: run git status here and do what git says, or {outside(command, literal)}")
@@ -751,9 +771,12 @@ def sandboxed(root: Path, command: str, what: str, literal: str) -> str | None:
     named = ", ".join(found[:5]) + (f", and {len(found) - 5} more" if len(found) > 5 else "")
     first = ("git's own folder cannot be written: no branch and no commit can be made here; " if found[0] == ".git"
              else "")
-    moded = [name for name in found if _by_mode(root, name)]
-    rest = [name for name in found if name not in moded]
+    moded = [name for name in found if name not in busy and _by_mode(root, name)]
+    rest = [name for name in found if name not in moded and name not in busy]
     actions = []
+    if busy:
+        actions.append(f"close the program that uses {' '.join(busy)} — it holds "
+                       f"{'it' if len(busy) == 1 else 'them'} now — then run {literal} again")
     if moded:
         actions.append(f"chmod u+w {' '.join(moded)} — {'its' if len(moded) == 1 else 'their'} own mode closes "
                        f"{'it' if len(moded) == 1 else 'them'} to writing — then run {literal} again")
@@ -763,7 +786,7 @@ def sandboxed(root: Path, command: str, what: str, literal: str) -> str | None:
     if left:
         actions.append(f"remove {' '.join(left)}, left by this check where this session may create but not remove")
     return (f"FAIL [{command}] this session cannot write what {what} rewrites: {named} — {first}paths this "
-            "session's sandbox protects, or files closed to writing. Nothing was changed: the merge would go "
+            "session's sandbox protects, files closed to writing, or files another program uses now. Nothing was changed: the merge would go "
             "around them and leave the project between two versions.\n"
             f"      Action: {'; '.join(actions)}")
 
