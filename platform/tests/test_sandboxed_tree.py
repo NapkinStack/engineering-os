@@ -95,25 +95,27 @@ def test_a_program_of_the_tree_that_runs_is_said_in_use(tmp_path):
     import shutil
 
     root = _repo(tmp_path)
-    shutil.copy("/usr/bin/sleep", root / "tool")
-    git(root, "add", "tool")
+    (root / "bin").mkdir()
+    shutil.copy("/usr/bin/sleep", root / "bin/sleep")  # its own name: a multi-call coreutils picks by it
+    git(root, "add", "bin/sleep")
     git(root, "commit", "-q", "-m", "tool")
-    running = subprocess.Popen([str(root / "tool"), "30"])
+    running = subprocess.Popen([str(root / "bin/sleep"), "30"])
     try:
         try:
-            os.close(os.open(root / "tool", os.O_WRONLY | os.O_APPEND))
+            os.close(os.open(root / "bin/sleep", os.O_WRONLY | os.O_APPEND))
             pytest.skip("this kernel lets a running program be opened for writing")
         except OSError:
             pass  # the kernel says it is busy: nstack must say so too
         busy: list[str] = []
         found = attest.unwritable(root, busy=busy)
-        assert found == ["tool"] and busy == ["tool"], found
         said = attest.sandboxed(root, "update", "the update", "nstack update --ref v1")
+        assert running.poll() is None, "the program still runs"
     finally:
         running.kill()
         running.wait()
-    assert "Action: close the program that uses tool — it holds it now — then run nstack update --ref v1 again" \
-           in said, said
+    assert found == ["bin/sleep"] and busy == ["bin/sleep"], found
+    assert "Action: close the program that uses bin/sleep — it holds it now — then run nstack update --ref v1" \
+           " again" in said, said
     assert "outside the sandbox" not in said and "chmod" not in said, said
 
 
