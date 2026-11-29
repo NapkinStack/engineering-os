@@ -14,7 +14,8 @@ Rules:
   H3  (warning) at a push, a branch that records an older NapkinStack version than the remote's
       default branch: its hooks and checks are that version's (D308)
 
-H2 and H3 are read at a push only (pre-commit's pre-push stage sets PRE_COMMIT_REMOTE_NAME), and
+H2 and H3 are read at a push only (pre-commit's pre-push stage sets PRE_COMMIT_REMOTE_NAME), of the
+ref pre-commit names — the first of a push of several, the rest left to CI's T2 —, and
 here, in the engine the workstation runs, because the hooks a branch carries are as old as the
 branch: one made before a rule never runs it. A person's commits owe no session; what the remote
 holds is not the push's.
@@ -117,25 +118,28 @@ def at_push(root: Path) -> tuple[list[str], list[str]]:
     mine = _git(root, "config", "--global", "user.email").strip().lower()
     if agent and mine:
         start = os.environ.get("PRE_COMMIT_FROM_REF", "")
-        listed = _git(root, "log", "--format=%ae%x1f%h %s%x1f%(trailers:key=Agent-Session,valueonly,separator=)%x1e",
-                      tip, "--not", "--remotes", *([start] if start.strip("0") else []))
+        # The agent's own: authored and committed by it. A squash the forge made of the agent's work is
+        # committed by the forge, and what the remote holds — under its branches or under the refs
+        # nstack claim fetches into (refs/nstack-remote/) — is not the push's.
+        listed = _git(root, "log", "--format=%ae%x1f%ce%x1f%h %s%x1f%(trailers:key=Agent-Session,valueonly,separator=)%x1e",
+                      tip, "--not", "--remotes", "--glob=refs/nstack-remote/*", *([start] if start.strip("0") else []))
         records = (record.strip("\n").split("\x1f") for record in listed.split("\x1e"))
-        unnamed = [fields[1] for fields in records
-                   if len(fields) == 3 and fields[0].lower() == mine and not fields[2].strip()]
+        unnamed = [fields[2] for fields in records
+                   if len(fields) == 4 and fields[0].lower() == mine == fields[1].lower() and not fields[3].strip()]
         if unnamed:
             failures.append(
                 f"[H2] {len(unnamed)} commit(s) of agent {agent} name no Agent-Session:\n"
                 + "".join(f"        {line}\n" for line in unnamed)
                 + "      Every commit an agent makes, a merge too, carries Agent-Session: <your session> in its\n"
                   "      last paragraph. Action: the last commit, git commit --amend -m \"<message>\" -m\n"
-                  "      \"Agent-Session: <your session>\"; earlier ones, git rebase -i <their base> and reword each;\n"
+                  "      \"Agent-Session: <your session>\"; earlier ones, git rebase -i --rebase-merges <their base>, reword each;\n"
                   "      a merge made again: git merge <branch> -m \"Merge <branch>\" -m \"Agent-Session: <your session>\".")
     default = _git(root, "rev-parse", "--abbrev-ref", f"{remote}/HEAD").strip()
     here = _version(root, tip)
     there = _version(root, default) if default and default != f"{remote}/HEAD" else None
     if here and there and here < there:
         warnings.append(
-            f"[H3] this branch records NapkinStack {_shown(here)}, {default} {_shown(there)}: its hooks and\n"
+            f"[H3] {tip} records NapkinStack {_shown(here)}, {default} {_shown(there)}: its hooks and\n"
             f"      checks are {_shown(here)}'s, not the project's. Action: git merge {default}, then push again.")
     return failures, warnings
 
@@ -169,6 +173,7 @@ def run(root: Path) -> int:
     waiting = untracked(root)
     if waiting:
         print(f"Hygiene: {waiting} file(s) not yet added to git, not read — add them and run it again.")
+    homes = len(failures)
     pushed, warnings = at_push(root)
     failures.extend(pushed)
     for warning in warnings:
@@ -176,8 +181,8 @@ def run(root: Path) -> int:
     for failure in failures:
         print(f"  FAIL {failure}")
     if failures:
-        print(f"\n{len(failures)} violation(s). A tracked file is read on every machine "
-              "but the one it was written on.")
+        print(f"\n{len(failures)} violation(s)."
+              + (" A tracked file is read on every machine but the one it was written on." if homes else ""))
         return 1
     print("Hygiene: compliant.")
     return 0

@@ -1084,3 +1084,60 @@ def test_a_branch_behind_the_default_branch_s_version_is_warned_never_refused(pu
                         "GIT_COMMITTER_NAME": "p", "GIT_COMMITTER_EMAIL": "p@example.com"})
     hygiene.run(pushing)
     assert "[H3]" not in capsys.readouterr().out
+
+
+def test_a_squash_the_forge_holds_is_not_the_agent_s_push(pushing, capsys, monkeypatch):
+    """D308: nstack claim branches from refs/nstack-remote/base, fetched past a stale origin/main; the
+    forge's squash of the agent's work — authored by it, committed by the forge — is not its push."""
+    remote = pushing.parent / "remote.git"
+    other = pushing.parent / "other"
+    subprocess.run(["git", "clone", "-q", str(remote), str(other)], check=True)
+    (other / "notes.md").write_text("squashed\n", encoding="utf-8")
+    subprocess.run(["git", "add", "-A"], cwd=other, check=True)
+    subprocess.run(["git", "commit", "-q", "-m", "Squash of #12 (#12)\n\nAgent-Session: s-0\n\nCo-authored-by: x <x@example.com>"],
+                   cwd=other, check=True, env={**os.environ, "GIT_AUTHOR_NAME": "scout[bot]", "GIT_AUTHOR_EMAIL": AGENT,
+                                               "GIT_COMMITTER_NAME": "GitHub", "GIT_COMMITTER_EMAIL": "noreply@github.com"})
+    subprocess.run(["git", "push", "-q", "origin", "main"], cwd=other, check=True)
+    subprocess.run(["git", "fetch", "-q", "origin", "+HEAD:refs/nstack-remote/base"], cwd=pushing, check=True)
+    subprocess.run(["git", "switch", "-q", "-c", "d2-claim", "refs/nstack-remote/base"], cwd=pushing, check=True)
+    monkeypatch.setenv("PRE_COMMIT_LOCAL_BRANCH", "d2-claim")
+    _commit(pushing, "Start D2\n\nAgent-Session: s-2", AGENT)
+    assert hygiene.run(pushing) == 0, capsys.readouterr().out
+
+
+def test_the_refs_pre_commit_names_are_the_ones_read(pushing, capsys, monkeypatch):
+    """D308: pre-commit names the ref pushed (TO_REF) and what the remote had (FROM_REF, zeros for a new
+    branch): only the commits between are the push's."""
+    _commit(pushing, "Unnamed, already pushed under another name", AGENT)
+    before = subprocess.run(["git", "rev-parse", "HEAD"], cwd=pushing, capture_output=True, text=True).stdout.strip()
+    _commit(pushing, "Named\n\nAgent-Session: s-3", AGENT)
+    after = subprocess.run(["git", "rev-parse", "HEAD"], cwd=pushing, capture_output=True, text=True).stdout.strip()
+    monkeypatch.setenv("PRE_COMMIT_TO_REF", after)
+    monkeypatch.setenv("PRE_COMMIT_FROM_REF", before)
+    assert hygiene.run(pushing) == 0, capsys.readouterr().out
+    monkeypatch.setenv("PRE_COMMIT_FROM_REF", "0" * 40)
+    assert hygiene.run(pushing) == 1
+    output = capsys.readouterr().out
+    assert "Unnamed, already pushed" in output and "A tracked file is read" not in output, output
+
+
+def test_what_refs_nstack_remote_holds_is_the_remote_s(pushing, capsys, monkeypatch):
+    """D308: an agent's own commit the forge holds, fetched by nstack claim past a stale origin/main."""
+    remote = pushing.parent / "remote.git"
+    other = pushing.parent / "older"
+    subprocess.run(["git", "clone", "-q", str(remote), str(other)], check=True)
+    _commit(other, "An agent's commit of before the rule", AGENT)
+    subprocess.run(["git", "push", "-q", "origin", "main"], cwd=other, check=True)
+    subprocess.run(["git", "fetch", "-q", "origin", "+HEAD:refs/nstack-remote/base"], cwd=pushing, check=True)
+    subprocess.run(["git", "switch", "-q", "-c", "d3-claim", "refs/nstack-remote/base"], cwd=pushing, check=True)
+    monkeypatch.setenv("PRE_COMMIT_LOCAL_BRANCH", "d3-claim")
+    assert hygiene.run(pushing) == 0, capsys.readouterr().out
+
+
+def test_a_commit_the_forge_made_of_the_agent_s_work_is_not_the_agent_s(pushing, capsys):
+    (pushing / "notes.md").write_text("forge\n", encoding="utf-8")
+    subprocess.run(["git", "add", "-A"], cwd=pushing, check=True)
+    subprocess.run(["git", "commit", "-q", "--no-verify", "-m", "Squash, its session not read"], cwd=pushing, check=True,
+                   env={**os.environ, "GIT_AUTHOR_NAME": "scout[bot]", "GIT_AUTHOR_EMAIL": AGENT,
+                        "GIT_COMMITTER_NAME": "GitHub", "GIT_COMMITTER_EMAIL": "noreply@github.com"})
+    assert hygiene.run(pushing) == 0, capsys.readouterr().out
