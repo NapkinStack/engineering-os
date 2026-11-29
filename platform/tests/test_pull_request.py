@@ -970,6 +970,24 @@ def test_a_table_after_the_sheet_in_a_comment_is_not_read_as_its_rows(tmp_path, 
     assert [row["#"] for row in rows] == ["S1"] and header[0] == "#"
 
 
+def test_a_failed_row_a_blank_line_cut_off_still_fails(tmp_path, monkeypatch, capsys):
+    """D309: rows after a blank line are no table of their own — GitHub shows them as text —, so they
+    stay the sheet's: a failed one is judged, never dropped."""
+    base, head = change(tmp_path, USER_FACING)
+    answer = signed(PASSED, head=head)
+    failed = "| S4 | Given a locked account, when it signs in, then a message says so | automated | failed — no message | https://ci.example/run/4 | {head} |"
+    answer["body"] = answer["body"].replace("\n\n## Summary", "\n\n" + failed.replace("{head}", head[:7]) + "\n\n## Summary")
+    assert [row["#"] for row in pull_request.read_sheet(answer["body"])[2]] == ["S1", "S4"]
+    result, out = signed_check(tmp_path, base, head, monkeypatch, sheet(PASSED), answer, capsys)
+    assert result == 1 and "S4" in out, out
+
+
+def test_a_sheet_signed_in_a_browser_s_crlf_is_read(tmp_path, monkeypatch):
+    body = signed(PASSED)["body"].replace("\n", "\r\n")
+    verifier, header, rows = pull_request.read_sheet(body)
+    assert verifier and header[0] == "#" and [row["#"] for row in rows] == ["S1"]
+
+
 def test_the_verifier_named_is_the_signed_sheet_s_not_the_description_s(tmp_path, monkeypatch, capsys):
     base, head = change(tmp_path, USER_FACING)
     result, out = signed_check(tmp_path, base, head, monkeypatch, sheet(PASSED, verifier="session verifier-7"),
