@@ -103,6 +103,7 @@ KINDS = {"automated", "explored"}
 RESULTS = {"passed", "failed", "not verified"}
 SECTION = re.compile(r"^##[ \t]+Test sheet[ \t]*$", re.I | re.M)
 NEXT_SECTION = re.compile(r"^#{1,2}[ \t]", re.M)
+DELIMITER = re.compile(r"\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?")  # a table's line under its header
 VERIFIER = re.compile(r"^Verifier:[ \t]*(.*)$", re.I | re.M)
 HUMAN_ONLY = re.compile(r"human only[ \t]*[—–-][ \t]*(\S.*)", re.I)
 PLACEHOLDER = re.compile(r"<[^<>]*>")
@@ -221,6 +222,7 @@ def _cells(line: str) -> list[str]:
 
 def read_sheet(body: str) -> tuple[str, list[str], list[dict[str, str]]]:
     """(verifier, header, filled rows) of the "Test sheet" section; empty when absent."""
+    body = body.replace("\r\n", "\n")  # a comment written in a browser comes with CRLF
     match = SECTION.search(body)
     if not match:
         return "", [], []
@@ -230,7 +232,23 @@ def read_sheet(body: str) -> tuple[str, list[str], list[dict[str, str]]]:
     found = VERIFIER.search(section)
     verifier = found[1].strip() if found else ""
     verifier = "" if PLACEHOLDER.fullmatch(verifier) else verifier
-    lines = [line for line in section.splitlines() if line.strip().startswith("|")]
+    # In a comment no template heading ends the section: a table the verifier adds after the sheet —
+    # the mutants it killed — is not a row of it (D309). Such a table is one GitHub renders apart:
+    # its own header, other than the sheet's, over a delimiter line. Any other run of pipe lines —
+    # rows after a blank line, which GitHub shows as text — is still read as the sheet's, so that a
+    # failed row a blank line cut off fails rather than vanishes.
+    blocks: list[list[str]] = [[]]
+    for line in section.splitlines():
+        if line.strip().startswith("|"):
+            blocks[-1].append(line)
+        elif blocks[-1]:
+            blocks.append([])
+    blocks = [block for block in blocks if block]
+    first = _cells(blocks[0][0]) if blocks else []
+    lines = [line for number, block in enumerate(blocks)
+             if not (number and len(block) > 1 and DELIMITER.fullmatch(block[1].strip())
+                     and _cells(block[0]) != first)
+             for line in block]
     if len(lines) < 2:
         return verifier, [], []
     header = [" ".join(cell.lower().split()) for cell in _cells(lines[0])]
@@ -441,6 +459,8 @@ def signed_sheet(root: Path, number: int | None = None) -> dict | str | None:
         connections = [found["reviews"], found["comments"]]
         signed, refused = [], []
         for node in (node for connection in connections for node in connection["nodes"]):
+            if node and isinstance(node.get("body"), str):
+                node = {**node, "body": node["body"].replace("\r\n", "\n")}
             if not (node and isinstance(node.get("body"), str) and SECTION.search(node["body"])):
                 continue
             verifier, _, rows = read_sheet(node["body"])
