@@ -390,7 +390,7 @@ def _start_from(default: str, what: str) -> str:
     """The way back to where the command starts (D313, #589): it makes its own branch, which a person
     who made one first, as for any change, did not expect; a worktree beside main's cannot switch to it."""
     return (f"Action: git switch {default}, then run again — or, in a worktree beside the one that holds {default}, "
-            f"git switch --detach {default}. {what} makes its own branch: none is made before.")
+            f"git switch --detach {default}. {what} makes its own branch: make none before.")
 
 
 def _held(root: Path, command: str, default: str | None) -> str | None:

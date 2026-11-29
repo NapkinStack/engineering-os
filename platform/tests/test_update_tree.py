@@ -110,7 +110,7 @@ def test_a_detached_head_elsewhere_is_still_refused(old, tmp_path, capsys):
     said = capsys.readouterr().out
     assert "a detached HEAD is checked out, not main" in said
     # D313: the way back from a worktree, and that the update makes its own branch
-    assert "git switch --detach main" in said and "nstack update makes its own branch: none is made before" in said
+    assert "git switch --detach main" in said and "nstack update makes its own branch: make none before" in said
 
 
 def test_copier_s_old_git_warning_is_not_shown(old, capfd):

@@ -224,7 +224,7 @@ def test_a_change_is_refused_where_it_would_carry_or_lose_something(tmp_path, ma
     elif held == "elsewhere":
         _git(root, "switch", "-q", "-c", "feature")
         said = "feature is checked out, not main"  # D313: and the command makes its own branch
-        said_too = "nstack config makes its own branch: none is made before"
+        said_too = "nstack config makes its own branch: make none before"
     else:
         answers = root / ".copier-answers.yml"
         answers.write_text(answers.read_text(encoding="utf-8").replace("forge: github", "forge: gitlab"), encoding="utf-8")
