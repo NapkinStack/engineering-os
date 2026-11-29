@@ -386,6 +386,13 @@ def _elsewhere(root: Path, default: str | None) -> str | None:
     return current or "a detached HEAD"
 
 
+def _start_from(default: str, what: str) -> str:
+    """The way back to where the command starts (D313, #589): it makes its own branch, which a person
+    who made one first, as for any change, did not expect; a worktree beside main's cannot switch to it."""
+    return (f"Action: git switch {default}, then run again — or, in a worktree beside the one that holds {default}, "
+            f"git switch --detach {default}. {what} makes its own branch: make none before.")
+
+
 def _held(root: Path, command: str, default: str | None) -> str | None:
     """Why the working tree cannot take an update, naming what holds it; None when it is clean.
     Copier reads an untracked file as a change too, and `git stash` leaves one in place (#261)."""
@@ -613,7 +620,7 @@ def update(root: Path, ref: str, session: str | None = None) -> int:
     # branch's commits, and the pull request that should hold the framework alone does not.
     if (where := _elsewhere(root, default)) is not None:
         print(f"FAIL [update] {where} is checked out, not {default}: the update branch would "
-              f"carry its commits.\n      Action: git switch {default}, then run again.")
+              f"carry its commits.\n      {_start_from(default, 'nstack update')}")
         return 1
     base = _git(root, "rev-parse", "HEAD").stdout.strip()
     try:
@@ -886,7 +893,7 @@ def change_forge(root: Path, new: str, github_repo: str | None = None, repositor
         return 1
     if (where := _elsewhere(root, default)) is not None:
         print(f"FAIL [update] {where} is checked out, not {default}: the "
-              f"change's branch would carry its commits.\n      Action: git switch {default}, then run again.")
+              f"change's branch would carry its commits.\n      {_start_from(default, 'nstack update --forge')}")
         return 1
     version = str(answers.get("_commit"))
     base = _git(root, "rev-parse", "HEAD").stdout.strip()
@@ -984,7 +991,7 @@ def change_answer(root: Path, name: str, wanted: object, was: str, session: str 
         return 1
     if (where := _elsewhere(root, default)) is not None:
         print(f"FAIL [config] {where} is checked out, not {default}: the change's branch would carry its "
-              f"commits.\n      Action: git switch {default}, then run again.")
+              f"commits.\n      {_start_from(default, 'nstack config')}")
         return 1
     answers = _answers(root)
     version = str(answers.get("_commit"))
