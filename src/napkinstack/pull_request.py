@@ -938,9 +938,11 @@ def cycle_left_proposed(root: Path, files: list[str]) -> list[str]:
         action = (f"add accepted_on: <the day of the decider's word> — it stays proposed, and "
                   f"{running[0].name}'s closure starts it" if running else
                   "set status: accepted and its start, on the day of the decider's word")
-        said.append(f"[C11] {path.name} stays proposed: approving this pull request does not accept it.\n"
-                    f"      Action: {action}; or leave it as it is, a proposal still being framed "
-                    "(.nstack/handbook/project.md).")
+        line = f"[C11] {path.name} stays proposed: approving this pull request does not accept it."
+        said.append(f"{line}\n      Action: {action}; or leave it as it is, a proposal still being framed "
+                    "(.nstack/playbooks/framing.md §3).")
+        if os.environ.get("GITHUB_ACTIONS") == "true":  # seen on the check the decider approves beside, as R1
+            print(f"::warning title=C11 cycle not accepted by the approval::{line.removeprefix('[C11] ')}")
     return said
 
 

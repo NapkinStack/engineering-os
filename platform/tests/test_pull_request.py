@@ -834,7 +834,9 @@ def cycle_change(root, next_cycle: dict | None, running: bool = True, charter: s
     git(root, "add", "-A")
     git(root, "commit", "-q", "-m", "base")
     base = git(root, "rev-parse", "HEAD")
-    if next_cycle is None:
+    if next_cycle == "closure":
+        write(root, "cycles/01-first.md", cycle(status="closed", outcome="Shipped", goal="Invoices, closed"))
+    elif next_cycle is None:
         write(root, "cycles/01-first.md", cycle(goal="Customers receive their invoices, signed"))
     else:
         write(root, "cycles/02-next.md", next_cycle)
@@ -852,6 +854,7 @@ CYCLE_PROPOSALS = {
     "a next cycle accepted": (cycle(), False, None, "accepted"),
     "the running cycle changed, a proposal on the base untouched": (None, True, None, "accepted"),
     "a project still being framed": (cycle(status="proposed"), False, None, "proposed"),
+    "a closure, no next cycle": ("closure", False, None, "accepted"),
 }
 
 
@@ -860,11 +863,14 @@ CYCLE_PROPOSALS = {
 def test_c11_a_cycle_left_proposed_is_said_not_accepted_by_the_approval(tmp_path, capsys, monkeypatch, _,
                                                                         next_cycle, running, action, charter):
     base, head = cycle_change(tmp_path, next_cycle, running, charter)
+    monkeypatch.setenv("GITHUB_ACTIONS", "true")
     check(tmp_path, base, head, "A cycle.", monkeypatch, deliverable_line=None)
     output = capsys.readouterr().out
     assert ("WARNING [C11]" in output) is (action is not None), output
     if action:
         assert "02-next.md" in output and f"Action: {action}" in output, output
+        # on the check the decider approves beside, not only in its log
+        assert "::warning title=C11 cycle not accepted by the approval::02-next.md stays proposed" in output, output
 
 
 def test_k3_tells_a_ready_deliverable_to_move(tmp_path, capsys, monkeypatch):
