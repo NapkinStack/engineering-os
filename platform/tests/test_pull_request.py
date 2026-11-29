@@ -956,6 +956,20 @@ def test_a_sheet_signed_in_a_comment_is_judged_in_place_of_the_description_s(tmp
     assert result == 1 and "FAIL [T3] scenario S1" in out, out  # the signed sheet is the one judged
 
 
+def test_a_table_after_the_sheet_in_a_comment_is_not_read_as_its_rows(tmp_path, monkeypatch, capsys):
+    """D309: in a comment no template heading ends the sheet; the verifier's next table — the mutants
+    it killed — was read as scenarios ("4 of 5"). The sheet is its first table, the one GitHub renders."""
+    base, head = change(tmp_path, USER_FACING)
+    answer = signed(PASSED, head=head)
+    answer["body"] = answer["body"].replace("## Summary", "Mutants, all killed:\n\n| Mutant | Result |\n|---|---|\n"
+                                            "| M1 return early | killed: test_x |\n")
+    result, out = signed_check(tmp_path, base, head, monkeypatch, sheet(PASSED), answer, capsys)
+    assert result == 0, out
+    assert "M1" not in out, out
+    verifier, header, rows = pull_request.read_sheet(answer["body"])
+    assert [row["#"] for row in rows] == ["S1"] and header[0] == "#"
+
+
 def test_the_verifier_named_is_the_signed_sheet_s_not_the_description_s(tmp_path, monkeypatch, capsys):
     base, head = change(tmp_path, USER_FACING)
     result, out = signed_check(tmp_path, base, head, monkeypatch, sheet(PASSED, verifier="session verifier-7"),

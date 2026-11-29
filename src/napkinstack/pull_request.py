@@ -230,7 +230,15 @@ def read_sheet(body: str) -> tuple[str, list[str], list[dict[str, str]]]:
     found = VERIFIER.search(section)
     verifier = found[1].strip() if found else ""
     verifier = "" if PLACEHOLDER.fullmatch(verifier) else verifier
-    lines = [line for line in section.splitlines() if line.strip().startswith("|")]
+    # The sheet is its first table, as GitHub renders it: the lines in a row that start with a pipe.
+    # In a comment no template heading ends the section, and a table the verifier adds after the
+    # sheet — the mutants it killed — is not a row of it (D309).
+    lines: list[str] = []
+    for line in section.splitlines():
+        if line.strip().startswith("|"):
+            lines.append(line)
+        elif lines:
+            break
     if len(lines) < 2:
         return verifier, [], []
     header = [" ".join(cell.lower().split()) for cell in _cells(lines[0])]
