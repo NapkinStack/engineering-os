@@ -22,6 +22,47 @@ a patch.
 
 ---
 
+## v0.35.3 — 2026-11-29
+
+D308 and D309: what a consumer project met with agents' merges and with signed sheets; setup-uv 10.4.0 (#577). An
+agent's commit that names no session is refused before it leaves, even on a branch older than
+the rule; a verifier's own tables after the sheet are no longer read as its rows.
+
+A patch: nothing that was green turns red. What H2 refuses at a push, pr-check's T2 refused
+already in CI; H3 is a warning.
+
+**In the engine**
+
+- **At a push in an agent's session, `nstack hygiene` refuses the agent's own commits that name
+  no `Agent-Session`** (D308, H2). An agent's `git merge --no-edit`, on branches made before
+  v0.35.0, made merge commits naming no session: the commit-msg hook a branch carries is as old
+  as the branch, and T2 said it only at the sheet, a branch rebuilt. The pre-push script of every
+  version calls `nstack hygiene` last, so the workstation's engine judges, whatever the branch
+  carries: in an agent's session (`NSTACK_AGENT`), a commit the remote lacks, authored and
+  committed by the agent's own identity, that names no session, merges included. A person's
+  commits, and what the remote holds — `refs/nstack-remote/` included —, are not asked. Outside a
+  push (CI, `nstack fitness`), nothing changes.
+- **A branch that records an older NapkinStack version than the default branch is told to
+  merge it** (D308, H3, a warning): its hooks and checks are its version's, not the project's.
+- **The test sheet's rows are its own** (D309). In a comment no template heading ends the sheet:
+  a table the verifier added after it — the mutants it killed — was read as scenarios, and T2
+  failed. A table GitHub renders apart, its own header over a delimiter line, is left out now;
+  rows after a blank line are still the sheet's, so a failed one fails. A comment written with
+  CRLF line endings, as a browser may send it, no longer hides its sheet.
+
+**In your project** — 7 files
+
+- **`.nstack/handbook/RULES.md`**: H2 and H3.
+- **`.nstack/handbook/07-governance.md`** §3: what is read at a push, and why there.
+- **`.github/workflows/*.yml`** (5 files): `astral-sh/setup-uv` v10.4.0.
+
+**Migration**
+
+- None. An agent pushing commits that name no session is now refused at the push, with the way
+  to name them, instead of at the sheet.
+
+---
+
 ## v0.35.2 — 2026-11-29
 
 D310: what a consumer project met running agents with Claude Code 2.1.332. An agent's session
