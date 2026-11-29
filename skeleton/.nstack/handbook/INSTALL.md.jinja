@@ -266,7 +266,11 @@ that `git switch -c <branch> origin/main` and a plain `git push` never write `.g
 the sandbox protects. The sandbox also protects `.claude/skills/` — an agent never rewrites its own
 instructions —, so git could not write the committed skills there: the clone leaves that folder out
 of its working tree (a sparse checkout: still in every commit), and the agent gets the default
-branch's skills from a folder of its own (`--add-dir`), refreshed at each run. A sandbox outside
+branch's skills from a folder of its own, refreshed at each run, laid as a plugin of the session
+(`--plugin-dir`): a folder added with `--add-dir` would ask Claude Code's trust question at every
+start, which an unattended agent cannot answer. In the agent's session the skills are therefore
+named `project:<skill>`, from their folder (`/project:tests`); Claude Code still picks one by its
+description. A sandbox outside
 that clone puts mount points over the paths it protects, `.claude/skills/` among them: the tree is
 then not the commit, and `nstack attest` refuses it and names them — a record is made outside the
 sandbox, by the person in a terminal of their own, outside the agent's session, or by the decider.
