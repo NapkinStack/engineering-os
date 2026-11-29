@@ -144,6 +144,13 @@ publishes the layout of the one it was written on; an image's or a runner's home
 folder software keeps its own files in — `~/.config`, or `~/Library` on a Mac — a
 placeholder or a variable is the same everywhere.
 
+At a push, it reads what the branch's own hooks cannot: they are as old as the branch, and a
+branch made before a rule never runs it. In an agent's session, a commit of the agent's own that
+names no `Agent-Session` — a merge made with `git merge --no-edit`, one replayed from such a commit —
+is refused before it leaves (H2); a person's commits owe none. A branch that records an older
+NapkinStack version than the default branch is told to merge it (H3, a warning: a branch behind
+is legitimate until then).
+
 ### Writing a fitness function
 
 A good fitness function is fast (it runs on every pull request), deterministic (no random

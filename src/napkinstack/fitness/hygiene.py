@@ -9,6 +9,16 @@ desktop folder, four times, once inside a block meant to be copy-pasted.
 
 Rules:
   H1  no path rooted in a personal home directory, in any tracked text file
+  H2  at a push in an agent's session, no commit of the agent's own that the remote lacks and
+      that names no Agent-Session, a merge included (D308)
+  H3  (warning) at a push, a branch that records an older NapkinStack version than the remote's
+      default branch: its hooks and checks are that version's (D308)
+
+H2 and H3 are read at a push only (pre-commit's pre-push stage sets PRE_COMMIT_REMOTE_NAME), of the
+ref pre-commit names — the first of a push of several, the rest left to CI's T2 —, and
+here, in the engine the workstation runs, because the hooks a branch carries are as old as the
+branch: one made before a rule never runs it. A person's commits owe no session; what the remote
+holds is not the push's.
 
 Refused: the home of a named user, on any of the three systems, and a tilde followed by a
 real folder. Accepted, because they are true on every machine: a tilde followed by a
@@ -35,6 +45,7 @@ A root that is not a git repository is out of scope: the check reads the tracked
 
 from __future__ import annotations
 
+import os
 import re
 import subprocess
 from pathlib import Path
@@ -74,6 +85,65 @@ def untracked(root: Path) -> int:
     return len([name for name in listed.stdout.split(b"\0") if name])
 
 
+def _git(root: Path, *args: str) -> str:
+    try:
+        return subprocess.run(["git", *args], cwd=root, capture_output=True, text=True).stdout
+    except OSError:
+        return ""
+
+
+VERSION = re.compile(r"^_commit:\s*['\"]?v(\d+)\.(\d+)\.(\d+)", re.M)
+
+
+def _version(root: Path, ref: str) -> tuple[int, int, int] | None:
+    """The NapkinStack version a commit's answers file records (`_commit`), or None."""
+    found = VERSION.search(_git(root, "show", f"{ref}:.copier-answers.yml"))
+    return (int(found[1]), int(found[2]), int(found[3])) if found else None
+
+
+def _shown(version: tuple[int, int, int]) -> str:
+    return "v" + ".".join(map(str, version))
+
+
+def at_push(root: Path) -> tuple[list[str], list[str]]:
+    """H2 and H3 at a push: (failures, warnings); nothing outside one."""
+    remote = os.environ.get("PRE_COMMIT_REMOTE_NAME", "").strip()
+    if not remote:
+        return [], []
+    tip = os.environ.get("PRE_COMMIT_TO_REF") or os.environ.get("PRE_COMMIT_LOCAL_BRANCH") or "HEAD"
+    failures: list[str] = []
+    warnings: list[str] = []
+    agent = os.environ.get("NSTACK_AGENT", "").strip()
+    # The agent's own identity, as nstack agent run writes it in the agent's git configuration.
+    mine = _git(root, "config", "--global", "user.email").strip().lower()
+    if agent and mine:
+        start = os.environ.get("PRE_COMMIT_FROM_REF", "")
+        # The agent's own: authored and committed by it. A squash the forge made of the agent's work is
+        # committed by the forge, and what the remote holds — under its branches or under the refs
+        # nstack claim fetches into (refs/nstack-remote/) — is not the push's.
+        listed = _git(root, "log", "--format=%ae%x1f%ce%x1f%h %s%x1f%(trailers:key=Agent-Session,valueonly,separator=)%x1e",
+                      tip, "--not", "--remotes", "--glob=refs/nstack-remote/*", *([start] if start.strip("0") else []))
+        records = (record.strip("\n").split("\x1f") for record in listed.split("\x1e"))
+        unnamed = [fields[2] for fields in records
+                   if len(fields) == 4 and fields[0].lower() == mine == fields[1].lower() and not fields[3].strip()]
+        if unnamed:
+            failures.append(
+                f"[H2] {len(unnamed)} commit(s) of agent {agent} name no Agent-Session:\n"
+                + "".join(f"        {line}\n" for line in unnamed)
+                + "      Every commit an agent makes, a merge too, carries Agent-Session: <your session> in its\n"
+                  "      last paragraph. Action: the last commit, git commit --amend -m \"<message>\" -m\n"
+                  "      \"Agent-Session: <your session>\"; earlier ones, git rebase -i --rebase-merges <their base>, reword each;\n"
+                  "      a merge made again: git merge <branch> -m \"Merge <branch>\" -m \"Agent-Session: <your session>\".")
+    default = _git(root, "rev-parse", "--abbrev-ref", f"{remote}/HEAD").strip()
+    here = _version(root, tip)
+    there = _version(root, default) if default and default != f"{remote}/HEAD" else None
+    if here and there and here < there:
+        warnings.append(
+            f"[H3] {tip} records NapkinStack {_shown(here)}, {default} {_shown(there)}: its hooks and\n"
+            f"      checks are {_shown(here)}'s, not the project's. Action: git merge {default}, then push again.")
+    return failures, warnings
+
+
 def run(root: Path) -> int:
     files = tracked_files(root)
     if files is None:
@@ -103,11 +173,16 @@ def run(root: Path) -> int:
     waiting = untracked(root)
     if waiting:
         print(f"Hygiene: {waiting} file(s) not yet added to git, not read — add them and run it again.")
+    homes = len(failures)
+    pushed, warnings = at_push(root)
+    failures.extend(pushed)
+    for warning in warnings:
+        print(f"  WARNING {warning}")
     for failure in failures:
         print(f"  FAIL {failure}")
     if failures:
-        print(f"\n{len(failures)} violation(s). A tracked file is read on every machine "
-              "but the one it was written on.")
+        print(f"\n{len(failures)} violation(s)."
+              + (" A tracked file is read on every machine but the one it was written on." if homes else ""))
         return 1
     print("Hygiene: compliant.")
     return 0

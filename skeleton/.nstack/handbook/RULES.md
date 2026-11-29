@@ -83,6 +83,8 @@ a family, a number a rule; a retired rule's number is never reused.
 | Code | Refuses | Why |
 |---|---|---|
 | `H1` | A path rooted in one person's home directory, in any tracked file | `07-governance.md` §3 |
+| `H2` | At a push in an agent's session, a commit of the agent's own the remote lacks that names no `Agent-Session`, a merge included | `07-governance.md` §3 |
+| `H3` | *(warning)* At a push, a branch that records an older NapkinStack version than the remote's default branch | `07-governance.md` §3 |
 
 ## P — the scope of a pull request
 
