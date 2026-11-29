@@ -1297,7 +1297,8 @@ def land(alice: Path, message: str) -> None:
 @pytest.mark.parametrize("title", ["resume: nothing lost (D1) (#7)", "D1a — resume, first part (#7)",
                                    "resume, second part (D1b) (#7)", "D1 resume: nothing lost (#7)",
                                    "D1 3c — resume, a part of the third criterion (#7)",
-                                   "D1 (a) — resume, its first part (#7)", "D1b-1: resume (#7)"])
+                                   "D1 (a) — resume, its first part (#7)", "D1b-1: resume (#7)",
+                                   "resume, a part (D1 3c) (#7)"])
 def test_plan_names_it_once_the_work_landed_though_the_state_is_unmoved(shared, capsys, title):
     """A delivery never edits the cycle file (D183): at the kernel's Close the state is still ready.
     A part's title lands as deliver counts it (D300, #560)."""
@@ -1321,6 +1322,10 @@ PART_TITLES = {
     # what stays a mention: words, not a part, between the id and the dash
     "D12 is next — notes": set(),
     "D12 3 files — notes": set(),
+    "D12 3 files: notes": set(),
+    "D12 a — notes": set(),
+    "D7 (wip) — notes": set(),
+    "D1 1:1 meeting — notes": {"D1"},  # read before as " 1:", a scope: unchanged
     "docs: D12 3c — notes": set(),
 }
 
@@ -1330,11 +1335,13 @@ def test_a_part_of_a_deliverable_titled_after_its_id_delivers_it(title):
     assert hold._delivers(title, "") == PART_TITLES[title]
 
 
-def test_a_mere_mention_is_no_landing(shared, capsys):
-    """A live hold's branch is never named because a commit spoke of it."""
+@pytest.mark.parametrize("title", ["docs: note that the export waits for D1", "D1 is next — a note (#7)",
+                                   "D1 a — a note (#7)", "D1 (wip) — a note (#7)"])
+def test_a_mere_mention_is_no_landing(shared, capsys, title):
+    """A live hold's branch is never named because a commit spoke of it; words after the id are no part (D314)."""
     alice = clone(shared, "alice")
     hold.claim(alice, "D1", session="s", person="@alice")
-    land(alice, "docs: note that the export waits for D1")
+    land(alice, title)
     capsys.readouterr()
     hold.show(alice)
     assert "Empty start branches left" not in capsys.readouterr().out
