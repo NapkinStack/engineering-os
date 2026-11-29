@@ -83,7 +83,9 @@ only the earlier choice to keep the output out of git.
   rewrites its own instructions: in an agent's clone, a merge or a checkout bringing changed skills
   stopped. `nstack agent run`, outside the sandbox, leaves that folder out of the clone's working
   tree (a sparse checkout; the files stay in every commit) and hands Claude Code the default
-  branch's skills from a folder of the agent's own (`--add-dir`). An agent that changes a playbook
+  branch's skills from a folder of the agent's own, laid as a plugin of the session
+  (`--plugin-dir`, D310: a folder given by `--add-dir` asks Claude Code's trust question at every
+  start), where they are named `project:<skill>`. An agent that changes a playbook
   cannot regenerate `.claude/skills/`: a person does, and S3 says it until then. The decision
   stands: committing `.claude/skills/` is what Claude Code's documentation asks.
 - **A person's own skills in those folders** are folded in review and left out of the review
