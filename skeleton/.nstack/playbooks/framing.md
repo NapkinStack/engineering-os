@@ -136,7 +136,8 @@ none; put the lines under *On acceptance of cycle …* in the framing pull reque
 cycle — in a pull request the decider approves, and that approval is their gesture; accepted after `start`, the cycle's `start` and `end`
 move in the same pull request. **The next cycle, accepted while one runs**, stays `proposed` — one
 accepted cycle at a time (C5) — and gains `accepted_on: <the day of the word>`: `nstack plan` stops asking
-for it while that cycle runs, and the running cycle's closure starts it (§5). The modules accepted there are created with the engine's
+for it while that cycle runs, and the running cycle's closure starts it (§5). An approval alone accepts
+nothing: where a pull request leaves a cycle `proposed` with neither, pr-check says so (C11). The modules accepted there are created with the engine's
 module scaffolding, declared user-facing when a user sees them.
 
 **Where the project's own rules waive approval** — an agent merging alone on an attested,

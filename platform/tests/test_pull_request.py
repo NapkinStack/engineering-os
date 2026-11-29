@@ -820,6 +820,53 @@ def test_c9_an_accepted_charter_changed_without_a_pdr_is_said(tmp_path, capsys, 
         assert "docs/project/charter.md" in output and "Action:" in output and "PDR" in output, output
 
 
+# --- C11: a cycle a pull request leaves proposed is not accepted by its approval (D312) ---
+# Found downstream on 2026-11-29: the next cycle, proposed with no accepted_on while one ran, was
+# approved by the decider as its acceptance; nothing said the approval accepted nothing, and a
+# second push and a second approval followed.
+
+def cycle_change(root, next_cycle: dict | None, running: bool = True, charter: str = "accepted") -> tuple[str, str]:
+    git(root, "init", "-q", "--initial-branch=main")
+    framed(root, {**CHARTER, "status": charter},
+           cycles={"01-first.md": cycle() if running else cycle(status="closed", outcome="Shipped")})
+    if next_cycle is None:  # a proposal already on the base, which this pull request leaves alone
+        write(root, "cycles/02-next.md", cycle(status="proposed"))
+    git(root, "add", "-A")
+    git(root, "commit", "-q", "-m", "base")
+    base = git(root, "rev-parse", "HEAD")
+    if next_cycle is None:
+        write(root, "cycles/01-first.md", cycle(goal="Customers receive their invoices, signed"))
+    else:
+        write(root, "cycles/02-next.md", next_cycle)
+    git(root, "add", "-A")
+    git(root, "commit", "-q", "-m", "next cycle")
+    return base, git(root, "rev-parse", "HEAD")
+
+
+CYCLE_PROPOSALS = {
+    "a next cycle proposed while one runs, with no accepted_on": (cycle(status="proposed"), True, "add accepted_on: ",
+                                                                   "accepted"),
+    "a next cycle proposed with no cycle running": (cycle(status="proposed"), False, "set status: accepted", "accepted"),
+    "a next cycle the decider accepted while one runs": (cycle(status="proposed", accepted_on="2026-11-29"), True, None,
+                                                          "accepted"),
+    "a next cycle accepted": (cycle(), False, None, "accepted"),
+    "the running cycle changed, a proposal on the base untouched": (None, True, None, "accepted"),
+    "a project still being framed": (cycle(status="proposed"), False, None, "proposed"),
+}
+
+
+@pytest.mark.parametrize(("_", "next_cycle", "running", "action", "charter"), [(k, *v) for k, v in CYCLE_PROPOSALS.items()],
+                         ids=CYCLE_PROPOSALS.keys())
+def test_c11_a_cycle_left_proposed_is_said_not_accepted_by_the_approval(tmp_path, capsys, monkeypatch, _,
+                                                                        next_cycle, running, action, charter):
+    base, head = cycle_change(tmp_path, next_cycle, running, charter)
+    check(tmp_path, base, head, "A cycle.", monkeypatch, deliverable_line=None)
+    output = capsys.readouterr().out
+    assert ("WARNING [C11]" in output) is (action is not None), output
+    if action:
+        assert "02-next.md" in output and f"Action: {action}" in output, output
+
+
 def test_k3_tells_a_ready_deliverable_to_move(tmp_path, capsys, monkeypatch):
     """Measured on 2026-10-15: a deliverable stayed `ready` after seven pull requests had merged in
     its name. A delivery pull request nobody holds is told to claim it — the hold says it is in
