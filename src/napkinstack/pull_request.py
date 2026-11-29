@@ -33,6 +33,7 @@ Rules:
       the required status where the forge requires it
   C1  the charter readable: the project's stage is never assumed
   C9  an accepted charter changed with no decision record, warned
+  C11 a cycle left proposed, which its approval does not accept, warned (D312)
   R1  an approval given before commits other than the base branch's, warned (D227)
   R2  every approval Copilot's code review, warned (D246)
 
@@ -919,6 +920,32 @@ def charter_without_pdr(root: Path, base: str, files: list[str]) -> list[str]:
             "correction that decides nothing needs none (.nstack/playbooks/framing.md, Decisions)."]
 
 
+def cycle_left_proposed(root: Path, files: list[str]) -> list[str]:
+    """C11 (D312, #587): a cycle is accepted by what its file says — `status: accepted`, or `accepted_on` while
+    another runs —, never by the approval of the pull request that carries it. A pull request that
+    leaves a cycle proposed with neither is said so, as a warning: a decider may approve a proposal
+    without accepting it. Only in a framed project: before, the framing accepts charter and cycle."""
+    if plan.stage(root) != plan.FRAMED:
+        return []
+    running = plan.accepted_cycle(root)
+    said = []
+    for path in plan.cycle_files(root):
+        if path.relative_to(root).as_posix() not in files:
+            continue
+        data = plan.read_front_matter(path)[0]
+        if not data or data.get("status") != "proposed" or "accepted_on" in data:
+            continue
+        action = (f"add accepted_on: <the day of the decider's word> — it stays proposed, and "
+                  f"{running[0].name}'s closure starts it" if running else
+                  "set status: accepted and its start, on the day of the decider's word")
+        line = f"[C11] {path.name} stays proposed: approving this pull request does not accept it."
+        said.append(f"{line}\n      Action: {action}; or leave it as it is, a proposal still being framed "
+                    "(.nstack/playbooks/framing.md §3).")
+        if os.environ.get("GITHUB_ACTIONS") == "true":  # seen on the check the decider approves beside, as R1
+            print(f"::warning title=C11 cycle not accepted by the approval::{line.removeprefix('[C11] ')}")
+    return said
+
+
 def this_pull(root: Path, head: str) -> dict:
     """What names the pull request a record is made for (#508): its number where the forge gives it,
     and the branch it is made on — a branch started on another's carries that one's records too."""
@@ -1309,7 +1336,7 @@ def run(root: Path, base: str, body_file: Path | None = None, labels_given: str 
     labels, labels_from, refused = labels_for(root, head, given)
 
     failures: list[str] = []
-    warnings = charter_without_pdr(root, base, files)
+    warnings = charter_without_pdr(root, base, files) + cycle_left_proposed(root, files)
 
     def fail(rule: str, message: str) -> None:
         failures.append(f"[{rule}] {message}")
