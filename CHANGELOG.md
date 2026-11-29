@@ -22,6 +22,32 @@ a patch.
 
 ---
 
+## v0.35.4 — 2026-11-29
+
+D311: what a consumer project met with its agents' clones. An agent's commit no longer stops in
+the sandbox's mask over its skills.
+
+A patch: nothing that was green turns red.
+
+**In the engine**
+
+- **An agent's skills get their skip-worktree bit back at each run** (D311). Since D261 a sparse
+  checkout leaves `.claude/skills/` out of an agent's clone, which Claude Code's sandbox masks.
+  git clears a skill's skip-worktree bit whenever its file is present, even for a moment. The
+  skill then shows as deleted, and pre-commit's stash, writing it back into the mask, stopped the
+  commit with "Device or resource busy". `nstack agent run` checked the patterns only. Now a skill
+  outside them that is absent from the working tree gets its bit back, in the index alone, also
+  while the sandbox's placeholder stands. A skill the working tree holds, or one in conflict,
+  stays as it is and is said kept.
+
+**In your project** — no file changes.
+
+**Migration**
+
+- None. An agent's clone whose skills lost the bit is healed at its next `nstack agent run`.
+
+---
+
 ## v0.35.3 — 2026-11-29
 
 D308 and D309: what a consumer project met with agents' merges and with signed sheets; setup-uv 10.4.0 (#577). An
