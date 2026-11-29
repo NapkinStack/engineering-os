@@ -565,6 +565,19 @@ def test_a_forge_change_refuses_what_the_forge_does_not_take(tmp_path, capsys, f
     assert _git(root, "branch", "--show-current") == "main"
 
 
+def test_a_forge_change_off_main_is_refused_with_the_way_back(tmp_path, capsys):
+    """D74: the change's branch would carry the feature's commits; D313 (#589): the Action says the
+    way back from a worktree, and that the command makes its own branch."""
+    root = create(tmp_path, "github")
+    _git(root, "switch", "-q", "-c", "feature")
+    capsys.readouterr()
+    assert project.change_forge(root, "gitlab", repository="acme/demo") == 1
+    said = capsys.readouterr().out
+    assert "feature is checked out, not main" in said and "git switch --detach main" in said, said
+    assert "nstack update --forge makes its own branch: make none before" in said, said
+    assert not [line for line in _git(root, "branch", "--list", "nstack/forge-*").splitlines() if line.strip()]
+
+
 def test_the_same_forge_is_no_change(tmp_path, capsys):
     root = create(tmp_path, "gitlab")
     assert project.change_forge(root, "gitlab") == 0

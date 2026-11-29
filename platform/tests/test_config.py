@@ -214,6 +214,7 @@ def test_a_version_that_does_not_ask_the_setting_is_refused_leaving_the_tree_as_
 @pytest.mark.parametrize("held", ["branch", "dirty", "elsewhere", "forge by hand"])
 def test_a_change_is_refused_where_it_would_carry_or_lose_something(tmp_path, made, capsys, held):
     root = _project(tmp_path, made)
+    said_too = ""
     if held == "branch":
         _git(root, "branch", "nstack/config-hold-days")
         said = "Branch nstack/config-hold-days already exists"
@@ -222,7 +223,8 @@ def test_a_change_is_refused_where_it_would_carry_or_lose_something(tmp_path, ma
         said = "Working tree modified"
     elif held == "elsewhere":
         _git(root, "switch", "-q", "-c", "feature")
-        said = "feature is checked out, not main"
+        said = "feature is checked out, not main"  # D313: and the command makes its own branch
+        said_too = "nstack config makes its own branch: make none before"
     else:
         answers = root / ".copier-answers.yml"
         answers.write_text(answers.read_text(encoding="utf-8").replace("forge: github", "forge: gitlab"), encoding="utf-8")
@@ -230,7 +232,8 @@ def test_a_change_is_refused_where_it_would_carry_or_lose_something(tmp_path, ma
         said = "the answer was changed by hand"
     capsys.readouterr()
     assert config.run(root, "hold_days", "10") == 1
-    assert said in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert said in out and said_too in out, out
     assert "nstack/config-hold-days" not in _branches(root) or held == "branch"
 
 
