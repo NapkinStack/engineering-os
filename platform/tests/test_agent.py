@@ -595,6 +595,39 @@ def test_the_committed_skills_never_stop_a_merge_in_the_agent_s_sandbox(forge, p
     assert (beside / "skills/kept/SKILL.md").read_text() == "v2\n", "the new skills at its next run"
 
 
+@pytest.mark.skipif(os.name != "posix", reason="a POSIX stand-in for claude and the sandbox's placeholder")
+def test_skills_that_lost_their_skip_worktree_bit_are_left_out_again_at_each_run(forge, project, tmp_path, monkeypatch):
+    """D311 (#584): the consumer project's five agents' clones still had the sparse patterns, but their
+    skills had lost the skip-worktree bit: git showed them deleted, and pre-commit's stash, writing
+    them back into the sandbox's mask, stopped the commit. Each run sets the bit again, also while
+    the sandbox's placeholder stands, where git's reapply leaves them."""
+    _claude_stand_in(tmp_path, monkeypatch)
+    _skills_on_main(project, "v1\n")
+    assert agent.add(project, "scout", browser=Browser()) == 0
+    clone = project.parent / "demo-scout"
+    skill = ".claude/skills/kept/SKILL.md"
+    assert _run("run", "scout", "--", "claude").returncode == 0
+    for placeholder in (False, True):
+        if placeholder:
+            (clone / ".claude").mkdir(exist_ok=True)
+            os.mkfifo(clone / ".claude" / "skills")
+        _git("update-index", "--no-skip-worktree", skill, cwd=clone)
+        assert _git("status", "--porcelain", cwd=clone) == f"D {skill}", "the bit lost: git sees them deleted"
+        done = _run("run", "scout", "--", "claude")
+        assert done.returncode == 0, done.stderr
+        assert _git("ls-files", "-v", "--", skill, cwd=clone) == f"S {skill}", placeholder
+        assert _git("status", "--porcelain", cwd=clone) == "", placeholder
+        assert "left out of the clone's working tree" in done.stderr and "NOT left out" not in done.stderr
+    (clone / ".claude" / "skills").unlink()
+    _git("config", "sparse.expectFilesOutsideOfPatterns", "true", cwd=clone)  # git then keeps a present file's bit
+    _git("update-index", "--no-skip-worktree", skill, cwd=clone)
+    (clone / skill).parent.mkdir(parents=True)
+    (clone / skill).write_text("mine\n", encoding="utf-8")
+    done = _run("run", "scout", "--", "claude")
+    assert _git("status", "--porcelain", cwd=clone) == f"M {skill}", "a skill the clone changed is never hidden"
+    assert "NOT left out of the clone" in done.stderr and skill in done.stderr
+
+
 @pytest.mark.skipif(os.name != "posix", reason="a POSIX stand-in for claude")
 def test_skills_that_cannot_be_laid_never_stop_the_agent_from_starting(forge, project, tmp_path, monkeypatch):
     """D261: an archive git leaves empty (export-ignore) or a link out of the folder is said, the agent
