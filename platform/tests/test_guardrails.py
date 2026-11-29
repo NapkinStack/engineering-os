@@ -1000,3 +1000,87 @@ def test_p2_s_warning_says_how_generated_output_is_declared(tmp_path, capfd, mon
     cli.main(["pr-scope", "--root", str(tmp_path), "--base", base])
     output = capfd.readouterr().out
     assert "WARNING [P2]" in output and "linguist-generated" in output and "05-workflow.md" in output, output
+
+
+def _commit(root: Path, message: str, email: str, files: dict[str, str] | None = None) -> None:
+    for name, content in (files or {"notes.md": message}).items():
+        (root / name).write_text(content, encoding="utf-8")
+    subprocess.run(["git", "add", "-A"], cwd=root, check=True)
+    env = {**os.environ, "GIT_AUTHOR_NAME": email, "GIT_AUTHOR_EMAIL": email,
+           "GIT_COMMITTER_NAME": email, "GIT_COMMITTER_EMAIL": email}
+    subprocess.run(["git", "commit", "-q", "--no-verify", "-m", message], cwd=root, env=env, check=True)
+
+
+@pytest.fixture
+def pushing(tmp_path, monkeypatch):
+    """A clone pushing to its remote, as pre-commit's pre-push stage runs hygiene (D308): the agent's
+    own git configuration names its identity, as nstack agent run writes it."""
+    remote, root = tmp_path / "remote.git", tmp_path / "clone"
+    subprocess.run(["git", "init", "-q", "--bare", "--initial-branch=main", str(remote)], check=True)
+    root.mkdir()
+    tracked(root, {".copier-answers.yml": "_commit: v0.35.0\n_src_path: x\n", "notes.md": "x\n"})
+    subprocess.run(["git", "remote", "add", "origin", str(remote)], cwd=root, check=True)
+    subprocess.run(["git", "push", "-q", "origin", "main"], cwd=root, check=True)
+    subprocess.run(["git", "remote", "set-head", "origin", "main"], cwd=root, check=True)
+    subprocess.run(["git", "switch", "-q", "-c", "d1-work"], cwd=root, check=True)
+    config = tmp_path / "agent.gitconfig"
+    config.write_text("[user]\n\tname = scout[bot]\n\temail = 1+scout[bot]@users.noreply.github.com\n")
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(config))
+    monkeypatch.setenv("NSTACK_AGENT", "scout")
+    monkeypatch.setenv("PRE_COMMIT_REMOTE_NAME", "origin")
+    monkeypatch.setenv("PRE_COMMIT_LOCAL_BRANCH", "d1-work")
+    return root
+
+
+AGENT = "1+scout[bot]@users.noreply.github.com"
+
+
+def test_an_agent_s_commit_with_no_session_is_refused_at_its_push(pushing, capsys):
+    """D308: a merge an agent made with git merge --no-edit names no session; the commit-msg hook of a
+    branch older than that rule let it through, and T2 said it only after the push."""
+    _commit(pushing, "Work\n\nAgent-Session: s-1", AGENT)
+    _commit(pushing, "Merge branch 'main' into d1-work", AGENT)
+    _commit(pushing, "A person's commit, no session", "person@example.com")
+    code = hygiene.run(pushing)
+    output = capsys.readouterr().out
+    assert code == 1, output
+    assert "[H2]" in output and "Merge branch 'main' into d1-work" in output, output
+    assert "1 commit(s) of agent scout" in output, "the person's commit and the named one are not the agent's to fix"
+    assert "A person's commit" not in output and " Work\n" not in output, output
+
+
+def test_an_agent_s_session_named_passes_and_a_person_s_push_is_not_asked(pushing, capsys, monkeypatch):
+    _commit(pushing, "Work\n\nAgent-Session: s-1", AGENT)
+    assert hygiene.run(pushing) == 0, capsys.readouterr().out
+    _commit(pushing, "Merge, no session", AGENT)
+    monkeypatch.delenv("NSTACK_AGENT")
+    assert hygiene.run(pushing) == 0, "a person's push: their commits owe no session"
+    monkeypatch.setenv("NSTACK_AGENT", "scout")
+    monkeypatch.delenv("PRE_COMMIT_REMOTE_NAME")
+    assert hygiene.run(pushing) == 0, "nstack hygiene in CI or by hand: not a push"
+    capsys.readouterr()
+
+
+def test_a_commit_the_remote_holds_is_not_the_push_s(pushing, capsys):
+    _commit(pushing, "Old merge, no session", AGENT)
+    subprocess.run(["git", "push", "-q", "origin", "d1-work"], cwd=pushing, check=True)
+    assert hygiene.run(pushing) == 0, capsys.readouterr().out
+
+
+def test_a_branch_behind_the_default_branch_s_version_is_warned_never_refused(pushing, capsys):
+    """D308: a branch made before an update keeps the hooks of the version it records."""
+    subprocess.run(["git", "switch", "-q", "main"], cwd=pushing, check=True)
+    _commit(pushing, "NapkinStack v0.35.0 -> v0.35.3", "person@example.com",
+            {".copier-answers.yml": "_commit: v0.35.3\n_src_path: x\n"})
+    subprocess.run(["git", "push", "-q", "origin", "main"], cwd=pushing, check=True)
+    subprocess.run(["git", "switch", "-q", "d1-work"], cwd=pushing, check=True)
+    code = hygiene.run(pushing)
+    output = capsys.readouterr().out
+    assert code == 0, output
+    assert "WARNING [H3]" in output and "v0.35.0" in output and "v0.35.3" in output, output
+    assert "git merge origin/main" in output, output
+    subprocess.run(["git", "merge", "-q", "--no-edit", "origin/main"], cwd=pushing, check=True,
+                   env={**os.environ, "GIT_AUTHOR_NAME": "p", "GIT_AUTHOR_EMAIL": "p@example.com",
+                        "GIT_COMMITTER_NAME": "p", "GIT_COMMITTER_EMAIL": "p@example.com"})
+    hygiene.run(pushing)
+    assert "[H3]" not in capsys.readouterr().out
