@@ -604,6 +604,16 @@ def _skills_beside(name: str, clone: Path) -> tuple[list[str], str | None]:
     elif _git("sparse-checkout", "list", cwd=clone).stdout.split() != patterns:
         return [], (f"  - skills: the clone is already a sparse checkout of someone else's patterns: left as is. "
                     f"In the sandbox, a merge or a checkout that changes {CLAUDE_SKILLS}/ will stop.")
+    else:
+        # D311 (#584): the patterns stay, but a skill can lose its skip-worktree bit (git clears it
+        # whenever the file is present); git then sees it deleted, and pre-commit's stash, writing it
+        # back into the sandbox's mask, stops the commit. A skill absent from the working tree gets
+        # its bit back, in the index alone: git's reapply leaves it where the sandbox's placeholder
+        # stands. One the working tree holds, or a merge left in conflict (M), stays, said kept.
+        absent = [line[2:] for line in _git("ls-files", "-v", "-z", "--", CLAUDE_SKILLS, cwd=clone).stdout.split("\0")
+                  if line[:2] == "H " and not os.path.lexists(clone / line[2:])]
+        if absent:
+            _git("update-index", "--skip-worktree", "--", *absent, cwd=clone)
     kept = [line[2:] for line in _git("ls-files", "-v", "--", CLAUDE_SKILLS, cwd=clone).stdout.splitlines()
             if not line.startswith("S ")]
     left = (f"  - skills: {CLAUDE_SKILLS}/ left out of the clone's working tree, which the sandbox write-protects"
