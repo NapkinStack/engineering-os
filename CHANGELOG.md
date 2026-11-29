@@ -22,6 +22,38 @@ a patch.
 
 ---
 
+## v0.35.2 — 2026-11-29
+
+D310: what a consumer project met running agents with Claude Code 2.1.332. An agent's session
+starts with no one at the keyboard again.
+
+A patch: nothing that was green turns red. Only the names of the project's skills change, in an
+agent's session alone.
+
+**In the engine**
+
+- **`nstack agent run <name> -- claude` hands the project's skills to Claude Code as a plugin of
+  the session** (D310, #578). Claude Code 2.1.332 asks its trust question — *Adding a new
+  directory … Is this a directory you created or one you trust?*, `No, exit` the default — at
+  every start for the folder the skills were given in with `--add-dir`, so an unattended agent
+  never began. The default branch's skills are now laid in the agent's own folder as a plugin
+  (`.claude-plugin/plugin.json`, `skills/<skill>/`) and passed with `--plugin-dir`, the path
+  Claude Code documents for a program handing a session skills: no screen, nothing stepped
+  around. A committed link that climbs out of the skills is refused, and the agent starts
+  without them, said; so is an archive that holds no skill.
+
+**In your project** — 1 file
+
+- **`.nstack/handbook/INSTALL.md`**: in an agent's session, the project's skills are named
+  `project:<skill>`, from their folder (`/project:tests`); Claude Code still picks one by its
+  description.
+
+**Migration**
+
+- None. A person's own Claude Code session, outside `nstack agent run`, keeps the skills' names.
+
+---
+
 ## v0.35.1 — 2026-11-29
 
 D306 and D307: what a consumer project met taking v0.35.0. An update run in an agent's sandbox

@@ -571,8 +571,13 @@ def test_the_committed_skills_never_stop_a_merge_in_the_agent_s_sandbox(forge, p
     done = _run("run", "scout", "--", "claude")
     assert done.returncode == 0, done.stderr
     beside = Path(os.environ["NSTACK_AGENTS_HOME"]) / "scout" / "skills"
-    assert ["--add-dir", str(beside)] == [line[4:] for line in done.stdout.splitlines()][2:4]
-    assert (beside / ".claude/skills/kept/SKILL.md").read_text() == "v1\n"
+    # D310 (#578): --add-dir asks Claude Code's trust question at every start; a plugin of the session does not.
+    assert ["--plugin-dir", str(beside)] == [line[4:] for line in done.stdout.splitlines()][2:4]
+    assert "--add-dir" not in done.stdout
+    assert json.loads((beside / ".claude-plugin/plugin.json").read_text()) == {"name": "project"}
+    assert (beside / "skills/kept/SKILL.md").read_text() == "v1\n"
+    assert not (beside / ".claude").exists(), "only the plugin's layout: no second copy Claude Code would not read"
+    assert "project:<skill>" in done.stderr
     assert "left out of the clone's working tree" in done.stderr
     # In the session: the sandbox lays a placeholder there; main brings new skills.
     (clone / ".claude").mkdir(exist_ok=True)
@@ -587,7 +592,7 @@ def test_the_committed_skills_never_stop_a_merge_in_the_agent_s_sandbox(forge, p
     assert _git("show", "HEAD:.claude/skills/kept/SKILL.md", cwd=clone) == "v2", "in the commits, never dropped"
     assert _git("status", "--porcelain", cwd=clone) == "", "the placeholder is no change of the agent's"
     done = _run("run", "scout", "--", "claude")
-    assert (beside / ".claude/skills/kept/SKILL.md").read_text() == "v2\n", "the new skills at its next run"
+    assert (beside / "skills/kept/SKILL.md").read_text() == "v2\n", "the new skills at its next run"
 
 
 @pytest.mark.skipif(os.name != "posix", reason="a POSIX stand-in for claude")
@@ -600,7 +605,8 @@ def test_skills_that_cannot_be_laid_never_stop_the_agent_from_starting(forge, pr
     assert agent.add(project, "scout", browser=Browser()) == 0
     done = _run("run", "scout", "--", "claude")
     assert done.returncode == 0, done.stderr
-    assert "--add-dir" not in done.stdout and "could not be laid for the agent" in done.stderr
+    assert "--plugin-dir" not in done.stdout and "could not be laid for the agent" in done.stderr
+    assert "the archive holds no skill" in done.stderr
 
     clone = project.parent / "demo-scout"
     _git("sparse-checkout", "disable", cwd=clone)
@@ -608,6 +614,25 @@ def test_skills_that_cannot_be_laid_never_stop_the_agent_from_starting(forge, pr
     _git("config", "--worktree", "--unset", "core.sparseCheckout", cwd=clone)
     done = _run("run", "scout", "--", "claude")
     assert "NOT left out of the clone" in done.stderr and ".claude/skills/kept/SKILL.md" in done.stderr
+
+
+@pytest.mark.skipif(os.name != "posix", reason="a POSIX stand-in for claude and a symbolic link")
+def test_a_committed_link_never_reaches_out_of_the_agent_s_skills(forge, project, tmp_path, monkeypatch):
+    """D310: laid as a plugin, the skills sit one level below the agent's folder, which holds its key:
+    a committed link climbing out of the skills is refused, and the agent starts without them."""
+    _claude_stand_in(tmp_path, monkeypatch)
+    folder = project / ".claude" / "skills" / "kept"
+    folder.mkdir(parents=True)
+    (folder / "SKILL.md").symlink_to("../../../key.pem")
+    _git("-c", "user.name=P", "-c", "user.email=p@example.com", "add", "-A", cwd=project)
+    _git("-c", "user.name=P", "-c", "user.email=p@example.com", "commit", "-qm", "link", cwd=project)
+    _git("push", "-q", str(project.parent / "remote.git"), "main", cwd=project)
+    assert agent.add(project, "scout", browser=Browser()) == 0
+    done = _run("run", "scout", "--", "claude")
+    assert done.returncode == 0, done.stderr
+    assert "--plugin-dir" not in done.stdout and "could not be laid for the agent" in done.stderr
+    beside = Path(os.environ["NSTACK_AGENTS_HOME"]) / "scout" / "skills"
+    assert not (beside / "skills" / "kept" / "SKILL.md").is_symlink()
 
 
 def test_a_clone_that_does_not_know_its_default_branch_is_told_how(forge, project):

@@ -568,6 +568,15 @@ def _sockets(clone: Path) -> bool:
 
 
 CLAUDE_SKILLS = ".claude/skills"
+# The plugin the skills are laid as (D310): its name is their prefix in the session, project:<skill>.
+PLUGIN = "project"
+
+
+def _skills_member(member: tarfile.TarInfo, dest: str) -> tarfile.TarInfo | None:
+    """A member of the archive of `.claude/skills/`, its path made relative to that folder."""
+    if not member.name.startswith(CLAUDE_SKILLS + "/"):
+        return None
+    return tarfile.data_filter(member.replace(name=member.name[len(CLAUDE_SKILLS) + 1:], deep=False), dest)
 
 
 def _skills_beside(name: str, clone: Path) -> tuple[list[str], str | None]:
@@ -575,8 +584,10 @@ def _skills_beside(name: str, clone: Path) -> tuple[list[str], str | None]:
     instructions —, so git cannot write the committed skills there either: a merge or a checkout
     bringing new ones stops. Run outside the sandbox, this leaves that folder out of the clone's
     working tree (a sparse checkout: still in every commit, never written) and lays the skills of
-    the default branch, as last fetched, in a folder of the agent's own, given to Claude Code by
-    --add-dir. Nothing where the project commits no Claude Code skill. Returns (arguments, what to say)."""
+    the default branch, as last fetched, in a folder of the agent's own, given to Claude Code as a
+    plugin of the session (--plugin-dir): a folder given by --add-dir asks Claude Code's trust question
+    at every start, which an unattended agent cannot answer (D310). Nothing where the project commits
+    no Claude Code skill. Returns (arguments, what to say)."""
     if _git("rev-parse", "--verify", "-q", "origin/HEAD", cwd=clone).returncode:
         return [], ("  - skills: the clone does not know its remote's default branch (origin/HEAD), so its committed "
                     "Claude Code skills are not read.\n      Action: git remote set-head origin --auto, in the clone.")
@@ -607,13 +618,25 @@ def _skills_beside(name: str, clone: Path) -> tuple[list[str], str | None]:
     try:
         if archive.returncode:
             raise OSError(archive.stderr.decode(errors="replace").strip())
-        with tarfile.open(fileobj=io.BytesIO(archive.stdout)) as tar:
-            tar.extractall(folder, filter="data")
+        empty = OSError("the archive holds no skill: an export-ignore in .gitattributes?")
+        skills = folder / "skills"
+        try:
+            tar = tarfile.open(fileobj=io.BytesIO(archive.stdout))
+        except tarfile.ReadError:
+            raise empty from None  # git's archive of nothing is a header alone, which tarfile cannot open
+        with tar:
+            # Laid straight where the plugin reads them, the prefix stripped: the data filter then
+            # holds every link inside skills/, never up into the agent's own folder and its key.
+            tar.extractall(skills, filter=_skills_member)
+        if not skills.is_dir() or not any(skills.iterdir()):
+            raise empty
+        (folder / ".claude-plugin").mkdir()
+        (folder / ".claude-plugin" / "plugin.json").write_text(json.dumps({"name": PLUGIN}) + "\n", encoding="utf-8")
     except (tarfile.TarError, OSError) as exc:
         return [], f"{left}.\n  - skills: the default branch's could not be laid for the agent ({exc}): it starts without them."
-    return ["--add-dir", str(folder)], (
-        f"{left}; the default branch's, as last fetched, in {folder} (--add-dir), laid again at each run: "
-        "a change there lasts one session and reaches no one.")
+    return ["--plugin-dir", str(folder)], (
+        f"{left}; the default branch's, as last fetched, in {folder} (--plugin-dir), laid again at each run: "
+        f"a change there lasts one session and reaches no one. In the session they are named {PLUGIN}:<skill>.")
 
 
 def _mapping(value: object) -> dict:
