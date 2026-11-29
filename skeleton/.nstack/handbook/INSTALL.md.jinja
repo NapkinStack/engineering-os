@@ -269,7 +269,8 @@ of its working tree (a sparse checkout: still in every commit), and the agent ge
 branch's skills from a folder of its own, refreshed at each run, laid as a plugin of the session
 (`--plugin-dir`): a folder added with `--add-dir` would ask Claude Code's trust question at every
 start, which an unattended agent cannot answer. In the agent's session the skills are therefore
-named `project:<skill>` (`/project:tests`); Claude Code still picks one by its description. A sandbox outside
+named `project:<skill>`, from their folder (`/project:tests`); Claude Code still picks one by its
+description. A sandbox outside
 that clone puts mount points over the paths it protects, `.claude/skills/` among them: the tree is
 then not the commit, and `nstack attest` refuses it and names them — a record is made outside the
 sandbox, by the person in a terminal of their own, outside the agent's session, or by the decider.

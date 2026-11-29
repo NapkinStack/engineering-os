@@ -568,8 +568,15 @@ def _sockets(clone: Path) -> bool:
 
 
 CLAUDE_SKILLS = ".claude/skills"
-# The plugin the skills are laid as (D310): its name is their prefix in the session, /project:<skill>.
+# The plugin the skills are laid as (D310): its name is their prefix in the session, project:<skill>.
 PLUGIN = "project"
+
+
+def _skills_member(member: tarfile.TarInfo, dest: str) -> tarfile.TarInfo | None:
+    """A member of the archive of `.claude/skills/`, its path made relative to that folder."""
+    if not member.name.startswith(CLAUDE_SKILLS + "/"):
+        return None
+    return tarfile.data_filter(member.replace(name=member.name[len(CLAUDE_SKILLS) + 1:], deep=False), dest)
 
 
 def _skills_beside(name: str, clone: Path) -> tuple[list[str], str | None]:
@@ -611,11 +618,18 @@ def _skills_beside(name: str, clone: Path) -> tuple[list[str], str | None]:
     try:
         if archive.returncode:
             raise OSError(archive.stderr.decode(errors="replace").strip())
-        staged = folder / ".staged"
-        with tarfile.open(fileobj=io.BytesIO(archive.stdout)) as tar:
-            tar.extractall(staged, filter="data")
-        (staged / CLAUDE_SKILLS).rename(folder / "skills")
-        shutil.rmtree(staged)
+        empty = OSError("the archive holds no skill: an export-ignore in .gitattributes?")
+        skills = folder / "skills"
+        try:
+            tar = tarfile.open(fileobj=io.BytesIO(archive.stdout))
+        except tarfile.ReadError:
+            raise empty from None  # git's archive of nothing is a header alone, which tarfile cannot open
+        with tar:
+            # Laid straight where the plugin reads them, the prefix stripped: the data filter then
+            # holds every link inside skills/, never up into the agent's own folder and its key.
+            tar.extractall(skills, filter=_skills_member)
+        if not skills.is_dir() or not any(skills.iterdir()):
+            raise empty
         (folder / ".claude-plugin").mkdir()
         (folder / ".claude-plugin" / "plugin.json").write_text(json.dumps({"name": PLUGIN}) + "\n", encoding="utf-8")
     except (tarfile.TarError, OSError) as exc:
