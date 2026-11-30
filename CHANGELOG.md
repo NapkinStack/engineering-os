@@ -22,6 +22,54 @@ a patch.
 
 ---
 
+## v0.35.5 — 2026-11-30
+
+D312 to D316: what a consumer project met with cycles, deliveries, updates, formatters and
+attests. A cycle's approval says what it accepts; a deliverable's parts deliver it; a module's
+formatter runs at the commit.
+
+A patch: nothing that was green turns red. Every addition is a warning or optional.
+
+**In the engine**
+
+- **A cycle left proposed is said not accepted by its approval** (D312, C11, a warning on the
+  check). A pull request that leaves a cycle `proposed` with no `accepted_on`, in a framed
+  project, is told that approving it accepts nothing, with the gesture: `accepted_on` while a
+  cycle runs, else `status: accepted` and its start.
+- **The refusal off the default branch says the way back** (D313). `nstack update`,
+  `update --forge` and `config` say: `git switch main`, or in a worktree beside the one that
+  holds it `git switch --detach main`; the command makes its own branch, so make none before.
+- **A deliverable's part titled after its id delivers it** (D314). `nstack deliver` and
+  `nstack plan` read "D126 3c —", "D121 4a —", "D123 (a) —", "D122b-1:" and "(D126 3c)" as
+  D126, D121, D123, D122. Words after the id stay a mention: "D12 is next —", "D7 (wip) —".
+- **An attest or a pr-check that reads no pull request says which sheet it judged** (D315). On
+  GitHub, with a sheet in play and no pull request read (no token, no number), the
+  description's sheet is judged and this is said, not left silent; the forge's run judges the
+  sheet the verifier signed in a comment.
+- **A module's formatter runs at the commit** (D316). A new optional verb, `format`: the
+  formatter's check alone, writing nothing, building nothing (`cargo fmt --check`,
+  `ruff format --check`, `prettier --check .`). The pre-commit hook `nstack-format` runs it on
+  the modules whose files are staged; `Module checks` runs it after `bootstrap`, before
+  `check`. Where nstack, an engine without the verb, or the module's tool is missing, the hook
+  says so and lets the commit go: CI judges.
+
+**In your project** — 10 files
+
+- **`.pre-commit-config.yaml`**: the `nstack-format` hook.
+- **`.nstack/format-before-commit.sh`**: new.
+- **`.nstack/check-modules.sh`**: `format` after `bootstrap`.
+- **`.github/workflows/module-checks.yml`**: a comment.
+- **`.nstack/handbook/09-platform.md`**, **`RULES.md`**, **`project.md`**, **`INSTALL.md`**,
+  **`.nstack/playbooks/framing.md`**, **`.nstack/playbooks/verification.md`**: what is above.
+
+**Migration**
+
+- Optional: move each module's formatter check out of `commands.check` into
+  `commands.format` (`cargo fmt --check`, `ruff format --check`, …), so it runs at the commit
+  as well as in CI. A module that declares no `format` is unchanged.
+
+---
+
 ## v0.35.4 — 2026-11-29
 
 D311: what a consumer project met with its agents' clones. An agent's commit no longer stops in
