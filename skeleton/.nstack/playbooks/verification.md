@@ -42,7 +42,8 @@ such a sheet is the one judged: a fix, or a scenario added, is signed again in a
 by editing the old one. A comment starts no check: **add the `verified` label** to start it —
 to sign again later, remove it and add it again (missing from a project made before it:
 `nstack settings --apply` creates it, G11). Where checks are attested, the author runs
-`nstack attest` again once you have signed: it reads your comment, as CI does. A sheet signed in
+`nstack attest` again once you have signed: with a token (`GH_TOKEN`) it reads your comment, as CI
+does; without one it judges the description's sheet, and says so. A sheet signed in
 the description is still read while no comment holds one, with a warning.
 
 ### Your own ground

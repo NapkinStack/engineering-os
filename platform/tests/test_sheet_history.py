@@ -337,10 +337,24 @@ def test_attest_with_no_pull_request_found_says_the_signed_sheet_is_not_read(ver
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setattr(attest, "CHECKS", ())
     attest.run(root, base, _body(root, "unfilled", ("S2", GIVEN, "", "", "", "")), "")
-    assert "Signed sheet: not read — no pull request found for this branch" in capsys.readouterr().out
-    plain = root.parent / "plain.md"  # a description with no sheet: nothing to say
-    plain.write_text("A change.\n", encoding="utf-8")
-    attest.run(root, base, plain, "")
+    assert "Signed sheet: not read — no pull request found for this commit" in capsys.readouterr().out
+    # The template's sheet left empty, on a change that requires one: said too, as pr-check warns it.
+    empty = root.parent / "empty.md"
+    empty.write_text("## Test sheet\n\nVerifier: <@handle, or session and the agent session's identifier>\n",
+                     encoding="utf-8")
+    attest.run(root, base, empty, "")
+    assert "Signed sheet: not read" in capsys.readouterr().out
+    # The pull request read, its comments holding no sheet: nothing to say.
+    monkeypatch.setattr(pull_request, "this_pull", lambda path, head: {"number": 7, "branch": "d1"})
+    monkeypatch.setattr(pull_request, "signed_sheet", lambda path, number=None: {
+        "body": None, "author": "", "at": "", "more": False, "refused": [], "earlier": []})
+    attest.run(root, base, empty, "")
+    assert "Signed sheet: not read" not in capsys.readouterr().out
+    # Off GitHub, no pull request is ever read: nothing to say.
+    monkeypatch.setattr(pull_request, "this_pull", lambda path, head: {"branch": "d1"})
+    from napkinstack import project
+    monkeypatch.setattr(project, "forge", lambda root: "gitlab")
+    attest.run(root, base, empty, "")
     assert "Signed sheet: not read" not in capsys.readouterr().out
 
 
