@@ -326,6 +326,24 @@ def test_a_removal_the_description_says_clears_a_signed_sheet_s_gone_row(verifie
 
 
 
+def test_attest_with_no_pull_request_found_says_the_signed_sheet_is_not_read(verified_then_fixed, monkeypatch, capsys):
+    """D315 (#595): downstream, an attest with no token found no pull request, judged the description's
+    sheet and recorded 5 of 5, where the run that read the verifier's comment refused it. Said in its output."""
+    from napkinstack import pull_request
+
+    root, base, _, second = verified_then_fixed
+    monkeypatch.setattr(pull_request, "this_pull", lambda path, head: {"branch": "d1"})
+    for name in ("PR_HEAD_SHA", "PR_BODY", "PR_NUMBER"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setattr(attest, "CHECKS", ())
+    attest.run(root, base, _body(root, "unfilled", ("S2", GIVEN, "", "", "", "")), "")
+    assert "Signed sheet: not read — no pull request found for this branch" in capsys.readouterr().out
+    plain = root.parent / "plain.md"  # a description with no sheet: nothing to say
+    plain.write_text("A change.\n", encoding="utf-8")
+    attest.run(root, base, plain, "")
+    assert "Signed sheet: not read" not in capsys.readouterr().out
+
+
 def test_attest_judges_and_records_the_sheet_signed_in_a_comment(verified_then_fixed, monkeypatch, capsys):
     """B1 of the audit: where checks are attested, the verifier signs in a comment as everywhere — attest
     reads it on the forge, its pr-check judges it, and the record holds its rows for T4."""

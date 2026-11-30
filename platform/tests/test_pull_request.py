@@ -674,7 +674,7 @@ def test_a_person_named_verifier_left_a_trace_on_the_pull_request(tmp_path, caps
     output = capsys.readouterr().out
     assert expected in output, output
     assert result == code, output
-    assert "session" not in verifier or "WARNING [T2]" not in output, output
+    assert "session" not in verifier or "hand is on this pull request" not in output, output  # no hand asked of a session
 
 
 def test_off_github_the_hand_is_not_read(tmp_path, capsys, monkeypatch):
@@ -1083,6 +1083,9 @@ def test_where_the_pull_request_is_not_read_the_description_is_judged_as_ever(tm
         out = capsys.readouterr().out
         assert "signed in the description" not in out and "Signed sheet" not in out, out
         assert ("is not read: no token" in out) is bool(answer), out
+        # D315: with no pull request number, the comments are not read and nothing said it — an attest
+        # without a token recorded 5 of 5 on the description's sheet where the forge's run refused it.
+        assert ("WARNING [T2] the pull request's comments are not read here" in out) is (answer is None), out
     monkeypatch.setattr(pull_request.project, "forge", lambda root: "gitlab")
     monkeypatch.setattr(pull_request, "signed_sheet", lambda path: pytest.fail("read off GitHub"))
     assert check(tmp_path, base, head, sheet(PASSED, verifier="@dana"), monkeypatch) == 0, capsys.readouterr().out

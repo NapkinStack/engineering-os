@@ -916,7 +916,7 @@ def run(root: Path, base: str, body_file: Path | None, labels: str | None, accep
     # The sheet the verifier signed in a comment or a review, read once on the forge (D305): pr-check,
     # run below, judges it as the forge's own run would, and the record holds its rows for T4.
     from napkinstack import project as _project
-    from napkinstack.pull_request import signed_sheet
+    from napkinstack.pull_request import SECTION, signed_sheet
 
     pull = this_pull(root, commit)
     signed = signed_sheet(root, pull["number"]) if pull.get("number") and _project.forge(root) == "github" else None
@@ -943,6 +943,11 @@ def run(root: Path, base: str, body_file: Path | None, labels: str | None, accep
                 env["NSTACK_SIGNED"] = str(Path(tmp, "signed.json").resolve())
             if isinstance(signed, dict) and signed["body"]:
                 print(f"Signed sheet: the latest comment or review of @{signed['author']}, {signed['at']}", flush=True)
+            elif signed is None and _project.forge(root) == "github" and SECTION.search(body_text):
+                # D315 (#595): pr-check's warning stays in its step's log; the record's reader sees this line.
+                print("Signed sheet: not read — no pull request found for this branch (a token finds it): the "
+                      "description's sheet is judged here; the forge's run judges the one signed in a comment.",
+                      flush=True)
             digest = inputs(root, base, json.dumps([engine, unplaced(origin, root), origin is None, who]))
             env["NSTACK_INPUTS"] = digest or ""  # the head's, for pr-check's T4 while this record is made (D223)
             for check in CHECKS:

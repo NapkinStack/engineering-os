@@ -1368,6 +1368,15 @@ def run(root: Path, base: str, body_file: Path | None = None, labels_given: str 
                         f"request is not read: {hands}.")
     if isinstance(signed, str) and (reasons or described):
         warnings.append(f"[T2] whether the verifier signed the sheet in a comment or a review is not read: {signed}.")
+    if forge == "github" and signed is None and carried and (reasons or described):
+        # D315 (#595): no pull request number — a workstation, an attest that found none with no token —, so
+        # the comments are not read and the description's sheet is judged; the forge's run reads them and
+        # may judge otherwise. Said, never failed: checks on a workstation stand without a token (ADR-0010 §6).
+        warnings.append("[T2] the pull request's comments are not read here (no pull request number — on a "
+                        "workstation, a token finds it): the description's sheet is judged, not one the verifier "
+                        "signed in a comment, which the forge's run judges in its place.\n      Action: GH_TOKEN "
+                        "for nstack attest, or PR_NUMBER and a token for nstack pr-check, to judge the signed "
+                        "sheet here (.nstack/playbooks/verification.md).")
     if isinstance(signed, dict) and signed.get("refused"):
         warnings.append("[T2] a sheet in a comment or a review is not counted as signed: " + "; ".join(signed["refused"])
                         + ".\n      Action: the verifier named signs it from their own account — an agent from its App — "
