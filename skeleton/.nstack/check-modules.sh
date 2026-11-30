@@ -3,7 +3,7 @@
 # project's ruleset requires: `Module checks` (.nstack/handbook/09-platform.md §2).
 #
 # nstack lists the modules with a file changed since BASE, and both sides of a contract version
-# the change touches (.nstack/handbook/03-contracts.md §5). For each one: bootstrap, check, test;
+# the change touches (.nstack/handbook/03-contracts.md §5). For each one: bootstrap, format, check, test;
 # then compat, even after a failure, so that a broken frozen version is named in the same round
 # (.nstack/handbook/03-contracts.md §4); then e2e, on a module still green; then clean, on a
 # self-hosted runner only, even after a failure — a hosted machine is thrown away after the job.
@@ -40,7 +40,7 @@ while IFS=$'\t' read -r MODULE FOLDER <&3; do
     *) echo "Not a value the engine knows: judged as critical until M3 is satisfied." ;;
   esac
   GREEN=1
-  { nstack bootstrap "$MODULE" && nstack check "$MODULE" && nstack test "$MODULE"; } || GREEN=0
+  { nstack bootstrap "$MODULE" && nstack format "$MODULE" && nstack check "$MODULE" && nstack test "$MODULE"; } || GREEN=0
   nstack compat "$MODULE" --base "$BASE" || GREEN=0
   if [ "$GREEN" = 1 ]; then nstack e2e "$MODULE" || GREEN=0; fi
   if [ "${RUNNER_ENVIRONMENT:-}" = self-hosted ]; then nstack clean "$MODULE" || GREEN=0; fi
