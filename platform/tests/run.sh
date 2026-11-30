@@ -412,6 +412,7 @@ repo_with_hooks() {
   git "${GIT_ID[@]}" init -q "$d"
   [ -f .pre-commit-config.yaml ] && cp .pre-commit-config.yaml "$d/"
   [ -f .yamllint.yaml ] && cp .yamllint.yaml "$d/"
+  mkdir -p "$d/.nstack" && cp .nstack/*.sh "$d/.nstack/"  # what the hooks run, as a project holds it
   git -C "$d" add -A
   git "${GIT_ID[@]}" -C "$d" commit -q --no-verify --allow-empty -m init
   (cd "$d" && pre-commit install >/dev/null)
