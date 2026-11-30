@@ -920,6 +920,15 @@ def charter_without_pdr(root: Path, base: str, files: list[str]) -> list[str]:
             "correction that decides nothing needs none (.nstack/playbooks/framing.md, Decisions)."]
 
 
+def sheet_in_play(root: Path, base: str, body: str) -> bool:
+    """D315: a test sheet matters to this change — the description fills one, or a module it touches
+    requires one. What pr-check reads as `described or reasons`, for attest to say what pr-check warns."""
+    if read_sheet(body)[0]:
+        return True
+    fork = _git(root, "merge-base", base, "HEAD").stdout.strip() or base
+    return any(sheet_reason(folder, found) for folder, found in touched_modules(root, fork, changed_files(root, base)).items())
+
+
 def cycle_left_proposed(root: Path, files: list[str]) -> list[str]:
     """C11 (D312, #587): a cycle is accepted by what its file says — `status: accepted`, or `accepted_on` while
     another runs —, never by the approval of the pull request that carries it. A pull request that
@@ -1368,6 +1377,15 @@ def run(root: Path, base: str, body_file: Path | None = None, labels_given: str 
                         f"request is not read: {hands}.")
     if isinstance(signed, str) and (reasons or described):
         warnings.append(f"[T2] whether the verifier signed the sheet in a comment or a review is not read: {signed}.")
+    if forge == "github" and signed is None and (reasons or described):  # as sheet_in_play
+        # D315 (#595): no pull request number — a workstation, an attest that found none with no token —, so
+        # the comments are not read and the description's sheet is judged; the forge's run reads them and
+        # may judge otherwise. Said, never failed: checks on a workstation stand without a token (ADR-0010 §6).
+        warnings.append("[T2] the pull request's comments are not read here (no pull request number given): "
+                        "the description's sheet is judged, not one the verifier "
+                        "signed in a comment, which the forge's run judges in its place.\n      Action: GH_TOKEN "
+                        "for nstack attest, or PR_NUMBER and a token for nstack pr-check, to judge the signed "
+                        "sheet here (.nstack/playbooks/verification.md).")
     if isinstance(signed, dict) and signed.get("refused"):
         warnings.append("[T2] a sheet in a comment or a review is not counted as signed: " + "; ".join(signed["refused"])
                         + ".\n      Action: the verifier named signs it from their own account — an agent from its App — "

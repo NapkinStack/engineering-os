@@ -674,7 +674,20 @@ def test_a_person_named_verifier_left_a_trace_on_the_pull_request(tmp_path, caps
     output = capsys.readouterr().out
     assert expected in output, output
     assert result == code, output
-    assert "session" not in verifier or "WARNING [T2]" not in output, output
+    assert "session" not in verifier or "hand is on this pull request" not in output, output  # no hand asked of a session
+
+
+def test_no_sheet_in_play_nothing_is_said_of_comments_not_read(tmp_path, capsys, monkeypatch):
+    """D315: a change no module asks a sheet of, and a description with none: no word of comments."""
+    base, head = change(tmp_path)
+    monkeypatch.setattr(pull_request, "signed_sheet", lambda path: None)
+    check(tmp_path, base, head, "A change.", monkeypatch)
+    assert "comments are not read" not in capsys.readouterr().out
+    assert not pull_request.sheet_in_play(tmp_path, base, "A change.")
+    # A sheet the description fills, though no module asks one: it is judged, so said.
+    check(tmp_path, base, head, sheet(PASSED, verifier="@dana"), monkeypatch)
+    assert "comments are not read" in capsys.readouterr().out
+    assert pull_request.sheet_in_play(tmp_path, base, sheet(PASSED, verifier="@dana"))
 
 
 def test_off_github_the_hand_is_not_read(tmp_path, capsys, monkeypatch):
@@ -1083,6 +1096,14 @@ def test_where_the_pull_request_is_not_read_the_description_is_judged_as_ever(tm
         out = capsys.readouterr().out
         assert "signed in the description" not in out and "Signed sheet" not in out, out
         assert ("is not read: no token" in out) is bool(answer), out
+        # D315: with no pull request number, the comments are not read and nothing said it — an attest
+        # without a token recorded 5 of 5 on the description's sheet where the forge's run refused it.
+        assert ("WARNING [T2] the pull request's comments are not read here" in out) is (answer is None), out
+    # D315: required, the description's sheet left as the template's — the signed one may be in a comment —: said.
+    monkeypatch.setattr(pull_request, "signed_sheet", lambda path: None)
+    check(tmp_path, base, head, sheet(PASSED, verifier="<@handle, or session and the agent session's identifier>"),
+          monkeypatch)
+    assert "the pull request's comments are not read here" in capsys.readouterr().out
     monkeypatch.setattr(pull_request.project, "forge", lambda root: "gitlab")
     monkeypatch.setattr(pull_request, "signed_sheet", lambda path: pytest.fail("read off GitHub"))
     assert check(tmp_path, base, head, sheet(PASSED, verifier="@dana"), monkeypatch) == 0, capsys.readouterr().out
