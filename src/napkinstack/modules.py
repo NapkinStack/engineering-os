@@ -1,6 +1,6 @@
 """
 A project's modules: creation (nstack new-module) and standard verbs (nstack bootstrap,
-check, test, run, e2e, clean, release), with no imposed stack (PRODUCT.md P1, PDR-0001 R5).
+format, check, test, run, e2e, clean, release), with no imposed stack (PRODUCT.md P1, PDR-0001 R5).
 
 Each verb runs the command declared in the `commands` section of the module's
 MANIFEST.yaml, from its folder, through the system shell. NapkinStack never assumes a
@@ -38,7 +38,8 @@ SUBGROUPS = re.compile(  # off GitHub, a forge's nested groups too: group/subgro
 
 def owner_valid(root: Path, owner: str) -> bool:
     return bool((OWNER if forge(root) == "github" else SUBGROUPS).fullmatch(owner))
-OPTIONAL = {"bootstrap": "nothing to prepare", "e2e": "no end-to-end scenario", "clean": "nothing to clean"}  # undeclared: skipped
+OPTIONAL = {"bootstrap": "nothing to prepare", "format": "no formatter to run", "e2e": "no end-to-end scenario",
+            "clean": "nothing to clean"}  # undeclared: skipped
 # Undeclared, skipped when every module is released; asked of one module by name, it is owed.
 ALL_ONLY = {"release": "nothing to release"}
 # What a criticality requires is the matrix of .nstack/handbook/05-workflow.md §7, read once (assurance).

@@ -412,6 +412,7 @@ repo_with_hooks() {
   git "${GIT_ID[@]}" init -q "$d"
   [ -f .pre-commit-config.yaml ] && cp .pre-commit-config.yaml "$d/"
   [ -f .yamllint.yaml ] && cp .yamllint.yaml "$d/"
+  mkdir -p "$d/.nstack" && cp .nstack/*.sh "$d/.nstack/"  # what the hooks run, as a project holds it
   git -C "$d" add -A
   git "${GIT_ID[@]}" -C "$d" commit -q --no-verify --allow-empty -m init
   (cd "$d" && pre-commit install >/dev/null)
@@ -1400,7 +1401,7 @@ checks() {  # $1 = RUNNER_ENVIRONMENT; prints the script's output, its verbs log
 }
 if OUT=$(checks github-hosted); then echo "FAIL: a module whose tests failed passed the job."; echo "$OUT"; exit 1; fi
 CALLS=$(tr '\n' ',' < "$MC/calls")
-[ "$CALLS" = "bootstrap a,check a,test a,compat a,bootstrap b,check b,test b,compat b,e2e b," ] \
+[ "$CALLS" = "bootstrap a,format a,check a,test a,compat a,bootstrap b,format b,check b,test b,compat b,e2e b," ] \
   && grep_text "$OUT" -qF "Criticality: high" && grep_text "$OUT" -qF "Criticality: standard" \
   && grep_text "$OUT" -qF "Module checks failed: a" \
   || { echo "FAIL: every module, V1 after a failure, e2e only when green — not what ran."; echo "$CALLS"; echo "$OUT"; exit 1; }

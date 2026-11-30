@@ -43,7 +43,7 @@ jobs:
       - name: NapkinStack, the project version
         run: bash .nstack/install-engine.sh
 
-      # bootstrap, check, test, compat even after a failure, e2e, and clean on a self-hosted
+      # bootstrap, format, check, test, compat even after a failure, e2e, and clean on a self-hosted
       # runner — module by module (.nstack/handbook/05-workflow.md §7, 09-platform.md §2).
       - name: Every changed module
         env:

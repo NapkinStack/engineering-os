@@ -53,7 +53,8 @@ section, with its own stack's commands.
 | Verb | Contract | Must work… |
 |---|---|---|
 | `bootstrap` | Make the module usable from a fresh clone | Without prior knowledge |
-| `check` | All the fast validations: format, lint, types | In under 2 minutes |
+| `format` | Tell whether the module's files are formatted — the formatter's check, writing nothing, building nothing | In seconds, at every commit: the pre-commit hook runs it on the modules whose files are staged |
+| `check` | All the fast validations: lint, types — and format, where `format` is not declared | In under 2 minutes |
 | `test` | The module's test suite | With no dependency on another module |
 | `run` | Start the module locally | With doubles for the dependencies |
 | `e2e` | The module's end-to-end scenarios; logs and screenshots written to `$NSTACK_EVIDENCE` (`.evidence/e2e/`), read after the run; exit 77 when it cannot run here. One at a time on a machine: a second waits for the first, whichever project or command started it, and says for whom, again every minute; a module whose run is sealed (`evidence.sealed: true`) neither waits nor holds | Against the running module, in CI |
@@ -63,13 +64,19 @@ section, with its own stack's commands.
 | `migrate` | Apply the data migrations | When the module owns data |
 | `release` | Produce the module's shippable artefacts into `$NSTACK_DIST` | Reproducibly, for the platform its arguments name |
 
-The engine runs `bootstrap`, `check`, `test`, `run`, `e2e`, `clean`, `compat` and `release`: it reads the command from
+The engine runs `bootstrap`, `format`, `check`, `test`, `run`, `e2e`, `clean`, `compat` and `release`: it reads the command from
 the manifest and launches it from the module's folder, locally as in CI. `check` and
 `test` are mandatory as soon as the module holds anything beyond its description — its
-manifest, `AGENTS.md`, `README.md`, `docs/`; `bootstrap`, `e2e` and `clean` are optional. A new module
+manifest, `AGENTS.md`, `README.md`, `docs/`; `bootstrap`, `format`, `e2e` and `clean` are optional. A new module
 holds only its description: its verbs report that there is nothing to run yet, and
 `nstack fitness` asks for `check` and `test` with its first other file. `contracts` and
 `migrate` are reserved names, to declare when a module needs them.
+
+`format` is the formatter's check alone — `cargo fmt --check`, `ruff format --check`, `prettier --check .`,
+`gofmt -l`: it moves out of `check`, and `Module checks` runs it before `check`, so the one line is
+judged at the commit and in CI alike. At the commit, where nstack or the formatter is not installed —
+an agent's sandbox, a newcomer's machine —, the hook says so and lets the commit go: CI judges. The
+command that rewrites the files (`cargo fmt`) belongs in the module's `AGENTS.md`, never in `format`.
 
 What a module's checks need from the CI machine — a kernel setting, a system package — is its
 `bootstrap`'s, which `Module checks` runs before `check` and `test`: the manifest is the

@@ -73,7 +73,8 @@ dependencies: []
 # No stack is imposed. check and test are required once the module holds more than its
 # description (fitness M7): declare them before its first file of code.
 commands:
-#  check:                        # under 2 min: format, lint, types
+#  format:                       # optional, seconds: the formatter's check alone, run at every commit
+#  check:                        # under 2 min: lint, types — and format, where `format` is not declared
 #  test:                         # NEVER starts another module
 #  bootstrap:                    # optional: make the module usable from a fresh clone
 #  run:                          # optional: local start, with doubles for the dependencies

@@ -118,6 +118,17 @@ repos:
           exit 1' --
         stages: [commit-msg]
 
+      # At a commit, the formatter each module declares (commands.format), on the modules whose
+      # files are staged: a module's own command, in seconds, never a build. Where nstack, or the
+      # module's tool, is not installed here, it says so and lets the commit go: Module checks
+      # judges in CI. .nstack/format-before-commit.sh.
+      - id: nstack-format
+        name: NapkinStack modules' formatters (commands.format)
+        language: system
+        entry: sh .nstack/format-before-commit.sh
+        pass_filenames: false
+        stages: [pre-commit]
+
       # Before a push, the fitness functions CI runs on every pull request — a fault seen here,
       # not after a round trip. The skills are left to CI: what they are generated from is
       # the engine's version, which a contributor's may not be. Where nstack is not
