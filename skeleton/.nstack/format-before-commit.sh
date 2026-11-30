@@ -1,7 +1,8 @@
 #!/bin/sh
 # At a commit, the formatter each module declares (commands.format), on the modules whose files are
 # staged: the pre-commit hook nstack-format of .pre-commit-config.yaml (.nstack/handbook/09-platform.md
-# §2). pre-commit has set aside what is not staged, so what is judged is what the commit holds.
+# §2). pre-commit sets aside the changes not staged; a file git does not track stays, and a formatter
+# that reads its whole folder (`prettier --check .`) judges it too.
 # Module checks runs the same command in CI: this one only says it sooner. Where nstack, an engine
 # that knows the verb, or the module's own tool (exit 127) is missing here, it says so and lets the
 # commit go: CI judges.
@@ -10,7 +11,7 @@
 command -v nstack >/dev/null 2>&1 || { echo "nstack is not installed: formatting is judged in CI"; exit 0; }
 nstack format --help >/dev/null 2>&1 || { echo "this nstack has no format verb: formatting is judged in CI"; exit 0; }
 
-STAGED=$(git diff --cached --name-only --no-renames)
+STAGED=$(git -c core.quotePath=false diff --cached --name-only --no-renames)  # `café.txt` as it is, never quoted
 [ -n "$STAGED" ] || exit 0
 TAB=$(printf '\t')
 FAILED=$(nstack modules --root . | while IFS="$TAB" read -r MODULE FOLDER; do

@@ -54,7 +54,7 @@ section, with its own stack's commands.
 |---|---|---|
 | `bootstrap` | Make the module usable from a fresh clone | Without prior knowledge |
 | `format` | Tell whether the module's files are formatted — the formatter's check, writing nothing, building nothing | In seconds, at every commit: the pre-commit hook runs it on the modules whose files are staged |
-| `check` | All the fast validations: format, lint, types | In under 2 minutes |
+| `check` | All the fast validations: lint, types — and format, where `format` is not declared | In under 2 minutes |
 | `test` | The module's test suite | With no dependency on another module |
 | `run` | Start the module locally | With doubles for the dependencies |
 | `e2e` | The module's end-to-end scenarios; logs and screenshots written to `$NSTACK_EVIDENCE` (`.evidence/e2e/`), read after the run; exit 77 when it cannot run here. One at a time on a machine: a second waits for the first, whichever project or command started it, and says for whom, again every minute; a module whose run is sealed (`evidence.sealed: true`) neither waits nor holds | Against the running module, in CI |

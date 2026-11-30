@@ -6,8 +6,8 @@ Where nstack, or the module's own tool, is missing, it says so and lets the comm
 from __future__ import annotations
 
 import os
-import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -48,7 +48,7 @@ def _commit(project: Path, staged: dict[str, str], engine: bool = True) -> subpr
     for path, content in staged.items():
         (project / path).write_text(content, encoding="utf-8")
         subprocess.run(["git", "add", path], cwd=project, check=True)
-    nstack = Path(shutil.which("nstack") or "").parent
+    nstack = Path(sys.executable).parent  # this checkout's engine, never one elsewhere on PATH
     path = f"{nstack}:/usr/bin:/bin" if engine else "/usr/bin:/bin"
     return subprocess.run(["sh", "-c", _hook()["entry"]], cwd=project, capture_output=True, text=True,
                           env={**os.environ, "PATH": path}, timeout=120)
@@ -74,11 +74,39 @@ def test_a_formatted_module_passes(tmp_path):
 
 
 def test_only_the_modules_whose_files_are_staged_are_judged(tmp_path):
-    project = _project(tmp_path, {"billing": UGLY, "orders": UGLY})
+    project = _project(tmp_path, {"bill": UGLY, "billing": UGLY, "orders": UGLY})
     (project / "modules/orders/src/page.txt").write_text("ugly\n", encoding="utf-8")  # changed, not staged
+    (project / "modules/bill/src/page.txt").write_text("ugly\n", encoding="utf-8")  # a folder billing's begins with
     done = _commit(project, {"modules/billing/src/page.txt": "neater\n"})
     assert done.returncode == 0, done.stdout + done.stderr
-    assert "orders" not in done.stdout + done.stderr
+    assert "orders" not in done.stdout + done.stderr and "-> bill:" not in done.stderr
+
+
+def test_every_staged_module_is_judged_whatever_its_formatter_reads(tmp_path):
+    """A formatter reading its standard input never takes the list of modules still to judge."""
+    project = _project(tmp_path, {"billing": "cat >/dev/null; " + UGLY, "orders": UGLY})
+    done = _commit(project, {"modules/billing/src/page.txt": "neater\n", "modules/orders/src/page.txt": "ugly\n"})
+    assert done.returncode == 1 and "not formatted: orders." in done.stdout, done.stdout + done.stderr
+
+
+def test_a_path_git_would_quote_is_judged(tmp_path):
+    project = _project(tmp_path, {"billing": "! grep -rq ugly src"})
+    done = _commit(project, {"modules/billing/src/café.txt": "ugly\n"})
+    assert done.returncode == 1 and "not formatted: billing." in done.stdout, done.stdout + done.stderr
+
+
+def test_an_engine_older_than_the_verb_lets_the_commit_go(tmp_path):
+    """An engine that predates `format` refuses it as an unknown command: never a commit refused for that."""
+    project = _project(tmp_path, {"billing": UGLY})
+    old = tmp_path / "old"
+    old.mkdir()
+    (old / "nstack").write_text('#!/bin/sh\n[ "$1" = format ] && exit 2\nexit 0\n', encoding="utf-8")
+    (old / "nstack").chmod(0o755)
+    (project / "modules/billing/src/page.txt").write_text("ugly\n", encoding="utf-8")
+    subprocess.run(["git", "add", "-A"], cwd=project, check=True)
+    done = subprocess.run(["sh", "-c", _hook()["entry"]], cwd=project, capture_output=True, text=True,
+                          env={**os.environ, "PATH": f"{old}:/usr/bin:/bin"}, timeout=60)
+    assert done.returncode == 0 and "this nstack has no format verb" in done.stdout, done.stdout + done.stderr
 
 
 @pytest.mark.parametrize("formats, said", [

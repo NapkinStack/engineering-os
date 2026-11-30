@@ -150,7 +150,7 @@ def build_parser() -> argparse.ArgumentParser:
     for verb, help_text in (("bootstrap", "prepares one module, or all of them (commands.bootstrap)"),
                             ("format", "tells whether one module's files, or all modules', are formatted; "
                                        "writes nothing (commands.format)"),
-                            ("check", "format, lint, types of one module, or all (commands.check)"),
+                            ("check", "lint, types — and format where commands.format is not declared — of one module, or all (commands.check)"),
                             ("test", "tests of one module, or of all of them (commands.test)"),
                             ("e2e", "end-to-end scenarios of one module, or of all (commands.e2e)"),
                             ("clean", "removes what one module's commands left in its folder, or all "
