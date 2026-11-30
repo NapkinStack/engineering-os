@@ -1607,7 +1607,40 @@ def test_each_answer_of_a_criterion_is_checked_not_only_its_last(shared, capsys)
     landed(alice, "the work (D1) (#7)")
     landed(alice, "another's work (D2) (#99)")
     assert hold.deliver(alice, "D1", ["1=#99", "1=#7"], person="@alice") == 1
-    assert "#99 is no merge of D1" in capsys.readouterr().out
+    assert "#99 is a merge of D2, not of D1" in capsys.readouterr().out
+
+
+def test_another_deliverables_merge_holds_a_criterion_once_the_cycle_names_it(shared, capsys):
+    """#598: a merge of D2 that also holds D1's criterion was refused, the Action naming only an
+    acceptance issue. The refusal says whose merge it is and the way: the cycle names it for D1."""
+    alice = clone(shared, "alice")
+    landed(alice, "the work (D1) (#7)")
+    landed(alice, "another's work (D2) (#99)")
+    assert hold.deliver(alice, "D1", ["1=#7", "1=#99"], person="@alice") == 1
+    out = capsys.readouterr().out
+    assert "#99 is a merge of D2, not of D1" in out and "names #99 for D1" in out and "### D1" in out
+    assert "else name one of #7" in out
+    path = alice / "docs/project/cycles/03-the-window.md"
+    path.write_text(path.read_text(encoding="utf-8") + "\n### D1\n\nIts first criterion is held by #99 (D2) too.\n",
+                    encoding="utf-8")
+    git(alice, "add", "-A")
+    git(alice, "commit", "-q", "-m", "names D2's merge for D1")
+    git(alice, "push", "-q", "origin", "main")
+    assert hold.deliver(alice, "D1", ["1=#7", "1=#99"], person="@alice") == 0
+    assert hold.read(alice, "03-the-window", "D1").criteria == ["1 #7 #99"]
+
+
+def test_an_answer_no_deliverable_merged_keeps_the_plain_refusal(shared, capsys):
+    """#598: only a pull request number is said to be another's merge; a commit is never, even beside
+    another deliverable's merge with no number."""
+    alice = clone(shared, "alice")
+    landed(alice, "the work (D1) (#7)")
+    landed(alice, "another's work (D2)")
+    assert hold.deliver(alice, "D1", ["1=#55"], person="@alice") == 1
+    assert "#55 is no merge of D1, nor named in 03-the-window.md" in capsys.readouterr().out
+    assert hold.deliver(alice, "D1", ["1=abcdef1"], person="@alice") == 1
+    out = capsys.readouterr().out
+    assert "abcdef1 is no merge of D1" in out and "is a merge of" not in out
 
 
 @pytest.mark.parametrize("given, said", [(["#99"], "#99"), (["nothing"], "nothing"), (["3=#7"], "criterion 3"),

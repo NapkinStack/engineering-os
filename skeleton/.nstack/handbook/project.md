@@ -89,8 +89,9 @@ nstack deliver D30 --held '1=#412' --held '1=#413' --held '2=#415' --session ali
 ```
 
 It is refused with no merge of the deliverable on the default branch since the cycle started, with a criterion
-unanswered, or with an answer that is no merge of it, nor the acceptance issue the cycle names for it. Carried from
-an earlier cycle, its merges there, only that issue answers. A session on the hold, its person or the decider records it, a stale hold
+unanswered, or with an answer that is no merge of it, nor named for it by the cycle — its acceptance issue, or another
+deliverable's merge that holds one of its criteria too, named in its section, beside its state, or on a table's row with its id. Carried from
+an earlier cycle, its merges there, only what the cycle names for it answers. A session on the hold, its person or the decider records it, a stale hold
 being taken over first. A delivered deliverable is not held, never goes stale, cannot be taken, and its issue
 closes; its recorder or the decider withdraws a record found wrong with `nstack unclaim`, and once a merge it names or every merge is seen reverted it reads as back in work; a revert that names nothing it undoes is not seen.
 The rule sees that a merge exists, never that a criterion is really met: the closure's reading is what
