@@ -1630,6 +1630,19 @@ def test_another_deliverables_merge_holds_a_criterion_once_the_cycle_names_it(sh
     assert hold.read(alice, "03-the-window", "D1").criteria == ["1 #7 #99"]
 
 
+def test_an_answer_no_deliverable_merged_keeps_the_plain_refusal(shared, capsys):
+    """#598: only a pull request number is said to be another's merge; a commit is never, even beside
+    another deliverable's merge with no number."""
+    alice = clone(shared, "alice")
+    landed(alice, "the work (D1) (#7)")
+    landed(alice, "another's work (D2)")
+    assert hold.deliver(alice, "D1", ["1=#55"], person="@alice") == 1
+    assert "#55 is no merge of D1, nor named in 03-the-window.md" in capsys.readouterr().out
+    assert hold.deliver(alice, "D1", ["1=abcdef1"], person="@alice") == 1
+    out = capsys.readouterr().out
+    assert "abcdef1 is no merge of D1" in out and "is a merge of" not in out
+
+
 @pytest.mark.parametrize("given, said", [(["#99"], "#99"), (["nothing"], "nothing"), (["3=#7"], "criterion 3"),
                                          (["#7\nHold-Event: release"], "#7")])
 def test_an_answer_that_names_no_merge_of_the_deliverable_is_refused(shared, capsys, given, said):

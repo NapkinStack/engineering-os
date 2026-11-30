@@ -1203,13 +1203,13 @@ def deliver(root: Path, ident: str, given: list[str], session: str | None = None
         pull = answer[1:] if answer.startswith("#") else None
         known = any(one[1] == pull for one in mine) or bool(re.search(rf"#{pull}\b", named)) if pull else \
             any(one[0].startswith(answer) for one in mine)
-        others = sorted(other for other, ones in seen.citable.items() if other != ident and any(one[1] == pull for one in ones)) \
+        others = sorted(other for other, ones in seen.citable.items() if any(one[1] == pull for one in ones)) \
             if pull and not known else []
         if others:  # #598: another deliverable's merge may hold this criterion too, once the cycle says so
             print(f"FAIL [deliver] {ident}, criterion {number}: {answer} is a merge of {', '.join(others)}, not of {ident}, "
                   f"and {path.name} does not name it for {ident}.\n"
                   f"      Action: if it holds this criterion too, the cycle file names {answer} for {ident} — in its section "
-                  f"(### {ident}), beside its state, or on a table's row with its id —, merged, then again; "
+                  f"(### {ident}), beside its state, or on a table's row with its id —, then again; "
                   f"else name one of {', '.join('#' + one[1] if one[1] else one[0][:9] for one in mine) or 'none'}.")
             return 1
         if not known:
