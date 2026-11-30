@@ -929,9 +929,13 @@ _ID = r"D[1-9][0-9]*"
 # A deliverable done in several pull requests may mark each part with one letter, "D125a —", "(D125b)":
 # an id never carries one, so the part is D125's (D300, #560)
 _PART = r"[a-z]?"
-_TITLED = re.compile(rf"\(({_ID}{_PART}(?:, *{_ID}{_PART})*)(?:,[^()]*)?\)(?: *\(#[0-9]+\))?$")  # "… (D47, second of three) (#12)"
+# D314 (#588): or with a part marked after it — a number, "-1", " 3c", " 2" — or, opening a title, one
+# letter in parentheses: "D126 3c —", "D122b-1:", "D123 (a) —". Words there are no part, and a part takes
+# no scope after it: "D12 is next —", "D7 (wip) —", "D12 3 files:" name nothing.
+_SUB = r"(?:-[0-9]+)?(?: [0-9]+[a-z]?)?"
+_TITLED = re.compile(rf"\(({_ID}{_PART}{_SUB}(?:, *{_ID}{_PART}{_SUB})*)(?:,[^()]*)?\)(?: *\(#[0-9]+\))?$")  # "… (D47, second of three) (#12)"
 # the id opening the title, then a dash, a colon, or one word and a colon as a scope reads: "D120 export: …"
-_OPENED = re.compile(rf"^({_ID}){_PART}(?: [—–-]|:| [\w./-]+:)")
+_OPENED = re.compile(rf"^({_ID}){_PART}(?:{_SUB}(?: \([a-z]\))?(?: [—–-]|:)| [\w./-]+:)")
 _NAMED = re.compile(rf"^Deliverable:[ \t]*({_ID})\b", re.I | re.M)  # as pr-check K3 reads it
 _PULL = re.compile(r"\(#([0-9]+)\)$")
 _MERGED = re.compile(r"^Merge pull request #([0-9]+)\b")  # the forge's merge commit: the title is the body's first line
@@ -1325,7 +1329,9 @@ def _landed(root: Path, ident: str, ref: str, base: str) -> bool:
     `Deliverable:` line of a pull request, or its id in parentheses or opening a subject — a commit
     merely speaking of it is no delivery, and a live hold's branch is not named for it."""
     name = ident.upper()
-    pattern = rf"\({name}[a-z]?\)|^Deliverable:[ \t]*{name}([^0-9]|$)|^{name}[a-z]?( [—–-]|:| [[:alnum:]_./-]+:)"  # as _delivers
+    part = "[a-z]?(-[0-9]+)?( [0-9]+[a-z]?)?"  # as _PART and _SUB (D300, D314)
+    pattern = (rf"\({name}{part}\)|^Deliverable:[ \t]*{name}([^0-9]|$)"
+               rf"|^{name}[a-z]?((-[0-9]+)?( [0-9]+[a-z]?)?( \([a-z]\))?( [—–-]|:)| [[:alnum:]_./-]+:)")  # as _OPENED
     return bool(_git(root, "log", "-1", "--format=%H", "--extended-regexp", f"--grep={pattern}", f"{ref}~1..{base}").stdout.strip())
 
 
