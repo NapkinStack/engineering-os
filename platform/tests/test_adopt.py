@@ -1,0 +1,184 @@
+"""PDR-0027, ADR-0012: an existing project adopted from a read-only source — `nstack adopt start`,
+`import`, `check`. The source is never written; the import is unchanged, keeps its history, and is
+proven equal against a committed lock, its build's output included."""
+
+from __future__ import annotations
+
+import os
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+import yaml
+
+from napkinstack import adopt, cli
+
+ROOT = Path(__file__).resolve().parents[2]
+IDENTITY = {"GIT_AUTHOR_NAME": "test", "GIT_AUTHOR_EMAIL": "test@example.invalid",
+            "GIT_COMMITTER_NAME": "test", "GIT_COMMITTER_EMAIL": "test@example.invalid"}
+BUILD = 'mkdir -p "$NSTACK_OUTPUT/site" && cp index.html "$NSTACK_OUTPUT/site/" && date +%Y > /dev/null'
+
+
+@pytest.fixture(autouse=True)
+def _identity(monkeypatch):
+    for name, value in IDENTITY.items():
+        monkeypatch.setenv(name, value)
+    monkeypatch.delenv("NSTACK_AGENT", raising=False)
+
+
+def _git(root: Path, *args: str) -> str:
+    return subprocess.run(["git", *args], cwd=root, capture_output=True, text=True, check=True).stdout.strip()
+
+
+@pytest.fixture(scope="module")
+def template(tmp_path_factory):
+    """The working tree, committed: the skeleton a project is made from."""
+    os.environ.update(IDENTITY)
+    source = tmp_path_factory.mktemp("template") / "engineering-os"
+    subprocess.run(["git", "clone", "-q", str(ROOT), str(source)], check=True)
+    listed = subprocess.run(["git", "ls-files", "-co", "--exclude-standard", "-z"], cwd=ROOT, check=True,
+                            capture_output=True, text=True).stdout.split("\0")
+    for name in filter(None, listed):
+        if (ROOT / name).is_file():
+            (source / name).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(ROOT / name, source / name)
+        elif (source / name).is_file():
+            (source / name).unlink()
+    subprocess.run(["git", "add", "-A"], cwd=source, check=True)
+    subprocess.run(["git", "commit", "-q", "--allow-empty", "-m", "the working tree"], cwd=source, check=True)
+    return source
+
+
+def _site(folder: Path) -> Path:
+    """A small site with no history: a module folder, a generated output beside it, a README."""
+    (folder / "modules" / "page").mkdir(parents=True)
+    (folder / "modules" / "page" / "index.html").write_text("<h1>hello</h1>\n", encoding="utf-8")
+    (folder / "modules" / "page" / "README.md").write_text("The site's own README.\n", encoding="utf-8")
+    (folder / "modules" / "page" / "a name with spaces.txt").write_text("kept\n", encoding="utf-8")
+    (folder / "dist").mkdir()
+    (folder / "dist" / "index.html").write_text("<h1>hello</h1>\n", encoding="utf-8")
+    (folder / "README.md").write_text("# Site\n", encoding="utf-8")
+    return folder
+
+
+def _start(tmp_path: Path, template: Path, source: str) -> Path:
+    root = tmp_path / "project"
+    answers = {"project_name": "Demo", "owner_team": "acme/platform", "forge": "github", "github_repo": "acme/demo"}
+    assert adopt.start(source, root, answers, str(template), "HEAD", None) == 0
+    return root
+
+
+def _shell_hash(folder: Path) -> str:
+    line = "find . -type f -not -path './.git/*' -print0 | LC_ALL=C sort -z | xargs -0 sha256sum | sha256sum"
+    return subprocess.run(["bash", "-c", line], cwd=folder, capture_output=True, text=True,
+                          check=True).stdout.split()[0]
+
+
+def test_the_tree_hash_is_the_playbook_s_shell_line_a_name_with_a_space_included(tmp_path):
+    folder = _site(tmp_path / "site")
+    assert adopt.tree_hash(folder) == _shell_hash(folder)
+
+
+def test_a_source_is_recorded_relative_to_the_project_never_through_the_root():
+    assert adopt.where(Path("/work/a/site"), Path("/work/b/project")) == "../../a/site"
+    assert adopt.where(Path("/srv/site"), Path("/tmp/project")) == "site"  # no climb to a home (H1)
+
+
+def test_a_folder_with_no_history_is_adopted_unchanged_and_proven_equal(tmp_path, template, capsys):
+    """PDR-0027's first criterion: the code unchanged, the source untouched, the oracle green."""
+    source = _site(tmp_path / "site")
+    before = adopt.tree_hash(source)
+    root = _start(tmp_path, template, str(source))
+    front = adopt._front(root)
+    assert front["source"] == "../site", front  # relative: never one person's home (H1)
+    assert front["read_at"].endswith(f"sha256:{before}"), front
+    assert adopt.import_module(root, "page", "modules/page", "acme/platform", "standard", True, BUILD, None, None) == 0
+    out = capsys.readouterr().out
+    assert "Kept: modules/page/README.md is the imported code's" in out, out
+    assert (root / "modules/page/README.md").read_text(encoding="utf-8") == "The site's own README.\n"
+    assert (root / "modules/page/MANIFEST.yaml").is_file() and (root / "modules/page/AGENTS.md").is_file()
+    assert not (root / "modules/page/dist").exists() and not (root / "dist").exists()
+    assert adopt.tree_hash(source) == before  # nothing written to the source
+    lock = yaml.safe_load((root / "docs/project/adoption/page.yaml").read_text(encoding="utf-8"))
+    assert set(lock["files"]) == {"index.html", "README.md", "a name with spaces.txt"}, lock
+    assert set(lock["output"]) == {"site/index.html"}, lock
+    assert _git(root, "log", "--format=%s", "-1", "HEAD~1").startswith("Import modules/page from ../site, read ")
+    assert _git(root, "status", "--porcelain") == ""
+    assert cli.main(["adopt", "check", "--root", str(root)]) == 0
+    assert "modules/page: equal to its source, output included." in capsys.readouterr().out
+
+
+def test_a_changed_file_or_a_changed_output_fails_the_check_and_is_named(tmp_path, template, capsys):
+    """PDR-0027's fourth criterion: an import whose output differs fails, naming the difference."""
+    root = _start(tmp_path, template, str(_site(tmp_path / "site")))
+    assert adopt.import_module(root, "page", "modules/page", "acme/platform", "standard", False, BUILD, None, None) == 0
+    capsys.readouterr()
+    (root / "modules/page/index.html").write_text("<h1>changed</h1>\n", encoding="utf-8")
+    assert adopt.check(root, "page") == 1
+    assert "changed: modules/page/index.html" in capsys.readouterr().out
+    _git(root, "checkout", "--", "modules/page/index.html")
+    lock = root / "docs/project/adoption/page.yaml"
+    lock.write_text(lock.read_text(encoding="utf-8").replace(
+        "cp index.html", "cp index.html README.md"), encoding="utf-8")
+    assert adopt.check(root, "page") == 1
+    assert "output added: site/README.md" in capsys.readouterr().out
+
+
+def test_a_repository_s_module_keeps_its_history_and_only_its_folder(tmp_path, template):
+    """PDR-0027's second criterion: every imported file keeps its log (`git log --follow`)."""
+    source = tmp_path / "repo"
+    (source / "app").mkdir(parents=True)
+    _git(tmp_path, "init", "-q", str(source))
+    (source / "app" / "a.txt").write_text("1\n", encoding="utf-8")
+    (source / "other.txt").write_text("o\n", encoding="utf-8")
+    _git(source, "add", "-A")
+    _git(source, "commit", "-qm", "first")
+    _git(source, "mv", "app/a.txt", "app/b.txt")
+    _git(source, "commit", "-qm", "renamed")
+    head = _git(source, "rev-parse", "HEAD")
+    root = _start(tmp_path, template, str(source))
+    assert adopt._front(root)["read_at"] == head
+    moved = tmp_path / "elsewhere"
+    source.rename(moved)  # where it lies here, given at import: never written in what is published (H1)
+    assert adopt.import_module(root, "app", "app", "acme/platform", "standard", False, None, str(moved), None) == 0
+    source = moved
+    assert str(moved) not in _git(root, "log", "--format=%B") + (root / "docs/project/adoption/app.yaml").read_text()
+    assert _git(root, "log", "--follow", "--format=%s", "--", "modules/app/b.txt").splitlines()[-2:] == \
+        ["renamed", "first"]
+    assert not (root / "modules/app/other.txt").exists() and not (root / "other.txt").exists()
+    assert _git(source, "rev-parse", "HEAD") == head and _git(source, "status", "--porcelain") == ""
+    assert adopt.check(root) == 0
+
+
+def test_the_source_is_refused_where_it_cannot_be_read_unchanged(tmp_path, template, capsys):
+    source = tmp_path / "repo"
+    source.mkdir()
+    _git(tmp_path, "init", "-q", str(source))
+    (source / "a.txt").write_text("1\n", encoding="utf-8")
+    _git(source, "add", "-A")
+    _git(source, "commit", "-qm", "first")
+    (source / "a.txt").write_text("2\n", encoding="utf-8")
+    answers = {"project_name": "Demo", "owner_team": "acme/platform", "forge": "github", "github_repo": "acme/demo"}
+    assert adopt.start(str(source), tmp_path / "p", answers, str(template), "HEAD", None) == 1
+    assert "uncommitted changes" in capsys.readouterr().out and not (tmp_path / "p").exists()
+    folder = _site(tmp_path / "site")
+    assert adopt.start(str(folder), folder / "inside", answers, str(template), "HEAD", None) == 1
+    assert "inside the source" in capsys.readouterr().out and not (folder / "inside").exists()
+
+
+def test_an_import_is_refused_once_the_project_was_pushed_or_its_source_changed(tmp_path, template, capsys):
+    """A pull request's squash (G15) would flatten the history: the import lands before main's first push."""
+    source = _site(tmp_path / "site")
+    root = _start(tmp_path, template, str(source))
+    (source / "modules/page/index.html").write_text("<h1>later</h1>\n", encoding="utf-8")
+    assert adopt.import_module(root, "page", "modules/page", "acme/platform", "standard", False, None, None, None) == 1
+    assert "the source's tree changed since the study read it" in capsys.readouterr().out
+    _git(root, "update-ref", "refs/remotes/origin/main", "HEAD")
+    assert adopt.import_module(root, "page", "modules/page", "acme/platform", "standard", False, None, None, None) == 1
+    assert "squash (G15)" in capsys.readouterr().out and not (root / "modules/page").exists()
+
+
+def test_without_a_lock_the_check_has_nothing_to_compare(tmp_path, capsys):
+    assert adopt.check(tmp_path) == 0 and "nothing to compare" in capsys.readouterr().out
+    assert adopt.check(tmp_path, "page") == 0 and capsys.readouterr().out == ""

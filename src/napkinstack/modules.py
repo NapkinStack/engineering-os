@@ -65,7 +65,10 @@ RUNBOOK = """# Runbook - {name}
 """
 
 
-def create(root: Path, name: str, owner: str, criticality: str, user_facing: bool = False) -> int:
+def create(root: Path, name: str, owner: str, criticality: str, user_facing: bool = False,
+           beside: bool = False) -> int:
+    """`beside`: the folder holds code imported unchanged (`nstack adopt import`, ADR-0012): the
+    description is written beside it, and a file of the same name already there is the code's, kept."""
     if not NAME.fullmatch(name):
         print(f"FAIL [new-module] invalid name '{name}': kebab-case expected, for example billing.")
         return 1
@@ -77,16 +80,24 @@ def create(root: Path, name: str, owner: str, criticality: str, user_facing: boo
     if forge(root) == "github" and organisation_owner(owner, "new-module", f"{owner}/<team>"):
         return 1
     folder = root / "modules" / name
-    if folder.exists():
+    if folder.exists() and not beside:
         print(f"FAIL [new-module] modules/{name} already exists.")
         return 1
+    if (folder / "MANIFEST.yaml").exists():
+        print(f"FAIL [new-module] modules/{name}/MANIFEST.yaml already exists: the folder is a module already.")
+        return 1
 
-    shutil.copytree(TEMPLATE, folder)
     values = {"{{MODULE_NAME}}": name, "{{OWNER}}": owner, "{{CRITICALITY}}": criticality}
-    for file_ in (f for f in folder.rglob("*") if f.is_file()):
-        text = file_.read_text(encoding="utf-8")
+    for template in sorted(f for f in TEMPLATE.rglob("*") if f.is_file()):
+        file_ = folder / template.relative_to(TEMPLATE)
+        if file_.exists():
+            print(f"Kept: modules/{name}/{file_.relative_to(folder)} is the imported code's; the "
+                  "framework's own is not written.")
+            continue
+        text = template.read_text(encoding="utf-8")
         for marker, value in values.items():
             text = text.replace(marker, value)
+        file_.parent.mkdir(parents=True, exist_ok=True)
         file_.write_text(text, encoding="utf-8")
 
     if user_facing:
@@ -97,8 +108,9 @@ def create(root: Path, name: str, owner: str, criticality: str, user_facing: boo
     runbook = assurance.requires(criticality, "runbook")
     if runbook:
         (folder / "docs").mkdir(exist_ok=True)
-        (folder / "docs" / "runbook.md").write_text(
-            RUNBOOK.format(name=name, criticality=criticality), encoding="utf-8")
+        if not (folder / "docs" / "runbook.md").exists():
+            (folder / "docs" / "runbook.md").write_text(
+                RUNBOOK.format(name=name, criticality=criticality), encoding="utf-8")
         manifest = folder / "MANIFEST.yaml"
         manifest.write_text(re.sub(r"^( *)# runbook:", r"\1runbook:",
                                    manifest.read_text(encoding="utf-8"), flags=re.M), encoding="utf-8")

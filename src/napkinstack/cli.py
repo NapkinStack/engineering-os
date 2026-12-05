@@ -8,7 +8,7 @@ import os
 import sys
 from pathlib import Path
 
-from napkinstack import agent, assurance, attest, board, hold
+from napkinstack import adopt, agent, assurance, attest, board, hold
 from napkinstack import (compat, discovery, doctor, landed, modules, provenance, settings,
                          pull_request, skills)
 from napkinstack.fitness import boundaries, hygiene, manifests, plan, pr_scope
@@ -63,6 +63,15 @@ def _init(args: argparse.Namespace) -> int:
                "owner_team": args.owner_team}
     return project.init(args.destination, answers, args.source or project.SOURCE,
                         args.ref or project.default_ref())
+
+
+def _adopt_start(args: argparse.Namespace) -> int:
+    from napkinstack import project  # Copier is only loaded for init, update and adopt start
+
+    answers = {"project_name": args.project_name, "forge": args.forge, "github_repo": args.github_repo,
+               "repository": args.repository, "owner_team": args.owner_team}
+    return adopt.start(args.source, args.destination, answers, args.source_template or project.SOURCE,
+                       args.ref or project.default_ref(), args.session)
 
 
 def _config(args: argparse.Namespace) -> int:
@@ -280,6 +289,36 @@ def build_parser() -> argparse.ArgumentParser:
     ini.add_argument("--source", help="template: URL or path (default: the NapkinStack repository)")
     ini.add_argument("--ref", help="skeleton version: a tag vX.Y.Z, or a commit (default: the one of nstack)")
     ini.set_defaults(func=_init)
+    ad = sub.add_parser("adopt", help="an existing project adopted, not rebuilt: started from a read-only source, "
+                                       "its modules imported unchanged with their history, proven equal")
+    ads = ad.add_subparsers(dest="action", required=True)
+    st = ads.add_parser("start", help="creates the project as init does, and records the source and what it is read at")
+    st.add_argument("source", help="the existing project: a folder, or a repository's address read anonymously")
+    st.add_argument("destination", type=Path, help="project folder, missing or empty, outside the source")
+    for flag in ("--project-name", "--github-repo", "--repository", "--owner-team", "--source-template", "--ref"):
+        st.add_argument(flag, help="as nstack init's" + (" --source" if flag == "--source-template" else ""))
+    st.add_argument("--forge", choices=["github", "gitlab", "forgejo", "gitea", "other", "none"], help="as nstack init's")
+    st.add_argument("--session", help="the agent's session, written as the commit's Agent-Session trailer")
+    st.set_defaults(func=_adopt_start)
+    im = ads.add_parser("import", help="imports one module of the decided cut into modules/<name>, unchanged, with its "
+                                       "history, before main's first push, and locks it")
+    im.add_argument("name", help="module name, kebab-case")
+    im.add_argument("--from", dest="from_", required=True, metavar="FOLDER",
+                    help="the module's folder in the source, relative to its root; . for all of it")
+    im.add_argument("--owner", required=True, help="as nstack new-module's owner")
+    im.add_argument("--criticality", required=True, choices=list(assurance.CRITICALITIES), help="as nstack new-module's")
+    im.add_argument("--user-facing", action="store_true", help="as nstack new-module's")
+    im.add_argument("--output", metavar="COMMAND",
+                    help="a build writing into $NSTACK_OUTPUT, run on scratch copies: its output is locked too")
+    im.add_argument("--source", help="where the source lies on this workstation, when not where adoption.md says")
+    im.add_argument("--session", help="the agent's session, written as the commits' Agent-Session trailer")
+    im.add_argument("--root", type=_root, default=_here(), help="project root (default: found from here)")
+    im.set_defaults(func=lambda a: adopt.import_module(a.root, a.name, a.from_, a.owner, a.criticality, a.user_facing,
+                                                       a.output, a.source, a.session))
+    ac = ads.add_parser("check", help="compares imported modules with their locks, output included")
+    ac.add_argument("module", nargs="?", help="module name (default: every lock)")
+    ac.add_argument("--root", type=_root, default=_here(), help="project root (default: found from here)")
+    ac.set_defaults(func=lambda a: adopt.check(a.root, a.module))
     cf = _add(sub, "config", "lists the project's settings, reads one, or changes one on a branch to review",
               lambda a: _config(a))
     cf.add_argument("setting", nargs="?", help="a setting's name: nstack config lists them")

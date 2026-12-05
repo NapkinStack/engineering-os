@@ -77,7 +77,9 @@ in CI.
    of each file, sorted, hashed — computed by the engine, so a name with a space is read right.
    A git source with uncommitted changes is refused: they are not at any commit.
 2. **`nstack adopt import <module> --from <folder> --owner … --criticality …`** imports one
-   module of the cut, on a branch of its own, in a pull request of its own:
+   module of the cut on the local `main`, before its first push (clarified 2026-12-05 by the
+   decider: a pull request's squash, G15, would flatten the history; the command refuses once the
+   project has a remote branch):
    - **from git**, a clone in a scratch folder, its `read_at` alone kept as a ref, rewritten
      with `git filter-repo --path <folder>/ --path-rename <folder>/:modules/<module>/`, then
      merged with `--allow-unrelated-histories`;
@@ -129,6 +131,9 @@ is taken from another tree, the source, not from a first run of the code under t
 - **The output's command runs twice**, once on the source at import and once per run of the
   check, each in a scratch copy: a build of minutes costs minutes, in the job that already runs
   the module's `test`.
+- **A wave after the first push is not covered.** PDR-0027 imports a large project in waves;
+  every module of the cut is imported before the first push, and a wave once the project is on
+  the forge would need a merge commit, which G15 forbids. It is decided when a project needs it.
 - **Labels are not created here**: PDR-0027's criterion on the forge's labels concerns `init`
   and `update` too, and is a deliverable of its own.
 

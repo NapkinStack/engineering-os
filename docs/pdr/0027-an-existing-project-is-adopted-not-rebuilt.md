@@ -1,6 +1,8 @@
 # PDR-0027 — An existing project is adopted, not rebuilt
 
-- **Status**: Accepted (2026-12-05, on the decider's word), from #601; proposed in #602
+- **Status**: Accepted (2026-12-05, on the decider's word), from #601; proposed in #602;
+  clarified 2026-12-05 by the decider (ADR-0012): the import lands before the first push, not in a
+  pull request, whose squash (G15) would flatten its history
 - **Date**: 2026-12-05
 - **Decision makers**: NapkinStack maintainers (`@NapkinStack/maintainers`)
 - **Modules affected**: `nstack init` and a new verb, the framing and discovery playbooks, the
@@ -41,7 +43,7 @@ agent or asked ad hoc.
 
 ## Goal
 
-A decider adopts an existing project in one command and two pull requests. Its context is
+A decider adopts an existing project in one command, a proven first push and one pull request. Its context is
 derived from the code and confirmed by them in a bounded interview, its behaviour is proven
 unchanged, and the next pull request is product work.
 
@@ -100,8 +102,9 @@ questions and decides; everything else is the agents' work.
    product stands, the characterization scenarios and the debt list. From criticality `high`, a
    challenger in another session reviews it, as in discovery. The decider decides.
 4. **Import.** The code is imported mechanically, module by module, with its history, and its
-   content is unchanged. The characterization oracle runs the source and the import and finds
-   them equal; CI requires it.
+   content is unchanged, before the new project's first push: a pull request's squash (G15)
+   would flatten that history. The characterization oracle runs the source and the import and
+   finds them equal; CI requires it from the first push.
 5. **Context.** One pull request holds each module's manifest, `AGENTS.md`, README, the
    charter and the scenarios. The decider approves it, and the source is retired.
 
@@ -129,8 +132,8 @@ Legend: cylinder = the existing project, never written; box = a stage run by age
 the person; dotted arrow = the person's part.
 
 **Nominal journey:** a decider runs `nstack adopt ../site`, answers a handful of questions,
-accepts the proposed cut, and approves two pull requests: the import with its equivalence
-proof, then the context. Their next pull request changes the product.
+accepts the proposed cut, sees the import pushed with its equivalence proof green, and approves
+one pull request, the context. Their next pull request changes the product.
 
 **Edge cases and degraded states:**
 - A source with no git history: the import is a first commit that says where the code came
@@ -149,7 +152,7 @@ proof, then the context. Their next pull request changes the product.
 - The source is retired only once the equivalence oracle is green.
 
 **Permissions:** the decider settles the module cut, each criticality and the charter, and
-approves both pull requests. Agents study, propose, import and write.
+approves the context pull request. Agents study, propose, import and write.
 
 **Acceptance criteria:**
 
@@ -169,11 +172,11 @@ approves both pull requests. Agents study, propose, import and write.
 ## Success criterion
 
 > We will consider this was the right call if **two projects — a folder with no history, and a
-> public repository with history read anonymously — are adopted in one command and two pull
-> requests each, with under 30 minutes of the decider's time for the small one, no source file
+> public repository with history read anonymously — are adopted in one command, a proven first push
+> and one pull request each, with under 30 minutes of the decider's time for the small one, no source file
 > changed, and their next pull request being product work** before **2027-02-28**.
 
-How it is observed: the two adoptions' pull requests, their `adoption.md`, and the decider's
+How it is observed: the two adoptions' first pushes and pull requests, their `adoption.md`, and the decider's
 time as they report it.
 
 If the criterion is not met: adjust (what the rehearsal showed), or supersede with in-place
