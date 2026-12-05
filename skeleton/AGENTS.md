@@ -136,6 +136,7 @@ One session, one working tree: never share a checkout with another session — e
 | You are touching… | Load |
 |---|---|
 | an idea to test, a discovery to challenge or decide | `discovery.md` |
+| an existing project to take over: a folder or repository older than this project | `adoption.md` |
 | framing a project, planning or closing a cycle | `framing.md` |
 | authentication, authorisation, secrets, personal data, external input, a new dependency | `security.md` |
 | a data schema, a migration, existing data | `data-migration.md` |
@@ -163,8 +164,7 @@ Report it, do not work around it.
 ## 5. High-risk actions
 
 Mass deletion, irreversible destruction or migration of data, changing permissions or
-production, accessing secrets, deleting an infrastructure resource, a breaking contract
-change.
+production, accessing secrets, deleting an infrastructure resource, a breaking contract change.
 
 For these actions, never a silent execution:
 

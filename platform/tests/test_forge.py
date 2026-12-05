@@ -155,7 +155,9 @@ def test_a_github_project_s_update_writes_forge_github_and_changes_nothing_else(
     added_since = {".nstack/fitness-before-push.sh", ".gitattributes",  # the skeleton's files new since v0.14.0 (D232, D252, D282)
                    ".nstack/format-before-commit.sh",  # D316 (#593)
                    ".nstack/playbooks/pause-and-resume.md", ".claude/skills/pause-and-resume/SKILL.md",
-                   ".agents/skills/pause-and-resume/SKILL.md"}
+                   ".agents/skills/pause-and-resume/SKILL.md",
+                   ".nstack/playbooks/adoption.md", ".nstack/forms/adoption.md",  # D318 (#601)
+                   ".claude/skills/adoption/SKILL.md", ".agents/skills/adoption/SKILL.md"}
     assert before <= after and after - before == added_since, f"files added or removed: {sorted(after ^ before)}"
 
 

@@ -79,7 +79,8 @@ bash .nstack/install-engine.sh
 # 2. Hooks, once per clone
 pre-commit install
 
-# 3. Frame the project with your agent (nstack discover, .nstack/playbooks/framing.md), then create the first module
+# 3. Frame the project with your agent (nstack discover, .nstack/playbooks/framing.md), then create the first module —
+#    or, taking over an existing project, follow .nstack/playbooks/adoption.md with your agent
 nstack new-module billing acme/billing standard
 
 # 4. Check that the guardrails answer
