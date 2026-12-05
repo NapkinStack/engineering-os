@@ -10,6 +10,7 @@
 
 | # | What | Waits for |
 |---|---|---|
+| D318 | PDR-0027: an existing project is adopted, not rebuilt (#601) — `nstack adopt` from a read-only source, a reverse-engineering study and interview, an import with history proven equal | The decider's acceptance of PDR-0027; then the playbook, the minimal verb and the rehearsal on two projects |
 | M12 | The conformance suite: every barrier attacked at each release, each with a neighbour that must pass — [plan](plans/m12-conformance-suite.md). Its floor holds since D172: every rule is named by a test | Scheduling: a barrier found walked around, which would show what naming does not |
 | M13 | The merge record (PDR-0009), and the checklist mapped to an external baseline (D69): the OSPS Baseline, pinned to its version of 2026-08-28 when the work starts | Twenty of the pilot's pull requests — satisfiable since 2026-09-23 |
 | D76 | An owed row gets forgotten | Measured before judged: PDR-0011's criterion is where a pattern would show |
