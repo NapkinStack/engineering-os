@@ -1,7 +1,7 @@
 # ADR-0012 — Import an existing project with git filter-repo, and lock its equivalence
 
-- **Status**: Proposed (2026-12-05), the how of PDR-0027; the command's shape and the oracle's
-  scope chosen by the decider the same day
+- **Status**: Accepted (2026-12-05, on the decider's word: *go pour l'ADR-0012*), the how of
+  PDR-0027; the command's shape and the oracle's scope chosen by the decider the same day
 - **Date**: 2026-12-05
 - **Decision makers**: NapkinStack maintainers (`@NapkinStack/maintainers`)
 - **Scope**: the engine (a new verb, `nstack adopt`, and one new dependency), the skeleton's
