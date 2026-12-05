@@ -18,9 +18,9 @@ FAILED=$(nstack modules --root . | while IFS="$TAB" read -r MODULE FOLDER; do
   printf '%s\n' "$STAGED" | awk -v folder="$FOLDER/" 'index($0, folder) == 1 { found = 1 } END { exit !found }' || continue
   nstack format "$MODULE" </dev/null >&2
   case $? in
-    0) ;;
-    127) echo "-> $MODULE: its formatter is not installed here: judged in CI" >&2 ;;
-    *) printf '%s ' "$MODULE" ;;
+    (0) ;;
+    (127) echo "-> $MODULE: its formatter is not installed here: judged in CI" >&2 ;;
+    (*) printf '%s ' "$MODULE" ;;
   esac
 done)
 if [ -n "$FAILED" ]; then
