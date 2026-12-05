@@ -131,6 +131,10 @@ is taken from another tree, the source, not from a first run of the code under t
 - **The output's command runs twice**, once on the source at import and once per run of the
   check, each in a scratch copy: a build of minutes costs minutes, in the job that already runs
   the module's `test`.
+- **The lock compares content, not modes or links.** A file's executable bit and a symbolic
+  link are carried by both imports but not compared, and git commits no empty folder; a build
+  needing one fails in CI, which the output's lock then names. A folder's files are committed as
+  bytes, whatever a `.gitattributes` says, and a repository nested in it is refused.
 - **A wave after the first push is not covered.** PDR-0027 imports a large project in waves;
   every module of the cut is imported before the first push, and a wave once the project is on
   the forge would need a merge commit, which G15 forbids. It is decided when a project needs it.

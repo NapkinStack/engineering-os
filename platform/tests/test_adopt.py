@@ -182,3 +182,61 @@ def test_an_import_is_refused_once_the_project_was_pushed_or_its_source_changed(
 def test_without_a_lock_the_check_has_nothing_to_compare(tmp_path, capsys):
     assert adopt.check(tmp_path) == 0 and "nothing to compare" in capsys.readouterr().out
     assert adopt.check(tmp_path, "page") == 0 and capsys.readouterr().out == ""
+
+
+def test_the_import_is_bytes_a_fresh_clone_included_and_a_build_globbing_its_folder_is_equal(tmp_path, template):
+    """Verifier's findings: text=auto would normalise a CRLF file in the commit, and a build copying
+    its whole folder would see the module's description beside the imported code."""
+    source = _site(tmp_path / "site")
+    (source / "modules/page/.gitattributes").write_bytes(b"* text=auto\n")
+    (source / "modules/page/windows.txt").write_bytes(b"one\r\ntwo\r\n")
+    root = _start(tmp_path, template, str(source))
+    assert adopt.import_module(root, "page", "modules/page", "acme/platform", "standard", False,
+                               'cp -r . "$NSTACK_OUTPUT"', None, None) == 0
+    clone = tmp_path / "clone"
+    _git(tmp_path, "clone", "-q", str(root), str(clone))
+    assert (clone / "modules/page/windows.txt").read_bytes() == b"one\r\ntwo\r\n"
+    assert adopt.check(clone, "page") == 0
+
+
+def test_a_refused_import_leaves_the_project_as_it_was(tmp_path, template, capsys):
+    source = _site(tmp_path / "site")
+    (source / "modules/page/MANIFEST.yaml").write_text("module: {}\n", encoding="utf-8")
+    root = _start(tmp_path, template, str(source))
+    head = _git(root, "rev-parse", "HEAD")
+    assert adopt.import_module(root, "page", "modules/page", "acme/platform", "standard", False, None, None, None) == 1
+    assert "is a module already" in capsys.readouterr().out
+    assert _git(root, "rev-parse", "HEAD") == head and not (root / "modules/page").exists()
+    (source / "modules/page/MANIFEST.yaml").unlink()
+    root2 = _start(tmp_path / "two", template, str(source))
+    head = _git(root2, "rev-parse", "HEAD")
+    assert adopt.import_module(root2, "page", "modules/page", "acme/platform", "standard", False,
+                               'exit 3', None, None) == 1
+    assert _git(root2, "rev-parse", "HEAD") == head and _git(root2, "status", "--porcelain") == ""
+
+
+def test_reading_a_repository_never_writes_its_index(tmp_path, template):
+    source = tmp_path / "repo"
+    source.mkdir()
+    _git(tmp_path, "init", "-q", str(source))
+    (source / "a.txt").write_text("1\n", encoding="utf-8")
+    _git(source, "add", "-A")
+    _git(source, "commit", "-qm", "first")
+    os.utime(source / "a.txt", (1, 1))  # a stale stat: a refreshing status would rewrite the index
+    index = (source / ".git/index").stat().st_mtime_ns
+    _start(tmp_path, template, str(source))
+    assert (source / ".git/index").stat().st_mtime_ns == index
+
+
+def test_a_lock_is_checked_by_the_module_it_names_and_a_url_with_a_credential_is_refused(tmp_path, template, capsys):
+    root = _start(tmp_path, template, str(_site(tmp_path / "site")))
+    assert adopt.import_module(root, "page", "modules/page", "acme/platform", "standard", False, None, None, None) == 0
+    (root / "docs/project/adoption/page.yaml").rename(root / "docs/project/adoption/other.yaml")
+    (root / "modules/page/index.html").write_text("x\n", encoding="utf-8")
+    assert adopt.check(root, "page") == 1
+    capsys.readouterr()
+    answers = {"project_name": "Demo", "owner_team": "acme/platform", "forge": "github", "github_repo": "acme/demo"}
+    assert adopt.start("https://user:secret@example.invalid/r.git", tmp_path / "u", answers, str(template),
+                       "HEAD", None) == 1
+    out = capsys.readouterr().out
+    assert "carries a credential" in out and "secret" not in out

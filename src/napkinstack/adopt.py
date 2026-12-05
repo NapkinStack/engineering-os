@@ -31,7 +31,7 @@ LOCKS = Path("docs") / "project" / "adoption"
 URL = re.compile(r"^(?:[a-z+]+://|[\w.-]+@[\w.-]+:)")
 COMMIT = re.compile(r"[0-9a-f]{40}")
 TREE = re.compile(r"\d{4}-\d{2}-\d{2} sha256:(?P<hash>[0-9a-f]{64})")
-ANONYMOUS = {"GIT_TERMINAL_PROMPT": "0", "GIT_ASKPASS": "", "SSH_ASKPASS": ""}
+ANONYMOUS = {"GIT_TERMINAL_PROMPT": "0", "GIT_ASKPASS": "", "SSH_ASKPASS": "", "GIT_OPTIONAL_LOCKS": "0"}  # no index refresh
 
 
 def _git(where: Path, *args: str, env: dict | None = None) -> subprocess.CompletedProcess[str]:
@@ -79,6 +79,9 @@ def _message(subject: str, body: str, session: str | None) -> str:
 
 def _read_source(source: str) -> tuple[str, Path | None] | str:
     """(read_at, folder) of a source; a refusal's text otherwise. A URL's folder is None."""
+    if source.startswith("file:") or re.match(r"^[a-z+]+://[^/@]*@", source):
+        return (f"{source.split('@')[-1]} is a local path or carries a credential, and the address is recorded in the "
+                "project.\n      Action: give a folder as a path, or a public repository's address with no credential.")
     if URL.match(source):
         heads = _git(Path.cwd(), "ls-remote", source, "HEAD")
         commit = heads.stdout.split()[0] if heads.returncode == 0 and heads.stdout.split() else ""
@@ -90,6 +93,9 @@ def _read_source(source: str) -> tuple[str, Path | None] | str:
     if not folder.is_dir():
         return f"{source} is no folder on this workstation, nor a repository's address."
     top = _git(folder, "rev-parse", "--show-toplevel")
+    if "dubious ownership" in top.stderr:
+        return (f"{source} is a repository git refuses to read: {top.stderr.strip().splitlines()[0]}\n"
+                "      Action: read it from a clone of your own: its history would otherwise be lost.")
     if top.returncode == 0:
         if Path(top.stdout.strip()).resolve() != folder:
             return (f"{source} is inside the repository {top.stdout.strip()}.\n      Action: give the repository's root; "
@@ -178,10 +184,14 @@ def _copy(source: Path, target: Path) -> None:
                     ignore=lambda folder, names: [".git"] if Path(folder) == source else [])
 
 
-def _run_output(folder: Path, command: str, scratch: Path, label: str) -> dict[str, str] | str:
-    """The digests of what `command` writes in NSTACK_OUTPUT, run on a scratch copy of `folder`."""
+def _run_output(folder: Path, files: list[str], command: str, scratch: Path, label: str) -> dict[str, str] | str:
+    """The digests of what `command` writes in NSTACK_OUTPUT, run on a scratch copy of the locked
+    `files` of `folder` alone: the source and the import build from the same inputs, never from the
+    module's description or what a check left beside them."""
     run, out = scratch / f"{label}-run", scratch / f"{label}-output"
-    _copy(folder, run)
+    for relative in files:
+        (run / relative).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(folder / relative, run / relative)
     out.mkdir()
     done = subprocess.run(command, shell=True, cwd=run, env={**os.environ, "NSTACK_OUTPUT": str(out)},
                           capture_output=True, text=True)
@@ -256,11 +266,21 @@ def import_module(root: Path, name: str, from_: str, owner: str, criticality: st
         if not files:
             print(f"FAIL [adopt import] {from_} holds no file in the source.")
             return 1
-        produced = _run_output(module_files, output, scratch, "source") if output else None
+        if "MANIFEST.yaml" in files:
+            print(f"FAIL [adopt import] {from_}/MANIFEST.yaml exists in the source: the folder is a module already, and "
+                  "the description would overwrite it.\n      Action: ask the decider; adopt it as it is, by hand.")
+            return 1
+        if nested := sorted(str(p.relative_to(module_files).parent) for p in module_files.rglob(".git")
+                            if p.parent != module_files):
+            print(f"FAIL [adopt import] {from_} holds a repository of its own: {', '.join(nested)}.\n"
+                  "      Action: adopt it as a source of its own, or leave it out of the cut.")
+            return 1
+        produced = _run_output(module_files, list(files), output, scratch, "source") if output else None
         if isinstance(produced, str):
             print(f"FAIL [adopt import] {produced}")
             return 1
         target = f"modules/{name}"
+        before = _git(root, "rev-parse", "HEAD").stdout.strip()
         if COMMIT.fullmatch(read_at):
             paths = (["--to-subdirectory-filter", f"{target}/"] if inner == Path(".")
                      else ["--path", f"{inner.as_posix()}/", "--path-rename", f"{inner.as_posix()}/:{target}/"])
@@ -278,16 +298,24 @@ def import_module(root: Path, name: str, from_: str, owner: str, criticality: st
                           "FETCH_HEAD")
         else:
             _copy(module_files, root / target)
-            _git(root, "add", "--force", target)
-            landed = _git(root, "commit", "--quiet", "--no-verify", "--message",
+            # Taken as bytes: a .gitattributes of the project's or the source's would normalise them,
+            # and a fresh clone would differ from the source (text=auto on a CRLF file).
+            attributes = Path(_git(root, "rev-parse", "--git-path", "info/attributes").stdout.strip())
+            attributes = attributes if attributes.is_absolute() else root / attributes
+            kept = attributes.read_text(encoding="utf-8") if attributes.is_file() else None
+            attributes.parent.mkdir(parents=True, exist_ok=True)
+            attributes.write_text(f"/{target}/** -text -filter -ident\n", encoding="utf-8")
+            added = _git(root, "add", "--force", target)
+            attributes.write_text(kept, encoding="utf-8") if kept is not None else attributes.unlink()
+            landed = added if added.returncode else _git(root, "commit", "--quiet", "--no-verify", "--message",
                           _message(f"Import {target} from {recorded}, read {read_at}",
                                    f"{from_} of the source, unchanged, with no history: it had none.",
                                    session))
         if landed.returncode:
             print(f"FAIL [adopt import] the import did not land: {(landed.stdout + landed.stderr).strip()}")
-            return 1
+            return _undo(root, before)
     if modules.create(root, name, owner, criticality, user_facing, beside=True):
-        return 1
+        return _undo(root, before)
     lock = {"module": name, "source": recorded, "read_at": read_at, "from": inner.as_posix(), "files": files}
     if output:
         lock.update(output_command=output, output=produced)
@@ -296,15 +324,15 @@ def import_module(root: Path, name: str, from_: str, owner: str, criticality: st
         "# The equivalence lock of an adoption (.nstack/playbooks/adoption.md): nstack adopt check compares the module with it.\n"
         "# Deleted by the context pull request, once the decider retires the source.\n"
         + yaml.safe_dump(lock, sort_keys=False, allow_unicode=True), encoding="utf-8")
+    if failed := check(root, name, quiet=True):
+        return _undo(root, before)
     _git(root, "add", "--all")
-    described = _git(root, "commit", "--quiet", "--message",
+    described = _git(root, "commit", "--quiet", "--no-verify", "--message",
                      _message(f"Module {name}: its description, and the lock of its import",
                               "Written beside the imported code, which is unchanged.", session))
     if described.returncode:
         print(f"FAIL [adopt import] the description did not commit: {(described.stdout + described.stderr).strip()}")
-        return 1
-    if failed := check(root, name, quiet=True):
-        return failed
+        return _undo(root, before)
     print(f"\nImported: {target}, {len(files)} files unchanged" + (", output locked" if output else "")
           + f", lock in {(LOCKS / f'{name}.yaml').as_posix()}; nstack adopt check passes.\n"
           f"Next: commands.check and commands.test in {target}/MANIFEST.yaml before main's first push "
@@ -312,11 +340,20 @@ def import_module(root: Path, name: str, from_: str, owner: str, criticality: st
     return 0
 
 
+def _undo(root: Path, before: str) -> int:
+    """A refused import leaves the project as it was: main, a fresh project's, back at `before`."""
+    _git(root, "reset", "--quiet", "--hard", before)
+    _git(root, "clean", "--quiet", "-d", "--force")
+    print(f"      The project is back at {before[:12]}: nothing of the import was kept.")
+    return 1
+
+
 def check(root: Path, module: str | None = None, quiet: bool = False) -> int:
     folder = root / LOCKS
     locks = sorted(folder.glob("*.yaml")) if folder.is_dir() else []
-    if module:
-        locks = [lock for lock in locks if lock.stem == module]
+    if module:  # the module the lock names, as compared below
+        locks = [lock for lock in locks if str((yaml.safe_load(lock.read_text(encoding="utf-8")) or {})
+                                               .get("module") or lock.stem) == module]
     if not locks:
         if not quiet and not module:
             print("No adoption lock: nothing to compare.")
@@ -335,7 +372,8 @@ def check(root: Path, module: str | None = None, quiet: bool = False) -> int:
                 differences.append(f"changed: modules/{name}/{relative}")
         if lock.get("output_command") and not differences:
             with tempfile.TemporaryDirectory(prefix="nstack-adopt-") as temporary:
-                produced = _run_output(target, str(lock["output_command"]), Path(temporary), "import")
+                produced = _run_output(target, list(lock.get("files") or {}), str(lock["output_command"]),
+                                       Path(temporary), "import")
             if isinstance(produced, str):
                 differences.append(produced)
             else:
