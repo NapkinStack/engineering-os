@@ -184,27 +184,42 @@ def _copy(source: Path, target: Path) -> None:
                     ignore=lambda folder, names: [".git"] if Path(folder) == source else [])
 
 
-def _run_output(folder: Path, files: list[str], command: str, scratch: Path, label: str) -> dict[str, str] | str:
-    """The digests of what `command` writes in NSTACK_OUTPUT, run on a scratch copy of the locked
-    `files` of `folder` alone: the source and the import build from the same inputs, never from the
-    module's description or what a check left beside them."""
+def _run_output(tree: Path, inner: Path, command: str, scratch: Path, label: str) -> dict[str, str] | str:
+    """The digests of what `command` writes in NSTACK_OUTPUT, run in the module's folder `inner` of
+    a scratch copy of its whole `tree`: a build reading a file outside its folder (`../../AGENTS.md`)
+    reads the one its side holds, as the release would, and the difference shows in the output."""
     run, out = scratch / f"{label}-run", scratch / f"{label}-output"
-    for relative in files:
-        (run / relative).parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(folder / relative, run / relative)
+    _copy(tree, run)
     out.mkdir()
-    done = subprocess.run(command, shell=True, cwd=run, env={**os.environ, "NSTACK_OUTPUT": str(out)},
+    done = subprocess.run(command, shell=True, cwd=run / inner, env={**os.environ, "NSTACK_OUTPUT": str(out)},
                           capture_output=True, text=True)
     if done.returncode:
         return f"`{command}` exited {done.returncode} on the {label}:\n{(done.stdout + done.stderr).strip()[-2000:]}"
     return digests(out)
 
 
+def _project_tree(root: Path, name: str, files: list[str], scratch: Path) -> Path:
+    """The project's tree as a clone would hold it, its untracked files included, with
+    `modules/<name>` reduced to the locked files: the description written beside them is no input."""
+    tree, prefix = scratch / "project", f"modules/{name}/"
+    listed = _git(root, "ls-files", "-z", "--cached", "--others", "--exclude-standard").stdout.split("\0")
+    for relative in [r for r in dict.fromkeys(listed) if r and not r.startswith(prefix)] + [prefix + f for f in files]:
+        if (root / relative).is_file() or (root / relative).is_symlink():
+            (tree / relative).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(root / relative, tree / relative, follow_symlinks=False)
+    tree.mkdir(exist_ok=True)
+    return tree
+
+
 def import_module(root: Path, name: str, from_: str, owner: str, criticality: str, user_facing: bool,
-                  output: str | None, source_override: str | None, session: str | None) -> int:
+                  output: str | None, source_override: str | None, session: str | None,
+                  accept: dict[str, str] | None = None) -> int:
     from napkinstack import modules
 
     if not _agent_session("import", session):
+        return 1
+    if accept and not output:
+        print("FAIL [adopt import] --accept names a difference of the output: it needs --output.")
         return 1
     if not (root / ADOPTION).is_file():
         print(f"FAIL [adopt import] no {ADOPTION.as_posix()}: the project was not started by nstack adopt start.")
@@ -243,8 +258,8 @@ def import_module(root: Path, name: str, from_: str, owner: str, criticality: st
                       "      Action: give the source the study read with --source.")
                 return 1
             tree.mkdir()
-            checked = _git(work, f"--work-tree={tree}", "checkout", "refs/heads/nstack-adopt", "--", from_)
-            if checked.returncode:
+            checked = _git(work, f"--work-tree={tree}", "checkout", "refs/heads/nstack-adopt", "--", ".")
+            if checked.returncode or not (tree / inner).is_dir():
                 print(f"FAIL [adopt import] {from_} is not in the source at {read_at}: {checked.stderr.strip()}")
                 return 1
         elif match := TREE.fullmatch(read_at):
@@ -275,7 +290,7 @@ def import_module(root: Path, name: str, from_: str, owner: str, criticality: st
             print(f"FAIL [adopt import] {from_} holds a repository of its own: {', '.join(nested)}.\n"
                   "      Action: adopt it as a source of its own, or leave it out of the cut.")
             return 1
-        produced = _run_output(module_files, list(files), output, scratch, "source") if output else None
+        produced = _run_output(tree, inner, output, scratch, "source") if output else None
         if isinstance(produced, str):
             print(f"FAIL [adopt import] {produced}")
             return 1
@@ -319,6 +334,8 @@ def import_module(root: Path, name: str, from_: str, owner: str, criticality: st
     lock = {"module": name, "source": recorded, "read_at": read_at, "from": inner.as_posix(), "files": files}
     if output:
         lock.update(output_command=output, output=produced)
+    if accept:
+        lock["output_accepted"] = dict(sorted(accept.items()))
     (root / LOCKS).mkdir(parents=True, exist_ok=True)
     (root / LOCKS / f"{name}.yaml").write_text(
         "# The equivalence lock of an adoption (.nstack/playbooks/adoption.md): nstack adopt check compares the module with it.\n"
@@ -370,18 +387,22 @@ def check(root: Path, module: str | None = None, quiet: bool = False) -> int:
                 differences.append(f"missing: modules/{name}/{relative}")
             elif _digest(file_) != digest:
                 differences.append(f"changed: modules/{name}/{relative}")
+        accepted, excused = lock.get("output_accepted") or {}, []
         if lock.get("output_command") and not differences:
             with tempfile.TemporaryDirectory(prefix="nstack-adopt-") as temporary:
-                produced = _run_output(target, list(lock.get("files") or {}), str(lock["output_command"]),
-                                       Path(temporary), "import")
+                files = list(lock.get("files") or {})
+                produced = _run_output(_project_tree(root, name, files, Path(temporary)), Path("modules") / name,
+                                       str(lock["output_command"]), Path(temporary), "import")
             if isinstance(produced, str):
                 differences.append(produced)
             else:
                 locked = lock.get("output") or {}
-                differences += [f"output missing: {p}" for p in sorted(set(locked) - set(produced))]
-                differences += [f"output changed: {p}" for p in sorted(set(locked) & set(produced))
-                                if locked[p] != produced[p]]
-                differences += [f"output added: {p}" for p in sorted(set(produced) - set(locked))]
+                for kind, paths in (("missing", set(locked) - set(produced)),
+                                    ("changed", {p for p in set(locked) & set(produced) if locked[p] != produced[p]}),
+                                    ("added", set(produced) - set(locked))):
+                    for p in sorted(paths):
+                        (excused if p in accepted else differences).append(
+                            f"output {kind}: {p}" + (f" — accepted: {accepted[p]}" if p in accepted else ""))
         if differences:
             failed.append(name)
             print(f"FAIL [adopt check] modules/{name} differs from its source, read at {lock.get('read_at')}:")
@@ -389,9 +410,13 @@ def check(root: Path, module: str | None = None, quiet: bool = False) -> int:
                 print(f"      {line}")
         elif not quiet:
             print(f"modules/{name}: equal to its source" + (", output included" if lock.get("output_command") else "")
-                  + ".")
+                  + (f", {len(excused)} difference(s) of the output accepted by the decider" if excused else "") + ".")
+            for line in excused:
+                print(f"      {line}")
     if failed:
         print("      Action: the import is unchanged by rule (.nstack/playbooks/adoption.md): put the source's content back; a change "
-              "is product work, after the context pull request deletes the lock.")
+              "is product work, after the context pull request deletes the lock. A difference of the output that the "
+              "project around the module causes (a file the build reads outside its folder) is shown to the decider; "
+              "accepted, it is named at import with --accept '<path>=<why>'.")
         return 1
     return 0

@@ -240,3 +240,44 @@ def test_a_lock_is_checked_by_the_module_it_names_and_a_url_with_a_credential_is
                        "HEAD", None) == 1
     out = capsys.readouterr().out
     assert "carries a credential" in out and "secret" not in out
+
+
+OUTSIDE = 'cp index.html "$NSTACK_OUTPUT/" && if [ -f ../../AGENTS.md ]; then cp ../../AGENTS.md "$NSTACK_OUTPUT/"; fi'
+
+
+def test_a_build_reading_outside_its_folder_is_caught_and_the_import_refused(tmp_path, template, capsys):
+    """Rehearsal finding F1: the build copies the project root's AGENTS.md, which the source has not;
+    built in its whole tree, each side reads its own, and the difference refuses the import."""
+    source = _site(tmp_path / "site")
+    root = _start(tmp_path, template, str(source))
+    before = _git(root, "rev-parse", "HEAD")
+    assert adopt.import_module(root, "page", "modules/page", "acme/platform", "standard", False, OUTSIDE,
+                               None, None) == 1
+    out = capsys.readouterr().out
+    assert "output added: AGENTS.md" in out and "--accept" in out, out
+    assert _git(root, "rev-parse", "HEAD") == before and not (root / "modules/page").exists()
+
+
+def test_a_difference_the_decider_accepts_is_locked_named_and_nothing_else_passes(tmp_path, template, capsys):
+    source = _site(tmp_path / "site")
+    root = _start(tmp_path, template, str(source))
+    why = "the project's instructions, which nstack requires"
+    assert adopt.import_module(root, "page", "modules/page", "acme/platform", "standard", False, OUTSIDE,
+                               None, None, {"AGENTS.md": why}) == 0
+    lock = yaml.safe_load((root / "docs/project/adoption/page.yaml").read_text(encoding="utf-8"))
+    assert lock["output_accepted"] == {"AGENTS.md": why} and "AGENTS.md" not in lock["output"], lock
+    capsys.readouterr()
+    assert cli.main(["adopt", "check", "--root", str(root)]) == 0
+    assert f"output added: AGENTS.md — accepted: {why}" in capsys.readouterr().out
+    (root / "modules/page/index.html").write_text("<h1>changed</h1>\n", encoding="utf-8")
+    assert adopt.check(root, "page") == 1  # the accepted path excuses nothing else
+
+
+def test_an_accepted_difference_needs_an_output_and_a_reason(tmp_path, template, capsys):
+    root = _start(tmp_path, template, str(_site(tmp_path / "site")))
+    assert adopt.import_module(root, "page", "modules/page", "acme/platform", "standard", False, None,
+                               None, None, {"AGENTS.md": "why"}) == 1
+    assert "needs --output" in capsys.readouterr().out
+    with pytest.raises(SystemExit, match="PATH=WHY expected"):
+        cli.main(["adopt", "import", "page", "--from", "modules/page", "--owner", "acme/platform",
+                  "--criticality", "standard", "--output", OUTSIDE, "--accept", "AGENTS.md", "--root", str(root)])
