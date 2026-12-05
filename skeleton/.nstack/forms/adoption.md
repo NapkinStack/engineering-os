@@ -41,9 +41,9 @@ round: 1
 
 ## 3. Proposal
 
-| Module | From (source folder) | Criticality | Why |
-|---|---|---|---|
-| | | | |
+| Module | From (source folder) | Responsibility | Criticality | Why |
+|---|---|---|---|---|
+| | | | | |
 
 | # | Given · when · then | Compared by |
 |---|---|---|

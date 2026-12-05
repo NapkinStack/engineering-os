@@ -80,8 +80,9 @@ answer now stays open, and blocks only the claims it settles.
 Write section 3:
 
 - **The module cut.** Start from the dependency graph: one module unless the code shows a
-  boundary. Give each module its folder in the source, its criticality and a one-sentence
-  reason. Keep a source already laid out as `modules/<name>/`. A file outside the folder that
+  boundary. Give each module its folder in the source, its responsibility — one sentence
+  naming the capability it covers, its `MANIFEST.yaml`'s at import — its criticality and a
+  one-sentence reason. Keep a source already laid out as `modules/<name>/`. A file outside the folder that
   the build reads stays where the build expects it, and the cut says so.
 - **The characterization scenarios.** Today's behaviour as *given, when, then*, each with
   how it is compared between the source and the import: a byte-for-byte diff of the built
@@ -99,7 +100,8 @@ its objections: the riskiest claims, a cut that hides a boundary, a scenario tha
 than it says. Each objection cites its line.
 
 The decider decides: **go**, **clarify** (a new round on the open questions), or **stop**.
-Record `decision` and `decided_on`.
+Record `decision`, `decided_on`, and `decider`: one person's GitHub handle. `nstack adopt
+import` refuses anything short of a dated go by one named person.
 
 ## 4. Import
 
@@ -121,6 +123,10 @@ decision in section 4. Then declare the verbs its stack needs in `MANIFEST.yaml`
 build writes paths that this layout changes, adapt only the arguments it is called with, never
 its content; if that is not enough, stop and ask the decider.
 
+Before the first push, `nstack fitness` is green: besides the verbs, each module's
+`responsibility` is the proposal's sentence for it, and `modules/README.md` draws the cut. Both
+are the proposal's, already decided; the context pull request completes them.
+
 **Equivalence**: `nstack adopt check` compares each module with its lock, the build's output
 included, and names each difference; `Module checks` runs it at the first push. A build whose
 output is not reproducible (a timestamp) is not given `--output`: its scenario is run by the
@@ -129,8 +135,8 @@ sheet. Record each scenario's result in section 4.
 
 ## 5. Context
 
-One pull request holds what the code could not say: each module's `MANIFEST.yaml`
-responsibility, its `AGENTS.md` and README, the module map, and the charter or the front page's
+One pull request holds what the code could not say: each module's `AGENTS.md` and README, what
+the responsibility and the module map written at import leave out, and the charter or the front page's
 sentence. It opens the `debt` issues, closes `adoption.md` with its decision, and deletes the locks:
 from its merge the modules change as product work. Once it is merged, tell the decider that the
 source can be archived; never delete it yourself. The next
