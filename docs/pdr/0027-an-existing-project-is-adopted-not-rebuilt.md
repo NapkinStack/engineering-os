@@ -1,6 +1,6 @@
 # PDR-0027 — An existing project is adopted, not rebuilt
 
-- **Status**: Proposed (2026-12-05), from #601; the decider agrees in principle with its direction
+- **Status**: Accepted (2026-12-05, on the decider's word), from #601; proposed in #602
 - **Date**: 2026-12-05
 - **Decision makers**: NapkinStack maintainers (`@NapkinStack/maintainers`)
 - **Modules affected**: `nstack init` and a new verb, the framing and discovery playbooks, the
