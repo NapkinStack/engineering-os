@@ -211,6 +211,20 @@ def _project_tree(root: Path, name: str, files: list[str], scratch: Path) -> Pat
     return tree
 
 
+def _undecided(front: dict) -> str | None:
+    """Why the cut is not yet the decider's, if it is not: the decision go, by one named person, dated."""
+    from napkinstack.fitness.plan import DECIDER, as_date
+
+    decider = str(front.get("decider") or "").strip()
+    if str(front.get("decision") or "").strip() != "go":
+        return f"the decision is '{front.get('decision') or ''}', not go: nothing is imported before the decider's go."
+    if not DECIDER.fullmatch(decider):
+        return f"decider '{decider}': expected one person's GitHub handle, for example @alice."
+    if as_date(front.get("decided_on")) is None:
+        return f"decided_on '{front.get('decided_on') or ''}': the go is dated, YYYY-MM-DD."
+    return None
+
+
 def import_module(root: Path, name: str, from_: str, owner: str, criticality: str, user_facing: bool,
                   output: str | None, source_override: str | None, session: str | None,
                   accept: dict[str, str] | None = None) -> int:
@@ -224,8 +238,18 @@ def import_module(root: Path, name: str, from_: str, owner: str, criticality: st
     if not (root / ADOPTION).is_file():
         print(f"FAIL [adopt import] no {ADOPTION.as_posix()}: the project was not started by nstack adopt start.")
         return 1
-    front = _front(root)
+    from napkinstack.fitness.plan import read_front_matter
+
+    front, why = read_front_matter(root / ADOPTION)
+    if front is None:
+        print(f"FAIL [adopt import] {ADOPTION.as_posix()}: {why}.\n      Action: correct it at that line; "
+              "quote a value opening with @, as \"@alice\".")
+        return 1
     recorded, read_at = str(front.get("source") or ""), str(front.get("read_at") or "")
+    if why := _undecided(front):
+        print(f"FAIL [adopt import] {why}\n      Action: the decider decides the cut at stage 3 of "
+              f".nstack/playbooks/adoption.md; record decision, decider and decided_on in {ADOPTION.as_posix()}.")
+        return 1
     if not modules.NAME.fullmatch(name):
         print(f"FAIL [adopt import] invalid name '{name}': kebab-case expected, for example billing.")
         return 1
@@ -353,8 +377,10 @@ def import_module(root: Path, name: str, from_: str, owner: str, criticality: st
         return _undo(root, before)
     print(f"\nImported: {target}, {len(files)} files unchanged" + (", output locked" if output else "")
           + f", lock in {(LOCKS / f'{name}.yaml').as_posix()}; nstack adopt check passes.\n"
-          f"Next: commands.check and commands.test in {target}/MANIFEST.yaml before main's first push "
-          "(fitness M7); the other modules of the cut; then the first push — Module checks runs the check there.")
+          f"Next, before main's first push: in {target}/MANIFEST.yaml, commands.check and commands.test (fitness M7) "
+          "and module.responsibility, the proposal's sentence (M2); the other modules of the cut; the module map in "
+          "modules/README.md, from the proposal's cut (C8); nstack fitness green. Then the first push — Module "
+          "checks runs the check there.")
     return 0
 
 

@@ -5,6 +5,7 @@ proven equal against a committed lock, its build's output included."""
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -62,11 +63,23 @@ def _site(folder: Path) -> Path:
     return folder
 
 
-def _start(tmp_path: Path, template: Path, source: str) -> Path:
+def _start(tmp_path: Path, template: Path, source: str, decide: bool = True) -> Path:
     root = tmp_path / "project"
     answers = {"project_name": "Demo", "owner_team": "acme/platform", "forge": "github", "github_repo": "acme/demo"}
     assert adopt.start(source, root, answers, str(template), "HEAD", None) == 0
+    if decide:
+        _decide(root)
     return root
+
+
+def _decide(root: Path, decision: str = "go", decider: str = "@alice") -> None:
+    """Stage 3: the decider's go recorded in the adoption's front matter, and committed."""
+    form = root / "docs/project/adoption.md"
+    text = form.read_text(encoding="utf-8")
+    for key, value in (("decision", decision), ("decider", decider), ("decided_on", "2026-12-05")):
+        text = adopt._set(text, key, value)
+    form.write_text(text, encoding="utf-8")
+    _git(root, "commit", "-qam", "the decider's go")
 
 
 def _shell_hash(folder: Path) -> str:
@@ -307,3 +320,30 @@ def test_an_untracked_file_of_the_project_is_no_input_as_in_ci(tmp_path, templat
     assert adopt.import_module(root, "page", "modules/page", "acme/platform", "standard", False, build, None, None) == 0
     (root / "NOTES.md").write_text("local\n", encoding="utf-8")
     assert adopt.check(root, "page") == 0
+
+
+def test_nothing_is_imported_before_the_decider_s_dated_go(tmp_path, template, capsys):
+    """Rehearsal finding F3: start leaves the form's placeholder decider; an import then went ahead."""
+    root = _start(tmp_path, template, str(_site(tmp_path / "site")), decide=False)
+    args = (root, "page", "modules/page", "acme/platform", "standard", False, None, None, None)
+    assert adopt.import_module(*args) == 1
+    assert "not go" in capsys.readouterr().out
+    _decide(root, decider="@<github-handle>")
+    assert adopt.import_module(*args) == 1
+    assert "expected one person's GitHub handle" in capsys.readouterr().out
+    _decide(root)
+    assert adopt.import_module(*args) == 0
+
+
+@pytest.mark.parametrize("line, said", [("decider: @alice", "quote a value opening with @"),
+                                        ("decided_on: 2026-02-30", "a date that does not exist"),
+                                        ("decided_on: TBD", "the go is dated, YYYY-MM-DD")])
+def test_a_front_matter_written_by_hand_is_read_or_refused_never_a_traceback(tmp_path, template, capsys, line, said):
+    """Verifier findings: an unquoted @handle or a date no calendar holds; a decided_on that is no date."""
+    root = _start(tmp_path, template, str(_site(tmp_path / "site")))
+    form = root / "docs/project/adoption.md"
+    key = line.split(":")[0]
+    form.write_text(re.sub(rf"^{key}:.*$", line, form.read_text(encoding="utf-8"), count=1, flags=re.M),
+                    encoding="utf-8")
+    assert adopt.import_module(root, "page", "modules/page", "acme/platform", "standard", False, None, None, None) == 1
+    assert said in capsys.readouterr().out

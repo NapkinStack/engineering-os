@@ -79,7 +79,8 @@ in CI.
 2. **`nstack adopt import <module> --from <folder> --owner … --criticality …`** imports one
    module of the cut on the local `main`, before its first push (clarified 2026-12-05 by the
    decider: a pull request's squash, G15, would flatten the history; the command refuses once the
-   project has a remote branch):
+   project has a remote branch), and only once `adoption.md` records the decider's go, dated, by
+   one person's handle (rehearsal, 2026-12-05: the form's placeholder decider went unnoticed):
    - **from git**, a clone in a scratch folder, its `read_at` alone kept as a ref, rewritten
      with `git filter-repo --path <folder>/ --path-rename <folder>/:modules/<module>/`, then
      merged with `--allow-unrelated-histories`;
