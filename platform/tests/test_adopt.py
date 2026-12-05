@@ -5,6 +5,7 @@ proven equal against a committed lock, its build's output included."""
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -74,8 +75,10 @@ def _start(tmp_path: Path, template: Path, source: str, decide: bool = True) -> 
 def _decide(root: Path, decision: str = "go", decider: str = "@alice") -> None:
     """Stage 3: the decider's go recorded in the adoption's front matter, and committed."""
     form = root / "docs/project/adoption.md"
-    text = adopt._set(adopt._set(form.read_text(encoding="utf-8"), "decision", decision), "decider", decider)
-    form.write_text(text.replace("decided_on:", "decided_on: 2026-12-05", 1), encoding="utf-8")
+    text = form.read_text(encoding="utf-8")
+    for key, value in (("decision", decision), ("decider", decider), ("decided_on", "2026-12-05")):
+        text = adopt._set(text, key, value)
+    form.write_text(text, encoding="utf-8")
     _git(root, "commit", "-qam", "the decider's go")
 
 
@@ -330,3 +333,17 @@ def test_nothing_is_imported_before_the_decider_s_dated_go(tmp_path, template, c
     assert "expected one person's GitHub handle" in capsys.readouterr().out
     _decide(root)
     assert adopt.import_module(*args) == 0
+
+
+@pytest.mark.parametrize("line, said", [("decider: @alice", "quote a value opening with @"),
+                                        ("decided_on: 2026-02-30", "a date that does not exist"),
+                                        ("decided_on: TBD", "the go is dated, YYYY-MM-DD")])
+def test_a_front_matter_written_by_hand_is_read_or_refused_never_a_traceback(tmp_path, template, capsys, line, said):
+    """Verifier findings: an unquoted @handle or a date no calendar holds; a decided_on that is no date."""
+    root = _start(tmp_path, template, str(_site(tmp_path / "site")))
+    form = root / "docs/project/adoption.md"
+    key = line.split(":")[0]
+    form.write_text(re.sub(rf"^{key}:.*$", line, form.read_text(encoding="utf-8"), count=1, flags=re.M),
+                    encoding="utf-8")
+    assert adopt.import_module(root, "page", "modules/page", "acme/platform", "standard", False, None, None, None) == 1
+    assert said in capsys.readouterr().out

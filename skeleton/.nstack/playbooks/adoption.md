@@ -80,9 +80,9 @@ answer now stays open, and blocks only the claims it settles.
 Write section 3:
 
 - **The module cut.** Start from the dependency graph: one module unless the code shows a
-  boundary. Give each module its folder in the source, its responsibility — one sentence
-  naming the capability it covers, its `MANIFEST.yaml`'s at import — its criticality and a
-  one-sentence reason. Keep a source already laid out as `modules/<name>/`. A file outside the folder that
+  boundary. Give each module its folder in the source, its responsibility, its criticality and
+  a one-sentence reason. The responsibility is one sentence naming the capability the module
+  covers; it goes into the module's `MANIFEST.yaml` at import. Keep a source already laid out as `modules/<name>/`. A file outside the folder that
   the build reads stays where the build expects it, and the cut says so.
 - **The characterization scenarios.** Today's behaviour as *given, when, then*, each with
   how it is compared between the source and the import: a byte-for-byte diff of the built
