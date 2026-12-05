@@ -281,3 +281,29 @@ def test_an_accepted_difference_needs_an_output_and_a_reason(tmp_path, template,
     with pytest.raises(SystemExit, match="PATH=WHY expected"):
         cli.main(["adopt", "import", "page", "--from", "modules/page", "--owner", "acme/platform",
                   "--criticality", "standard", "--output", OUTSIDE, "--accept", "AGENTS.md", "--root", str(root)])
+
+
+def test_an_accepted_path_must_name_a_real_difference(tmp_path, template, capsys):
+    """Verifier finding: an accepted path that differs in nothing would excuse a later difference."""
+    root = _start(tmp_path, template, str(_site(tmp_path / "site")))
+    assert adopt.import_module(root, "page", "modules/page", "acme/platform", "standard", False, OUTSIDE,
+                               None, None, {"AGENTS.md": "why", "./index.html": "never matches"}) == 1
+    assert "accepted but not different: ./index.html" in capsys.readouterr().out
+
+
+def test_a_build_failing_on_the_project_side_is_not_offered_an_acceptance(tmp_path, template, capsys):
+    source = _site(tmp_path / "site")
+    (source / "package.json").write_text("{}\n", encoding="utf-8")
+    root = _start(tmp_path, template, str(source))
+    assert adopt.import_module(root, "page", "modules/page", "acme/platform", "standard", False,
+                               'cp index.html ../../package.json "$NSTACK_OUTPUT/"', None, None) == 1
+    out = capsys.readouterr().out
+    assert "exited 1 on the import" in out and "--accept" not in out and "adapt only the arguments" in out, out
+
+
+def test_an_untracked_file_of_the_project_is_no_input_as_in_ci(tmp_path, template, capsys):
+    root = _start(tmp_path, template, str(_site(tmp_path / "site")))
+    build = 'cp index.html "$NSTACK_OUTPUT/"; if [ -f ../../NOTES.md ]; then cp ../../NOTES.md "$NSTACK_OUTPUT/"; fi'
+    assert adopt.import_module(root, "page", "modules/page", "acme/platform", "standard", False, build, None, None) == 0
+    (root / "NOTES.md").write_text("local\n", encoding="utf-8")
+    assert adopt.check(root, "page") == 0

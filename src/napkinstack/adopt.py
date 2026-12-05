@@ -199,10 +199,10 @@ def _run_output(tree: Path, inner: Path, command: str, scratch: Path, label: str
 
 
 def _project_tree(root: Path, name: str, files: list[str], scratch: Path) -> Path:
-    """The project's tree as a clone would hold it, its untracked files included, with
-    `modules/<name>` reduced to the locked files: the description written beside them is no input."""
+    """The project's tree as CI's clean checkout holds it — its tracked files, an untracked one is
+    no input — with `modules/<name>` reduced to the locked files: the description is no input."""
     tree, prefix = scratch / "project", f"modules/{name}/"
-    listed = _git(root, "ls-files", "-z", "--cached", "--others", "--exclude-standard").stdout.split("\0")
+    listed = _git(root, "ls-files", "-z", "--cached").stdout.split("\0")
     for relative in [r for r in dict.fromkeys(listed) if r and not r.startswith(prefix)] + [prefix + f for f in files]:
         if (root / relative).is_file() or (root / relative).is_symlink():
             (tree / relative).parent.mkdir(parents=True, exist_ok=True)
@@ -258,9 +258,10 @@ def import_module(root: Path, name: str, from_: str, owner: str, criticality: st
                       "      Action: give the source the study read with --source.")
                 return 1
             tree.mkdir()
-            checked = _git(work, f"--work-tree={tree}", "checkout", "refs/heads/nstack-adopt", "--", ".")
+            checked = _git(work, f"--work-tree={tree}", "checkout", "refs/heads/nstack-adopt", "--", "." if output else from_)
             if checked.returncode or not (tree / inner).is_dir():
-                print(f"FAIL [adopt import] {from_} is not in the source at {read_at}: {checked.stderr.strip()}")
+                print(f"FAIL [adopt import] {from_} is not in the source at {read_at}"
+                      + (f": {checked.stderr.strip()}" if checked.stderr.strip() else "."))
                 return 1
         elif match := TREE.fullmatch(read_at):
             if (now := tree_hash(source)) != match["hash"]:
@@ -400,23 +401,29 @@ def check(root: Path, module: str | None = None, quiet: bool = False) -> int:
                 for kind, paths in (("missing", set(locked) - set(produced)),
                                     ("changed", {p for p in set(locked) & set(produced) if locked[p] != produced[p]}),
                                     ("added", set(produced) - set(locked))):
-                    for p in sorted(paths):
-                        (excused if p in accepted else differences).append(
-                            f"output {kind}: {p}" + (f" — accepted: {accepted[p]}" if p in accepted else ""))
+                    differences += [f"output {kind}: {p}" for p in sorted(paths - set(accepted))]
+                    excused += [(p, f"output {kind}: {p} — accepted: {accepted[p]}") for p in sorted(paths & set(accepted))]
+                differences += [f"accepted but not different: {p}" for p in sorted(set(accepted) - {p for p, _ in excused})]
         if differences:
-            failed.append(name)
+            failed += differences
             print(f"FAIL [adopt check] modules/{name} differs from its source, read at {lock.get('read_at')}:")
             for line in differences:
                 print(f"      {line}")
         elif not quiet:
             print(f"modules/{name}: equal to its source" + (", output included" if lock.get("output_command") else "")
                   + (f", {len(excused)} difference(s) of the output accepted by the decider" if excused else "") + ".")
-            for line in excused:
+            for _, line in excused:
                 print(f"      {line}")
     if failed:
         print("      Action: the import is unchanged by rule (.nstack/playbooks/adoption.md): put the source's content back; a change "
-              "is product work, after the context pull request deletes the lock. A difference of the output that the "
-              "project around the module causes (a file the build reads outside its folder) is shown to the decider; "
-              "accepted, it is named at import with --accept '<path>=<why>'.")
+              "is product work, after the context pull request deletes the lock."
+              + (" A difference of the output that the project around the module causes (a file the build reads outside "
+                 "its folder) is shown to the decider; accepted, it is named at import with --accept '<path>=<why>'."
+                 if any(line.startswith("output ") for line in failed) else "")
+              + (" An accepted path names a difference of the output, as written in it, with no ./: remove the one "
+                 "that differs no more." if any(line.startswith("accepted but") for line in failed) else "")
+              + (" A build that fails on one side reads what that side lacks: adapt only the arguments it is called "
+                 "with, never its content; if that is not enough, ask the decider."
+                 if any(line.startswith("`") for line in failed) else ""))
         return 1
     return 0
