@@ -149,8 +149,11 @@ def test_its_case_arms_open_with_a_parenthesis_for_macos_sh():
     assert all(arm.startswith("(") for arm in arms), arms
 
 
-def test_the_shipped_scripts_parse_with_this_machines_sh():
-    """Where `sh` is bash 3.2 — a Mac —, a script it cannot read fails here before any project meets it."""
+def test_the_shipped_scripts_parse_with_this_machines_shell():
+    """Each shipped script read by the shell its first line names, as this machine has it: where `sh`
+    is bash 3.2 — a Mac —, a script it cannot read fails here before any project meets it."""
     for script in sorted((ROOT / "skeleton" / ".nstack").glob("*.sh")):
-        done = subprocess.run(["sh", "-n", str(script)], capture_output=True, text=True)
-        assert done.returncode == 0, f"{script.name}: {done.stderr}"
+        first = script.read_text(encoding="utf-8").splitlines()[0]
+        shell = "bash" if first.endswith("bash") else "sh"
+        done = subprocess.run([shell, "-n", str(script)], capture_output=True, text=True)
+        assert done.returncode == 0, f"{script.name} ({shell}): {done.stderr}"
