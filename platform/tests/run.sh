@@ -1077,7 +1077,8 @@ mkdir -p "$OLD" && cp -r copier.yml skeleton "$OLD/"
     && mv .nstack/forms/charter.md docs/project/_CHARTER_TEMPLATE.md \
     && mv .nstack/forms/discovery.md docs/project/_DISCOVERY_TEMPLATE.md \
     && mv .nstack/forms/cycle.md docs/project/cycles/_TEMPLATE.md \
-    && mv .nstack/forms/rules.md docs/project/rules/_TEMPLATE.md && rmdir .nstack/forms \
+    && mv .nstack/forms/rules.md docs/project/rules/_TEMPLATE.md \
+    && rm .nstack/forms/adoption.md && rmdir .nstack/forms \
     && cp -r "$REPO/src/napkinstack/templates/contracts" contracts \
     && sed 's/"{{OWNER}}"/{{ owner_team }}/; s/{{GITHUB_REPO}}/{{ github_repo }}/' contracts/MANIFEST.yaml > contracts/MANIFEST.yaml.jinja \
     && rm contracts/MANIFEST.yaml \

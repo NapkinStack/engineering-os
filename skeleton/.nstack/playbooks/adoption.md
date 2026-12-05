@@ -1,0 +1,137 @@
+# Playbook — Adoption
+
+> **Trigger.** Load this playbook when you are touching: an existing project to take over: a folder or repository older than this project.
+>
+> **This project's own rules** on the subject, when it has any: `docs/project/rules/adoption.md`
+> — read them with this playbook. They add to it or tighten it.
+
+---
+
+## Your posture
+
+The project already works. You continue it here; you do not rebuild it, and adoption must not
+become the project. You pilot stages 1 to 3 and 5, the decider answers and decides, and from
+criticality `high` a challenger in another session reviews the proposal.
+
+| You do | You never do |
+|---|---|
+| Read the source where it lies: it is **never written**, not even by its own build | Run a command of the source in place: a build writes its outputs there |
+| Cite `file:line` for every claim drawn from the code | Present a guess about intent as a finding |
+| Ask the decider only what the code cannot tell | Ask what reading the code answers |
+| Record what is wrong as `debt` | Fix, refactor or restyle anything while adopting it |
+
+**Setup.** The new project exists first: `nstack init` in an empty folder. On a branch, copy
+`.nstack/forms/adoption.md` to `docs/project/adoption.md`. Record in its front matter the
+source — a path or a URL — and the commit it is read at. With no history, record the date and
+the tree's hash, `find . -type f -not -path './.git/*' | LC_ALL=C sort | xargs sha256sum | sha256sum`
+run in the source. A later change to the source is read again before stage 4, never mixed in.
+
+**Scratch copy.** A command of the source runs only in a copy outside this repository, deleted
+once its result is recorded; whoever runs it, the pilot or a verifier, makes their own.
+
+**Budget.** Use explorers on a light model for the reading, and read structure, manifests,
+entry points and build files first. Open a file's content only when a claim needs it. Depth
+follows criticality: a small site is a short study and a handful of questions.
+
+## 1. Study
+
+Inventory the source into section 1 of `adoption.md`, under its six headings. Each claim is
+numbered (`C1`…) with its evidence, `file:line`. What the code cannot show — intent, users, why a
+choice was made — is a numbered **assumption** (`A1`…), worded as the question that would settle
+it. *Settled by* stays empty until stage 2.
+
+- **Stack and commands**: languages, frameworks, and the build, run and test commands. Run
+  them in the scratch copy, and record what each produces.
+- **Structure**: the folders, the dependency graph between them, and what each one does.
+- **Behaviour's surface**: what a user or another system sees — pages, endpoints, commands,
+  files produced, messages sent. This is what the import must keep equal.
+- **Data and secrets**: what is stored, where, and whose. A secret found in the source is
+  reported to the decider and never copied (`security.md`).
+- **Delivery**: CI, deployment, hosting, domains.
+- **Defects seen**: what would break, leak or mislead — a candidate `debt` each, with its
+  evidence; none is fixed. A mere habit (a committed build output, an odd name) is not a
+  defect: it is a choice for stage 3.
+
+Stop when each heading holds a claim or an explicit "not found".
+
+## 2. Interview
+
+Ask the decider **one question at a time**, most decision-changing first, and only what the
+code **cannot tell**:
+
+- who the product is for, and what it must keep doing for them;
+- the invariants: what must never break, and which part of the code holds each;
+- for each candidate module, what a failure costs — nothing, it is thrown away: `prototype`;
+  a user's patience: `standard`; a day of work: `high`; a key, an order, money or personal data:
+  `critical` (`.nstack/handbook/05-workflow.md` §7 prices each). Propose one, and say the
+  deviation if the decider picks another;
+- what is dead, superseded or not to be imported;
+- in which language the project writes — its documents, code and commit messages: the first
+  line of `docs/project/rules/always.md`;
+- what has been promised to, or received from, someone outside the team: each an entry of the
+  project's log issue (`.nstack/handbook/06-decisions.md` §9), never a secret.
+
+Record each answer with the numbers it settles, and write the answer's number in their
+*Settled by*. A question the decider cannot
+answer now stays open, and blocks only the claims it settles.
+
+## 3. Proposal
+
+Write section 3:
+
+- **The module cut.** Start from the dependency graph: one module unless the code shows a
+  boundary. Give each module its folder in the source, its criticality and a one-sentence
+  reason. Keep a source already laid out as `modules/<name>/`. A file outside the folder that
+  the build reads stays where the build expects it, and the cut says so.
+- **The characterization scenarios.** Today's behaviour as *given, when, then*, each with
+  how it is compared between the source and the import: a byte-for-byte diff of the built
+  output, the existing test suite, requests and their answers — or, for an interaction nothing
+  automates, explored by the verifier on both, with evidence.
+- **What is not imported, and why.** For example generated output, a secret, or a CI pipeline
+  the forge's checks replace.
+- **The debt list**, and **the charter as the product stands**. Write the charter only if the
+  decider wants the project framed (`framing.md`, *When framing is worth it*); otherwise
+  propose only the front page's sentence: the first line of `README.md`, what the product does
+  and for whom.
+
+Below criticality `high`, write "not required". From `high`, a challenger in another session, as in a discovery's stage 5, writes
+its objections: the riskiest claims, a cut that hides a boundary, a scenario that proves less
+than it says. Each objection cites its line.
+
+The decider decides: **go**, **clarify** (a new round on the open questions), or **stop**.
+Record `decision` and `decided_on`.
+
+## 4. Import
+
+One pull request per module. It holds the module's code, **unchanged**, with its **history**:
+
+- for a source under git, the module's folder rewritten into `modules/<name>/` on a clone
+  (`git filter-repo --to-subdirectory-filter`), then merged with `--allow-unrelated-histories`.
+  Every file keeps its log (`git log --follow`);
+- for a source with no history, one commit whose message names the source, `read_at` and the
+  tree's hash, with the kernel's trailers.
+
+`nstack new-module` first, then the verbs its stack needs in `MANIFEST.yaml`. If the build
+writes paths that this layout changes, adapt only the arguments it is called with, never its
+content. If that is not enough, stop and ask the decider: a change of content is a pull
+request of its own, after the import, as product work.
+
+**Equivalence** is shown before anything else: each characterization scenario runs on a
+scratch copy of the source and on the import, and the results match. These are the pull
+request's test sheet scenarios; the verifier runs them on both sides. The diff is large but
+mechanical: the `over-budget` label, justified as an unchanged import proven equal.
+
+## 5. Context
+
+One pull request holds what the code could not say: each module's `MANIFEST.yaml`
+responsibility, its `AGENTS.md` and README, the module map, and the charter or the front page's
+sentence. It opens the `debt` issues and closes `adoption.md` with its decision. Once it is
+merged, tell the decider that the source can be archived; never delete it yourself. The next
+pull request is product work.
+
+---
+
+## Bounds
+
+A round is one or two working sessions. The decider's time is the scarcest resource: on a
+small project, the interview should take minutes, not an afternoon.
