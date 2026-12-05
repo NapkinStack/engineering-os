@@ -92,11 +92,19 @@ in CI.
    tree.
 3. **The lock, `docs/project/adoption/<module>.yaml`**, committed with the import: the source,
    `read_at`, and the SHA-256 of every imported file. With `--output '<command>'`, the command
-   also runs on a scratch copy of the source's folder with `NSTACK_OUTPUT` naming an empty
-   folder, and the digest of every file it writes there is locked too, with the command.
+   also runs in the module's folder of a scratch copy of the source's whole tree, with
+   `NSTACK_OUTPUT` naming an empty folder, and the digest of every file it writes there is
+   locked too, with the command. A build reads files outside its folder (`../../AGENTS.md`), so
+   each side builds in its own whole tree. A difference that the project around the module
+   causes, not the module, is shown to the decider; accepted, it is named at import with
+   `--accept '<path>=<why>'` and locked with its reason in `output_accepted`; a path accepted
+   that differs in nothing is refused, as it would excuse a later difference.
 4. **`nstack adopt check [module]`** compares the module with its lock: a file missing or
-   changed fails, named. With an output locked, the same command runs on a scratch copy of the
-   module, and a file missing, changed or added in the output fails, named. A file the import
+   changed fails, named. With an output locked, the same command runs in the module's folder of
+   a scratch copy of the project's tracked files, as CI's clean checkout holds them, with the
+   module reduced to its locked files, and a file
+   missing, changed or added in the output fails, named, unless the lock accepts that path; an
+   accepted difference is printed with its reason. A file the import
    added beside the source's — the module's description — is no change. Without a lock, it
    says there is nothing to check and passes.
 5. **In the one job.** `.nstack/check-modules.sh` runs `nstack adopt check <module>` after the
@@ -135,6 +143,9 @@ is taken from another tree, the source, not from a first run of the code under t
   link are carried by both imports but not compared, and git commits no empty folder; a build
   needing one fails in CI, which the output's lock then names. A folder's files are committed as
   bytes, whatever a `.gitattributes` says, and a repository nested in it is refused.
+- **A folder source is built with everything it holds**, ignored files included (a local
+  `.env`, `node_modules`), while the project side holds only tracked files: a build relying on
+  an ignored file passes at import and fails at check, which names it.
 - **A wave after the first push is not covered.** PDR-0027 imports a large project in waves;
   every module of the cut is imported before the first push, and a wave once the project is on
   the forge would need a merge commit, which G15 forbids. It is decided when a project needs it.

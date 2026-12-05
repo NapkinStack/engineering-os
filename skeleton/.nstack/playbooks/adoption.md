@@ -113,8 +113,11 @@ module's code into `modules/<name>/`, **unchanged**, with its **history** — re
 history, as one commit naming the source and `read_at`. It writes the module's description
 beside the code, keeping a file of the source's that has the same name, and commits
 `docs/project/adoption/<name>.yaml`, the **lock**: every imported file's digest. With
-`--output '<build writing into $NSTACK_OUTPUT>'`, the build runs on a scratch copy of the source
-and its output is locked too. Then declare the verbs its stack needs in `MANIFEST.yaml`. If the
+`--output '<build writing into $NSTACK_OUTPUT>'`, the build runs in a scratch copy of the source's
+whole tree, then of the project's, and its output is locked too. A difference that the project
+around the module causes (the build copies the project root's `AGENTS.md`) refuses the import:
+show it to the decider; accepted, import again with `--accept '<path>=<why>'`, and record the
+decision in section 4. Then declare the verbs its stack needs in `MANIFEST.yaml`. If the
 build writes paths that this layout changes, adapt only the arguments it is called with, never
 its content; if that is not enough, stop and ask the decider.
 

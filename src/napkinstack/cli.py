@@ -65,6 +65,18 @@ def _init(args: argparse.Namespace) -> int:
                         args.ref or project.default_ref())
 
 
+def _accepted(values: list[str]) -> dict[str, str]:
+    """`--accept PATH=WHY`: a path of the output, and the decider's reason, never empty."""
+    pairs = {}
+    for value in values:
+        path, _, why = value.partition("=")
+        if not path.strip() or not why.strip():
+            raise SystemExit(f"FAIL [adopt import] --accept {value!r}: PATH=WHY expected, for example "
+                             "AGENTS.md='the project's instructions, which nstack requires'.")
+        pairs[path.strip()] = why.strip()
+    return pairs
+
+
 def _adopt_start(args: argparse.Namespace) -> int:
     from napkinstack import project  # Copier is only loaded for init, update and adopt start
 
@@ -310,11 +322,14 @@ def build_parser() -> argparse.ArgumentParser:
     im.add_argument("--user-facing", action="store_true", help="as nstack new-module's")
     im.add_argument("--output", metavar="COMMAND",
                     help="a build writing into $NSTACK_OUTPUT, run on scratch copies: its output is locked too")
+    im.add_argument("--accept", action="append", default=[], metavar="PATH=WHY",
+                    help="a file of the output allowed to differ, on the decider's word: the project around the "
+                         "module causes it (a file the build reads outside its folder); repeatable")
     im.add_argument("--source", help="where the source lies on this workstation, when not where adoption.md says")
     im.add_argument("--session", help="the agent's session, written as the commits' Agent-Session trailer")
     im.add_argument("--root", type=_root, default=_here(), help="project root (default: found from here)")
     im.set_defaults(func=lambda a: adopt.import_module(a.root, a.name, a.from_, a.owner, a.criticality, a.user_facing,
-                                                       a.output, a.source, a.session))
+                                                       a.output, a.source, a.session, _accepted(a.accept)))
     ac = ads.add_parser("check", help="compares imported modules with their locks, output included")
     ac.add_argument("module", nargs="?", help="module name (default: every lock)")
     ac.add_argument("--root", type=_root, default=_here(), help="project root (default: found from here)")
