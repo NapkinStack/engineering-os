@@ -225,3 +225,44 @@ def test_a_sealed_run_names_everything_it_must_not_share_and_how_to_check_it() -
     assert "its own headless session and sound server" not in sealed, "the example still says the narrow reading"
     rows = [line for line in sealed.splitlines() if line.strip().startswith("|")][2:]
     assert len(rows) == 6 and all(row.count("|") == 3 and row.split("|")[2].strip() for row in rows), rows  # each with its check
+
+
+ADOPTION_PATH = SKELETON / "playbooks/adoption.md"
+
+
+def adoption() -> str:
+    assert ADOPTION_PATH.is_file(), "no adoption playbook: an existing project has no route in (PDR-0027)"
+    return ADOPTION_PATH.read_text(encoding="utf-8")
+
+
+def test_an_adoption_never_writes_to_the_source() -> None:
+    """PDR-0027. The trial worked on a copy because nothing said the original was out of bounds."""
+    assert "never written" in adoption().lower() or "never write" in adoption().lower()
+
+
+def test_an_adoption_claim_cites_its_line_or_is_an_assumption() -> None:
+    """PDR-0027, Reversa, Thoughtworks: the code says what, never why; a derived claim without
+    its evidence is an agent's guess."""
+    study = stage(adoption(), "1. Study")
+    assert "file:line" in study and "assumption" in study, study
+
+
+def test_the_interview_asks_only_what_the_code_cannot_tell() -> None:
+    """PDR-0027: the decider's time is the adoption's scarcest resource."""
+    interview = stage(adoption(), "2. Interview")
+    assert "one question at a time" in interview and "cannot tell" in interview, interview
+
+
+def test_an_import_changes_no_content_and_is_proven_equal() -> None:
+    """PDR-0027: the trial's first pull request was all adoption; a defect found becomes a
+    debt issue, and equivalence is shown before the source is retired."""
+    imported = stage(adoption(), "4. Import").lower()
+    assert "unchanged" in imported and "history" in imported and "equivalence" in imported, imported
+    assert "`debt`" in adoption(), "a defect found during adoption has nowhere to go but a fix"
+
+
+def test_the_adoption_is_triggered_and_has_its_form() -> None:
+    """A playbook nobody loads is not a route: the kernel's trigger table names it."""
+    kernel = (SKELETON.parent / "AGENTS.md").read_text(encoding="utf-8")
+    assert "`adoption.md`" in kernel, "the kernel's trigger table does not name the adoption playbook"
+    assert (SKELETON / "forms/adoption.md").is_file(), "no form for docs/project/adoption.md"

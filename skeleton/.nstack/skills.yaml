@@ -79,3 +79,10 @@ skills:
       before stopping, nothing left running, holds kept, a short resume note in
       .nstack/local/, when to restart a long session, and a restart that reads the note,
       renews its holds, runs nstack plan once and checks the session's settings.
+
+  adoption:
+    source: .nstack/playbooks/adoption.md
+    description: >
+      Taking over an existing project: reading the source without writing it, deriving its
+      context with evidence, interviewing the decider, proposing the module cut, importing
+      the code unchanged with its history and proving it behaves the same.

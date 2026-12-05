@@ -7,10 +7,11 @@ cycle before working (`AGENTS.md` §4).
 | File | Holds | Written by | Accepted by |
 |---|---|---|---|
 | `discovery.md` | An idea tested: evidence, value hypothesis, challenge, decision | The framer, then the challenger (`.nstack/playbooks/discovery.md`) | The decider |
+| `adoption.md` | An existing project taken over: its study with evidence, the interview, the module cut, the equivalence of the import | The pilot, a challenger from criticality high (`.nstack/playbooks/adoption.md`) | The decider |
 | `charter.md` | Users, problem, constraints, risks, success criteria, out of scope | The framer (`.nstack/playbooks/framing.md`) | The decider |
 | `cycles/NN-<slug>.md` | One goal, a finite list of deliverables, an appetite, an end date, the closure | The framer | The decider |
 | `rules/<subject>.md`, `rules/always.md` | The project's own rules, read with the playbook of the same name; absent until the project has one | Whoever meets the constraint, the decision or the incident | The foundation team |
-| `.nstack/forms/` — `discovery.md`, `charter.md`, `cycle.md`, `rules.md` | The forms these files are copied from; they are the framework's and live in its folder | — | — |
+| `.nstack/forms/` — `discovery.md`, `adoption.md`, `charter.md`, `cycle.md`, `rules.md` | The forms these files are copied from; they are the framework's and live in its folder | — | — |
 
 ```mermaid
 flowchart LR
