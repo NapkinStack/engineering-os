@@ -407,7 +407,7 @@ def _work_branch(root: Path, name: str | None, ident: str, title: str, session: 
             return (f"work continues on {found}, which exists here only: no other branch is made.\n"
                     f"      Next: git push {name} {found} — the hold stays fresh with the remote's work"), None
         return f"work continues on {found}, which exists: no other branch is made", None
-    if renew and not ident.startswith("issue-") and ident in _read_merges(root, name, plan.accepted_cycle(root)[1]).live:
+    if renew and not ident.startswith("issue-") and ident in _read_merges(root, name, *reversed(plan.accepted_cycle(root))).live:
         return "", None
     if _git(root, "rev-parse", "--verify", "--quiet", base).returncode != 0:
         return "no work branch created: the default branch cannot be read.\n      Next: create d<n>-… yourself.", None
@@ -773,7 +773,7 @@ def show(root: Path) -> int:
         return 0
     lines, held, stale = [], 0, 0
     items = data.get("deliverables")
-    read_merges = _read_merges(root, name, data)
+    read_merges = _read_merges(root, name, data, path)
     merges = read_merges.live
     for item in items if isinstance(items, list) else []:
         if not isinstance(item, dict):
@@ -993,7 +993,27 @@ def _chain(subject: str) -> tuple[str, str | None, int]:
     return subject, merged[1] if merged else pull, depth
 
 
-def _read_merges(root: Path, name: str | None, data: dict) -> Merges:
+def _accepted_at(root: Path, base: str, path: Path, since: float) -> str | None:
+    """The default branch's commit that made the cycle `accepted` — added so, or changed to it —
+    when it lies on the start day beginning at `since`; else None."""
+    relative = path.resolve().relative_to(root.resolve()).as_posix()
+    touched = _git(root, "log", "--first-parent", "--reverse", "--format=%H %ct", base, "--", relative).stdout.split()
+    was = False
+    for sha, at in zip(touched[::2], touched[1::2]):
+        shown = _git(root, "show", f"{sha}:{relative}")
+        front = plan.FRONT_MATTER.match(shown.stdout) if shown.returncode == 0 else None
+        try:
+            data = yaml.safe_load(front[1]) if front else None
+        except (yaml.YAMLError, ValueError):
+            data = None
+        now = isinstance(data, dict) and data.get("status") == "accepted"
+        if now and not was:
+            return sha if since <= int(at) < since + 86400 else None
+        was = now
+    return None
+
+
+def _read_merges(root: Path, name: str | None, data: dict, path: Path | None = None) -> Merges:
     """Every change of the whole main line, whatever its date (`--since` stops at the first older
     commit, and reads the date in the machine's timezone), alive or undone; those since the cycle
     started, in UTC, are its merges (#328), an id carried over answering for its own alone.
@@ -1001,12 +1021,17 @@ def _read_merges(root: Path, name: str | None, data: dict) -> Merges:
     A revert acts on what its body names — `This reverts commit`, `Reverts …#<n>` — and on nothing
     else if it names any, however they end: an unknown commit changes nothing. Otherwise its title
     names one, by number or words. A commit is a merge of what its title names as well as what its
-    body reverts. Not read: a revert in words alone, another forge's merge commit."""
+    body reverts. Not read: a revert in words alone, another forge's merge commit.
+
+    A cycle accepted on its start day — by the closure, often — counts that day's merges from the
+    commit that accepted it on the default branch: the morning's are the cycle before's (#631).
+    Accepted on another day, its start alone bounds it."""
     found, start = Merges(), plan.as_date(data.get("start"))
     if start is None:
         return found
     base = f"{MIRROR}/base" if name else "refs/heads/main"
     since = datetime.datetime(start.year, start.month, start.day, tzinfo=datetime.timezone.utc).timestamp()
+    framed = _accepted_at(root, base, path, since) if path is not None else None
     changes: list[_Change] = []
     log = _git(root, "log", "--first-parent", "--reverse", "--format=%H%x00%ct%x00%s%x00%b%x01", base).stdout
     for entry in log.split("\x01"):
@@ -1014,6 +1039,10 @@ def _read_merges(root: Path, name: str | None, data: dict) -> Merges:
         if len(fields) != 4:
             continue
         sha, before, subject, body = fields[0], int(fields[1]) < since, fields[2], fields[3]
+        if framed:
+            before = True
+            if sha == framed:
+                framed = None
         merged = _MERGED.match(subject)
         if merged:  # "Merge pull request #5 from …": a title on the body's first line, unless it is a trailer
             title = body.partition("\n")[0].strip()
@@ -1063,9 +1092,6 @@ def _read_merges(root: Path, name: str | None, data: dict) -> Merges:
     return found
 
 
-def _merges(root: Path, name: str | None, data: dict) -> dict[str, list[tuple[str, str | None]]]:
-    return _read_merges(root, name, data).live
-
 
 def _merged(cycle: str, root: Path, merges: dict, items) -> list[str]:
     """The open deliverables with merges and no record: what `nstack deliver` is owed."""
@@ -1091,7 +1117,7 @@ def _stands(root: Path, name: str | None, cycle: str, ident: str, found: Hold, m
         return True
     if merges is None:
         path = next((one for one in plan.cycle_files(root) if one.stem == cycle), None)
-        merges = _read_merges(root, name, plan.read_front_matter(path)[0] or {}) if path else Merges()
+        merges = _read_merges(root, name, plan.read_front_matter(path)[0] or {}, path) if path else Merges()
     ident = ident.upper()
     live, gone = merges.live.get(ident, []), merges.reverted.get(ident, [])
     if not gone:
@@ -1115,7 +1141,7 @@ def delivered(root: Path, path: Path, data: dict) -> set[str]:
     if not recorded:
         return set()
     name = remote(root)
-    merges = _read_merges(root, name, data)
+    merges = _read_merges(root, name, data, path)
     return {ident for ident in recorded if _stands(root, name, path.stem, ident, found[ident], merges)}
 
 
@@ -1169,7 +1195,7 @@ def deliver(root: Path, ident: str, given: list[str], session: str | None = None
     if _shallow(root):
         print(f"FAIL [deliver] a shallow clone cannot read {ident}'s merges.\n      Action: git fetch --unshallow, then again.")
         return 1
-    current, seen = read(root, cycle, ident), _read_merges(root, name, data)
+    current, seen = read(root, cycle, ident), _read_merges(root, name, data, path)
     merges = seen.live
     if _stands(root, name, cycle, ident, current, seen):
         print(f"{ident} is already delivered: {_recorded_said(current)}.")
