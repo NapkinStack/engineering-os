@@ -148,7 +148,7 @@ green.
 ## 5. How to work on this repository
 
 The kernel `skeleton/AGENTS.md` stays your reference for **method** — oracle first,
-minimal change, five-block summary, stop on a high-risk action. Five adaptations, and
+minimal change, five-block summary, stop on a high-risk action. Six adaptations, and
 what does not judge here:
 
 **"A module" reads "a workstream".** There is no `modules/` here. The unit of batch is the
@@ -158,6 +158,12 @@ commit. Never two workstreams together.
 **A plan lives as long as its work.** A workstream that needs one writes it in
 `docs/governance/plans/`; when the work is merged the plan is deleted in the same pull request.
 What it decided is in a record, what it changed is in the `CHANGELOG`, and git keeps the file.
+
+**No hidden behaviour.** A behaviour a project's user or agent can meet — a command's answer, a
+check, a file it receives — is stated in a delivered document (`skeleton/`: the handbook, a
+playbook, a form, the kernel) in the same pull request as its code, and every sentence that change
+touches stays true. `docs/governance/workstreams.md` is this repository's register, never a
+project's documentation; the `CHANGELOG` is written at the version (D333).
 
 **The oracle, here, is `platform/tests/run.sh`** (`uv run bash platform/tests/run.sh`),
 which also runs every pytest case of `platform/tests/` — the rules' failure cases among them

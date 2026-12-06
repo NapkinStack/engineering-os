@@ -206,6 +206,12 @@ def test_c4_reads_code_in_backticks_as_code(tmp_path, capsys, criterion):
     assert plan.run(tmp_path) == 0, capsys.readouterr().out
 
 
+def test_the_handbook_says_code_in_backticks_is_never_the_template_s_words():
+    """D333: D328 stated where a project reads the plan's checks."""
+    handbook = Path(__file__).resolve().parents[2] / "skeleton" / ".nstack" / "handbook" / "project.md"
+    assert "code in backticks, such as `` `<select>` ``, is code" in handbook.read_text(encoding="utf-8")
+
+
 @pytest.mark.parametrize("criterion", [
     "Given <context>, when <action>, then <observable result>",
     "The `form` is sent to <github-handle>",

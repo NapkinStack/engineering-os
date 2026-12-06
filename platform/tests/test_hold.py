@@ -887,6 +887,14 @@ def test_contributing_says_how_several_contributors_share_a_project():
         assert words in section and pointer in section, f"{point}: '{words}' and '{pointer}' expected"
 
 
+def test_the_handbook_says_what_claim_and_deliver_do_with_an_earlier_cycle_s_work():
+    """D333: no hidden behaviour — D330 and D331 are stated where a project reads them."""
+    handbook = (SKELETON / ".nstack" / "handbook" / "project.md").read_text(encoding="utf-8")
+    assert "when it was made `accepted` on the default branch on its start day, since that commit" in handbook  # D330
+    assert "holds only work from before the day the cycle\nbefore closed" in handbook and "`archive/`" in handbook  # D331
+    assert "never taken, never deleted" in handbook
+
+
 def test_the_kernel_tells_an_agent_to_take_its_deliverable_and_stop_on_a_hold():
     kernel = (SKELETON / "AGENTS.md").read_text(encoding="utf-8")
     assert "nstack claim D<n> --session" in kernel and "held by someone else" in kernel.lower()
