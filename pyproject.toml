@@ -1,6 +1,6 @@
 [project]
 name = "napkinstack"
-version = "0.35.9"
+version = "0.35.10"
 description = "Engineering framework for software built by AI coding agents: modules, contracts, guardrails checked in CI or locally, one decider or several people, new or existing projects."
 requires-python = ">=3.12"
 license = "MIT"
