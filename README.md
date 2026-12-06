@@ -1,7 +1,9 @@
 # NapkinStack
 
-An engineering framework for several teams and their agents working in one repository:
-modules, contracts, guardrails in CI. On the Django or Rails model, one command creates
+An engineering framework for anyone who has software built by AI coding agents and must
+keep control without reading every line — one decider or several people, each with their
+own agent, on a new or an existing project: modules, contracts, guardrails checked in CI or
+locally. On the Django or Rails model, one command creates
 the project, which then receives new versions on demand; no application stack is imposed.
 Positioning and vocabulary: [`PRODUCT.md`](PRODUCT.md) §1.
 
