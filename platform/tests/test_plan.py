@@ -192,6 +192,32 @@ def test_plan_accepts_a_filled_criterion(tmp_path, capsys, criterion):
     assert plan.run(tmp_path) == 0, capsys.readouterr().out
 
 
+@pytest.mark.parametrize("criterion", [
+    "Given the signup form, when a country is chosen in its `<select>`, then the price shows",
+    "The client returns a `List<Invoice>` sorted by date",
+    "`a > b` and `c < d` hold for every row",
+    "The ``<details>`` block opens on a click",
+])
+def test_c4_reads_code_in_backticks_as_code(tmp_path, capsys, criterion):
+    """D328 (#636): a deliverable's criterion naming an HTML element in code, `<select>`, was
+    read as the template's placeholder and refused; the writer reworded it, less precisely.
+    A template's placeholder is never written as code."""
+    framed(tmp_path, cycles={"01.md": cycle(deliverables=[deliverable(acceptance=[criterion])])})
+    assert plan.run(tmp_path) == 0, capsys.readouterr().out
+
+
+@pytest.mark.parametrize("criterion", [
+    "Given <context>, when <action>, then <observable result>",
+    "The `form` is sent to <github-handle>",
+    "An escaped \\`<context>` opens no code span",
+])
+def test_c4_still_refuses_a_bare_placeholder(tmp_path, capsys, criterion):
+    """D328: only code spans are set aside; a bare placeholder beside one is still the form's."""
+    framed(tmp_path, cycles={"01.md": cycle(deliverables=[deliverable(acceptance=[criterion])])})
+    assert plan.run(tmp_path) == 1
+    assert "[C4]" in capsys.readouterr().out
+
+
 def skeleton_front_page() -> str:
     return (Path(__file__).resolve().parents[2] / "skeleton/README.md.jinja").read_text(encoding="utf-8")
 

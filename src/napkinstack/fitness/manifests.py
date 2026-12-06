@@ -110,6 +110,7 @@ def contract_entries(data: dict, section: str) -> list[dict]:
 
 
 UNFILLED = re.compile(r"<[^<>\s][^<>]*>")  # the angle-bracket placeholder of a template
+CODE_SPAN = re.compile(r"(?<![`\\])(`+)(?!`)(.+?)(?<!`)\1(?!`)", re.S)  # CommonMark: a run closes on one as long
 TODO = re.compile(r"^TODO\b", re.I)
 
 
@@ -121,10 +122,11 @@ def unfilled(value) -> bool:
     criterion around one. A *cell* of a test sheet is unfilled only when it is nothing but a
     placeholder, which is the template's example row: that one is `pull_request.PLACEHOLDER`,
     and the two meanings are deliberately different. A placeholder opens on a non-space, so
-    "stays < 200 ms" is a comparison, not a placeholder.
+    "stays < 200 ms" is a comparison, not a placeholder. A template never writes a placeholder
+    as code, so a code span is set aside first: `<select>` names an element (D328).
     """
     text = str(value or "").strip()
-    return not text or bool(UNFILLED.search(text)) or bool(TODO.match(text))
+    return not text or bool(UNFILLED.search(CODE_SPAN.sub("", text))) or bool(TODO.match(text))
 
 
 def is_description(path: str) -> bool:
