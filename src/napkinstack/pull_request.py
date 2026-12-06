@@ -616,7 +616,7 @@ def check_verifier(verifier: str, authorship: tuple[set[str], set[str], list[str
                    "description, no review, no comment: the sheet says who should have verified, not who did.\n"
                    f"      Action: @{named} runs the sheet and signs it in a comment or a review of their own; or the "
                    "sheet names only who did (.nstack/playbooks/verification.md). A review or a comment is read at "
-                   "the next run: adding or removing the `verified` label starts one.")
+                   "the next run, which posting it starts (Sheet signed), or the `verified` label.")
 
 
 def _result(cell: str) -> str:

@@ -39,9 +39,10 @@ after it was posted, is not counted, and the check says so; a correction is a ne
 description lists, in its words: the check refuses a signed sheet that lacks one or words it
 otherwise (T1), which is how an author's later edit of the rows shows. The **latest** comment or review holding
 such a sheet is the one judged: a fix, or a scenario added, is signed again in a new comment, never
-by editing the old one. A comment starts no check: **add the `verified` label** to start it —
-to sign again later, remove it and add it again (missing from a project made before it:
-`nstack settings --apply` creates it, G11). Where checks are attested, the author runs
+by editing the old one. On GitHub, posting it is the whole gesture: the workflow *Sheet signed*
+re-runs the check, which reads it. Where it cannot — a review from a fork, or a run still going after
+half an hour, which it says — add the `verified` label to start the check, or remove and add it
+again (missing from a project made before it: `nstack settings --apply` creates it, G11). Where checks are attested, the author runs
 `nstack attest` again once you have signed: with a token (`GH_TOKEN`) it reads your comment, as CI
 does; without one it judges the description's sheet, and says so. A sheet signed in
 the description is still read while no comment holds one, with a warning.

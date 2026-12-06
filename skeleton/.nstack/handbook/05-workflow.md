@@ -351,9 +351,9 @@ acceptance criteria of its deliverable.
   submission, in place of the description's sheet, and says each sheet it did not count; every
   scenario the description lists must be in it, in the same words (T1) — an author's later edit
   of the rows shows as a scenario the signed sheet lacks or words otherwise, and the verifier
-  signs again, in a new comment. A comment
-  starts no run: the verifier **adds the `verified` label** to start the check — removes
-  it and adds it again for a later signature. A sheet signed in the description is read while no
+  signs again, in a new comment. On GitHub,
+  posting the signed sheet re-runs the check (the workflow *Sheet signed*); the `verified` label
+  starts it where that workflow cannot, and is removed and added again for a later signature. A sheet signed in the description is read while no
   comment holds one, with a warning. Read where the forge is GitHub and the run reads the pull
   request — CI's run, and `nstack attest` with a token, whose record then holds the signed sheet's
   rows: once the verifier has signed, attest the head again. Off GitHub, the description's sheet

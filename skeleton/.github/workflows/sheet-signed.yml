@@ -1,0 +1,60 @@
+name: Sheet signed
+
+# The verifier signs the test sheet in a comment or a review of their own
+# (.nstack/playbooks/verification.md). Neither starts `Test sheet and cycle`: this workflow
+# re-runs that check's latest run for the pull request's head, so it reads the signature. It
+# judges nothing — who signed is pr-check's (T2) — and the re-run is an attempt of the same run,
+# never a check beside it. The `verified` label still starts a run, as the fallback.
+#
+# A comment is untrusted input: nothing of it reaches a shell, nothing is checked out.
+
+on:
+  # zizmor's dangerous-triggers: the danger is a write token running the pull request's code. This
+  # job checks nothing out, runs no action, and passes no comment text to its shell.
+  issue_comment: # zizmor: ignore[dangerous-triggers]
+    types: [created]
+  pull_request_review:
+    types: [submitted]
+
+permissions:
+  actions: write        # re-run the pull request's run
+  pull-requests: read   # its head commit
+
+concurrency:
+  group: sheet-signed-${{ github.event.issue.number || github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  rerun:
+    name: Sheet signed
+    # a pull request's comment, or a review whose token can write (a fork's cannot), holding a sheet
+    if: >-
+      (github.event.issue.pull_request || github.event.pull_request.head.repo.full_name == github.repository)
+      && contains(github.event.comment.body || github.event.review.body, 'Verifier:')
+    runs-on: ${{ vars.NSTACK_RUNS_ON || 'ubuntu-latest' }}
+    timeout-minutes: 30
+    steps:
+      - name: Re-run Test sheet and cycle
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          NUMBER: ${{ github.event.issue.number || github.event.pull_request.number }}
+        run: |
+          head=$(gh api "repos/$REPO/pulls/$NUMBER" --jq .head.sha)
+          for _ in $(seq 1 80); do
+            run=$(gh api "repos/$REPO/actions/workflows/pull-request.yml/runs?head_sha=$head&per_page=1" \
+              --jq '.workflow_runs[0] // empty | "\(.id) \(.status)"')
+            id=${run%% *} status=${run##* }
+            if [ -z "$run" ]; then
+              echo "No run of Test sheet and cycle for $head yet: the next one reads the sheet."
+              exit 0
+            fi
+            [ "$status" = completed ] && break
+            sleep 20
+          done
+          if [ "$status" != completed ]; then
+            echo "Test sheet and cycle is still running on $head. Action: add the verified label to start it again."
+            exit 1
+          fi
+          gh api -X POST "repos/$REPO/actions/runs/$id/rerun" >/dev/null
+          echo "Test sheet and cycle, run $id, started again on $head: it reads the sheet signed now."

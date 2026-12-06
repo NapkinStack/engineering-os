@@ -1332,3 +1332,24 @@ def test_a_commit_cell_moved_from_one_signature_to_the_next_is_said(tmp_path, mo
     monkeypatch.setattr(pull_request, "recorded_rows", lambda *args, **kwargs: [])
     result, out = signed_check(tmp_path, base, head, monkeypatch, sheet((*explored[:2], "", "", "", "")), answer, capsys)
     assert result == 1 and f"[T4] scenario S2: its Commit cell moved from {older[:7]} to {head[:7]}" in out, out
+
+
+def test_a_signed_sheet_posted_re_runs_the_check_and_nothing_else():
+    """ADR-0013 (D319, #607): posting the signed sheet re-runs Test sheet and cycle, with no label;
+    the workflow judges nothing, checks nothing out, and no comment reaches a shell."""
+    text = (Path(__file__).parents[2] / "skeleton/.github/workflows/sheet-signed.yml").read_text(encoding="utf-8")
+    workflow = yaml.safe_load(text)
+    assert workflow[True] == {"issue_comment": {"types": ["created"]},
+                              "pull_request_review": {"types": ["submitted"]}}, workflow[True]
+    assert workflow["permissions"] == {"actions": "write", "pull-requests": "read"}, workflow["permissions"]
+    (job,) = workflow["jobs"].values()
+    assert "contains(github.event.comment.body || github.event.review.body, 'Verifier:')" in job["if"], job["if"]
+    assert "head.repo.full_name == github.repository" in job["if"], job["if"]  # a fork's review cannot write
+    steps = job["steps"]
+    assert not any("uses" in step for step in steps), steps  # no checkout, no action
+    script = "".join(step.get("run", "") for step in steps)
+    assert "${{" not in script and "body" not in script, script  # untrusted text never in a run:
+    assert "actions/workflows/pull-request.yml/runs?head_sha=" in script and "/rerun" in script, script
+    assert job["name"] not in yaml.safe_load(
+        (Path(__file__).parents[2] / "skeleton/.github/workflows/pull-request.yml").read_text(encoding="utf-8")
+    )["jobs"]["description"]["name"]
