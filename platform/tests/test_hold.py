@@ -1131,31 +1131,74 @@ def test_an_earlier_cycle_s_worked_branch_of_the_same_id_is_named_not_taken(shar
     """D331 (#629): ids restart at D1 every cycle. A deferred D1's work, pushed and kept, was handed
     to this cycle's D1. A d<n>- branch titled otherwise whose own work all predates the day the
     cycle before closed is an earlier cycle's: claim starts this one's beside it and names it, with the way out."""
-    alice = clone(shared, "alice")
+    alice = earlier_branch(clone(shared, "alice"))
+    capsys.readouterr()
+    assert hold.claim(alice, "D1", session="alice-d1", person="@alice") == 0
+    out = capsys.readouterr().out
+    assert "work continues on d1-an-earlier-title" not in out, out
+    assert "work branch d1-resume-an-interrupted-recording created" in out, out
+    assert "git branch -m d1-an-earlier-title archive/d1-an-earlier-title, then git push origin " \
+           "archive/d1-an-earlier-title :d1-an-earlier-title" in out, out
+    assert "switch to it: git switch d1-an-earlier-title" in out, out  # a deferred D1 carried over, retitled
+    assert git(shared, "rev-parse", "--verify", "--quiet", "d1-an-earlier-title")  # never deleted
+
+
+def earlier_branch(alice: Path, push: bool = True) -> Path:
+    """An earlier cycle's D1, worked before the cycle before closed on 2026-10-16."""
     closed_before(alice, "2026-10-16")
     git(alice, "switch", "-q", "-c", "d1-an-earlier-title", "origin/main")
     (alice / "old.txt").write_text("work\n", encoding="utf-8")
     git(alice, "add", "old.txt")
     old = {"GIT_COMMITTER_DATE": "2026-10-01T12:00:00+00:00", "GIT_AUTHOR_DATE": "2026-10-01T12:00:00+00:00"}
     git(alice, "commit", "-q", "-m", "Unfinished work of an earlier cycle's D1", env=old)
-    git(alice, "push", "-q", "origin", "d1-an-earlier-title")
+    if push:
+        git(alice, "push", "-q", "origin", "d1-an-earlier-title")
     git(alice, "switch", "-q", "main")
+    return alice
+
+
+def test_an_earlier_cycle_s_branch_here_only_is_renamed_never_pushed(shared, capsys):
+    """D331: a branch the remote never had is renamed here; deleting it there would fail."""
+    alice = earlier_branch(clone(shared, "alice"), push=False)
     capsys.readouterr()
     assert hold.claim(alice, "D1", session="alice-d1", person="@alice") == 0
     out = capsys.readouterr().out
-    assert "work continues on d1-an-earlier-title" not in out, out
-    assert "work branch d1-resume-an-interrupted-recording created" in out, out
-    assert "d1-an-earlier-title" in out and "git branch -m d1-an-earlier-title" in out, out
-    assert git(shared, "rev-parse", "--verify", "--quiet", "d1-an-earlier-title")  # never deleted
+    assert "Action, to keep its commits out of the way: git branch -m d1-an-earlier-title archive/d1-an-earlier-title\n" in out + "\n", out
+    assert "git push origin archive/d1-an-earlier-title" not in out, out
 
 
-def closed_before(alice: Path, ended_on: str) -> None:
+def test_an_earlier_cycle_s_branch_on_the_remote_only_is_moved_there(shared, capsys):
+    """D331: a branch this checkout never had is moved on the remote, from what was fetched."""
+    earlier_branch(clone(shared, "carol"))
+    bob = clone(shared, "bob")
+    capsys.readouterr()
+    assert hold.claim(bob, "D1", session="bob-d1", person="@bob") == 0
+    out = capsys.readouterr().out
+    assert ("git push origin refs/nstack-remote/work/d1-an-earlier-title:refs/heads/archive/d1-an-earlier-title "
+            ":refs/heads/d1-an-earlier-title") in out, out
+    assert "git branch -m d1-an-earlier-title" not in out, out
+
+
+def test_an_earlier_cycle_s_open_pull_request_is_never_told_of_this_hold(shared, monkeypatch, capsys):
+    """D331: the earlier cycle's D1 is not this one: its pull request hears nothing of this hold."""
+    alice = earlier_branch(clone(shared, "alice"))
+    hold.claim(alice, "D1", session="alice-d1", person="@alice")
+    hold.release(alice, "D1", person="@alice")
+    forge = Forge(pulls=[{"number": 3, "head": {"ref": "d1-resume-an-interrupted-recording"}}])
+    monkeypatch.setattr(hold.urllib.request, "urlopen", forge)
+    monkeypatch.setenv("GH_TOKEN", "token")
+    assert hold.claim(on_github(clone(shared, "bob"), shared), "D1", session="bob-d1", person="@bob") == 0
+    asked = [url for method, url, _ in forge.calls if method == "GET" and "/pulls" in url]
+    assert asked and not any("d1-an-earlier-title" in url for url in asked), asked
+
+
+def closed_before(alice: Path, ended_on: str, env: dict | None = None) -> None:
     """The cycle before, closed on `ended_on`, on the default branch."""
     (alice / "docs/project/cycles/02-before.md").write_text(
         f"---\ngoal: \"Before\"\nstatus: closed\nappetite_weeks: 2\nstart: 2026-09-01\nend: 2026-09-15\n"
         f"ended_on: {ended_on}\ndeliverables: []\n---\n\n# Cycle 02\n", encoding="utf-8")
     git(alice, "add", "-A")
-    git(alice, "commit", "-q", "-m", "Close cycle 02")
+    git(alice, "commit", "-q", "-m", "Close cycle 02", env=env)
     git(alice, "push", "-q", "origin", "main")
 
 
@@ -1190,7 +1233,10 @@ def test_a_branch_with_no_work_of_its_own_off_an_older_main_is_still_taken(tmp_p
     remote = tmp_path / "remote.git"
     git(tmp_path, "clone", "-q", "--bare", str(seed), str(remote))
     alice = clone(remote, "alice")
-    git(alice, "switch", "-q", "-c", "d1-log-audit", "origin/main")
+    # main's last commit predates the closure: only the branch's own work, none, is dated
+    closed_before(alice, "2026-10-05", env={"GIT_COMMITTER_DATE": "2026-10-02T12:00:00+00:00",
+                                           "GIT_AUTHOR_DATE": "2026-10-02T12:00:00+00:00"})
+    git(alice, "branch", "d1-log-audit", "origin/main")  # not checked out: that one is never set aside
     capsys.readouterr()
     assert hold.claim(alice, "D1", session="alice-d1", person="@alice") == 0
     assert "work continues on d1-log-audit" in capsys.readouterr().out
