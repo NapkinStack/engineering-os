@@ -25,6 +25,8 @@ and commits `docs/project/adoption.md` with the source — a path, relative to t
 URL read anonymously — and what it is read at: the commit, or with no history the date and the
 tree's hash (`sha256sum` of each file, sorted, hashed). It refuses a git source with
 uncommitted changes. A later change to the source is read again before stage 4, never mixed in.
+The study finds whether users consume the source's root; when they do, the project made here
+only holds stages 1 to 3, and its `adoption.md` moves to the source's branch at stage 4.
 
 **Scratch copy.** A command of the source runs only in a copy outside this repository, deleted
 once its result is recorded; whoever runs it, the pilot or a verifier, makes their own.
@@ -98,7 +100,8 @@ Write section 3:
   boundary. Give each module its folder in the source, its responsibility, its criticality and
   a one-sentence reason. The responsibility is one sentence naming the capability the module
   covers; it goes into the module's `MANIFEST.yaml` at import. Keep a source already laid out as `modules/<name>/`. A file outside the folder that
-  the build reads stays where the build expects it, and the cut says so.
+  the build reads stays where the build expects it, and the cut says so; so does an entry users
+  consume at the root (*The route*, below).
 - **The characterization scenarios.** Today's behaviour as *given, when, then*, each with
   how it is compared between the source and the import: a byte-for-byte diff of the built
   output, the existing test suite, requests and their answers — or, for an interaction nothing
@@ -158,16 +161,24 @@ sheet. Record each scenario's result in section 4.
 ### A root its users consume
 
 The decider's go on this route makes the source the project: it changes only on a branch of its
-own repository, which the decider merges. No verb does it yet; record each step in section 4.
+own repository, which the decider merges by pull request. Stage 4's `adopt import`, local
+`main` and first push do not apply, and a squash flattens nothing here: the history and the tags
+are `main`'s own ancestors, and git follows an unchanged moved file as a rename. No verb does it
+yet; record each step in section 4, with `adoption.md` copied onto the branch.
 
 1. On the branch, move the code into `modules/<name>/` with `git mv`, so its history follows
-   and every tag stays on its commit. Lay the framework's files beside it; a file both have is
-   the decider's call, never overwritten.
+   and every tag stays on its commit, its content unchanged. Lay the framework's files beside
+   it, rendered by `nstack init` in a scratch folder and copied; a file both have is the
+   decider's call, never overwritten.
 2. Keep each consumed entry at the root, pointing into its module, and nothing else of the code.
-3. Equivalence, with the branch as the source: a user's project at the oldest supported version
+3. Equivalence, with the branch as the source: a user's project at the oldest version the
+   decider still supports (named in the proposal; the study says which versions move together,
+   such as an engine and its template)
    updates across it; a project created from it equals that updated one; what users install from
    the address (`git+<address>@<ref>`) still installs. The repository's own checks that read a
-   moved path are adapted in their arguments, as for a build.
+   moved path are adapted in their arguments, as for a build. No lock is written and
+   `adopt check` has nothing to compare: these three runs, with their evidence in section 4,
+   are the equivalence. Stage 5 applies unchanged, but for the locks it would delete.
 
 ## 5. Context
 

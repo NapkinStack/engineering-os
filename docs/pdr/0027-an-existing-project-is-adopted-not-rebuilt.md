@@ -56,7 +56,8 @@ unchanged, and the next pull request is product work.
   period is managed for a project that fits one wave.
 - **Translating a stack** (a language, a framework, a cloud). Those are migrations: tools such as
   OpenRewrite or AWS Transform do them, and nstack does not.
-- **Writing to the source.** It is read, never changed.
+- **Writing to the source.** It is read, never changed — but for a root its users consume,
+  where the source is the project (*Business rules*).
 
 ## Prior art
 
