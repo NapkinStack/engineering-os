@@ -22,6 +22,43 @@ a patch.
 
 ---
 
+## v0.35.8 — 2026-12-06
+
+D324: on a Mac, the format hook no longer refuses every commit. D323: adopting a project starts
+reliably from an agent's run, and its interview goes from the product to the code. D321: T1
+names the author's move for a scenario the signed sheet removes.
+
+A patch: nothing that was green turns red.
+
+**In the engine**
+
+- **`init` and `adopt start` with no terminal** (D323): an agent's run is told which answers to
+  give (`--project-name`, `--owner-team`, `--github-repo` or `--repository`) before anything is
+  generated, instead of Copier's flagless refusal.
+- **A commit git refuses at `init` undoes the generation** (D323): the folder is left as it was,
+  and running again is the whole answer; `adopt start` no longer leaves its source unrecorded.
+- **`adopt check`** says a change found during adoption waits as a debt until the context pull
+  request (D323).
+- **pr-check's T1** names the author's move, the description's edit, for a scenario the signed
+  sheet removes, and the re-signature for the rest (D321).
+
+**In your project** — 4 files
+
+- **`.nstack/format-before-commit.sh`**: its `case` arms take the `(pattern)` form. macOS's
+  `/bin/sh`, bash 3.2, refused the old form inside `$(…)` and failed every commit (D324).
+- **`.nstack/playbooks/adoption.md`**, **`.nstack/forms/adoption.md`**: the study asks the decider
+  only about the product and derives the technical; the interview announces itself, carries a
+  proposal per question and a short example on request, and records each answer rewritten and
+  confirmed; answers are numbered `R`, scenarios `S` (D323).
+- **`.nstack/handbook/05-workflow.md`**: a scenario the signed sheet removes is the author's to
+  take out of the description (D321).
+
+**Migration**
+
+- None. A project on a Mac that could not commit since 0.35.5 commits again after the update.
+
+---
+
 ## v0.35.7 — 2026-12-06
 
 D319: on GitHub, the verifier's gesture is the signature alone. Posting the signed test sheet
