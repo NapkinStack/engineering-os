@@ -36,9 +36,14 @@ follows criticality: a small site is a short study and a handful of questions.
 ## 1. Study
 
 Inventory the source into section 1 of `adoption.md`, under its six headings. Each claim is
-numbered (`C1`…) with its evidence, `file:line`. What the code cannot show — intent, users, why a
-choice was made — is a numbered **assumption** (`A1`…), worded as the question that would settle
-it. *Settled by* stays empty until stage 2.
+numbered (`C1`, `C2`… across the headings, a row each) with its evidence, `file:line`. What the
+code cannot show — intent, users, why a choice was made — is a numbered **assumption** (`A1`,
+`A2`…, a row each), worded as the question that would settle it. *Settled by* stays empty until
+stage 2.
+
+Assumptions are about the **product**: who it serves, what it must keep doing, what a failure
+costs them. A technical point — which commands are contractual, which test proves what — you
+derive from those answers and the code, and write as a claim; you never ask it.
 
 - **Stack and commands**: languages, frameworks, and the build, run and test commands. Run
   them in the scratch copy, and record what each produces.
@@ -56,8 +61,11 @@ Stop when each heading holds a claim or an explicit "not found".
 
 ## 2. Interview
 
-Ask the decider **one question at a time**, most decision-changing first, and only what the
-code **cannot tell**:
+Ask the decider **one question at a time**, from the product to the code — what it is for,
+what must never break, what a failure costs, what is left behind —, and only what the code
+**cannot tell**. Say first that the interview starts and how many questions it has. Each
+question carries **your proposal**, drawn from the study, for the decider to confirm or
+correct; a decider who asks gets a short, realistic example, never a longer explanation:
 
 - who the product is for, and what it must keep doing for them;
 - the invariants: what must never break, and which part of the code holds each;
@@ -71,8 +79,10 @@ code **cannot tell**:
 - what has been promised to, or received from, someone outside the team: each an entry of the
   project's log issue (`.nstack/handbook/06-decisions.md` §9), never a secret.
 
-Record each answer with the numbers it settles, and write the answer's number in their
-*Settled by*. A question the decider cannot
+Record each answer as `R1`, `R2`… with the numbers it settles, and write the answer's number in
+their *Settled by*. The decider's words are your material, not the record: **rewrite** each
+answer as an expert would, in the project's language, and when you changed its sense, read your
+version back for the decider to **confirm** before it is written. A question the decider cannot
 answer now stays open, and blocks only the claims it settles.
 
 ## 3. Proposal
