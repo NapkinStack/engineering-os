@@ -51,8 +51,8 @@ derive from those answers and the code, and write as a claim; you never ask it.
   them in the scratch copy, and record what each produces.
 - **Structure**: the folders, the dependency graph between them, and what each one does. Say
   first whether the source is already laid out the way the engine reads modules: every folder
-  under `modules`, `services`, `apps` or `packages`, or the folder `contracts` or `platform`,
-  with the `MANIFEST.yaml` or the files that show it.
+  under `modules`, `services`, `apps` or `packages`, and `contracts` or `platform`, each a module
+  itself or holding module folders — with the `MANIFEST.yaml` or the files that show it.
 - **Behaviour's surface**: what a user or another system sees — pages, endpoints, commands,
   files produced, messages sent. This is what the import must keep equal. Say also whether
   users consume the **root** itself: a template rendered from the repository at a tag
@@ -102,9 +102,10 @@ Write section 3:
 - **The module cut.** Start from the dependency graph: one module unless the code shows a
   boundary. Give each module its folder in the source, its responsibility, its criticality and
   a one-sentence reason. The responsibility is one sentence naming the capability the module
-  covers; it goes into the module's `MANIFEST.yaml` at import. Keep a source already laid out in the engine's module folders (`modules`, `services`,
-  `apps`, `packages`, `contracts`, `platform`, stage 1): it moves nothing, and the engine may give
-  such a folder a role a move would change. A file outside the folder that the build reads stays
+  covers; it goes into the module's `MANIFEST.yaml` at import. Keep a source already laid out
+  in the engine's module folders (`modules`, `services`, `apps`, `packages`, `contracts`,
+  `platform`, stage 1): it moves nothing, and the engine may give such a folder a role a move
+  would change. A file outside the folder that the build reads stays
   where the build expects it, and the cut says so; so does an entry users consume at the root
   (*The route*, below).
 - **The characterization scenarios.** Today's behaviour as *given, when, then*, each with
@@ -142,7 +143,9 @@ has a remote branch.
 `nstack adopt import <name> --from <folder> --owner <team> --criticality <value>` brings the
 module's code into `modules/<name>/`, **unchanged**, with its **history** — rewritten by
 `git filter-repo` from a clone, so every file keeps its log (`git log --follow`) — or, with no
-history, as one commit naming the source and `read_at`. It writes the module's description
+history, as one commit naming the source and `read_at`; a module the cut keeps in another of
+the engine's module folders lands in `modules/<name>/` all the same, the only place the verb
+knows, and the proposal says so. It writes the module's description
 beside the code, keeping a file of the source's that has the same name, and commits
 `docs/project/adoption/<name>.yaml`, the **lock**: every imported file's digest. With
 `--output '<build writing into $NSTACK_OUTPUT>'`, the build runs in a scratch copy of the source's
@@ -171,7 +174,8 @@ own repository, which the decider merges by pull request. Stage 4's `adopt impor
 are `main`'s own ancestors, and git follows an unchanged moved file as a rename. No verb does it
 yet; record each step in section 4, with `adoption.md` copied onto the branch.
 
-1. On the branch, move the code into `modules/<name>/` with `git mv`, so its history follows
+1. On the branch, unless the cut keeps the source's layout (then nothing moves), move the code
+   into `modules/<name>/` with `git mv`, so its history follows
    and every tag stays on its commit, its content unchanged. Lay the framework's files beside
    it, rendered by `nstack init` in a scratch folder and copied; a file both have is the
    decider's call, never overwritten.

@@ -8,6 +8,7 @@ mistake was made — so that a later rewrite of the page does not lose it in sil
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 import pytest
@@ -285,6 +286,9 @@ def test_a_source_already_laid_out_in_the_engine_s_module_folders_is_kept() -> N
     the cut name every folder the engine reads modules from, from its own list."""
     from napkinstack.fitness.manifests import MODULE_DIRS
     study, proposal = stage(adoption(), "1. Study"), stage(adoption(), "3. Proposal")
-    for folder in MODULE_DIRS:
-        assert f"`{folder}`" in study, f"the study does not ask whether the source maps onto `{folder}`"
-        assert f"`{folder}`" in proposal, f"the cut does not keep a source laid out in `{folder}`"
+    structure = next(line for line in study.split("\n- ") if line.startswith("**Structure**"))
+    cut = next(line for line in proposal.split("\n- ") if line.startswith("**The module cut.**"))
+    kept = re.search(r"module folders \(([^)]*)\)", cut)
+    assert kept, "the cut does not list the module folders it keeps"
+    assert set(re.findall(r"`([a-z]+)`", kept.group(1))) == set(MODULE_DIRS), kept.group(1)
+    assert set(re.findall(r"`([a-z]+)`", structure)) >= set(MODULE_DIRS), structure
