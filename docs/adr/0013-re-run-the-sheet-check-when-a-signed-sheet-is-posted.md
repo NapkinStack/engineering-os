@@ -91,8 +91,9 @@ check, never a check of its own.
   pr-check counts only the named verifier's. A run is at most a few minutes of CI.
 - **A project's settings may forbid it.** An organisation that caps workflow permissions below
   `actions: write` makes the run fail, red and not required; the label still works.
-- **A run still in progress is awaited** up to the job's timeout, then re-run; past it, the run
-  fails and says to add the label.
+- **A run not completed is cancelled, then re-run** (D329): one that has read the sheet already
+  costs a run. One that does not stop within two minutes leaves the job red, saying to add the
+  label; so does a cancel the organisation's permissions refuse.
 
 ## Rejected alternatives
 
