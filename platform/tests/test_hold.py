@@ -1127,6 +1127,27 @@ def test_another_cycle_s_start_branch_of_the_same_id_is_not_taken_for_this_one(s
     assert git(shared, "rev-parse", "--verify", "--quiet", "d1-resume-an-interrupted-recording")
 
 
+def test_an_earlier_cycle_s_worked_branch_of_the_same_id_is_named_not_taken(shared, capsys):
+    """D331 (#629): ids restart at D1 every cycle. A deferred D1's work, pushed and kept, was handed
+    to this cycle's D1. A d<n>- branch titled otherwise whose last commit predates this cycle's
+    start is an earlier cycle's: claim starts this one's beside it and names it, with the way out."""
+    alice = clone(shared, "alice")
+    git(alice, "switch", "-q", "-c", "d1-an-earlier-title", "origin/main")
+    (alice / "old.txt").write_text("work\n", encoding="utf-8")
+    git(alice, "add", "old.txt")
+    old = {"GIT_COMMITTER_DATE": "2026-10-01T12:00:00+00:00", "GIT_AUTHOR_DATE": "2026-10-01T12:00:00+00:00"}
+    git(alice, "commit", "-q", "-m", "Unfinished work of an earlier cycle's D1", env=old)
+    git(alice, "push", "-q", "origin", "d1-an-earlier-title")
+    git(alice, "switch", "-q", "main")
+    capsys.readouterr()
+    assert hold.claim(alice, "D1", session="alice-d1", person="@alice") == 0
+    out = capsys.readouterr().out
+    assert "work continues on d1-an-earlier-title" not in out, out
+    assert "work branch d1-resume-an-interrupted-recording created" in out, out
+    assert "d1-an-earlier-title" in out and "git branch -m d1-an-earlier-title" in out, out
+    assert git(shared, "rev-parse", "--verify", "--quiet", "d1-an-earlier-title")  # never deleted
+
+
 def test_this_deliverable_s_own_start_branch_is_still_taken(shared, capsys):
     _start_branch(shared, "d1-resume-an-interrupted-recording", "Resume an interrupted recording")
     capsys.readouterr()
