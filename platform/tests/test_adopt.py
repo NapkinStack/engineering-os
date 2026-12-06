@@ -347,3 +347,38 @@ def test_a_front_matter_written_by_hand_is_read_or_refused_never_a_traceback(tmp
                     encoding="utf-8")
     assert adopt.import_module(root, "page", "modules/page", "acme/platform", "standard", False, None, None, None) == 1
     assert said in capsys.readouterr().out
+
+
+def test_an_agent_s_run_with_no_terminal_is_told_which_answers_to_give(tmp_path, template, capsys, monkeypatch):
+    """No terminal, no question: Copier's own refusal names no flag (rehearsal 2026-12-06)."""
+    monkeypatch.setattr("sys.stdin.isatty", lambda: False)
+    folder = _site(tmp_path / "site")
+    assert adopt.start(str(folder), tmp_path / "p", {"project_name": "Demo"}, str(template), "HEAD", None) == 1
+    out = capsys.readouterr().out
+    assert "--owner-team" in out and "--github-repo" in out and "--project-name" not in out, out
+    assert "Interactive session" not in out and not (tmp_path / "p").exists()
+
+
+def test_a_commit_git_refuses_leaves_no_half_made_project_and_a_rerun_starts_it(tmp_path, template, capsys,
+                                                                                monkeypatch):
+    """With no identity, the project was generated and the adoption never recorded (rehearsal 2026-12-06)."""
+    for name in IDENTITY:
+        monkeypatch.delenv(name)
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", os.devnull)
+    for key, value in {"GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "user.useConfigOnly",
+                       "GIT_CONFIG_VALUE_0": "true"}.items():
+        monkeypatch.setenv(key, value)
+    folder = _site(tmp_path / "site")
+    root = tmp_path / "project"
+    root.mkdir()
+    answers = {"project_name": "Demo", "owner_team": "acme/platform", "forge": "github", "github_repo": "acme/demo"}
+    assert adopt.start(str(folder), root, answers, str(template), "HEAD", None) == 1
+    out = capsys.readouterr().out
+    assert "identity" in out and "run again" in out and "git add --all" not in out, out
+    assert root.is_dir() and not any(root.iterdir())
+    for name, value in IDENTITY.items():
+        monkeypatch.setenv(name, value)
+    assert adopt.start(str(folder), root, answers, str(template), "HEAD", None) == 0
+    assert (root / "docs" / "project" / "adoption.md").is_file()

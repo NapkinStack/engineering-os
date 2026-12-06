@@ -15,6 +15,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -289,6 +290,18 @@ def init(destination: Path, answers: dict[str, str | None], source: str, ref: st
 
     for key, setting in config.SETTINGS.items():
         data.setdefault(key, setting.default({"forge": named}))
+    # No terminal — an agent's run, a script —, no question: Copier's own refusal names no flag.
+    if not sys.stdin.isatty():
+        flags = {"--project-name": "project_name", "--owner-team": "owner_team"}
+        if named != "none":  # --github-repo alone settles the forge as GitHub; another forge is named with --forge
+            flags["--github-repo" if named == "github" else "--repository"] = "github_repo" if named == "github" else "repository"
+        missing = [flag for flag, key in flags.items() if not data.get(key)]
+        if missing:
+            print(f"FAIL [init] No terminal to ask the questions, and {', '.join(missing)} not given.\n"
+                  f"      Action: run again with {' '.join(f'{flag} <answer>' for flag in missing)} "
+                  "(nstack init --help says each).")
+            return 1
+    existed = destination.exists()
     try:
         copier.run_copy(source, destination, data=data, vcs_ref=ref, quiet=True, unsafe=False)
     except (CopierError, ValueError, OSError) as exc:
@@ -303,10 +316,16 @@ def init(destination: Path, answers: dict[str, str | None], source: str, ref: st
                  ("commit", "--quiet", "--message", f"Project created, NapkinStack {version}")):
         result = _git(destination, *args)
         if result.returncode:
-            print(f"FAIL [init] Project generated in {destination}, but `git {args[0]}` failed:\n"
+            # Undone, not left half made: a rerun is then the whole answer, for init and for what
+            # runs after it (nstack adopt start records its source only once the project exists).
+            shutil.rmtree(destination)
+            if existed:
+                destination.mkdir()
+            print(f"FAIL [init] `git {args[0]}` failed, and nothing is left in {destination}:\n"
                   f"      {result.stderr.strip()}\n"
-                  "      Action: fix it (identity: git config user.name and user.email), "
-                  "then git add --all && git commit.")
+                  "      Action: fix it — with no identity, git config --global user.name and user.email, or "
+                  "GIT_AUTHOR_NAME, GIT_AUTHOR_EMAIL, GIT_COMMITTER_NAME and GIT_COMMITTER_EMAIL for this run "
+                  "— then run again.")
             return 1
 
     # Who git made the commit as: outside an agent's run, a person's own identity (#510).

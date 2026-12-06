@@ -442,7 +442,8 @@ def check(root: Path, module: str | None = None, quiet: bool = False) -> int:
                 print(f"      {line}")
     if failed:
         print("      Action: the import is unchanged by rule (.nstack/playbooks/adoption.md): put the source's content back; a change "
-              "is product work, after the context pull request deletes the lock."
+              "is product work: record it as a debt in docs/project/adoption.md, and make it after the context pull "
+              "request deletes the lock."
               + (" A difference of the output that the project around the module causes (a file the build reads outside "
                  "its folder) is shown to the decider; accepted, it is named at import with --accept '<path>=<why>'."
                  if any(line.startswith("output ") for line in failed) else "")
