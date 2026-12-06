@@ -209,6 +209,7 @@ def test_c4_reads_code_in_backticks_as_code(tmp_path, capsys, criterion):
 @pytest.mark.parametrize("criterion", [
     "Given <context>, when <action>, then <observable result>",
     "The `form` is sent to <github-handle>",
+    "An escaped \\`<context>` opens no code span",
 ])
 def test_c4_still_refuses_a_bare_placeholder(tmp_path, capsys, criterion):
     """D328: only code spans are set aside; a bare placeholder beside one is still the form's."""

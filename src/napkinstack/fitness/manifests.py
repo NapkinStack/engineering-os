@@ -110,7 +110,7 @@ def contract_entries(data: dict, section: str) -> list[dict]:
 
 
 UNFILLED = re.compile(r"<[^<>\s][^<>]*>")  # the angle-bracket placeholder of a template
-CODE_SPAN = re.compile(r"(?<!`)(`+)(?!`)(.+?)(?<!`)\1(?!`)", re.S)  # CommonMark: a run closes on one as long
+CODE_SPAN = re.compile(r"(?<![`\\])(`+)(?!`)(.+?)(?<!`)\1(?!`)", re.S)  # CommonMark: a run closes on one as long
 TODO = re.compile(r"^TODO\b", re.I)
 
 
