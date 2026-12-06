@@ -2003,6 +2003,38 @@ def merges_of(root: Path) -> hold.Merges:
     return hold._read_merges(root, hold.remote(root), hold.plan.accepted_cycle(root)[1])
 
 
+def test_a_cycle_framed_on_its_start_day_leaves_that_morning_s_merges_to_the_cycle_before(tmp_path):
+    """D330 (#631): a cycle closed and the next framed on the same day, `start` that day. A merge of
+    D1 that morning, by the closed cycle, read as the new cycle's D1. On its start day, a cycle's
+    merges are those after the commit that brought its file to the default branch."""
+    seed = tmp_path / "seed"
+    (seed / "docs/project/cycles").mkdir(parents=True)
+    (seed / "docs/project/charter.md").write_text(CHARTER, encoding="utf-8")
+    (seed / ".copier-answers.yml").write_text("_commit: v0.11.1\nproject_name: p\n", encoding="utf-8")
+    git(seed, "init", "-q", "--initial-branch=main")
+    git(seed, "add", "-A")
+    at = lambda when: {"GIT_COMMITTER_DATE": when, "GIT_AUTHOR_DATE": when}
+    git(seed, "commit", "-q", "-m", "first", env=at("2026-10-16T12:00:00+00:00"))
+    git(seed, "commit", "-q", "--allow-empty", "-m", "A fix of the closed cycle (D1) (#10)", env=at("2026-10-17T09:00:00+00:00"))
+    (seed / "docs/project/cycles/03-the-window.md").write_text(CYCLE, encoding="utf-8")
+    git(seed, "add", "-A")
+    git(seed, "commit", "-q", "-m", "Frame cycle 03 (#12)", env=at("2026-10-17T14:00:00+00:00"))
+    git(seed, "commit", "-q", "--allow-empty", "-m", "Export (D2) (#13)", env=at("2026-10-17T15:00:00+00:00"))
+    remote = tmp_path / "remote.git"
+    git(tmp_path, "clone", "-q", "--bare", str(seed), str(remote))
+    alice = clone(remote, "alice")
+    found = merges_of(alice)
+    assert set(found.live) == {"D2"}, found.live
+
+
+def test_a_cycle_framed_after_its_start_day_keeps_every_merge_since_that_day(shared):
+    """D330: the bound is the start day's alone. A cycle written down days after its start keeps the
+    merges made since its start."""
+    alice = clone(shared, "alice")
+    landed(alice, "on (D1) (#5)", date="2026-10-18T09:00:00+00:00")
+    assert set(merges_of(alice).live) == {"D1"}
+
+
 @pytest.mark.parametrize("body", ["* wip\n\n* Revert \"wip\"\n\nThis reverts commit deadbeefdeadbeef.\n",
                                   "This reverts commit 1234567890ab\n"])
 def test_a_squash_listing_a_revert_of_its_own_branch_is_still_a_delivery(shared, body):
