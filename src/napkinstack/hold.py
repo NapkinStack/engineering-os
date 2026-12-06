@@ -392,12 +392,31 @@ def _work_branch(root: Path, name: str | None, ident: str, title: str, session: 
     pattern = f"{ident.lower()}-*"
     base = f"{MIRROR}/base" if name else "refs/heads/main"
     # An issue's number never comes back: any issue-<n>-… branch is its work, whatever its title.
-    another = (lambda ref: False) if ident.startswith("issue-") else \
-        (lambda ref: _started_for_another(root, ref, base, ident, title))
+    # Ids restart every cycle: a branch titled otherwise, untouched since before this cycle's start,
+    # is an earlier cycle's deliverable — named, never taken nor deleted (#629).
+    cycle = plan.accepted_cycle(root)
+    start = plan.as_date(cycle[1].get("start")) if cycle else None
+    since = datetime.datetime(start.year, start.month, start.day, tzinfo=datetime.timezone.utc).timestamp() if start else None
+    earlier: list[str] = []
+
+    def older(ref: str, short: str) -> bool:
+        if since is None or short == branch:
+            return False
+        last = _git(root, "log", "-1", "--format=%ct", ref).stdout.strip()
+        if last.isdigit() and int(last) < since:
+            earlier.append(short)
+            return True
+        return False
+
+    another = (lambda ref, short: False) if ident.startswith("issue-") else \
+        (lambda ref, short: _started_for_another(root, ref, base, ident, title) or older(ref, short))
     shared = [one for one in (_git(root, "for-each-ref", "--format=%(refname:lstrip=3)", f"{MIRROR}/work/{pattern}").stdout.split()
-                              if name else []) if not another(f"{MIRROR}/work/{one}")]
+                              if name else []) if not another(f"{MIRROR}/work/{one}", one)]
     local = [one for one in _git(root, "for-each-ref", "--format=%(refname:short)", f"refs/heads/{pattern}").stdout.split()
-             if not another(f"refs/heads/{one}")]
+             if not another(f"refs/heads/{one}", one)]
+    aside = "".join(f"\n      {one} is an earlier cycle's {ident}, untouched since before this cycle's start: not taken. "
+                    f"Action: git branch -m {one} archive/{one}, and the same on the remote if it is there — "
+                    "its commits are kept" for one in dict.fromkeys(earlier))
     existing = [current] if current in local else shared + [one for one in local if one not in shared]
     if existing and renew:
         return "", None
@@ -406,7 +425,7 @@ def _work_branch(root: Path, name: str | None, ident: str, title: str, session: 
         if name and found not in shared:
             return (f"work continues on {found}, which exists here only: no other branch is made.\n"
                     f"      Next: git push {name} {found} — the hold stays fresh with the remote's work"), None
-        return f"work continues on {found}, which exists: no other branch is made", None
+        return f"work continues on {found}, which exists: no other branch is made{aside}", None
     if renew and not ident.startswith("issue-") and ident in _read_merges(root, name, plan.accepted_cycle(root)[1]).live:
         return "", None
     if _git(root, "rev-parse", "--verify", "--quiet", base).returncode != 0:
@@ -421,7 +440,7 @@ def _work_branch(root: Path, name: str | None, ident: str, title: str, session: 
             return (f"work branch {branch} created here, NOT pushed: {pushed.stderr.strip()}\n"
                     f"      Next: git push {name} {branch}"), None
         _git(root, "update-ref", f"{MIRROR}/work/{branch}", start)
-    return f"work branch {branch} created.\n      Next: git switch {branch}", branch if name else None
+    return f"work branch {branch} created.\n      Next: git switch {branch}{aside}", branch if name else None
 
 
 def _forge(root: Path, name: str | None) -> tuple[str, str, str] | None:
