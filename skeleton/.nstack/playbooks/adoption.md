@@ -49,7 +49,10 @@ derive from those answers and the code, and write as a claim; you never ask it.
 
 - **Stack and commands**: languages, frameworks, and the build, run and test commands. Run
   them in the scratch copy, and record what each produces.
-- **Structure**: the folders, the dependency graph between them, and what each one does.
+- **Structure**: the folders, the dependency graph between them, and what each one does. Say
+  first whether the source is already laid out the way the engine reads modules: every folder
+  under `modules`, `services`, `apps` or `packages`, or the folder `contracts` or `platform`,
+  with the `MANIFEST.yaml` or the files that show it.
 - **Behaviour's surface**: what a user or another system sees — pages, endpoints, commands,
   files produced, messages sent. This is what the import must keep equal. Say also whether
   users consume the **root** itself: a template rendered from the repository at a tag
@@ -99,9 +102,11 @@ Write section 3:
 - **The module cut.** Start from the dependency graph: one module unless the code shows a
   boundary. Give each module its folder in the source, its responsibility, its criticality and
   a one-sentence reason. The responsibility is one sentence naming the capability the module
-  covers; it goes into the module's `MANIFEST.yaml` at import. Keep a source already laid out as `modules/<name>/`. A file outside the folder that
-  the build reads stays where the build expects it, and the cut says so; so does an entry users
-  consume at the root (*The route*, below).
+  covers; it goes into the module's `MANIFEST.yaml` at import. Keep a source already laid out in the engine's module folders (`modules`, `services`,
+  `apps`, `packages`, `contracts`, `platform`, stage 1): it moves nothing, and the engine may give
+  such a folder a role a move would change. A file outside the folder that the build reads stays
+  where the build expects it, and the cut says so; so does an entry users consume at the root
+  (*The route*, below).
 - **The characterization scenarios.** Today's behaviour as *given, when, then*, each with
   how it is compared between the source and the import: a byte-for-byte diff of the built
   output, the existing test suite, requests and their answers — or, for an interaction nothing
