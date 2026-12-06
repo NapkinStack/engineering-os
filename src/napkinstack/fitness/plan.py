@@ -689,6 +689,11 @@ READING = re.compile(r"Read at `?(.+?)`?'s closure, (\d{4}-\d{2}-\d{2}): (?:met|
 DAY = re.compile(r"\*\*(\d{4}-\d{2}-\d{2})\*\*")  # a due date is written in bold (PDR-0023); another is not read
 # A plain date is never due; one the closure reached is said, so a due date left plain is not lost silently.
 PLAIN = re.compile(r"(?<![\d-])\d{4}-\d{2}-\d{2}(?![\d-])")
+# The forms' fallback paragraph says what is done if the criterion fails, never when it is read
+# (#625): the ADR's "What we do if it is not", the PDR's "If the criterion is not met", as a list
+# item or in bold too.
+FALLBACK = re.compile(r"^[-* \t]*(?:What we do if it is not|If the criterion is not met)\b.*?(?=\n[ \t]*\n|\Z)",
+                      re.S | re.M | re.I)
 AMENDED = re.compile(r"\bamended\s+\d{4}-\d{2}-\d{2}", re.I)
 NUMBERED = re.compile(r"\bcycle\s+0*(\d+)\b", re.I)
 HEADER = re.compile(r"^[-*\s]*\**(Status|Date)\**\s*:\**\s*(\S+)", re.M | re.I)
@@ -703,7 +708,8 @@ def _names(text: str, stem: str) -> bool:
 
 def _due(root: Path, read: list[tuple[Path, dict | None]]) -> list[str]:
     """C10: each accepted decision record whose success criterion is due at a closure and says no
-    reading of it (PDR-0020). Only the criterion section is read: a cycle named by its file or as
+    reading of it (PDR-0020). Only the criterion section is read, its fallback paragraph, *What we do
+    if it is not* or *If the criterion is not met*, aside: a cycle named by its file or as
     *cycle NN*, a date written in bold, **YYYY-MM-DD**. A named cycle is due at its closure; a date at the first
     closure that reaches it — read once, a later date waits for a later closure, and a reading on or
     after a date answers it, even at a cycle that stopped before it. A closure before the record's own
@@ -726,7 +732,7 @@ def _due(root: Path, read: list[tuple[Path, dict | None]]) -> list[str]:
             continue
         criterion = re.sub(r"<!--.*?-->", "", section[1], flags=re.S)
         readings = [(name, day) for name, on in READING.findall(criterion) if (day := as_date(on))]
-        criterion = "\n".join(line for line in criterion.splitlines() if not READING.search(line))
+        criterion = FALLBACK.sub("", "\n".join(line for line in criterion.splitlines() if not READING.search(line)))
         since = as_date(header.get("date", ""))
         open_ = [(ended, stem) for ended, stem in closures if since is None or ended >= since]
         due = {closure for closure in open_ if _names(criterion, closure[1])}
