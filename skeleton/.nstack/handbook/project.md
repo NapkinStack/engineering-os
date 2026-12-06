@@ -89,7 +89,7 @@ nstack deliver D30 --held '1=#412' --held '2=#415' --session alice-d30   # crite
 nstack deliver D30 --held '1=#412' --held '1=#413' --held '2=#415' --session alice-d30   # a criterion held by two: each kept
 ```
 
-It is refused with no merge of the deliverable on the default branch since the cycle started — on its start day, since the commit that made it `accepted` there, so that a cycle framed the day the one before closed leaves that morning's merges to it —, with a criterion
+It is refused with no merge of the deliverable on the default branch since the cycle started — when it was made `accepted` on the default branch on its start day, since that commit, so that a cycle framed the day the one before closed leaves that morning's merges to it —, with a criterion
 unanswered, or with an answer that is no merge of it, nor named for it by the cycle — its acceptance issue, or another
 deliverable's merge that holds one of its criteria too, named in its section, beside its state, or on a table's row with its id. Carried from
 an earlier cycle, its merges there, only what the cycle names for it answers. A session on the hold, its person or the decider records it, a stale hold
@@ -200,11 +200,11 @@ hold with no work branch left gets its first one again, unless the deliverable i
 An empty branch its claim started for another title of the same id — an earlier cycle's `D30` —
 is never this deliverable's work: the claim makes its own beside it. Nor is a `d30-…` branch titled
 otherwise whose every copy, here and on the remote, holds only work from before the day the cycle
-before closed: the claim makes its own beside it, names the earlier one with the way back — work on it
+before closed: the claim goes on with this deliverable's own branch, or makes one beside it, names the earlier one with the way back — work on it
 instead, `git switch` to it, when it is this deliverable carried over — and the literal command to
 archive it under `archive/`; it is never taken, never deleted, and its pull request hears nothing of
 the hold. The branch checked out is never set aside. An earlier branch merged by a merge commit holds
-no work of its own and is still taken.
+no work of its own and is still taken, as is a branch with no commit of its own.
 
 When a deliverable's work went on other branches, the empty branch its claim started — one empty
 commit — is the framework's own: `nstack deliver` removes it with the delivery, here and on the

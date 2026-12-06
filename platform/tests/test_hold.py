@@ -890,7 +890,7 @@ def test_contributing_says_how_several_contributors_share_a_project():
 def test_the_handbook_says_what_claim_and_deliver_do_with_an_earlier_cycle_s_work():
     """D333: no hidden behaviour — D330 and D331 are stated where a project reads them."""
     handbook = (SKELETON / ".nstack" / "handbook" / "project.md").read_text(encoding="utf-8")
-    assert "since the commit that made it `accepted` there" in handbook  # D330
+    assert "when it was made `accepted` on the default branch on its start day, since that commit" in handbook  # D330
     assert "holds only work from before the day the cycle\nbefore closed" in handbook and "`archive/`" in handbook  # D331
     assert "never taken, never deleted" in handbook
 

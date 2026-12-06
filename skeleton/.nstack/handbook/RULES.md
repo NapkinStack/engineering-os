@@ -27,7 +27,7 @@ a family, a number a rule; a retired rule's number is never reused.
 | Code | Refuses | Why |
 |---|---|---|
 | `M1` | A module without its manifest | `02-modules.md` §5 |
-| `M2` | A required field missing, or still holding its template's words | `02-modules.md` §5 |
+| `M2` | A required field missing, or still holding its template's words (a `<placeholder>` outside code in backticks, an opening TODO) | `02-modules.md` §5 |
 | `M3` | An unknown lifecycle or criticality value | `02-modules.md` §6 |
 | `M4` | *(warning)* A responsibility that takes two sentences, or joins two capabilities | `02-modules.md` §3 |
 | `M5` | A deprecated module with no removal date, or past it | `02-modules.md` §6 |
@@ -73,10 +73,10 @@ a family, a number a rule; a retired rule's number is never reused.
 | `C4` | A deliverable with no id, title or state — or ready, in progress or accepted without acceptance criteria | `05-workflow.md` §6; `.nstack/handbook/project.md`, *What CI checks* |
 | `C5` | Two accepted cycles, or an accepted cycle under a charter that is not | `.nstack/handbook/project.md` |
 | `C6` | A closed or stopped cycle with no outcome or no end date; a success criterion recorded outside a closure, twice in one, outside the charter's filled criteria, in an unknown state, or observed with no day | `.nstack/handbook/project.md` |
-| `C7` | A discovery decided with no decider, date or challenger — or a charter with no go before it | `.nstack/handbook/project.md` |
+| `C7` | A discovery decided with no decider, date or challenger, or a challenger still holding the template's words — or a charter with no go before it | `.nstack/handbook/project.md` |
 | `C8` | A document left as its form once its moment has come: the front page's sentence at a go, the whole front page at an accepted charter, the module map once a module holds code | `06-decisions.md` §10 |
 | `C9` | *(warning)* An accepted charter changed by a pull request that carries no decision record | `06-decisions.md` §4 |
-| `C10` | *(warning)* An accepted decision record due at a closure — its criterion names the cycle, or a date in bold, `**YYYY-MM-DD**`, its end reached — with no reading line; a criterion with neither, holding a plain date its end reached, is told to bold its due date | `06-decisions.md` §6 |
+| `C10` | *(warning)* An accepted decision record due at a closure — its criterion names the cycle, or a date in bold, `**YYYY-MM-DD**`, its end reached — with no reading line; a criterion with neither, holding a plain date its end reached, is told to bold its due date; the paragraph saying what is done if it is not met is not read | `06-decisions.md` §5 |
 | `C11` | *(warning)* In a framed project, a pull request that changes a cycle and leaves it `proposed` with no `accepted_on`: its approval does not accept it | `.nstack/playbooks/framing.md` §3 |
 
 ## H — hygiene
