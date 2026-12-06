@@ -2,7 +2,8 @@
 
 - **Status**: Accepted (2026-12-05, on the decider's word), from #601; proposed in #602;
   clarified 2026-12-05 by the decider (ADR-0012): the import lands before the first push, not in a
-  pull request, whose squash (G15) would flatten its history
+  pull request, whose squash (G15) would flatten its history; amended 2026-12-06 by the decider
+  (#623): a project whose root its users consume is cut into modules in its own repository
 - **Date**: 2026-12-05
 - **Decision makers**: NapkinStack maintainers (`@NapkinStack/maintainers`)
 - **Modules affected**: `nstack init` and a new verb, the framing and discovery playbooks, the
@@ -113,6 +114,16 @@ more, and a large project is imported in waves in the order of its dependency gr
 framework's labels are created at adoption, and the adoption says which token lets `doctor`
 read the forge.
 
+**A project whose root its users consume** — a template rendered from the repository at a tag,
+an action referenced as `owner/repo@ref`, a package installed from `git+<address>@<ref>` — keeps
+the address and the refs its users recorded. A new project would lose both: the import rewrites
+history and brings no tag, so a user's next update finds neither its source nor its version. For
+it, stages 1 to 3 run as above, and the cut is carried out **in its own repository**, on a branch
+the decider merges: the code moves into `modules/<name>/` with its history, its tags stay on
+their commits, and the root keeps only the entries users consume, each pointing into its module.
+Where the address is the code itself (a Go module path, a Terraform module sourced at the root),
+nothing can move: the proposal says so and adoption stops.
+
 **Trade-off owned:** adoption takes longer at the start than copying files, and it starts with
 no unconfirmed context and no hidden regression.
 
@@ -136,6 +147,8 @@ accepts the proposed cut, sees the import pushed with its equivalence proof gree
 one pull request, the context. Their next pull request changes the product.
 
 **Edge cases and degraded states:**
+- A root its users consume: the study names each consumed entry, the address and the tag scheme
+  before any interview, and the proposal takes the route above or stops.
 - A source with no git history: the import is a first commit that says where the code came
   from.
 - A source with no runnable test or build: the oracle falls back to what can be compared (the
@@ -146,7 +159,8 @@ one pull request, the context. Their next pull request changes the product.
   claims it settles.
 
 **Business rules:**
-- Nothing is written to the source.
+- Nothing is written to the source, but for a root its users consume: then the source is the
+  project, and it changes only through the branch the decider merges.
 - No file content changes in the import; a defect found becomes a `debt` issue.
 - An accepted charter holds no unconfirmed assumption.
 - The source is retired only once the equivalence oracle is green.
@@ -164,6 +178,9 @@ approves the context pull request. Agents study, propose, import and write.
       assumption and a question asks it; a charter accepted with one open fails a check.
 - [ ] Given an import whose output differs from the source's, when CI runs, then the equivalence
       check fails and names the difference.
+- [ ] Given a repository whose root its users consume, when it is adopted, then a user's project
+      at the oldest supported version updates across the adoption, a project created after it
+      equals the updated one, and what users install from the address still installs.
 - [ ] Given a new project on GitHub, when it is created or adopted, then the framework's labels
       exist.
 

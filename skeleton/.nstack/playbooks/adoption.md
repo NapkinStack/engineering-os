@@ -15,7 +15,7 @@ criticality `high` a challenger in another session reviews the proposal.
 
 | You do | You never do |
 |---|---|
-| Read the source where it lies: it is **never written**, not even by its own build | Run a command of the source in place: a build writes its outputs there |
+| Read the source where it lies: it is **never written**, not even by its own build — but for a root its users consume, through the branch the decider merges (stage 4) | Run a command of the source in place: a build writes its outputs there |
 | Cite `file:line` for every claim drawn from the code | Present a guess about intent as a finding |
 | Ask the decider only what the code cannot tell | Ask what reading the code answers |
 | Record what is wrong as `debt` | Fix, refactor or restyle anything while adopting it |
@@ -49,7 +49,12 @@ derive from those answers and the code, and write as a claim; you never ask it.
   them in the scratch copy, and record what each produces.
 - **Structure**: the folders, the dependency graph between them, and what each one does.
 - **Behaviour's surface**: what a user or another system sees — pages, endpoints, commands,
-  files produced, messages sent. This is what the import must keep equal.
+  files produced, messages sent. This is what the import must keep equal. Say also whether
+  users consume the **root** itself: a template rendered from the repository at a tag
+  (`copier.yml`), an action referenced as `owner/repo@ref` (`action.yml`), a package installed
+  from `git+<address>@<ref>` (`pyproject.toml`), a Go or Terraform module sourced from it. Each
+  is a claim, with the file that makes it so, and with the address users reach and the refs they
+  record (tags, commits).
 - **Data and secrets**: what is stored, where, and whose. A secret found in the source is
   reported to the decider and never copied (`security.md`).
 - **Delivery**: CI, deployment, hosting, domains.
@@ -105,6 +110,13 @@ Write section 3:
   propose only the front page's sentence: the first line of `README.md`, what the product does
   and for whom.
 
+- **The route.** When users consume the root (stage 1), a new project would break them: the
+  import rewrites history and brings no tag, so their next update finds neither its source nor
+  its version. Propose instead the cut **in the source's own repository** (stage 4, *A root its
+  users consume*), each consumed entry kept at the root and pointing into its module — Copier's
+  `_subdirectory`, an `action.yml` that delegates. Where the address is the code itself (a Go
+  module path, a Terraform module at the root), propose **stop**.
+
 Below criticality `high`, write "not required". From `high`, a challenger in another session, as in a discovery's stage 5, writes
 its objections: the riskiest claims, a cut that hides a boundary, a scenario that proves less
 than it says. Each objection cites its line.
@@ -142,6 +154,20 @@ included, and names each difference; `Module checks` runs it at the first push. 
 output is not reproducible (a timestamp) is not given `--output`: its scenario is run by the
 verifier on scratch copies of both sides, with evidence, in the context pull request's test
 sheet. Record each scenario's result in section 4.
+
+### A root its users consume
+
+The decider's go on this route makes the source the project: it changes only on a branch of its
+own repository, which the decider merges. No verb does it yet; record each step in section 4.
+
+1. On the branch, move the code into `modules/<name>/` with `git mv`, so its history follows
+   and every tag stays on its commit. Lay the framework's files beside it; a file both have is
+   the decider's call, never overwritten.
+2. Keep each consumed entry at the root, pointing into its module, and nothing else of the code.
+3. Equivalence, with the branch as the source: a user's project at the oldest supported version
+   updates across it; a project created from it equals that updated one; what users install from
+   the address (`git+<address>@<ref>`) still installs. The repository's own checks that read a
+   moved path are adapted in their arguments, as for a build.
 
 ## 5. Context
 
