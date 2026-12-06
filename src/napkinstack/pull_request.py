@@ -1394,8 +1394,9 @@ def run(root: Path, base: str, body_file: Path | None = None, labels_given: str 
             and not (signed["body"] is None and described)):  # the [T2] warning below names it there
         # D307 (#574): a verifier who signs in a comment starts this check with the label; without it, nothing
         # runs again, wherever the sheet is signed — said before the verifier needs it.
-        warnings.append("[G11] this repository has no `verified` label: a verifier who signs the sheet in a comment "
-                        "cannot start this check again.\n      Action: nstack settings --apply creates it, under the "
+        warnings.append("[G11] this repository has no `verified` label: where posting a signed sheet does not start "
+                        "this check again (a review from a fork, the Sheet signed workflow missing), nothing can.\n"
+                        "      Action: nstack settings --apply creates it, under the "
                         "person's own credential (nstack settings prints the call first).")
     if isinstance(signed, dict) and signed["more"]:
         warnings.append("[T2] this pull request holds more than one page of comments or reviews: the latest hundred "
@@ -1404,8 +1405,8 @@ def run(root: Path, base: str, body_file: Path | None = None, labels_given: str 
         warnings.append("[T2] the sheet is signed in the description: sign it in a comment of your own "
                         "(.nstack/playbooks/verification.md), which no edit of the description touches "
                         "(.nstack/handbook/05-workflow.md §7).\n      Action: the verifier signs a comment holding the "
-                        "sheet, then adds the `verified` label — removes it and adds it again for a later signature — "
-                        "to start this check; nstack settings --apply creates the label where it is missing (G11).")
+                        "sheet; posting it starts this check again (Sheet signed), or else the `verified` label — "
+                        "removed and added again for a later signature; nstack settings --apply creates it (G11).")
     if carried and reasons and isinstance(signed, dict) and signed["body"]:
         check_covered(body, signed["body"], fail)
     if carried and (left := template_text(body)):

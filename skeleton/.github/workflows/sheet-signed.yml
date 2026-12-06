@@ -20,10 +20,6 @@ permissions:
   actions: write        # re-run the pull request's run
   pull-requests: read   # its head commit
 
-concurrency:
-  group: sheet-signed-${{ github.event.issue.number || github.event.pull_request.number }}
-  cancel-in-progress: true
-
 jobs:
   rerun:
     name: Sheet signed
@@ -31,6 +27,11 @@ jobs:
     if: >-
       (github.event.issue.pull_request || github.event.pull_request.head.repo.full_name == github.repository)
       && contains(github.event.comment.body || github.event.review.body, 'Verifier:')
+    # On the job, not the workflow: a comment holding no sheet skips the job and takes no place in
+    # the group, so it never cancels a re-run waiting; a later signed sheet does — the latest wins.
+    concurrency:
+      group: sheet-signed-${{ github.event.issue.number || github.event.pull_request.number }}
+      cancel-in-progress: true
     runs-on: ${{ vars.NSTACK_RUNS_ON || 'ubuntu-latest' }}
     timeout-minutes: 30
     steps:

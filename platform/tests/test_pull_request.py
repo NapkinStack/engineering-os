@@ -1344,6 +1344,8 @@ def test_a_signed_sheet_posted_re_runs_the_check_and_nothing_else():
     assert workflow["permissions"] == {"actions": "write", "pull-requests": "read"}, workflow["permissions"]
     (job,) = workflow["jobs"].values()
     assert "contains(github.event.comment.body || github.event.review.body, 'Verifier:')" in job["if"], job["if"]
+    # a comment holding no sheet skips the job: on the workflow, its group would cancel a re-run waiting
+    assert "concurrency" not in workflow and job["concurrency"]["cancel-in-progress"] is True, workflow
     assert "head.repo.full_name == github.repository" in job["if"], job["if"]  # a fork's review cannot write
     steps = job["steps"]
     assert not any("uses" in step for step in steps), steps  # no checkout, no action
