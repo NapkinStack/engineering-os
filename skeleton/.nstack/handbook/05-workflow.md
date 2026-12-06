@@ -437,7 +437,9 @@ the head passes, even after a record held the moved cell — and so does any anc
 commit, where the row was explored before a record held it; a move to a commit that is not its
 ancestor is said. A row a record
 held and the sheet no longer shows is said, unless a line under the sheet says why it left —
-`Removed: S3, S4 — <why>` —: whoever edits the sheet writes it, and the approver judges it. A rebase or a squash drops the records of the commits
+`Removed: S3, S4 — <why>` —: whoever edits the sheet writes it, and the approver judges it. A scenario the
+verifier removes in a signed sheet stays the description's until its author drops it there, with the
+same line: until then T1 fails and names that move. A rebase or a squash drops the records of the commits
 it rewrites, and what they read with them. Only this pull request's records are read: each names
 the pull request it was made for — its number where the forge gives it, and its branch, the one
 the checkout tracks — so a branch started on another's never reads that one's sheet. Attest on the

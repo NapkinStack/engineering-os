@@ -266,3 +266,14 @@ def test_the_adoption_is_triggered_and_has_its_form() -> None:
     kernel = (SKELETON.parent / "AGENTS.md").read_text(encoding="utf-8")
     assert "`adoption.md`" in kernel, "the kernel's trigger table does not name the adoption playbook"
     assert (SKELETON / "forms/adoption.md").is_file(), "no form for docs/project/adoption.md"
+
+
+def test_the_interview_goes_from_the_product_to_the_code_and_writes_what_was_confirmed() -> None:
+    """Rehearsal 2026-12-06: the study's questions were technical, the decider answered a product
+    question with a technical proposal, and their words were about to be pasted as they stood."""
+    study, interview = stage(adoption(), "1. Study").lower(), stage(adoption(), "2. Interview").lower()
+    assert "derive" in study and "product" in study, "the study asks the decider what the code can derive"
+    assert "proposal" in interview and "example" in interview, "a question comes with no proposal to confirm"
+    assert "confirm" in interview and "rewrite" in interview, "the decider's words are pasted, not rewritten"
+    form = (SKELETON / "forms/adoption.md").read_text(encoding="utf-8")
+    assert "| S1 |" in form and "| R1 |" in form, "the form numbers scenarios and answers as it numbers claims"

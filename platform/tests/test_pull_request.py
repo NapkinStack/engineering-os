@@ -1355,3 +1355,25 @@ def test_a_signed_sheet_posted_re_runs_the_check_and_nothing_else():
     assert job["name"] not in yaml.safe_load(
         (Path(__file__).parents[2] / "skeleton/.github/workflows/pull-request.yml").read_text(encoding="utf-8")
     )["jobs"]["description"]["name"]
+
+
+def test_a_scenario_the_signed_sheet_removes_is_the_author_s_to_drop_from_the_description():
+    """#600: the verifier wrote `Removed: S2 — why` in the signed sheet, the description still lists S2:
+    T1 fails, and its Action names the author's move, never a re-signature that cannot clear it."""
+    from napkinstack.pull_request import check_covered
+
+    head = "| # | Given · when · then | Kind | Result | Commit | Evidence |\n|---|---|---|---|---|---|\n"
+    row = "| {i} | given {i} when run then ok | automated | passed | abcdef1 | log |\n"
+
+    def page(ids, removed=""):
+        return ("## Test sheet\n\nVerifier: session 00000000-0000-0000-0000-000000000000\n\n" + head
+                + "".join(row.format(i=i) for i in ids) + (f"\n{removed}\n" if removed else ""))
+
+    said = []
+    check_covered(page(["S1", "S2", "S3"]), page(["S1"], "Removed: S2 — the attest itself"),
+                  lambda code, text: said.append((code, text)))
+    (code, text), = said
+    action = text.split("Action:")[1]
+    assert code == "T1" and "S2" in text and "S3" in text, text
+    assert "the author removes S2 from the description" in action and "Removed: S2 — <why>" in action, action
+    assert "the verifier signs again" in action and "S3" in action.split("the verifier signs again")[1], action
