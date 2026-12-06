@@ -2029,6 +2029,47 @@ def test_a_cycle_framed_on_its_start_day_leaves_that_morning_s_merges_to_the_cyc
     assert "D1" not in said, said
 
 
+def test_a_cycle_accepted_at_the_closure_leaves_that_morning_s_merges_to_the_cycle_before(tmp_path):
+    """D330 (#631), the playbook's own flow: the next cycle written `proposed` days before, accepted
+    by the closure with `start` that day. Its acceptance is the bound, not its file's first commit."""
+    seed = tmp_path / "seed"
+    (seed / "docs/project/cycles").mkdir(parents=True)
+    (seed / "docs/project/charter.md").write_text(CHARTER, encoding="utf-8")
+    (seed / ".copier-answers.yml").write_text("_commit: v0.11.1\nproject_name: p\n", encoding="utf-8")
+    (seed / "docs/project/cycles/03-the-window.md").write_text(CYCLE.replace("status: accepted", "status: proposed"), encoding="utf-8")
+    git(seed, "init", "-q", "--initial-branch=main")
+    git(seed, "add", "-A")
+    at = lambda when: {"GIT_COMMITTER_DATE": when, "GIT_AUTHOR_DATE": when}
+    git(seed, "commit", "-q", "-m", "Propose cycle 03 (#9)", env=at("2026-10-14T12:00:00+00:00"))
+    git(seed, "commit", "-q", "--allow-empty", "-m", "A fix of the closed cycle (D1) (#10)", env=at("2026-10-17T09:00:00+00:00"))
+    (seed / "docs/project/cycles/03-the-window.md").write_text(CYCLE, encoding="utf-8")
+    git(seed, "commit", "-q", "-am", "Close cycle 02, accept 03 (#11)", env=at("2026-10-17T13:00:00+00:00"))
+    git(seed, "commit", "-q", "--allow-empty", "-m", "Export (D2) (#13)", env=at("2026-10-17T15:00:00+00:00"))
+    remote = tmp_path / "remote.git"
+    git(tmp_path, "clone", "-q", "--bare", str(seed), str(remote))
+    assert set(merges_of(clone(remote, "alice")).live) == {"D2"}
+
+
+def test_a_cycle_accepted_before_its_start_day_keeps_that_day_s_merges_whatever_edits_it(tmp_path):
+    """D330: accepted days before its start, a cycle keeps every merge of its start day, even one
+    before a later edit of its file that day."""
+    seed = tmp_path / "seed"
+    (seed / "docs/project/cycles").mkdir(parents=True)
+    (seed / "docs/project/charter.md").write_text(CHARTER, encoding="utf-8")
+    (seed / ".copier-answers.yml").write_text("_commit: v0.11.1\nproject_name: p\n", encoding="utf-8")
+    (seed / "docs/project/cycles/03-the-window.md").write_text(CYCLE, encoding="utf-8")
+    git(seed, "init", "-q", "--initial-branch=main")
+    git(seed, "add", "-A")
+    at = lambda when: {"GIT_COMMITTER_DATE": when, "GIT_AUTHOR_DATE": when}
+    git(seed, "commit", "-q", "-m", "Frame cycle 03 (#9)", env=at("2026-10-14T12:00:00+00:00"))
+    git(seed, "commit", "-q", "--allow-empty", "-m", "Resume (D1) (#10)", env=at("2026-10-17T09:00:00+00:00"))
+    (seed / "docs/project/cycles/03-the-window.md").write_text(CYCLE.replace("A window", "The window"), encoding="utf-8")
+    git(seed, "commit", "-q", "-am", "Reword the goal (#11)", env=at("2026-10-17T13:00:00+00:00"))
+    remote = tmp_path / "remote.git"
+    git(tmp_path, "clone", "-q", "--bare", str(seed), str(remote))
+    assert set(merges_of(clone(remote, "alice")).live) == {"D1"}
+
+
 def test_a_cycle_framed_after_its_start_day_keeps_every_merge_since_that_day(shared):
     """D330: the bound is the start day's alone. A cycle written down days after its start keeps the
     merges made since its start."""
