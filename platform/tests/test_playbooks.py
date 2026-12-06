@@ -277,3 +277,14 @@ def test_the_interview_goes_from_the_product_to_the_code_and_writes_what_was_con
     assert "confirm" in interview and "rewrite" in interview, "the decider's words are pasted, not rewritten"
     form = (SKELETON / "forms/adoption.md").read_text(encoding="utf-8")
     assert "| S1 |" in form and "| R1 |" in form, "the form numbers scenarios and answers as it numbers claims"
+
+
+def test_a_source_already_laid_out_in_the_engine_s_module_folders_is_kept() -> None:
+    """#632, rehearsal 2026-12-06: the playbook named only `modules/<name>/`, so a source whose module
+    sat in `platform/` was proposed a move the engine's own role for that folder forbade. The study and
+    the cut name every folder the engine reads modules from, from its own list."""
+    from napkinstack.fitness.manifests import MODULE_DIRS
+    study, proposal = stage(adoption(), "1. Study"), stage(adoption(), "3. Proposal")
+    for folder in MODULE_DIRS:
+        assert f"`{folder}`" in study, f"the study does not ask whether the source maps onto `{folder}`"
+        assert f"`{folder}`" in proposal, f"the cut does not keep a source laid out in `{folder}`"
