@@ -120,7 +120,8 @@ an action referenced as `owner/repo@ref`, a package installed from `git+<address
 the address and the refs its users recorded. A new project would lose both: the import rewrites
 history and brings no tag, so a user's next update finds neither its source nor its version. For
 it, stages 1 to 3 run as above, and the cut is carried out **in its own repository**, on a branch
-the decider merges: the code moves into `modules/<name>/` with its history, its tags stay on
+the decider merges: the code moves into `modules/<name>/` with its history — or stays, when it
+is already laid out in the engine's module folders —, its tags stay on
 their commits, and the root keeps only the entries users consume, each pointing into its module.
 Where the address is the code itself (a Go module path, a Terraform module sourced at the root),
 nothing can move: the proposal says so and adoption stops.
