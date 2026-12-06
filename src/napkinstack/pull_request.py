@@ -511,14 +511,16 @@ def check_covered(described: str, signed: str, fail: Fail) -> None:
         removed = {ident.strip().casefold() for found in REMOVED.finditer(signed) for ident in found.group(1).split(",")}
         dropped = [ident for ident in absent if ident.casefold() in removed]
         rest = [ident for ident in absent if ident not in dropped] + changed
+        def them(ids: list) -> str:
+            return "them" if len(ids) > 1 else "it"
+
         moves = ([f"the author removes {', '.join(dropped)} from the description, saying it there with a line "
-                  f"`Removed: {', '.join(dropped)} — <why>` — or the verifier restores it in a new signature"]
-                 if dropped else [])
+                  f"`Removed: {', '.join(dropped)} — <why>` — or the verifier restores {them(dropped)} in a new "
+                  "signature (.nstack/handbook/05-workflow.md §7)"] if dropped else [])
         moves += ([f"the verifier signs again, in a new comment, covering {', '.join(rest)} as the description words "
-                   "them — the latest signed sheet is the one judged, and the description's rows are the ones it "
-                   "answers"] if rest else [])
-        fail("T1", f"Test sheet: the description {said}.\n      Action: {'; '.join(moves)} "
-                   "(.nstack/playbooks/verification.md).")
+                   f"{them(rest)} — the latest signed sheet is the one judged, and the description's rows are the ones "
+                   "it answers (.nstack/playbooks/verification.md)"] if rest else [])
+        fail("T1", f"Test sheet: the description {said}.\n      Action: {'; '.join(moves)}.")
 
 
 # Each reviewer's latest review that approved or asked for changes: a dismissed one is not APPROVED,
