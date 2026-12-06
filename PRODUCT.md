@@ -117,8 +117,9 @@ what its consequences cost, and no more.
 | **An AI agent** on a task | Work bounded, be blocked when it drifts | An unmergeable PR rather than debt in `main` |
 | **A second team** arriving | Move forward without blocking the first | Zero synchronisation meetings |
 | **One person with their agents**, before there is a product — often on a repository the forge cannot guard | Build the first module without paying for bounds they have no one to share with | Their first delivery pull request merges with no charter, no cycle and no justified label, while another rule still refuses something; and the diagnosis states exactly what their forge enforces, never a violation for what their plan forbids (PDR-0006, PDR-0007, PDR-0011) |
+| **An adopter of an existing project** — code, history and users already there | Bring the project under NapkinStack without rebuilding it | Its history and the surface its users consume are kept; its context files come from the decider's interview and the study of the existing, not from a generic template (PDR-0027) |
 
-These five criteria are the product's acceptance tests. A change that degrades one of them
+These six criteria are the product's acceptance tests. A change that degrades one of them
 is a failure, however elegant.
 
 ---
@@ -132,12 +133,15 @@ green.
 |---|---|---|
 | P1 | **No stack imposed on the modules** — no language, no framework, no database. NapkinStack's own tooling (uv, which provides Python and pre-commit) has its own prerequisites, isolated from the project's code | The platform orchestrates, it knows no stack. Any ecosystem-specific logic in the engine is a bug; a preset delegates to the official generator. |
 | P2 | **Portability of the rules** — the skeleton's rules (`skeleton/AGENTS.md`, `skeleton/.nstack/playbooks/`, `skeleton/.nstack/handbook/`) stay in generic markdown | A client must be able to use the OS with an agent other than Claude. A tool is an adapter, never a foundation. |
-| P3 | **Enforcement stays in CI** — never in a hook, never in a plugin | A hook is bypassable. Mistaking it for a guarantee postpones the real check. |
+| P3 | **Enforcement stays in the checks every party runs** — CI, or the local checks where there is no forge; never in a hook alone, never in a plugin | A hook is bypassable. Mistaking it for a guarantee postpones the real check. |
 | P4 | **Kernel within budget** — 250 lines | Without a ceiling it grows back at every incident and turns into the unreadable document it replaces. |
 | P5 | **Every check has a test that proves it fails** | A guardrail that cannot fail guards nothing. |
 | P6 | **Explanatory failure message** — rule, file, line, action | A check that says "violation" will be worked around. |
 | P7 | **Branding at the periphery** — `platform/`, the CLI and the distribution carry the brand; the rules stay generic | Nobody adopts a way of working that carries a vendor's name in every file. |
 | P8 | **A person is asked only where their judgement changes something** — whatever a rule can establish, an agent carries through and the repository proves; an agent's word alone is no proof (PDR-0022) | Attention is the scarce resource. A gesture that adds no judgement is a brake, and a brake gets skipped. |
+| P9 | **An update never damages a project** — what the project wrote is its own; a change that touches it is announced as a migration (PDR-0001) | A project that fears the next version stops updating, and an unupdated project drifts out of the method. |
+| P10 | **Each keeps their own agent and forge, or none** — no rule, check or gesture requires one agent, one forge or a forge at all; local checks are a valid alternative to CI | A method tied to one tool's account is adopted only by that tool's users, and leaves with it. |
+| P11 | **A published version installs and behaves the same everywhere, now and later** — pinned dependencies, no network or workstation assumption in a check, a tag never moved | A project rebuilt next year on another machine must get the same verdict, or the verdict proves nothing. |
 
 ---
 
@@ -191,7 +195,7 @@ Do not build, do not propose:
 
 - a reference stack, an example module, an application architecture;
 - a stack preset that no real project uses yet;
-- a Claude Code plugin or marketplace — enforcement stays in CI (P3);
+- a Claude Code plugin or marketplace — enforcement stays in the checks every party runs (P3);
 - fitness functions beyond the current workstream — the next ones are prioritised in
   `skeleton/.nstack/handbook/07-governance.md` §3, and their need is not demonstrated;
 - abstraction or configuration for a single use;
