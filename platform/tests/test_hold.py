@@ -1127,6 +1127,169 @@ def test_another_cycle_s_start_branch_of_the_same_id_is_not_taken_for_this_one(s
     assert git(shared, "rev-parse", "--verify", "--quiet", "d1-resume-an-interrupted-recording")
 
 
+def test_an_earlier_cycle_s_worked_branch_of_the_same_id_is_named_not_taken(shared, capsys):
+    """D331 (#629): ids restart at D1 every cycle. A deferred D1's work, pushed and kept, was handed
+    to this cycle's D1. A d<n>- branch titled otherwise whose own work all predates the day the
+    cycle before closed is an earlier cycle's: claim starts this one's beside it and names it, with the way out."""
+    alice = earlier_branch(clone(shared, "alice"))
+    capsys.readouterr()
+    assert hold.claim(alice, "D1", session="alice-d1", person="@alice") == 0
+    out = capsys.readouterr().out
+    assert "work continues on d1-an-earlier-title" not in out, out
+    assert "work branch d1-resume-an-interrupted-recording created" in out, out
+    assert "git branch -m d1-an-earlier-title archive/d1-an-earlier-title, then git push origin " \
+           "archive/d1-an-earlier-title :d1-an-earlier-title" in out, out
+    assert "work on it instead: git switch d1-an-earlier-title." in out, out  # a deferred D1 carried over, retitled
+    assert git(shared, "rev-parse", "--verify", "--quiet", "d1-an-earlier-title")  # never deleted
+
+
+def earlier_branch(alice: Path, push: bool = True) -> Path:
+    """An earlier cycle's D1, worked before the cycle before closed on 2026-10-16."""
+    closed_before(alice, "2026-10-16")
+    git(alice, "switch", "-q", "-c", "d1-an-earlier-title", "origin/main")
+    (alice / "old.txt").write_text("work\n", encoding="utf-8")
+    git(alice, "add", "old.txt")
+    old = {"GIT_COMMITTER_DATE": "2026-10-01T12:00:00+00:00", "GIT_AUTHOR_DATE": "2026-10-01T12:00:00+00:00"}
+    git(alice, "commit", "-q", "-m", "Unfinished work of an earlier cycle's D1", env=old)
+    if push:
+        git(alice, "push", "-q", "origin", "d1-an-earlier-title")
+    git(alice, "switch", "-q", "main")
+    return alice
+
+
+def test_a_branch_old_here_but_worked_on_the_remote_this_cycle_is_taken(shared, capsys):
+    """D331: a branch is set aside by name, only when every copy is old: bob's fresh commit on the
+    remote's copy makes it this cycle's work, and nothing says to move it."""
+    alice = earlier_branch(clone(shared, "alice"))
+    bob = clone(shared, "bob")
+    git(bob, "switch", "-q", "d1-an-earlier-title")
+    (bob / "new.txt").write_text("work\n", encoding="utf-8")
+    git(bob, "add", "new.txt")
+    git(bob, "commit", "-q", "-m", "This cycle's work")
+    git(bob, "push", "-q", "origin", "d1-an-earlier-title")
+    capsys.readouterr()
+    assert hold.claim(alice, "D1", session="alice-d1", person="@alice") == 0
+    out = capsys.readouterr().out
+    assert "work continues on d1-an-earlier-title" in out and "not taken" not in out and "archive/" not in out, out
+
+
+def test_a_branch_old_on_the_remote_but_worked_here_this_cycle_is_taken(shared, capsys):
+    alice = earlier_branch(clone(shared, "alice"))
+    git(alice, "switch", "-q", "d1-an-earlier-title")
+    (alice / "new.txt").write_text("work\n", encoding="utf-8")
+    git(alice, "add", "new.txt")
+    git(alice, "commit", "-q", "-m", "This cycle's work, not pushed")
+    git(alice, "switch", "-q", "main")
+    capsys.readouterr()
+    assert hold.claim(alice, "D1", session="alice-d1", person="@alice") == 0
+    out = capsys.readouterr().out
+    assert "work continues on d1-an-earlier-title" in out and "not taken" not in out and "archive/" not in out, out
+
+
+def test_an_earlier_cycle_s_branch_here_only_is_renamed_never_pushed(shared, capsys):
+    """D331: a branch the remote never had is renamed here; deleting it there would fail."""
+    alice = earlier_branch(clone(shared, "alice"), push=False)
+    capsys.readouterr()
+    assert hold.claim(alice, "D1", session="alice-d1", person="@alice") == 0
+    out = capsys.readouterr().out
+    assert "Action, to keep its commits out of the way: git branch -m d1-an-earlier-title archive/d1-an-earlier-title\n" in out + "\n", out
+    assert "git push origin archive/d1-an-earlier-title" not in out, out
+
+
+def test_an_earlier_cycle_s_branch_on_the_remote_only_is_moved_there(shared, capsys):
+    """D331: a branch this checkout never had is moved on the remote, from what was fetched."""
+    earlier_branch(clone(shared, "carol"))
+    bob = clone(shared, "bob")
+    capsys.readouterr()
+    assert hold.claim(bob, "D1", session="bob-d1", person="@bob") == 0
+    out = capsys.readouterr().out
+    assert ("git push origin refs/nstack-remote/work/d1-an-earlier-title:refs/heads/archive/d1-an-earlier-title "
+            ":refs/heads/d1-an-earlier-title") in out, out
+    assert "git branch -m d1-an-earlier-title" not in out, out
+    assert "work on it instead: git switch -c d1-an-earlier-title refs/nstack-remote/work/d1-an-earlier-title." in out, out
+
+
+def test_an_earlier_cycle_s_branch_diverged_from_the_remote_keeps_both_copies(shared, capsys):
+    """D331: the remote's copy holds commits this one lacks: it is archived from what was fetched,
+    never replaced by this checkout's copy."""
+    alice = earlier_branch(clone(shared, "alice"))
+    bob = clone(shared, "bob")
+    git(bob, "switch", "-q", "d1-an-earlier-title")
+    (bob / "other.txt").write_text("work\n", encoding="utf-8")
+    git(bob, "add", "other.txt")
+    old = {"GIT_COMMITTER_DATE": "2026-10-02T12:00:00+00:00", "GIT_AUTHOR_DATE": "2026-10-02T12:00:00+00:00"}
+    git(bob, "commit", "-q", "-m", "Bob's earlier work", env=old)
+    git(bob, "push", "-q", "origin", "d1-an-earlier-title")
+    capsys.readouterr()
+    assert hold.claim(alice, "D1", session="alice-d1", person="@alice") == 0
+    out = capsys.readouterr().out
+    assert ("git push origin refs/nstack-remote/work/d1-an-earlier-title:refs/heads/archive/d1-an-earlier-title "
+            ":refs/heads/d1-an-earlier-title, then git branch -m d1-an-earlier-title archive/d1-an-earlier-title") in out, out
+
+
+def test_an_earlier_cycle_s_open_pull_request_is_never_told_of_this_hold(shared, monkeypatch, capsys):
+    """D331: the earlier cycle's D1 is not this one: its pull request hears nothing of this hold."""
+    alice = earlier_branch(clone(shared, "alice"))
+    hold.claim(alice, "D1", session="alice-d1", person="@alice")
+    hold.release(alice, "D1", person="@alice")
+    forge = Forge(pulls=[{"number": 3, "head": {"ref": "d1-resume-an-interrupted-recording"}}])
+    monkeypatch.setattr(hold.urllib.request, "urlopen", forge)
+    monkeypatch.setenv("GH_TOKEN", "token")
+    assert hold.claim(on_github(clone(shared, "bob"), shared), "D1", session="bob-d1", person="@bob") == 0
+    asked = [url for method, url, _ in forge.calls if method == "GET" and "/pulls" in url]
+    assert asked and not any("d1-an-earlier-title" in url for url in asked), asked
+
+
+def closed_before(alice: Path, ended_on: str, env: dict | None = None) -> None:
+    """The cycle before, closed on `ended_on`, on the default branch."""
+    (alice / "docs/project/cycles/02-before.md").write_text(
+        f"---\ngoal: \"Before\"\nstatus: closed\nappetite_weeks: 2\nstart: 2026-09-01\nend: 2026-09-15\n"
+        f"ended_on: {ended_on}\ndeliverables: []\n---\n\n# Cycle 02\n", encoding="utf-8")
+    git(alice, "add", "-A")
+    git(alice, "commit", "-q", "-m", "Close cycle 02", env=env)
+    git(alice, "push", "-q", "origin", "main")
+
+
+def test_this_cycle_s_branch_worked_before_its_start_after_the_closure_is_taken(shared, capsys):
+    """D331: a cycle accepted early may be worked before its `start`; the bound is the closure."""
+    alice = clone(shared, "alice")
+    closed_before(alice, "2026-10-01")
+    git(alice, "switch", "-q", "-c", "d1-my-own-name", "origin/main")
+    (alice / "early.txt").write_text("work\n", encoding="utf-8")
+    git(alice, "add", "early.txt")
+    early = {"GIT_COMMITTER_DATE": "2026-10-10T12:00:00+00:00", "GIT_AUTHOR_DATE": "2026-10-10T12:00:00+00:00"}
+    git(alice, "commit", "-q", "-m", "Early work", env=early)
+    git(alice, "push", "-q", "origin", "d1-my-own-name")
+    git(alice, "switch", "-q", "main")
+    capsys.readouterr()
+    assert hold.claim(alice, "D1", session="alice-d1", person="@alice") == 0
+    assert "work continues on d1-my-own-name" in capsys.readouterr().out
+
+
+def test_a_branch_with_no_work_of_its_own_off_an_older_main_is_still_taken(tmp_path, capsys):
+    """D331: the date read is the branch's own last commit, never main's: a d<n>- branch just made
+    from a main untouched since before the start holds nothing to date, and stays this deliverable's."""
+    seed = tmp_path / "seed"
+    (seed / "docs/project/cycles").mkdir(parents=True)
+    (seed / "docs/project/charter.md").write_text(CHARTER, encoding="utf-8")
+    (seed / "docs/project/cycles/03-the-window.md").write_text(CYCLE, encoding="utf-8")
+    (seed / ".copier-answers.yml").write_text("_commit: v0.11.1\nproject_name: p\n", encoding="utf-8")
+    git(seed, "init", "-q", "--initial-branch=main")
+    git(seed, "add", "-A")
+    git(seed, "commit", "-q", "-m", "first", env={"GIT_COMMITTER_DATE": "2026-10-01T12:00:00+00:00",
+                                                  "GIT_AUTHOR_DATE": "2026-10-01T12:00:00+00:00"})
+    remote = tmp_path / "remote.git"
+    git(tmp_path, "clone", "-q", "--bare", str(seed), str(remote))
+    alice = clone(remote, "alice")
+    # main's last commit predates the closure: only the branch's own work, none, is dated
+    closed_before(alice, "2026-10-05", env={"GIT_COMMITTER_DATE": "2026-10-02T12:00:00+00:00",
+                                           "GIT_AUTHOR_DATE": "2026-10-02T12:00:00+00:00"})
+    git(alice, "branch", "d1-log-audit", "origin/main")  # not checked out: that one is never set aside
+    capsys.readouterr()
+    assert hold.claim(alice, "D1", session="alice-d1", person="@alice") == 0
+    assert "work continues on d1-log-audit" in capsys.readouterr().out
+
+
 def test_this_deliverable_s_own_start_branch_is_still_taken(shared, capsys):
     _start_branch(shared, "d1-resume-an-interrupted-recording", "Resume an interrupted recording")
     capsys.readouterr()

@@ -380,10 +380,11 @@ def _started_for_another(root: Path, ref: str, base: str, ident: str, title: str
 
 
 def _work_branch(root: Path, name: str | None, ident: str, title: str, session: str | None,
-                 renew: bool = False) -> tuple[str, str | None]:
+                 renew: bool = False) -> tuple[str, str | None, set[str]]:
     """The deliverable's first work branch, from the default branch, unless it exists: what is
-    said, and the branch when it was made and pushed. A renewed hold says nothing of a branch that
-    exists, and starts none once the cycle's default branch has merged the deliverable."""
+    said, the branch when it was made and pushed, and the earlier cycles' branches of the same id
+    set aside. A renewed hold says nothing of a branch that exists, and starts none once the
+    cycle's default branch has merged the deliverable."""
     branch = f"{ident.lower()}-{slug(title)}"
     # Any d<n>-… branch is the deliverable's work, as the hold's freshness reads it: the one checked
     # out first, then the remote's, then this checkout's — never a second one beside it (#232).
@@ -392,25 +393,61 @@ def _work_branch(root: Path, name: str | None, ident: str, title: str, session: 
     pattern = f"{ident.lower()}-*"
     base = f"{MIRROR}/base" if name else "refs/heads/main"
     # An issue's number never comes back: any issue-<n>-… branch is its work, whatever its title.
-    another = (lambda ref: False) if ident.startswith("issue-") else \
-        (lambda ref: _started_for_another(root, ref, base, ident, title))
-    shared = [one for one in (_git(root, "for-each-ref", "--format=%(refname:lstrip=3)", f"{MIRROR}/work/{pattern}").stdout.split()
-                              if name else []) if not another(f"{MIRROR}/work/{one}")]
+    # Ids restart every cycle: a branch titled otherwise whose own work all predates the day the
+    # cycle before closed is that cycle's deliverable — named, never taken nor deleted (#629). The
+    # closure, not this cycle's start: a cycle accepted early may be worked before its start.
+    ended = [day for path in plan.cycle_files(root)
+             if (day := plan.as_date((plan.read_front_matter(path)[0] or {}).get("ended_on")))]
+    closed = max(ended) if ended else None
+    since = datetime.datetime(closed.year, closed.month, closed.day, tzinfo=datetime.timezone.utc).timestamp() if closed else None
+    here = set(_git(root, "for-each-ref", "--format=%(refname:short)", f"refs/heads/{pattern}").stdout.split())
+    there = set(_git(root, "for-each-ref", "--format=%(refname:lstrip=3)", f"{MIRROR}/work/{pattern}").stdout.split()) if name else set()
+
+    def older(one: str) -> bool:
+        """Every copy of the branch, here and on the remote, holds only work from before the closure."""
+        if since is None or one in (branch, current):
+            return False
+        copies = [ref for ref, held in ((f"refs/heads/{one}", one in here), (f"{MIRROR}/work/{one}", one in there)) if held]
+        lasts = [_git(root, "log", "-1", "--format=%ct", f"{base}..{ref}").stdout.strip() for ref in copies]  # its own work only
+        return bool(lasts) and all(last.isdigit() and int(last) < since for last in lasts)
+
+    kept = set() if ident.startswith("issue-") else {one for one in here | there if older(one)}
+    another = (lambda ref, short: False) if ident.startswith("issue-") else \
+        (lambda ref, short: short in kept or _started_for_another(root, ref, base, ident, title))
+    shared = [one for one in sorted(there) if not another(f"{MIRROR}/work/{one}", one)]
     local = [one for one in _git(root, "for-each-ref", "--format=%(refname:short)", f"refs/heads/{pattern}").stdout.split()
-             if not another(f"refs/heads/{one}")]
+             if not another(f"refs/heads/{one}", one)]
+    def tip(ref: str) -> str:
+        return _git(root, "rev-parse", "--verify", "--quiet", ref).stdout.strip()
+
+    def way_out(one: str) -> str:
+        moved = f"git push {name} {MIRROR}/work/{one}:refs/heads/archive/{one} :refs/heads/{one}"  # the remote's own copy
+        if one not in here:
+            return moved
+        if one not in there:
+            return f"git branch -m {one} archive/{one}"
+        if tip(f"refs/heads/{one}") != tip(f"{MIRROR}/work/{one}"):  # diverged: neither copy replaces the other
+            return f"{moved}, then git branch -m {one} archive/{one}"
+        return f"git branch -m {one} archive/{one}, then git push {name} archive/{one} :{one}"
+
+    aside = "".join(f"\n      {one} is an earlier cycle's {ident}, its work all before the last closure: not taken."
+                    " If it is this deliverable carried over, work on it instead: "
+                    + (f"git switch {one}" if one in here else f"git switch -c {one} {MIRROR}/work/{one}") + ".\n"
+                    f"      Action, to keep its commits out of the way: {way_out(one)}"
+                    for one in sorted(kept))
     existing = [current] if current in local else shared + [one for one in local if one not in shared]
     if existing and renew:
-        return "", None
+        return "", None, kept
     if existing:
         found = existing[0]
         if name and found not in shared:
             return (f"work continues on {found}, which exists here only: no other branch is made.\n"
-                    f"      Next: git push {name} {found} — the hold stays fresh with the remote's work"), None
-        return f"work continues on {found}, which exists: no other branch is made", None
+                    f"      Next: git push {name} {found} — the hold stays fresh with the remote's work{aside}"), None, kept
+        return f"work continues on {found}, which exists: no other branch is made{aside}", None, kept
     if renew and not ident.startswith("issue-") and ident in _read_merges(root, name, *reversed(plan.accepted_cycle(root))).live:
-        return "", None
+        return "", None, kept
     if _git(root, "rev-parse", "--verify", "--quiet", base).returncode != 0:
-        return "no work branch created: the default branch cannot be read.\n      Next: create d<n>-… yourself.", None
+        return "no work branch created: the default branch cannot be read.\n      Next: create d<n>-… yourself.", None, kept
     tree = _git(root, "rev-parse", f"{base}^{{tree}}", check=True).stdout.strip()
     message = f"Start {ident} — {title}\n" + (f"\nAgent-Session: {session}\n" if session else "")
     start = _git(root, "commit-tree", tree, "-p", base, stdin=message, check=True).stdout.strip()
@@ -419,9 +456,9 @@ def _work_branch(root: Path, name: str | None, ident: str, title: str, session: 
         pushed = _git(root, "push", "--quiet", name, f"{branch}:refs/heads/{branch}")
         if pushed.returncode != 0:
             return (f"work branch {branch} created here, NOT pushed: {pushed.stderr.strip()}\n"
-                    f"      Next: git push {name} {branch}"), None
+                    f"      Next: git push {name} {branch}"), None, kept
         _git(root, "update-ref", f"{MIRROR}/work/{branch}", start)
-    return f"work branch {branch} created.\n      Next: git switch {branch}", branch if name else None
+    return f"work branch {branch} created.\n      Next: git switch {branch}{aside}", branch if name else None, kept
 
 
 def _forge(root: Path, name: str | None) -> tuple[str, str, str] | None:
@@ -495,13 +532,14 @@ def _call(forge: tuple[str, str, str], method: str, path: str, body: dict | None
         raise Refused(str(error) or type(error).__name__) from None
 
 
-def _open_pulls(root: Path, forge: tuple[str, str, str], ident: str) -> list[int]:
+def _open_pulls(root: Path, forge: tuple[str, str, str], ident: str, kept: set[str] = frozenset()) -> list[int]:
     """The open pull requests from this repository's work branches of the deliverable — asked
-    branch by branch, so that a fork's branch of the same name is never one."""
+    branch by branch, so that a fork's branch of the same name is never one; an earlier cycle's
+    branch set aside is never one."""
     owner = forge[1].split("/")[0]
     branches = _git(root, "for-each-ref", "--format=%(refname:lstrip=3)", f"{MIRROR}/work/{ident.lower()}-*").stdout.split()
     numbers = []
-    for branch in branches:
+    for branch in (one for one in branches if one not in kept):
         answer = _call(forge, "GET", f"/pulls?state=open&head={urllib.parse.quote(f'{owner}:{branch}')}")
         numbers += [pull["number"] for pull in answer if isinstance(pull, dict) and "number" in pull] \
             if isinstance(answer, list) else []
@@ -509,7 +547,7 @@ def _open_pulls(root: Path, forge: tuple[str, str, str], ident: str) -> list[int
 
 
 def _show(root: Path, name: str | None, ident: str, title: str, person: str, branch: str | None,
-          previous: Hold | None) -> str:
+          previous: Hold | None, kept: set[str] = frozenset()) -> str:
     """The hold where people look: a draft pull request from its first work branch made now; else
     a comment on the open pull requests of its work branches, saying who holds it now. Never a
     judgement: the hold is git's, and stands whatever the forge answers."""
@@ -521,7 +559,7 @@ def _show(root: Path, name: str | None, ident: str, title: str, person: str, bra
         if branch is None:
             since = (f" from {previous.person}, last worked on {when(previous.worked)}"
                      if previous is not None else "")
-            for number in _open_pulls(root, forge, ident):
+            for number in _open_pulls(root, forge, ident, kept):
                 _call(forge, "POST", f"/issues/{number}/comments", {"body": (
                     f"{ident} is now held by {person}{since} (nstack claim). This branch is kept; its "
                     "work may be carried on from it.")})
@@ -620,16 +658,16 @@ def claim(root: Path, ident: str, session: str | None = None, person: str | None
              if agent and event == "renew" else "")
           + f"; {where}.")
     if event != "renew":
-        made, branch = _work_branch(root, name, ident, title, session)
+        made, branch, kept = _work_branch(root, name, ident, title, session)
         print(made)
         print((_show_issue(root, name, number, person, session) if number else
-               _show(root, name, ident, title, person, branch, previous)) + ".")
+               _show(root, name, ident, title, person, branch, previous, kept)) + ".")
     else:
-        made, branch = _work_branch(root, name, ident, title, session, renew=True)
+        made, branch, kept = _work_branch(root, name, ident, title, session, renew=True)
         if made:
             print(made)
         if branch and not number:
-            print(_show(root, name, ident, title, person, branch, previous) + ".")
+            print(_show(root, name, ident, title, person, branch, previous, kept) + ".")
     return 0
 
 
