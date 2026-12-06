@@ -680,6 +680,17 @@ DUE_CASES = {
     "a superseded record": ("adr/0003-x.md", BEFORE, {"status": "Superseded by ADR-0004"}, False),
     "a proposed record": ("pdr/0001-x.md", BEFORE, {"status": "Proposed"}, False),
     "a record dated after the closure": ("adr/0003-x.md", BEFORE, {"date": "2026-10-20"}, False),
+    # D332 (#625): the form's fallback line says what is done if the criterion fails, never when it is read.
+    "a cycle named only in the fallback": ("adr/0003-x.md", "Observed before **2026-10-18**.\n\nWhat we do if it is "
+                                           "not: supersede; if cycle 03's spike refutes it, a new record.", {}, False),
+    "a cycle named in a fallback over two lines": ("adr/0003-x.md", "Observed before **2026-10-18**.\n\nWhat we do if "
+                                                   "it is not: supersede\nonce 03-the-window refutes it.", {}, False),
+    "a bold date only in the fallback": ("adr/0003-x.md", "Observed before **2026-10-18**.\n\nWhat we do if it is "
+                                         "not: roll back by **2026-10-01**.", {}, False),
+    "a due cycle beside a fallback": ("adr/0003-x.md", "Observed in cycle 3.\n\nWhat we do if it is not: supersede.",
+                                      {}, True),
+    "a due date after a fallback": ("adr/0003-x.md", "What we do if it is not: supersede.\n\nObserved before "
+                                    "**2026-10-01**.", {}, True),
 }
 
 
@@ -702,6 +713,8 @@ PLAIN_CASES = {
     "a bold date and a plain one": ("Observed from 2026-09-20 before **2026-10-18**.", False),
     "a plain date no closure reached yet": ("Observed before 2026-10-18.", False),
     "a plain date beside a named cycle": ("Observed by the end of cycle 04 (2026-10-01).", False),
+    "a plain date only in the fallback": ("Observed when users say so.\n\nWhat we do if it is not: revisit "
+                                          "after 2026-10-01.", False),
     "a plain date already read": ("Observed before 2026-10-01.\n\nRead at 03-the-window's closure, 2026-10-18: met",
                                   False),
 }
@@ -735,6 +748,9 @@ def test_the_forms_show_the_reading_line_the_rule_reads():
         section = plan.CRITERION.search((root / form).read_text(encoding="utf-8"))[1]
         assert "Read at <cycle>'s closure, <YYYY-MM-DD>: met | missed | superseded" in section, form
         assert not plan.DAY.search(section), form  # the form itself is never due
+    # D332: the fallback paragraph C10 leaves out is the ADR form's own line
+    section = plan.CRITERION.search((root / "adr.md").read_text(encoding="utf-8"))[1]
+    assert plan.FALLBACK.search(section)[0] == "What we do if it is not: <correct · supersede · roll back>"
 
 
 def test_a_reading_after_a_date_answers_it_though_the_cycle_named_stopped_before(tmp_path):
