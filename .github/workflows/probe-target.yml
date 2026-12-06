@@ -1,0 +1,12 @@
+name: Probe target
+# Throwaway (D319 probe): the run another workflow re-runs with GITHUB_TOKEN. Never merged.
+on:
+  pull_request:
+    branches: [main]
+permissions: {}
+jobs:
+  target:
+    name: Probe target
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "attempt ${{ github.run_attempt }}"

@@ -1,0 +1,38 @@
+name: Probe rerun
+# Throwaway (D319 probe): does a re-run requested with GITHUB_TOKEN run, as a new attempt of the
+# same run? Never merged.
+on:
+  pull_request:
+    branches: [main]
+permissions:
+  actions: write
+jobs:
+  rerun:
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          api() { curl -fsS -H "Authorization: Bearer $TOKEN" -H "Accept: application/vnd.github+json" "$@"; }
+          for i in $(seq 1 40); do
+            run=$(api "https://api.github.com/repos/$REPO/actions/runs?head_sha=$SHA&event=pull_request" \
+              | jq -r '.workflow_runs[] | select(.name=="Probe target") | "\(.id) \(.status) \(.run_attempt)"' | head -1)
+            echo "target: $run"
+            set -- $run
+            [ "${2:-}" = completed ] && break
+            sleep 10
+          done
+          id=$1
+          echo "POST rerun of $id"
+          curl -sS -o /tmp/out -w "%{http_code}\n" -X POST -H "Authorization: Bearer $TOKEN" \
+            -H "Accept: application/vnd.github+json" "https://api.github.com/repos/$REPO/actions/runs/$id/rerun"
+          cat /tmp/out
+          for i in $(seq 1 40); do
+            state=$(api "https://api.github.com/repos/$REPO/actions/runs/$id" | jq -r '"\(.status) \(.conclusion) attempt=\(.run_attempt)"')
+            echo "after: $state"
+            case "$state" in completed*attempt=2) exit 0;; esac
+            sleep 10
+          done
+          echo "the re-run never completed as attempt 2"; exit 1
