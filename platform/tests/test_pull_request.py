@@ -1357,6 +1357,18 @@ def test_a_signed_sheet_posted_re_runs_the_check_and_nothing_else():
     )["jobs"]["description"]["name"]
 
 
+def test_the_sheet_signed_workflow_never_waits_on_the_runner_a_run_behind_it_needs():
+    """D329 (#633): with one self-hosted runner, the job polled up to 27 minutes for a run queued
+    behind it on that runner, which could not start until the poll ended. A run not completed is
+    cancelled and re-run at once: a queued one cancels immediately, wherever it waits."""
+    workflow = yaml.safe_load((Path(__file__).parents[2] / "skeleton/.github/workflows/sheet-signed.yml").read_text(encoding="utf-8"))
+    (job,) = workflow["jobs"].values()
+    script = "".join(step.get("run", "") for step in job["steps"])
+    assert "/cancel" in script and "/rerun" in script, script
+    assert job["timeout-minutes"] <= 5, job["timeout-minutes"]
+    assert "seq 1 80" not in script, script
+
+
 def test_a_scenario_the_signed_sheet_removes_is_the_author_s_to_drop_from_the_description():
     """#600: the verifier wrote `Removed: S2 — why` in the signed sheet, the description still lists S2:
     T1 fails, and its Action names the author's move, never a re-signature that cannot clear it."""

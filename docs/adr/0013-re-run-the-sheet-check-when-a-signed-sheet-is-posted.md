@@ -64,7 +64,8 @@ Option 4.
    `Verifier:` line. It holds `actions: write` and `pull-requests: read`, checks nothing out, reads
    no secret, and passes nothing of the comment to a shell.
 2. **It re-runs, it does not judge.** It finds the latest run of `pull-request.yml` for the pull
-   request's head commit, waits for it to complete, and re-runs it. The re-run is an attempt of the
+   request's head commit and re-runs it; a run not completed is cancelled first, never waited for,
+   since with one self-hosted runner it waits behind this job (clarified for D329, #633). The re-run is an attempt of the
    same run: the check shows its latest attempt, and D218's objection does not arise. Who signed
    stays pr-check's to judge (T2: the verifier named, posted by them, edited by no one).
 3. **The label stays**, as the fallback and for a sheet signed where the workflow cannot run: a
@@ -90,8 +91,9 @@ check, never a check of its own.
   pr-check counts only the named verifier's. A run is at most a few minutes of CI.
 - **A project's settings may forbid it.** An organisation that caps workflow permissions below
   `actions: write` makes the run fail, red and not required; the label still works.
-- **A run still in progress is awaited** up to the job's timeout, then re-run; past it, the run
-  fails and says to add the label.
+- **A run not completed is cancelled, then re-run** (D329): one that has read the sheet already
+  costs a run. One that does not stop within two minutes leaves the job red, saying to add the
+  label; so does a cancel the organisation's permissions refuse.
 
 ## Rejected alternatives
 
