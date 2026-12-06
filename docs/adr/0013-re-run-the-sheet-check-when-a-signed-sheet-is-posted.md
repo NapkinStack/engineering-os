@@ -99,6 +99,11 @@ check, never a check of its own.
   branch, not of the pull request's head, and the description's context would be missing.
 - **`workflow_dispatch` of the sheet check**: a new run beside the earlier one, not an attempt
   of it.
+- **The verifier edits the description to start the run** (the `edited` trigger; seen working
+  downstream, 2026-12-06, a "Confirmed <sha>" line added): a second gesture after the signature,
+  and a write into the author's description, which D305 took the signature out of because
+  nothing serialises the author's and the verifier's writes there. It stays possible; it is not
+  the convention.
 
 ## Success criterion
 
