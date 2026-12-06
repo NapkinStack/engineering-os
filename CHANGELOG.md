@@ -22,6 +22,44 @@ a patch.
 
 ---
 
+## v0.35.10 — 2026-12-06
+
+D328: C4 reads code in backticks as code. D329: Sheet signed never waits on the runner. D330: a
+cycle framed on its start day leaves that morning's merges to the cycle before. D331: `claim`
+never takes an earlier cycle's branch of the same id. D332: C10 leaves a decision's fallback
+paragraph out of the criterion it reads.
+
+A patch: nothing that was green turns red.
+
+**In the engine**
+
+- **C4** sets code spans aside before it looks for the template's placeholder: a criterion naming
+  `` `<select>` `` is no longer refused; a bare placeholder beside a code span still is (D328).
+- **Merges of a cycle**: on its start day, a cycle's merges are those after the commit that made it
+  `accepted` on the default branch, wherever merges are read — `claim`, `deliver`, `show`, the
+  recorded delivery (D330).
+- **`nstack claim`**: a `d<n>-` branch titled otherwise whose every copy, here and on the remote,
+  holds only work from before the last closure is an earlier cycle's — named with the way back and
+  a literal archive Action, never taken, never deleted; its pull request hears nothing of the hold
+  (D331).
+- **C10** leaves out a decision's fallback paragraph — *What we do if it is not*, *If the criterion
+  is not met* — so a cycle or a date named there is never read as due (D332).
+
+**In your project** — 5 files
+
+- **`.github/workflows/sheet-signed.yml`**: a run not completed is cancelled, then re-run at once;
+  the job never waits for a run and stops within 5 minutes; a cancel that does not land says to add
+  the `verified` label (D329).
+- **`.nstack/playbooks/verification.md`**: says the same (D329).
+- **`.nstack/forms/adr.md`**, **`.nstack/forms/pdr.md`**, **`.nstack/handbook/06-decisions.md`**: the
+  fallback paragraph is not read by C10 (D332).
+
+**Migration**
+
+- None.
+
+---
+
 ## v0.35.9 — 2026-12-06
 
 D325, D326: the adoption playbook adopts a project whose root its users consume, in its own
