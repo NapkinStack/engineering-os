@@ -15,7 +15,7 @@ criticality `high` a challenger in another session reviews the proposal.
 
 | You do | You never do |
 |---|---|
-| Read the source where it lies: it is **never written**, not even by its own build | Run a command of the source in place: a build writes its outputs there |
+| Read the source where it lies: it is **never written**, not even by its own build — but for a root its users consume, through the branch the decider merges (stage 4) | Run a command of the source in place: a build writes its outputs there |
 | Cite `file:line` for every claim drawn from the code | Present a guess about intent as a finding |
 | Ask the decider only what the code cannot tell | Ask what reading the code answers |
 | Record what is wrong as `debt` | Fix, refactor or restyle anything while adopting it |
@@ -25,6 +25,8 @@ and commits `docs/project/adoption.md` with the source — a path, relative to t
 URL read anonymously — and what it is read at: the commit, or with no history the date and the
 tree's hash (`sha256sum` of each file, sorted, hashed). It refuses a git source with
 uncommitted changes. A later change to the source is read again before stage 4, never mixed in.
+The study finds whether users consume the source's root; when they do, the project made here
+only holds stages 1 to 3, and its `adoption.md` moves to the source's branch at stage 4.
 
 **Scratch copy.** A command of the source runs only in a copy outside this repository, deleted
 once its result is recorded; whoever runs it, the pilot or a verifier, makes their own.
@@ -49,7 +51,12 @@ derive from those answers and the code, and write as a claim; you never ask it.
   them in the scratch copy, and record what each produces.
 - **Structure**: the folders, the dependency graph between them, and what each one does.
 - **Behaviour's surface**: what a user or another system sees — pages, endpoints, commands,
-  files produced, messages sent. This is what the import must keep equal.
+  files produced, messages sent. This is what the import must keep equal. Say also whether
+  users consume the **root** itself: a template rendered from the repository at a tag
+  (`copier.yml`), an action referenced as `owner/repo@ref` (`action.yml`), a package installed
+  from `git+<address>@<ref>` (`pyproject.toml`), a Go or Terraform module sourced from it. Each
+  is a claim, with the file that makes it so, and with the address users reach and the refs they
+  record (tags, commits).
 - **Data and secrets**: what is stored, where, and whose. A secret found in the source is
   reported to the decider and never copied (`security.md`).
 - **Delivery**: CI, deployment, hosting, domains.
@@ -93,7 +100,8 @@ Write section 3:
   boundary. Give each module its folder in the source, its responsibility, its criticality and
   a one-sentence reason. The responsibility is one sentence naming the capability the module
   covers; it goes into the module's `MANIFEST.yaml` at import. Keep a source already laid out as `modules/<name>/`. A file outside the folder that
-  the build reads stays where the build expects it, and the cut says so.
+  the build reads stays where the build expects it, and the cut says so; so does an entry users
+  consume at the root (*The route*, below).
 - **The characterization scenarios.** Today's behaviour as *given, when, then*, each with
   how it is compared between the source and the import: a byte-for-byte diff of the built
   output, the existing test suite, requests and their answers — or, for an interaction nothing
@@ -104,6 +112,13 @@ Write section 3:
   decider wants the project framed (`framing.md`, *When framing is worth it*); otherwise
   propose only the front page's sentence: the first line of `README.md`, what the product does
   and for whom.
+
+- **The route.** When users consume the root (stage 1), a new project would break them: the
+  import rewrites history and brings no tag, so their next update finds neither its source nor
+  its version. Propose instead the cut **in the source's own repository** (stage 4, *A root its
+  users consume*), each consumed entry kept at the root and pointing into its module — Copier's
+  `_subdirectory`, an `action.yml` that delegates. Where the address is the code itself (a Go
+  module path, a Terraform module at the root), propose **stop**.
 
 Below criticality `high`, write "not required". From `high`, a challenger in another session, as in a discovery's stage 5, writes
 its objections: the riskiest claims, a cut that hides a boundary, a scenario that proves less
@@ -142,6 +157,28 @@ included, and names each difference; `Module checks` runs it at the first push. 
 output is not reproducible (a timestamp) is not given `--output`: its scenario is run by the
 verifier on scratch copies of both sides, with evidence, in the context pull request's test
 sheet. Record each scenario's result in section 4.
+
+### A root its users consume
+
+The decider's go on this route makes the source the project: it changes only on a branch of its
+own repository, which the decider merges by pull request. Stage 4's `adopt import`, local
+`main` and first push do not apply, and a squash flattens nothing here: the history and the tags
+are `main`'s own ancestors, and git follows an unchanged moved file as a rename. No verb does it
+yet; record each step in section 4, with `adoption.md` copied onto the branch.
+
+1. On the branch, move the code into `modules/<name>/` with `git mv`, so its history follows
+   and every tag stays on its commit, its content unchanged. Lay the framework's files beside
+   it, rendered by `nstack init` in a scratch folder and copied; a file both have is the
+   decider's call, never overwritten.
+2. Keep each consumed entry at the root, pointing into its module, and nothing else of the code.
+3. Equivalence, with the branch as the source: a user's project at the oldest version the
+   decider still supports (named in the proposal; the study says which versions move together,
+   such as an engine and its template)
+   updates across it; a project created from it equals that updated one; what users install from
+   the address (`git+<address>@<ref>`) still installs. The repository's own checks that read a
+   moved path are adapted in their arguments, as for a build. No lock is written and
+   `adopt check` has nothing to compare: these three runs, with their evidence in section 4,
+   are the equivalence. Stage 5 applies unchanged, but for the locks it would delete.
 
 ## 5. Context
 
