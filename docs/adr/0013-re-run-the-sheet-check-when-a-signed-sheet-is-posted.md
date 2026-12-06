@@ -64,7 +64,8 @@ Option 4.
    `Verifier:` line. It holds `actions: write` and `pull-requests: read`, checks nothing out, reads
    no secret, and passes nothing of the comment to a shell.
 2. **It re-runs, it does not judge.** It finds the latest run of `pull-request.yml` for the pull
-   request's head commit, waits for it to complete, and re-runs it. The re-run is an attempt of the
+   request's head commit and re-runs it; a run not completed is cancelled first, never waited for,
+   since with one self-hosted runner it waits behind this job (clarified for D329, #633). The re-run is an attempt of the
    same run: the check shows its latest attempt, and D218's objection does not arise. Who signed
    stays pr-check's to judge (T2: the verifier named, posted by them, edited by no one).
 3. **The label stays**, as the fallback and for a sheet signed where the workflow cannot run: a

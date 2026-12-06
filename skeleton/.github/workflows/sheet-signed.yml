@@ -33,7 +33,9 @@ jobs:
       group: sheet-signed-${{ github.event.issue.number || github.event.pull_request.number }}
       cancel-in-progress: true
     runs-on: ${{ vars.NSTACK_RUNS_ON || 'ubuntu-latest' }}
-    timeout-minutes: 30
+    # A run not completed is cancelled, then re-run: never a wait for it. With one self-hosted
+    # runner, the run this job waited for was queued behind it, on that runner (D329, #633).
+    timeout-minutes: 5
     steps:
       - name: Re-run Test sheet and cycle
         env:
@@ -42,19 +44,24 @@ jobs:
           NUMBER: ${{ github.event.issue.number || github.event.pull_request.number }}
         run: |
           head=$(gh api "repos/$REPO/pulls/$NUMBER" --jq .head.sha)
-          for _ in $(seq 1 80); do
-            run=$(gh api "repos/$REPO/actions/workflows/pull-request.yml/runs?head_sha=$head&per_page=1" \
-              --jq '.workflow_runs[0] // empty | "\(.id) \(.status)"')
-            id=${run%% *} status=${run##* }
-            if [ -z "$run" ]; then
-              echo "No run of Test sheet and cycle for $head yet: the next one reads the sheet."
-              exit 0
-            fi
-            [ "$status" = completed ] && break
-            sleep 20
-          done
+          run=$(gh api "repos/$REPO/actions/workflows/pull-request.yml/runs?head_sha=$head&per_page=1" \
+            --jq '.workflow_runs[0] // empty | "\(.id) \(.status)"')
+          if [ -z "$run" ]; then
+            echo "No run of Test sheet and cycle for $head yet: the next one reads the sheet."
+            exit 0
+          fi
+          id=${run%% *} status=${run##* }
           if [ "$status" != completed ]; then
-            echo "Test sheet and cycle is still running on $head. Action: add the verified label to start it again."
+            # it may have read the sheet already; a queued run cancels at once, a running one in seconds
+            gh api -X POST "repos/$REPO/actions/runs/$id/cancel" >/dev/null 2>&1 || true
+            for _ in $(seq 1 24); do
+              status=$(gh api "repos/$REPO/actions/runs/$id" --jq .status)
+              [ "$status" = completed ] && break
+              sleep 5
+            done
+          fi
+          if [ "$status" != completed ]; then
+            echo "Test sheet and cycle, run $id, did not stop on $head. Action: add the verified label."
             exit 1
           fi
           gh api -X POST "repos/$REPO/actions/runs/$id/rerun" >/dev/null
