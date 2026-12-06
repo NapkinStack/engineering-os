@@ -22,6 +22,34 @@ a patch.
 
 ---
 
+## v0.35.9 — 2026-12-06
+
+D325, D326: the adoption playbook adopts a project whose root its users consume, in its own
+repository, and keeps a source already laid out in the engine's module folders. D327: the
+product names the adopter of an existing project and three invariants.
+
+A patch: nothing that was green turns red.
+
+**In the engine**
+
+- Nothing changes in the code. The package's description says who the product is for (D327).
+
+**In your project** — 2 files
+
+- **`.nstack/playbooks/adoption.md`**: a source whose root its users consume (a template rendered
+  from its root, an Action, a package read at a tag) is cut into modules in its own repository,
+  on a branch the decider merges, its consumed root entries kept and pointing into the modules,
+  its equivalence proven from the oldest version it supports (D325). The study says first whether
+  the source already maps onto the engine's module folders (`modules`, `services`, `apps`,
+  `packages`, `contracts`, `platform`); such a source is kept as laid out (D326).
+- **`.pre-commit-config.yaml`**: zizmor 0.40.0 and check-jsonschema 1.33.1, pinned by commit.
+
+**Migration**
+
+- None.
+
+---
+
 ## v0.35.8 — 2026-12-06
 
 D324: on a Mac, the format hook no longer refuses every commit. D323: adopting a project starts
