@@ -1206,6 +1206,25 @@ def test_an_earlier_cycle_s_branch_on_the_remote_only_is_moved_there(shared, cap
     assert ("git push origin refs/nstack-remote/work/d1-an-earlier-title:refs/heads/archive/d1-an-earlier-title "
             ":refs/heads/d1-an-earlier-title") in out, out
     assert "git branch -m d1-an-earlier-title" not in out, out
+    assert "work on it instead: git switch -c d1-an-earlier-title refs/nstack-remote/work/d1-an-earlier-title." in out, out
+
+
+def test_an_earlier_cycle_s_branch_diverged_from_the_remote_keeps_both_copies(shared, capsys):
+    """D331: the remote's copy holds commits this one lacks: it is archived from what was fetched,
+    never replaced by this checkout's copy."""
+    alice = earlier_branch(clone(shared, "alice"))
+    bob = clone(shared, "bob")
+    git(bob, "switch", "-q", "d1-an-earlier-title")
+    (bob / "other.txt").write_text("work\n", encoding="utf-8")
+    git(bob, "add", "other.txt")
+    old = {"GIT_COMMITTER_DATE": "2026-10-02T12:00:00+00:00", "GIT_AUTHOR_DATE": "2026-10-02T12:00:00+00:00"}
+    git(bob, "commit", "-q", "-m", "Bob's earlier work", env=old)
+    git(bob, "push", "-q", "origin", "d1-an-earlier-title")
+    capsys.readouterr()
+    assert hold.claim(alice, "D1", session="alice-d1", person="@alice") == 0
+    out = capsys.readouterr().out
+    assert ("git push origin refs/nstack-remote/work/d1-an-earlier-title:refs/heads/archive/d1-an-earlier-title "
+            ":refs/heads/d1-an-earlier-title, then git branch -m d1-an-earlier-title archive/d1-an-earlier-title") in out, out
 
 
 def test_an_earlier_cycle_s_open_pull_request_is_never_told_of_this_hold(shared, monkeypatch, capsys):

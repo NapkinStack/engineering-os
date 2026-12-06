@@ -417,11 +417,23 @@ def _work_branch(root: Path, name: str | None, ident: str, title: str, session: 
     shared = [one for one in sorted(there) if not another(f"{MIRROR}/work/{one}", one)]
     local = [one for one in _git(root, "for-each-ref", "--format=%(refname:short)", f"refs/heads/{pattern}").stdout.split()
              if not another(f"refs/heads/{one}", one)]
+    def tip(ref: str) -> str:
+        return _git(root, "rev-parse", "--verify", "--quiet", ref).stdout.strip()
+
+    def way_out(one: str) -> str:
+        moved = f"git push {name} {MIRROR}/work/{one}:refs/heads/archive/{one} :refs/heads/{one}"  # the remote's own copy
+        if one not in here:
+            return moved
+        if one not in there:
+            return f"git branch -m {one} archive/{one}"
+        if tip(f"refs/heads/{one}") != tip(f"{MIRROR}/work/{one}"):  # diverged: neither copy replaces the other
+            return f"{moved}, then git branch -m {one} archive/{one}"
+        return f"git branch -m {one} archive/{one}, then git push {name} archive/{one} :{one}"
+
     aside = "".join(f"\n      {one} is an earlier cycle's {ident}, its work all before the last closure: not taken."
-                    f" If it is this deliverable carried over, work on it instead: git switch {one}.\n"
-                    f"      Action, to keep its commits out of the way: "
-                    + (f"git push {name} {MIRROR}/work/{one}:refs/heads/archive/{one} :refs/heads/{one}" if one not in here
-                       else f"git branch -m {one} archive/{one}" + (f", then git push {name} archive/{one} :{one}" if one in there else ""))
+                    " If it is this deliverable carried over, work on it instead: "
+                    + (f"git switch {one}" if one in here else f"git switch -c {one} {MIRROR}/work/{one}") + ".\n"
+                    f"      Action, to keep its commits out of the way: {way_out(one)}"
                     for one in sorted(kept))
     existing = [current] if current in local else shared + [one for one in local if one not in shared]
     if existing and renew:
