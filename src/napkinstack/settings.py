@@ -65,7 +65,7 @@ LABEL_COLOURS = {"cross-module": "d93f0b", "over-budget": "fbca04", "out-of-cycl
 LABEL_MEANING = {"cross-module": "A pull request touching several modules, with its justification",
                  "over-budget": "A pull request beyond the review budget, with its justification",
                  "out-of-cycle": "Work outside the current cycle, with its justification",
-                 "verified": "The verifier signed the test sheet in a comment: add it to start the check",
+                 "verified": "Starts the test sheet check again, where posting the signed sheet did not",
                  "request": "Something asked for that no cycle plans yet",
                  "bug": "Incorrect behaviour in production or in test",
                  "architecture": "Boundary, contract, coupling, structuring decision",
