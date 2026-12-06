@@ -400,32 +400,29 @@ def _work_branch(root: Path, name: str | None, ident: str, title: str, session: 
              if (day := plan.as_date((plan.read_front_matter(path)[0] or {}).get("ended_on")))]
     closed = max(ended) if ended else None
     since = datetime.datetime(closed.year, closed.month, closed.day, tzinfo=datetime.timezone.utc).timestamp() if closed else None
-    earlier: list[str] = []
-
-    def older(ref: str, short: str) -> bool:
-        if since is None or short in (branch, current):
-            return False
-        last = _git(root, "log", "-1", "--format=%ct", f"{base}..{ref}").stdout.strip()  # its own work only
-        if last.isdigit() and int(last) < since:
-            earlier.append(short)
-            return True
-        return False
-
-    another = (lambda ref, short: False) if ident.startswith("issue-") else \
-        (lambda ref, short: _started_for_another(root, ref, base, ident, title) or older(ref, short))
-    shared = [one for one in (_git(root, "for-each-ref", "--format=%(refname:lstrip=3)", f"{MIRROR}/work/{pattern}").stdout.split()
-                              if name else []) if not another(f"{MIRROR}/work/{one}", one)]
-    local = [one for one in _git(root, "for-each-ref", "--format=%(refname:short)", f"refs/heads/{pattern}").stdout.split()
-             if not another(f"refs/heads/{one}", one)]
     here = set(_git(root, "for-each-ref", "--format=%(refname:short)", f"refs/heads/{pattern}").stdout.split())
     there = set(_git(root, "for-each-ref", "--format=%(refname:lstrip=3)", f"{MIRROR}/work/{pattern}").stdout.split()) if name else set()
+
+    def older(one: str) -> bool:
+        """Every copy of the branch, here and on the remote, holds only work from before the closure."""
+        if since is None or one in (branch, current):
+            return False
+        copies = [ref for ref, held in ((f"refs/heads/{one}", one in here), (f"{MIRROR}/work/{one}", one in there)) if held]
+        lasts = [_git(root, "log", "-1", "--format=%ct", f"{base}..{ref}").stdout.strip() for ref in copies]  # its own work only
+        return bool(lasts) and all(last.isdigit() and int(last) < since for last in lasts)
+
+    kept = set() if ident.startswith("issue-") else {one for one in here | there if older(one)}
+    another = (lambda ref, short: False) if ident.startswith("issue-") else \
+        (lambda ref, short: short in kept or _started_for_another(root, ref, base, ident, title))
+    shared = [one for one in sorted(there) if not another(f"{MIRROR}/work/{one}", one)]
+    local = [one for one in _git(root, "for-each-ref", "--format=%(refname:short)", f"refs/heads/{pattern}").stdout.split()
+             if not another(f"refs/heads/{one}", one)]
     aside = "".join(f"\n      {one} is an earlier cycle's {ident}, its work all before the last closure: not taken."
-                    f" If it is this deliverable carried over, switch to it: git switch {one}, then nstack renew {ident}.\n"
+                    f" If it is this deliverable carried over, work on it instead: git switch {one}.\n"
                     f"      Action, to keep its commits out of the way: "
                     + (f"git push {name} {MIRROR}/work/{one}:refs/heads/archive/{one} :refs/heads/{one}" if one not in here
                        else f"git branch -m {one} archive/{one}" + (f", then git push {name} archive/{one} :{one}" if one in there else ""))
-                    for one in dict.fromkeys(earlier))
-    kept = set(earlier)
+                    for one in sorted(kept))
     existing = [current] if current in local else shared + [one for one in local if one not in shared]
     if existing and renew:
         return "", None, kept

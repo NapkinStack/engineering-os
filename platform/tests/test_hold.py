@@ -1139,7 +1139,7 @@ def test_an_earlier_cycle_s_worked_branch_of_the_same_id_is_named_not_taken(shar
     assert "work branch d1-resume-an-interrupted-recording created" in out, out
     assert "git branch -m d1-an-earlier-title archive/d1-an-earlier-title, then git push origin " \
            "archive/d1-an-earlier-title :d1-an-earlier-title" in out, out
-    assert "switch to it: git switch d1-an-earlier-title" in out, out  # a deferred D1 carried over, retitled
+    assert "work on it instead: git switch d1-an-earlier-title." in out, out  # a deferred D1 carried over, retitled
     assert git(shared, "rev-parse", "--verify", "--quiet", "d1-an-earlier-title")  # never deleted
 
 
@@ -1155,6 +1155,35 @@ def earlier_branch(alice: Path, push: bool = True) -> Path:
         git(alice, "push", "-q", "origin", "d1-an-earlier-title")
     git(alice, "switch", "-q", "main")
     return alice
+
+
+def test_a_branch_old_here_but_worked_on_the_remote_this_cycle_is_taken(shared, capsys):
+    """D331: a branch is set aside by name, only when every copy is old: bob's fresh commit on the
+    remote's copy makes it this cycle's work, and nothing says to move it."""
+    alice = earlier_branch(clone(shared, "alice"))
+    bob = clone(shared, "bob")
+    git(bob, "switch", "-q", "d1-an-earlier-title")
+    (bob / "new.txt").write_text("work\n", encoding="utf-8")
+    git(bob, "add", "new.txt")
+    git(bob, "commit", "-q", "-m", "This cycle's work")
+    git(bob, "push", "-q", "origin", "d1-an-earlier-title")
+    capsys.readouterr()
+    assert hold.claim(alice, "D1", session="alice-d1", person="@alice") == 0
+    out = capsys.readouterr().out
+    assert "work continues on d1-an-earlier-title" in out and "not taken" not in out and "archive/" not in out, out
+
+
+def test_a_branch_old_on_the_remote_but_worked_here_this_cycle_is_taken(shared, capsys):
+    alice = earlier_branch(clone(shared, "alice"))
+    git(alice, "switch", "-q", "d1-an-earlier-title")
+    (alice / "new.txt").write_text("work\n", encoding="utf-8")
+    git(alice, "add", "new.txt")
+    git(alice, "commit", "-q", "-m", "This cycle's work, not pushed")
+    git(alice, "switch", "-q", "main")
+    capsys.readouterr()
+    assert hold.claim(alice, "D1", session="alice-d1", person="@alice") == 0
+    out = capsys.readouterr().out
+    assert "work continues on d1-an-earlier-title" in out and "not taken" not in out and "archive/" not in out, out
 
 
 def test_an_earlier_cycle_s_branch_here_only_is_renamed_never_pushed(shared, capsys):
