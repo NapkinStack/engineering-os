@@ -392,17 +392,19 @@ def _work_branch(root: Path, name: str | None, ident: str, title: str, session: 
     pattern = f"{ident.lower()}-*"
     base = f"{MIRROR}/base" if name else "refs/heads/main"
     # An issue's number never comes back: any issue-<n>-… branch is its work, whatever its title.
-    # Ids restart every cycle: a branch titled otherwise, untouched since before this cycle's start,
-    # is an earlier cycle's deliverable — named, never taken nor deleted (#629).
-    cycle = plan.accepted_cycle(root)
-    start = plan.as_date(cycle[1].get("start")) if cycle else None
-    since = datetime.datetime(start.year, start.month, start.day, tzinfo=datetime.timezone.utc).timestamp() if start else None
+    # Ids restart every cycle: a branch titled otherwise whose own work all predates the day the
+    # cycle before closed is that cycle's deliverable — named, never taken nor deleted (#629). The
+    # closure, not this cycle's start: a cycle accepted early may be worked before its start.
+    ended = [day for path in plan.cycle_files(root)
+             if (day := plan.as_date((plan.read_front_matter(path)[0] or {}).get("ended_on")))]
+    closed = max(ended) if ended else None
+    since = datetime.datetime(closed.year, closed.month, closed.day, tzinfo=datetime.timezone.utc).timestamp() if closed else None
     earlier: list[str] = []
 
     def older(ref: str, short: str) -> bool:
-        if since is None or short == branch:
+        if since is None or short in (branch, current):
             return False
-        last = _git(root, "log", "-1", "--format=%ct", ref).stdout.strip()
+        last = _git(root, "log", "-1", "--format=%ct", f"{base}..{ref}").stdout.strip()  # its own work only
         if last.isdigit() and int(last) < since:
             earlier.append(short)
             return True
@@ -414,9 +416,12 @@ def _work_branch(root: Path, name: str | None, ident: str, title: str, session: 
                               if name else []) if not another(f"{MIRROR}/work/{one}", one)]
     local = [one for one in _git(root, "for-each-ref", "--format=%(refname:short)", f"refs/heads/{pattern}").stdout.split()
              if not another(f"refs/heads/{one}", one)]
-    aside = "".join(f"\n      {one} is an earlier cycle's {ident}, untouched since before this cycle's start: not taken. "
-                    f"Action: git branch -m {one} archive/{one}, and the same on the remote if it is there — "
-                    "its commits are kept" for one in dict.fromkeys(earlier))
+    remote_only = set(earlier) - set(_git(root, "for-each-ref", "--format=%(refname:short)", f"refs/heads/{pattern}").stdout.split())
+    aside = "".join(f"\n      {one} is an earlier cycle's {ident}, its work all before the last closure: not taken.\n"
+                    f"      Action, to keep its commits out of the way: "
+                    + (f"git push {name} {MIRROR}/work/{one}:refs/heads/archive/{one} :refs/heads/{one}" if one in remote_only
+                       else f"git branch -m {one} archive/{one}" + (f", then git push {name} archive/{one} :{one}" if name else ""))
+                    for one in dict.fromkeys(earlier))
     existing = [current] if current in local else shared + [one for one in local if one not in shared]
     if existing and renew:
         return "", None
@@ -424,7 +429,7 @@ def _work_branch(root: Path, name: str | None, ident: str, title: str, session: 
         found = existing[0]
         if name and found not in shared:
             return (f"work continues on {found}, which exists here only: no other branch is made.\n"
-                    f"      Next: git push {name} {found} — the hold stays fresh with the remote's work"), None
+                    f"      Next: git push {name} {found} — the hold stays fresh with the remote's work{aside}"), None
         return f"work continues on {found}, which exists: no other branch is made{aside}", None
     if renew and not ident.startswith("issue-") and ident in _read_merges(root, name, plan.accepted_cycle(root)[1]).live:
         return "", None
