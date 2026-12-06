@@ -2000,10 +2000,10 @@ def test_a_cycle_not_accepted_reads_no_record(shared, monkeypatch):
 def merges_of(root: Path) -> hold.Merges:
     hold.refresh(root)
     hold._fetched.pop(root, None)
-    return hold._read_merges(root, hold.remote(root), hold.plan.accepted_cycle(root)[1])
+    return hold._read_merges(root, hold.remote(root), *reversed(hold.plan.accepted_cycle(root)))
 
 
-def test_a_cycle_framed_on_its_start_day_leaves_that_morning_s_merges_to_the_cycle_before(tmp_path):
+def test_a_cycle_framed_on_its_start_day_leaves_that_morning_s_merges_to_the_cycle_before(tmp_path, capsys):
     """D330 (#631): a cycle closed and the next framed on the same day, `start` that day. A merge of
     D1 that morning, by the closed cycle, read as the new cycle's D1. On its start day, a cycle's
     merges are those after the commit that brought its file to the default branch."""
@@ -2025,6 +2025,8 @@ def test_a_cycle_framed_on_its_start_day_leaves_that_morning_s_merges_to_the_cyc
     alice = clone(remote, "alice")
     found = merges_of(alice)
     assert set(found.live) == {"D2"}, found.live
+    said = merged_said(alice, capsys)  # what `nstack claim` shows reads the same
+    assert "D1" not in said, said
 
 
 def test_a_cycle_framed_after_its_start_day_keeps_every_merge_since_that_day(shared):
