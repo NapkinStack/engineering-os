@@ -687,6 +687,11 @@ DUE_CASES = {
                                                    "it is not: supersede\nonce 03-the-window refutes it.", {}, False),
     "a bold date only in the fallback": ("adr/0003-x.md", "Observed before **2026-10-18**.\n\nWhat we do if it is "
                                          "not: roll back by **2026-10-01**.", {}, False),
+    "a cycle named only in a PDR's fallback": ("pdr/0001-x.md", "Observed before **2026-10-18**.\n\nIf the criterion "
+                                               "is not met: supersede if cycle 03 refutes it.", {}, False),
+    "a cycle named in a fallback in bold, as a list item": (
+        "adr/0003-x.md", "Observed before **2026-10-18**.\n\n- **What we do if it is not**: supersede after cycle 03.",
+        {}, False),
     "a due cycle beside a fallback": ("adr/0003-x.md", "Observed in cycle 3.\n\nWhat we do if it is not: supersede.",
                                       {}, True),
     "a due date after a fallback": ("adr/0003-x.md", "What we do if it is not: supersede.\n\nObserved before "
@@ -748,9 +753,11 @@ def test_the_forms_show_the_reading_line_the_rule_reads():
         section = plan.CRITERION.search((root / form).read_text(encoding="utf-8"))[1]
         assert "Read at <cycle>'s closure, <YYYY-MM-DD>: met | missed | superseded" in section, form
         assert not plan.DAY.search(section), form  # the form itself is never due
-    # D332: the fallback paragraph C10 leaves out is the ADR form's own line
-    section = plan.CRITERION.search((root / "adr.md").read_text(encoding="utf-8"))[1]
-    assert plan.FALLBACK.search(section)[0] == "What we do if it is not: <correct · supersede · roll back>"
+    # D332: the fallback paragraph C10 leaves out is each form's own line
+    for form, line in (("adr.md", "What we do if it is not: <correct · supersede · roll back>"),
+                       ("pdr.md", "If the criterion is not met: <adjust · supersede · remove>")):
+        section = plan.CRITERION.search((root / form).read_text(encoding="utf-8"))[1]
+        assert plan.FALLBACK.search(section)[0] == line, form
 
 
 def test_a_reading_after_a_date_answers_it_though_the_cycle_named_stopped_before(tmp_path):
