@@ -993,6 +993,26 @@ def _chain(subject: str) -> tuple[str, str | None, int]:
     return subject, merged[1] if merged else pull, depth
 
 
+def _accepted_at(root: Path, base: str, path: Path, since: float) -> str | None:
+    """The default branch's commit that made the cycle `accepted` — added so, or changed to it —
+    when it lies on the start day beginning at `since`; else None."""
+    relative = path.resolve().relative_to(root.resolve()).as_posix()
+    touched = _git(root, "log", "--first-parent", "--reverse", "--format=%H %ct", base, "--", relative).stdout.split()
+    was = False
+    for sha, at in zip(touched[::2], touched[1::2]):
+        shown = _git(root, "show", f"{sha}:{relative}")
+        front = plan.FRONT_MATTER.match(shown.stdout) if shown.returncode == 0 else None
+        try:
+            data = yaml.safe_load(front[1]) if front else None
+        except (yaml.YAMLError, ValueError):
+            data = None
+        now = isinstance(data, dict) and data.get("status") == "accepted"
+        if now and not was:
+            return sha if since <= int(at) < since + 86400 else None
+        was = now
+    return None
+
+
 def _read_merges(root: Path, name: str | None, data: dict, path: Path | None = None) -> Merges:
     """Every change of the whole main line, whatever its date (`--since` stops at the first older
     commit, and reads the date in the machine's timezone), alive or undone; those since the cycle
@@ -1003,20 +1023,15 @@ def _read_merges(root: Path, name: str | None, data: dict, path: Path | None = N
     names one, by number or words. A commit is a merge of what its title names as well as what its
     body reverts. Not read: a revert in words alone, another forge's merge commit.
 
-    A cycle framed on its start day — the closure's day, often — counts that day's merges from the
-    commit that brought its file to the default branch: the morning's are the cycle before's (#631).
-    Framed on another day, its start alone bounds it."""
+    A cycle accepted on its start day — by the closure, often — counts that day's merges from the
+    commit that accepted it on the default branch: the morning's are the cycle before's (#631).
+    Accepted on another day, its start alone bounds it."""
     found, start = Merges(), plan.as_date(data.get("start"))
     if start is None:
         return found
     base = f"{MIRROR}/base" if name else "refs/heads/main"
     since = datetime.datetime(start.year, start.month, start.day, tzinfo=datetime.timezone.utc).timestamp()
-    framed = None
-    if path is not None:
-        added = _git(root, "log", "--first-parent", "--diff-filter=A", "--format=%H %ct", base, "--",
-                     path.resolve().relative_to(root.resolve()).as_posix()).stdout.split()
-        if len(added) >= 2 and since <= int(added[-1]) < since + 86400:
-            framed = added[-2]  # the earliest addition, on the start day
+    framed = _accepted_at(root, base, path, since) if path is not None else None
     changes: list[_Change] = []
     log = _git(root, "log", "--first-parent", "--reverse", "--format=%H%x00%ct%x00%s%x00%b%x01", base).stdout
     for entry in log.split("\x01"):
@@ -1076,9 +1091,6 @@ def _read_merges(root: Path, name: str | None, data: dict, path: Path | None = N
                 found.citable.setdefault(ident, []).extend([(change.sha, change.pull), *change.also])
     return found
 
-
-def _merges(root: Path, name: str | None, data: dict) -> dict[str, list[tuple[str, str | None]]]:
-    return _read_merges(root, name, data).live
 
 
 def _merged(cycle: str, root: Path, merges: dict, items) -> list[str]:

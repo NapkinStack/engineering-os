@@ -2006,7 +2006,7 @@ def merges_of(root: Path) -> hold.Merges:
 def test_a_cycle_framed_on_its_start_day_leaves_that_morning_s_merges_to_the_cycle_before(tmp_path, capsys):
     """D330 (#631): a cycle closed and the next framed on the same day, `start` that day. A merge of
     D1 that morning, by the closed cycle, read as the new cycle's D1. On its start day, a cycle's
-    merges are those after the commit that brought its file to the default branch."""
+    merges are those after the commit that made it accepted on the default branch."""
     seed = tmp_path / "seed"
     (seed / "docs/project/cycles").mkdir(parents=True)
     (seed / "docs/project/charter.md").write_text(CHARTER, encoding="utf-8")
