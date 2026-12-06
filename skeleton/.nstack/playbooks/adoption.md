@@ -20,11 +20,11 @@ criticality `high` a challenger in another session reviews the proposal.
 | Ask the decider only what the code cannot tell | Ask what reading the code answers |
 | Record what is wrong as `debt` | Fix, refactor or restyle anything while adopting it |
 
-**Setup.** The new project exists first: `nstack init` in an empty folder. On a branch, copy
-`.nstack/forms/adoption.md` to `docs/project/adoption.md`. Record in its front matter the
-source — a path or a URL — and the commit it is read at. With no history, record the date and
-the tree's hash, `find . -type f -not -path './.git/*' | LC_ALL=C sort | xargs sha256sum | sha256sum`
-run in the source. A later change to the source is read again before stage 4, never mixed in.
+**Setup.** `nstack adopt start <source> <folder>` creates the project, as `nstack init` does,
+and commits `docs/project/adoption.md` with the source — a path, relative to the project, or a
+URL read anonymously — and what it is read at: the commit, or with no history the date and the
+tree's hash (`sha256sum` of each file, sorted, hashed). It refuses a git source with
+uncommitted changes. A later change to the source is read again before stage 4, never mixed in.
 
 **Scratch copy.** A command of the source runs only in a copy outside this repository, deleted
 once its result is recorded; whoever runs it, the pilot or a verifier, makes their own.
@@ -36,9 +36,14 @@ follows criticality: a small site is a short study and a handful of questions.
 ## 1. Study
 
 Inventory the source into section 1 of `adoption.md`, under its six headings. Each claim is
-numbered (`C1`…) with its evidence, `file:line`. What the code cannot show — intent, users, why a
-choice was made — is a numbered **assumption** (`A1`…), worded as the question that would settle
-it. *Settled by* stays empty until stage 2.
+numbered (`C1`, `C2`… across the headings, a row each) with its evidence, `file:line`. What the
+code cannot show — intent, users, why a choice was made — is a numbered **assumption** (`A1`,
+`A2`…, a row each), worded as the question that would settle it. *Settled by* stays empty until
+stage 2.
+
+Assumptions are about the **product**: who it serves, what it must keep doing, what a failure
+costs them. A technical point — which commands are contractual, which test proves what — you
+derive from those answers and the code, and write as a claim; you never ask it.
 
 - **Stack and commands**: languages, frameworks, and the build, run and test commands. Run
   them in the scratch copy, and record what each produces.
@@ -56,8 +61,11 @@ Stop when each heading holds a claim or an explicit "not found".
 
 ## 2. Interview
 
-Ask the decider **one question at a time**, most decision-changing first, and only what the
-code **cannot tell**:
+Ask the decider **one question at a time**, from the product to the code — what it is for,
+what must never break, what a failure costs, what is left behind —, and only what the code
+**cannot tell**. Say first that the interview starts and how many questions it has. Each
+question carries **your proposal**, drawn from the study, for the decider to confirm or
+correct; a decider who asks gets a short, realistic example, never a longer explanation:
 
 - who the product is for, and what it must keep doing for them;
 - the invariants: what must never break, and which part of the code holds each;
@@ -71,8 +79,10 @@ code **cannot tell**:
 - what has been promised to, or received from, someone outside the team: each an entry of the
   project's log issue (`.nstack/handbook/06-decisions.md` §9), never a secret.
 
-Record each answer with the numbers it settles, and write the answer's number in their
-*Settled by*. A question the decider cannot
+Record each answer as `R1`, `R2`… with the numbers it settles, and write the answer's number in
+their *Settled by*. The decider's words are your material, not the record: **rewrite** each
+answer as an expert would, in the project's language, and when you changed its sense, read your
+version back for the decider to **confirm** before it is written. A question the decider cannot
 answer now stays open, and blocks only the claims it settles.
 
 ## 3. Proposal
@@ -80,8 +90,9 @@ answer now stays open, and blocks only the claims it settles.
 Write section 3:
 
 - **The module cut.** Start from the dependency graph: one module unless the code shows a
-  boundary. Give each module its folder in the source, its criticality and a one-sentence
-  reason. Keep a source already laid out as `modules/<name>/`. A file outside the folder that
+  boundary. Give each module its folder in the source, its responsibility, its criticality and
+  a one-sentence reason. The responsibility is one sentence naming the capability the module
+  covers; it goes into the module's `MANIFEST.yaml` at import. Keep a source already laid out as `modules/<name>/`. A file outside the folder that
   the build reads stays where the build expects it, and the cut says so.
 - **The characterization scenarios.** Today's behaviour as *given, when, then*, each with
   how it is compared between the source and the import: a byte-for-byte diff of the built
@@ -99,34 +110,46 @@ its objections: the riskiest claims, a cut that hides a boundary, a scenario tha
 than it says. Each objection cites its line.
 
 The decider decides: **go**, **clarify** (a new round on the open questions), or **stop**.
-Record `decision` and `decided_on`.
+Record `decision`, `decided_on`, and `decider`: one person's GitHub handle. `nstack adopt
+import` refuses anything short of a dated go by one named person.
 
 ## 4. Import
 
-One pull request per module. It holds the module's code, **unchanged**, with its **history**:
+Each module of the cut, on the local `main`, **before its first push**: a pull request's squash
+would flatten the history the import brings, so `nstack adopt import` refuses once the project
+has a remote branch.
 
-- for a source under git, the module's folder rewritten into `modules/<name>/` on a clone
-  (`git filter-repo --to-subdirectory-filter`), then merged with `--allow-unrelated-histories`.
-  Every file keeps its log (`git log --follow`);
-- for a source with no history, one commit whose message names the source, `read_at` and the
-  tree's hash, with the kernel's trailers.
+`nstack adopt import <name> --from <folder> --owner <team> --criticality <value>` brings the
+module's code into `modules/<name>/`, **unchanged**, with its **history** — rewritten by
+`git filter-repo` from a clone, so every file keeps its log (`git log --follow`) — or, with no
+history, as one commit naming the source and `read_at`. It writes the module's description
+beside the code, keeping a file of the source's that has the same name, and commits
+`docs/project/adoption/<name>.yaml`, the **lock**: every imported file's digest. With
+`--output '<build writing into $NSTACK_OUTPUT>'`, the build runs in a scratch copy of the source's
+whole tree, then of the project's, and its output is locked too. A difference that the project
+around the module causes (the build copies the project root's `AGENTS.md`) refuses the import:
+show it to the decider; accepted, import again with `--accept '<path>=<why>'`, and record the
+decision in section 4. Then declare the verbs its stack needs in `MANIFEST.yaml`. If the
+build writes paths that this layout changes, adapt only the arguments it is called with, never
+its content; if that is not enough, stop and ask the decider.
 
-`nstack new-module` first, then the verbs its stack needs in `MANIFEST.yaml`. If the build
-writes paths that this layout changes, adapt only the arguments it is called with, never its
-content. If that is not enough, stop and ask the decider: a change of content is a pull
-request of its own, after the import, as product work.
+Before the first push, `nstack fitness` is green: besides the verbs, each module's
+`responsibility` is the proposal's sentence for it, and `modules/README.md` draws the cut. Both
+are the proposal's, already decided; the context pull request completes them.
 
-**Equivalence** is shown before anything else: each characterization scenario runs on a
-scratch copy of the source and on the import, and the results match. These are the pull
-request's test sheet scenarios; the verifier runs them on both sides. The diff is large but
-mechanical: the `over-budget` label, justified as an unchanged import proven equal.
+**Equivalence**: `nstack adopt check` compares each module with its lock, the build's output
+included, and names each difference; `Module checks` runs it at the first push. A build whose
+output is not reproducible (a timestamp) is not given `--output`: its scenario is run by the
+verifier on scratch copies of both sides, with evidence, in the context pull request's test
+sheet. Record each scenario's result in section 4.
 
 ## 5. Context
 
-One pull request holds what the code could not say: each module's `MANIFEST.yaml`
-responsibility, its `AGENTS.md` and README, the module map, and the charter or the front page's
-sentence. It opens the `debt` issues and closes `adoption.md` with its decision. Once it is
-merged, tell the decider that the source can be archived; never delete it yourself. The next
+One pull request holds what the code could not say: each module's `AGENTS.md` and README, what
+the responsibility and the module map written at import leave out, and the charter or the front page's
+sentence. It opens the `debt` issues, closes `adoption.md` with its decision, and deletes the locks:
+from its merge the modules change as product work. Once it is merged, tell the decider that the
+source can be archived; never delete it yourself. The next
 pull request is product work.
 
 ---

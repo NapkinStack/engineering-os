@@ -22,6 +22,82 @@ a patch.
 
 ---
 
+## v0.35.7 — 2026-12-06
+
+D319: on GitHub, the verifier's gesture is the signature alone. Posting the signed test sheet
+re-runs the sheet check; no label, no click (ADR-0013).
+
+A patch: nothing that was green turns red. The new workflow is no required check, and the
+`verified` label still starts the check.
+
+**In the engine**
+
+- **pr-check's G11 and T2 warnings say the new way** (D319): posting the sheet starts the check
+  again on GitHub, the `verified` label where it does not.
+
+**In your project** — 7 files, on GitHub only for the first
+
+- **`.github/workflows/sheet-signed.yml`**: new. When a comment or a review holding a `Verifier:`
+  line is posted, it re-runs the latest *Test sheet and cycle* run of the pull request's head,
+  as an attempt of that run, so the signature is read. `actions: write` and
+  `pull-requests: read`; no checkout, no action, no comment text in a shell. Off GitHub it is
+  not written, and the description's sheet is judged as before.
+- **`.github/workflows/pull-request.yml`**, **`.github/pull_request_template.md`**: a comment.
+- **`.nstack/playbooks/verification.md`**, **`.nstack/handbook/05-workflow.md`**,
+  **`.nstack/handbook/glossary.md`**, **`.nstack/handbook/INSTALL.md`**: what is above; a
+  self-hosted runner (`NSTACK_RUNS_ON`) needs the GitHub CLI, `gh`.
+
+**Migration**
+
+- None. A verifier agent's procedure may drop the label step: signing is enough on GitHub. An
+  organisation that caps workflow permissions below `actions: write` keeps the label.
+
+---
+
+## v0.35.6 — 2026-12-06
+
+D317 and D318: an existing project is adopted, not rebuilt (PDR-0027, ADR-0012), and `deliver`
+says whose merge an answer is.
+
+A patch: nothing that was green turns red. `nstack adopt check` passes where there is no
+adoption lock, which is every project not adopted with this version.
+
+**In the engine**
+
+- **`nstack adopt`** (D318, PDR-0027, ADR-0012). An existing project taken over from a source
+  that is read, never written:
+  - `nstack adopt start <source> <folder>` creates the project as `init` does and records the
+    source, relative to the project, and what it is read at: a commit, or a date and a tree hash.
+  - `nstack adopt import <name> --from <folder> --owner … --criticality …` imports one module of
+    the decided cut into `modules/<name>/` on the local `main`, before its first push: unchanged,
+    with its history rewritten by `git filter-repo` (a new pinned dependency), or as one commit
+    for a folder with none. It writes the module's description beside the code and commits a
+    lock: every file's digest and, with `--output '<build>'`, the digests of what the build
+    writes, built in the module's folder of each side's whole tree. A difference of the output
+    that the project around the module causes is refused unless the decider accepts it,
+    `--accept '<path>=<why>'`. The import refuses anything short of the decider's go, dated, by
+    one person's GitHub handle.
+  - `nstack adopt check [module]` compares each imported module with its lock and names each
+    difference; `Module checks` runs it.
+- **`deliver` says whose merge an answer is** (D317). A merge of another deliverable that holds
+  a criterion too is refused, naming its deliverable and the way: the cycle file names it in the
+  deliverable's section, beside its state, or on a table's row with its id.
+
+**In your project** — 7 files
+
+- **`.nstack/playbooks/adoption.md`**, **`.nstack/forms/adoption.md`**: new — the study with
+  evidence, the interview, the module cut, the import and its equivalence, the context.
+- **`.nstack/check-modules.sh`**: `nstack adopt check` after a module's `test`.
+- **`.nstack/skills.yaml`**, **`AGENTS.md`**, **`.nstack/handbook/project.md`**,
+  **`.nstack/handbook/INSTALL.md`**: the adoption playbook named; what D317 says above.
+
+**Migration**
+
+- None. To take over an existing project: `nstack adopt start`, then
+  `.nstack/playbooks/adoption.md` with your agent.
+
+---
+
 ## v0.35.5 — 2026-11-30
 
 D312 to D316: what a consumer project met with cycles, deliveries, updates, formatters and

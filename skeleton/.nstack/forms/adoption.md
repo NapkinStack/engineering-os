@@ -16,6 +16,8 @@ round: 1
 
 ## 1. Study
 
+<A row per claim, numbered across the headings; each heading has a claim or "not found".>
+
 | # | Heading | Claim | Evidence (`file:line`) | Settled by |
 |---|---|---|---|---|
 | C1 | Stack and commands | | | |
@@ -25,7 +27,7 @@ round: 1
 | C5 | Delivery | | | |
 | C6 | Defects seen | | | |
 
-**Assumptions** — what the code cannot show, each as the question that settles it:
+**Assumptions** — what the code cannot show about the product, a row each, as the question that settles it:
 
 | # | Question | Settled by |
 |---|---|---|
@@ -33,21 +35,21 @@ round: 1
 
 ## 2. Interview
 
-| # | Question | Answer | Settles |
+| # | Question | Answer, rewritten and confirmed | Settles |
 |---|---|---|---|
-| 1 | | | |
+| R1 | | | |
 
 **Open questions:**
 
 ## 3. Proposal
 
-| Module | From (source folder) | Criticality | Why |
-|---|---|---|---|
-| | | | |
+| Module | From (source folder) | Responsibility | Criticality | Why |
+|---|---|---|---|---|
+| | | | | |
 
 | # | Given · when · then | Compared by |
 |---|---|---|
-| C1 | | |
+| S1 | | |
 
 **Not imported, and why:**
 

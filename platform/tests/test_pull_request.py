@@ -1332,3 +1332,48 @@ def test_a_commit_cell_moved_from_one_signature_to_the_next_is_said(tmp_path, mo
     monkeypatch.setattr(pull_request, "recorded_rows", lambda *args, **kwargs: [])
     result, out = signed_check(tmp_path, base, head, monkeypatch, sheet((*explored[:2], "", "", "", "")), answer, capsys)
     assert result == 1 and f"[T4] scenario S2: its Commit cell moved from {older[:7]} to {head[:7]}" in out, out
+
+
+def test_a_signed_sheet_posted_re_runs_the_check_and_nothing_else():
+    """ADR-0013 (D319, #607): posting the signed sheet re-runs Test sheet and cycle, with no label;
+    the workflow judges nothing, checks nothing out, and no comment reaches a shell."""
+    text = (Path(__file__).parents[2] / "skeleton/.github/workflows/sheet-signed.yml").read_text(encoding="utf-8")
+    workflow = yaml.safe_load(text)
+    assert workflow[True] == {"issue_comment": {"types": ["created"]},
+                              "pull_request_review": {"types": ["submitted"]}}, workflow[True]
+    assert workflow["permissions"] == {"actions": "write", "pull-requests": "read"}, workflow["permissions"]
+    (job,) = workflow["jobs"].values()
+    assert "contains(github.event.comment.body || github.event.review.body, 'Verifier:')" in job["if"], job["if"]
+    # a comment holding no sheet skips the job: on the workflow, its group would cancel a re-run waiting
+    assert "concurrency" not in workflow and job["concurrency"]["cancel-in-progress"] is True, workflow
+    assert "head.repo.full_name == github.repository" in job["if"], job["if"]  # a fork's review cannot write
+    steps = job["steps"]
+    assert not any("uses" in step for step in steps), steps  # no checkout, no action
+    script = "".join(step.get("run", "") for step in steps)
+    assert "${{" not in script and "body" not in script, script  # untrusted text never in a run:
+    assert "actions/workflows/pull-request.yml/runs?head_sha=" in script and "/rerun" in script, script
+    assert job["name"] not in yaml.safe_load(
+        (Path(__file__).parents[2] / "skeleton/.github/workflows/pull-request.yml").read_text(encoding="utf-8")
+    )["jobs"]["description"]["name"]
+
+
+def test_a_scenario_the_signed_sheet_removes_is_the_author_s_to_drop_from_the_description():
+    """#600: the verifier wrote `Removed: S2 — why` in the signed sheet, the description still lists S2:
+    T1 fails, and its Action names the author's move, never a re-signature that cannot clear it."""
+    from napkinstack.pull_request import check_covered
+
+    head = "| # | Given · when · then | Kind | Result | Commit | Evidence |\n|---|---|---|---|---|---|\n"
+    row = "| {i} | given {i} when run then ok | automated | passed | abcdef1 | log |\n"
+
+    def page(ids, removed=""):
+        return ("## Test sheet\n\nVerifier: session 00000000-0000-0000-0000-000000000000\n\n" + head
+                + "".join(row.format(i=i) for i in ids) + (f"\n{removed}\n" if removed else ""))
+
+    said = []
+    check_covered(page(["S1", "S2", "S3"]), page(["S1"], "Removed: S2 — the attest itself"),
+                  lambda code, text: said.append((code, text)))
+    (code, text), = said
+    action = text.split("Action:")[1]
+    assert code == "T1" and "S2" in text and "S3" in text, text
+    assert "the author removes S2 from the description" in action and "Removed: S2 — <why>" in action, action
+    assert "the verifier signs again" in action and "S3" in action.split("the verifier signs again")[1], action

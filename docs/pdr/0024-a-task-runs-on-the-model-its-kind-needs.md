@@ -105,9 +105,20 @@ We will consider this was the right call if, on the project that measures it, be
 - there is no more re-searching by the main agent, and no verifier finding traced to a wrong or
   missing answer from the explorer.
 
-How it is observed: the coordinator of the project records, for each lookup task, the tokens of
-the session's main model and of the explorer, and whether its answer was used as given, and
-compares them with as many such tasks before.
+How it is observed: from the agent tool's own session transcripts, counted by a script the
+project keeps, not from lines its agents write by hand (clarified 2026-12-06: hand-written
+lines logged one task in twelve days).
+- **A lookup task**: one call to the explorer; before the explorer existed, a run of the main
+  model's read and search calls with no edit between them, ended by its next other action.
+- **Its cost**: the main model's tokens over those turns plus the explorer's own, weighted by
+  the provider's price ratios (cache reads, cache writes and output each at their ratio to an
+  uncached input token).
+- **Used as given**: the main model does not read or search the same path or pattern again in
+  the next ten turns; otherwise it re-searched. **A wrong answer**: the main model's next edit
+  or message contradicts the explorer's; checked by hand on a sample of at most twenty.
+- As many lookup tasks from before the explorer are counted the same way, for comparison. A
+  neutral count across tools, from the tools' OpenTelemetry token attributes, can replace the
+  script later.
 
 If the criterion is not met: not built; this PDR is rejected with the measurement.
 

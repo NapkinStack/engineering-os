@@ -506,9 +506,21 @@ def check_covered(described: str, signed: str, fail: Fail) -> None:
     if absent or changed:
         said = "; ".join(part for part in (f"lists scenario(s) {', '.join(absent)} that the signed sheet does not hold" if absent else "",
                                            f"words scenario(s) {', '.join(changed)} otherwise than the signed sheet" if changed else "") if part)
-        fail("T1", f"Test sheet: the description {said}.\n      Action: the verifier signs again, in a new comment, "
-                   "covering them as the description words them — the latest signed sheet is the one judged, and the "
-                   "description's rows are the ones it answers (.nstack/playbooks/verification.md).")
+        # #600: a scenario the verifier removed (`Removed: S2 — why`) stays in the description until its
+        # author drops it: a removal is the author's to say there (T5), and no signature can clear it
+        removed = {ident.strip().casefold() for found in REMOVED.finditer(signed) for ident in found.group(1).split(",")}
+        dropped = [ident for ident in absent if ident.casefold() in removed]
+        rest = [ident for ident in absent if ident not in dropped] + changed
+        def them(ids: list) -> str:
+            return "them" if len(ids) > 1 else "it"
+
+        moves = ([f"the author removes {', '.join(dropped)} from the description, saying it there with a line "
+                  f"`Removed: {', '.join(dropped)} — <why>` — or the verifier restores {them(dropped)} in a new "
+                  "signature (.nstack/handbook/05-workflow.md §7)"] if dropped else [])
+        moves += ([f"the verifier signs again, in a new comment, covering {', '.join(rest)} as the description words "
+                   f"{them(rest)} — the latest signed sheet is the one judged, and the description's rows are the ones "
+                   "it answers (.nstack/playbooks/verification.md)"] if rest else [])
+        fail("T1", f"Test sheet: the description {said}.\n      Action: {'; '.join(moves)}.")
 
 
 # Each reviewer's latest review that approved or asked for changes: a dismissed one is not APPROVED,
@@ -616,7 +628,7 @@ def check_verifier(verifier: str, authorship: tuple[set[str], set[str], list[str
                    "description, no review, no comment: the sheet says who should have verified, not who did.\n"
                    f"      Action: @{named} runs the sheet and signs it in a comment or a review of their own; or the "
                    "sheet names only who did (.nstack/playbooks/verification.md). A review or a comment is read at "
-                   "the next run: adding or removing the `verified` label starts one.")
+                   "the next run, which posting it starts (Sheet signed), or the `verified` label.")
 
 
 def _result(cell: str) -> str:
@@ -1394,8 +1406,9 @@ def run(root: Path, base: str, body_file: Path | None = None, labels_given: str 
             and not (signed["body"] is None and described)):  # the [T2] warning below names it there
         # D307 (#574): a verifier who signs in a comment starts this check with the label; without it, nothing
         # runs again, wherever the sheet is signed — said before the verifier needs it.
-        warnings.append("[G11] this repository has no `verified` label: a verifier who signs the sheet in a comment "
-                        "cannot start this check again.\n      Action: nstack settings --apply creates it, under the "
+        warnings.append("[G11] this repository has no `verified` label: where posting a signed sheet does not start "
+                        "this check again (a review from a fork, the Sheet signed workflow missing), nothing can.\n"
+                        "      Action: nstack settings --apply creates it, under the "
                         "person's own credential (nstack settings prints the call first).")
     if isinstance(signed, dict) and signed["more"]:
         warnings.append("[T2] this pull request holds more than one page of comments or reviews: the latest hundred "
@@ -1404,8 +1417,8 @@ def run(root: Path, base: str, body_file: Path | None = None, labels_given: str 
         warnings.append("[T2] the sheet is signed in the description: sign it in a comment of your own "
                         "(.nstack/playbooks/verification.md), which no edit of the description touches "
                         "(.nstack/handbook/05-workflow.md §7).\n      Action: the verifier signs a comment holding the "
-                        "sheet, then adds the `verified` label — removes it and adds it again for a later signature — "
-                        "to start this check; nstack settings --apply creates the label where it is missing (G11).")
+                        "sheet; posting it starts this check again (Sheet signed), or else the `verified` label — "
+                        "removed and added again for a later signature; nstack settings --apply creates it (G11).")
     if carried and reasons and isinstance(signed, dict) and signed["body"]:
         check_covered(body, signed["body"], fail)
     if carried and (left := template_text(body)):
