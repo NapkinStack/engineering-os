@@ -130,3 +130,30 @@ def test_module_checks_runs_the_formatter_too():
     """The one line a module declares is judged in CI as at the commit: before check, after bootstrap."""
     script = (ROOT / "skeleton" / ".nstack" / "check-modules.sh").read_text(encoding="utf-8")
     assert 'nstack bootstrap "$MODULE" && nstack format "$MODULE" && nstack check "$MODULE"' in script
+
+
+def test_its_case_arms_open_with_a_parenthesis_for_macos_sh():
+    """macOS's /bin/sh is bash 3.2, which refuses a `pattern)` arm of a `case` inside `$(…)` — « syntax
+    error near unexpected token `;;' » —, so every commit failed on a Mac while CI's dash said nothing.
+    The `(pattern)` form, POSIX too, is read by both; this test says so where no bash 3.2 runs."""
+    script = (ROOT / "skeleton" / ".nstack" / "format-before-commit.sh").read_text(encoding="utf-8")
+    arms, inside = [], False
+    for line in (raw.strip() for raw in script.splitlines()):
+        if line.startswith("case ") and line.endswith(" in"):
+            inside = True
+        elif line == "esac":
+            inside = False
+        elif inside and line and not line.startswith("#"):
+            arms.append(line)
+    assert len(arms) == 3, arms
+    assert all(arm.startswith("(") for arm in arms), arms
+
+
+def test_the_shipped_scripts_parse_with_this_machines_shell():
+    """Each shipped script read by the shell its first line names, as this machine has it: where `sh`
+    is bash 3.2 — a Mac —, a script it cannot read fails here before any project meets it."""
+    for script in sorted((ROOT / "skeleton" / ".nstack").glob("*.sh")):
+        first = script.read_text(encoding="utf-8").splitlines()[0]
+        shell = "bash" if first.endswith("bash") else "sh"
+        done = subprocess.run([shell, "-n", str(script)], capture_output=True, text=True)
+        assert done.returncode == 0, f"{script.name} ({shell}): {done.stderr}"
