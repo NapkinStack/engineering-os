@@ -124,20 +124,27 @@ def test_copier_s_old_git_warning_is_not_shown(old, capfd):
 # On the third project, 2026-11-03, an update pull request to v0.24.0 was opened from an engine run
 # from its sources, before the release was approved: its CI said only uv's "No solution found".
 
-def _registry(tmp_path, monkeypatch, *versions: str) -> None:
-    page = tmp_path / "registry" / "pypi" / "napkinstack"
-    page.mkdir(parents=True)
-    (page / "json").write_text(json.dumps({"info": {"version": versions[-1]},
-                                           "releases": {version: [] for version in versions}}), encoding="utf-8")
+def _registry(tmp_path, monkeypatch, *versions: str, page: tuple[str, ...] | None = None) -> None:
+    """The registry's release pages, one per version, and its project page — which PyPI's CDN serves up
+    to 15 minutes old (D334): `page` lists what that copy still says."""
+    root = tmp_path / "registry" / "pypi" / "napkinstack"
+    for version in versions:
+        (root / version).mkdir(parents=True)
+        (root / version / "json").write_text(json.dumps({"info": {"version": version}}), encoding="utf-8")
+    shown = page or versions
+    (root / "json").write_text(json.dumps({"info": {"version": shown[-1]},
+                                           "releases": {version: [] for version in shown}}), encoding="utf-8")
     monkeypatch.setenv("NSTACK_REGISTRY_URL", (tmp_path / "registry").as_uri())
 
 
-@pytest.mark.parametrize("listed, said", [(("0.15.1",), True), (("0.15.1", "0.16.0"), False), (None, False)],
-                         ids=["not listed: said", "listed: silent", "no answer: silent"])
+@pytest.mark.parametrize("listed, page, said", [(("0.15.1",), None, True), (("0.15.1", "0.16.0"), None, False),
+                                                (("0.15.1", "0.16.0"), ("0.15.1",), False), (None, None, False)],
+                         ids=["not listed: said", "listed: silent", "project page still cached: silent",
+                              "no answer: silent"])
 def test_an_update_to_a_version_the_registry_does_not_list_says_the_ci_will_fail(old, tmp_path, monkeypatch, capsys,
-                                                                                 listed, said):
+                                                                                 listed, page, said):
     if listed:
-        _registry(tmp_path, monkeypatch, *listed)
+        _registry(tmp_path, monkeypatch, *listed, page=page)
     capsys.readouterr()
     assert project.update(old, "v0.16.0") == 0
     out = capsys.readouterr().out
