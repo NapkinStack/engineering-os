@@ -22,6 +22,33 @@ a patch.
 
 ---
 
+## v0.35.11 — 2026-12-07
+
+D333: what v0.35.10 changed is stated where a project reads it — no behaviour of the engine is
+left to its code alone.
+
+A patch: nothing that was green turns red.
+
+**In the engine**
+
+- Nothing changes in the code.
+
+**In your project** — 4 files
+
+- **`.nstack/handbook/project.md`**: code in backticks is never the template's words; on its start
+  day, a cycle's merges count from the commit that accepted it that same day; what `nstack claim`
+  does with an earlier cycle's branch of the same id (named, the way back, the archive command,
+  never taken nor deleted).
+- **`.nstack/handbook/02-modules.md`** §5 and **`.nstack/handbook/RULES.md`**: what the template's
+  words are for M2 and C7; C10 leaves a decision's fallback paragraph out.
+- **`.nstack/playbooks/framing.md`**: start-day merges before the accepting commit are carried over.
+
+**Migration**
+
+- None.
+
+---
+
 ## v0.35.10 — 2026-12-06
 
 D328: C4 reads code in backticks as code. D329: Sheet signed never waits on the runner. D330: a
