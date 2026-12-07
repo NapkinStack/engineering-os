@@ -120,7 +120,8 @@ SESSION_TRAILER = "Agent-Session"
 FORGE_COMMITTER = "noreply@github.com"  # GitHub's web-flow: the forge's own merges and squashes
 # Automation that runs no agent session (D339, #659): its commits have no session to name. Named
 # one by one, not every bot: a project's agents are GitHub Apps too, and an unknown bot still fails.
-THIRD_PARTY_BOTS = frozenset({"dependabot[bot]", "renovate[bot]", "github-actions[bot]", "pre-commit-ci[bot]"})
+# Not github-actions[bot]: an agent run in a workflow commits as it with the workflow's token (ADR-0004).
+THIRD_PARTY_BOTS = frozenset({"dependabot[bot]", "renovate[bot]", "pre-commit-ci[bot]"})
 LOG = (f"%h%x1f%ae%x1f%ce%x1f%(trailers:key={SESSION_TRAILER},valueonly,separator=%x1d)"
        "%x1f%(trailers:key=Co-authored-by,valueonly,separator=%x1d)%x1e")
 

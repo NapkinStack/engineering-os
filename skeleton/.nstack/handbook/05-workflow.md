@@ -372,9 +372,9 @@ acceptance criteria of its deliverable.
   paragraph after them — the session stays in the message, no longer as git reads a trailer.
   `git log -E --grep '^Agent-Session: <id>$'` finds a session's changes there.
   A bot's commit with no trailer is refused as an agent's that names no session, except for
-  automation that runs no session: Dependabot, Renovate, GitHub Actions and pre-commit.ci
-  (`dependabot[bot]`, `renovate[bot]`, `github-actions[bot]`, `pre-commit-ci[bot]`). Their
-  accounts still count as authors of the change.
+  automation that runs no session: Dependabot, Renovate and pre-commit.ci (`dependabot[bot]`,
+  `renovate[bot]`, `pre-commit-ci[bot]`). Their accounts still count as authors of the change.
+  `github-actions[bot]` is not among them: an agent run in a workflow commits as it.
 - **No result without evidence**, tied to the commit tested. A new commit does not send the
   whole sheet back:
   - a commit whose files are exactly the head's **is** the head: a hash changed by a merge

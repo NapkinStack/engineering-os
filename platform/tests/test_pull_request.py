@@ -203,6 +203,9 @@ AUTHORSHIP = {
     "another App's commit naming no session (D339)": (
         {"GIT_AUTHOR_EMAIL": "356216031+kitokey-sam[bot]@users.noreply.github.com"}, "", "session verifier-7",
         "alice", "an agent's commits name no session", 1),
+    "a workflow's commit naming no session (D339)": (
+        {"GIT_AUTHOR_EMAIL": "41898282+github-actions[bot]@users.noreply.github.com"}, "", "session verifier-7",
+        "alice", "an agent's commits name no session", 1),
     "another session: compliant": ({"GIT_AUTHOR_EMAIL": AGENT}, "Agent-Session: author-1", "session verifier-7",
                                    "napkinstack-agent[bot]", "Pull request rules: compliant.", 0),
     "another person: compliant": ({"GIT_AUTHOR_EMAIL": AGENT}, "Agent-Session: author-1", "@dana",
