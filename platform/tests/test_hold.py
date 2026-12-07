@@ -2875,3 +2875,49 @@ def test_a_start_commit_amended_with_work_is_never_removed(shared, capsys):
     landed(alice, "the work (D1) (#7)")
     assert hold.deliver(alice, "D1", ["#7"], session="s", person="@alice") == 0
     assert git(shared, "for-each-ref", f"refs/heads/{START}") and git(alice, "for-each-ref", f"refs/heads/{START}")
+
+
+# #666: a merge on the default branch whose squash names its deliverable in no way deliver reads.
+
+def test_a_merge_whose_title_names_nothing_is_named_with_merged_and_kept_on_record(shared, capsys):
+    alice = clone(shared, "alice")
+    hold.claim(alice, "D1", session="s", person="@alice")
+    landed(alice, "shell D1: a step on a meeting's page (#7)")
+    capsys.readouterr()
+    assert hold.deliver(alice, "D1", ["#7"], session="s", person="@alice") == 1
+    out = capsys.readouterr().out
+    sha = git(alice, "rev-parse", "origin/main").strip()
+    assert f"--merged {sha[:9]}" in out and "shell D1: a step" in out, out
+    assert hold.deliver(alice, "D1", ["#7"], session="s", person="@alice", merged=[sha[:9]]) == 0
+    found = hold.read(alice, "03-the-window", "D1")
+    assert found.recorded and found.merged == [sha]
+    assert hold.delivered(alice, *hold.plan.accepted_cycle(alice)) == {"D1"}
+    landed(alice, 'Revert "shell D1: a step on a meeting\'s page (#7)"\n\nThis reverts commit ' + sha + ".")
+    hold.refresh(alice)
+    assert hold.delivered(alice, *hold.plan.accepted_cycle(alice)) == set(), "a named merge reverted takes the record down"
+
+
+@pytest.mark.parametrize("why", ["another's", "unknown", "reverted"])
+def test_merged_names_only_a_live_merge_of_the_cycle_not_another_deliverable_s(shared, capsys, why):
+    alice = clone(shared, "alice")
+    hold.claim(alice, "D1", session="s", person="@alice")
+    if why == "another's":
+        landed(alice, "D2 — the other's work (#8)")
+    else:
+        landed(alice, "shell D1: the work (#7)")
+    sha = git(alice, "rev-parse", "origin/main").strip()
+    if why == "reverted":
+        landed(alice, 'Revert "shell D1: the work (#7)"\n\nThis reverts commit ' + sha + ".")
+    named = "0123456789abcdef" if why == "unknown" else sha[:9]
+    capsys.readouterr()
+    assert hold.deliver(alice, "D1", ["#7"], session="s", person="@alice", merged=[named]) == 1
+    out = capsys.readouterr().out
+    said = {"another's": "a merge of D2", "unknown": "not on the default branch's line", "reverted": "reverted"}[why]
+    assert said in out and "Action:" in out, out
+    assert not hold.read(alice, "03-the-window", "D1").recorded
+
+
+def test_a_part_marked_k_of_n_after_the_id_is_read():
+    assert hold._delivers("D145 (1/2) — shell: a step (#1527)", "") == {"D145"}
+    assert hold._delivers("D145 (2/3): the rest (#1530)", "") == {"D145"}
+    assert hold._delivers("shell D153: a step (#1528)", "") == set()

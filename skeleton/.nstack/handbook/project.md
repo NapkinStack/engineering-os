@@ -87,7 +87,15 @@ the agent records it, with no pull request and nothing under `docs/`, and the pl
 nstack deliver D30 --held '#412' --session alice-d30                   # every criterion held by that pull request
 nstack deliver D30 --held '1=#412' --held '2=#415' --session alice-d30   # criterion by criterion; an acceptance issue the cycle names counts
 nstack deliver D30 --held '1=#412' --held '1=#413' --held '2=#415' --session alice-d30   # a criterion held by two: each kept
+nstack deliver D30 --merged 9c66ca9e --held '#412' --session alice-d30   # a merge whose message names D30 in no way deliver reads
 ```
+
+A merge counts when its message names the deliverable as `deliver` reads it: its subject opening `D<n> —`, `D<n>:`, `D<n> (1/2) —`
+or `D<n> export:`, ending `(D<n>)`, or a `Deliverable: D<n>` line in its body. A squash keeps the pull request's title, not always
+its description — which is why K3 checks the title before the merge. A merge already on the default branch whose message
+names it otherwise is named with `--merged <commit>`, once per merge: it must be on the default branch's main line since the
+cycle started, not reverted, and name no other deliverable; the record keeps it, and a revert of it takes the record down.
+Refused, `deliver` lists the cycle's merges that mention the deliverable in other words.
 
 It is refused with no merge of the deliverable on the default branch since the cycle started — when it was made `accepted` on the default branch on its start day, since that commit, so that a cycle framed the day the one before closed leaves that morning's merges to it —, with a criterion
 unanswered, or with an answer that is no merge of it, nor named for it by the cycle — its acceptance issue, or another

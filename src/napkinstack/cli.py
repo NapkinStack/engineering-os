@@ -205,9 +205,11 @@ def build_parser() -> argparse.ArgumentParser:
     nc.add_argument("name", help="the contract's name, kebab-case")
     nc.add_argument("--owner", help="owner of the contracts module (default: the foundation's owner)")
     pc = _add(sub, "pr-check", "test sheet, cycle and attested checks, read from the pull request description (T1-T5, K1-K5, A1-A2, C1, C9, R1-R2)",
-              lambda a: pull_request.run(a.root, a.base, a.body_file, a.labels))
+              lambda a: pull_request.run(a.root, a.base, a.body_file, a.labels, a.title))
     pc.add_argument("--base", default="origin/main", help="the branch the change is measured against (default: origin/main)")
     pc.add_argument("--body-file", type=Path, help="the description, when PR_BODY is not set")
+    pc.add_argument("--title", help="the pull request's title, when PR_TITLE is not set: K3 checks the squash will name "
+                                    "its deliverable")
     pc.add_argument("--labels", help="the pull request's labels, comma-separated (default: PR_LABELS); with a "
                                          "token and one open pull request at the head, its own are read")
     ld = _add(sub, "landed", "what reached this branch outside a pull request, recorded (W1)",
@@ -245,9 +247,13 @@ def build_parser() -> argparse.ArgumentParser:
     rs.add_argument("--person", help="who releases it, such as @alice (default: the hold's person when --session is one of its sessions, else git's user)")
     dl = _add(sub, "deliver", "records that a merged deliverable is delivered, criterion by criterion, with no pull request, "
                               "and removes its empty start branch; refused with no merge of it",
-              lambda a: hold.deliver_command(a.root, a.deliverable, a.held or [], a.session, a.person, a.write_states))
+              lambda a: hold.deliver_command(a.root, a.deliverable, a.held or [], a.session, a.person, a.write_states,
+                                             a.merged or []))
     dl.add_argument("deliverable", nargs="?", help="the deliverable's identifier, D<n>")
     dl.add_argument("--held", action="append", metavar="[N=]#PR", help="what holds a criterion: '#12' for every one, '2=#12' for the second; repeatable, a criterion given again keeps each")
+    dl.add_argument("--merged", action="append", metavar="COMMIT",
+                    help="a merge on the default branch that delivered it, when its message names it in no way deliver "
+                         "reads; repeatable, kept on the record")
     dl.add_argument("--session", help="the agent's session, written on the record")
     dl.add_argument("--person", help="who records it, such as @alice (default: git's user)")
     dl.add_argument("--write-states", action="store_true", help="at a closure: writes the records' states in the cycle file, for its one pull request")

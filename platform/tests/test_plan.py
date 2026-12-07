@@ -1007,3 +1007,26 @@ def test_the_command_says_it_before_the_plan(tmp_path, capsys):
     cli.main(["plan", "--root", str(tmp_path)])
     out = capsys.readouterr().out
     assert out.index("Needs you (") < out.index("Plan: charter")
+
+
+# --- #666: K3 refuses a title from which deliver would not read the deliverable after a squash ----------
+
+@pytest.mark.parametrize(("titles", "refused"), [
+    (None, None),
+    (["D1 — the work"], None),
+    (["the work (D1)"], None),
+    (["D1 (1/2) — the first half"], None),
+    (["shell D1: the work"], "The title 'shell D1: the work'"),
+    (["D1 — the work", "wip"], "Its one commit 'wip'"),
+])
+def test_k3_refuses_a_title_the_squash_would_leave_unread(tmp_path, titles, refused):
+    from napkinstack import pull_request
+    framed(tmp_path, cycles={"01-first.md": cycle(deliverables=[deliverable(state="in-progress")])})
+    failed = []
+    pull_request.check_cycle(tmp_path, "Deliverable: D1", set(), TODAY, lambda rule, message: failed.append(message),
+                             titles=titles)
+    said = [message for message in failed if "as nstack deliver reads a merge" in message]
+    if refused is None:
+        assert not said, said
+    else:
+        assert said and refused in said[0] and '"D1 — <what it does>"' in said[0], said
