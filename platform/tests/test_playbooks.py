@@ -292,3 +292,14 @@ def test_a_source_already_laid_out_in_the_engine_s_module_folders_is_kept() -> N
     assert kept, "the cut does not list the module folders it keeps"
     assert set(re.findall(r"`([a-z]+)`", kept.group(1))) == set(MODULE_DIRS), kept.group(1)
     assert set(re.findall(r"`([a-z]+)`", structure)) >= set(MODULE_DIRS), structure
+
+
+def test_the_context_is_written_from_the_interview_cited_read_back_and_kept_by_its_corrections() -> None:
+    """#635, rehearsal 2026-12-06: stage 5 said what the context pull request holds, not where its
+    sentences come from; the decider rejected context files completed from the template."""
+    context = stage(adoption(), "5. Context")
+    assert "stay the template's" in context and "study material" in context, "a source's method files are kept"
+    assert "cites its source" in context and "(R2)" in context and "not written" in context, context
+    assert "only what nothing else states" in context.lower(), "a context file repeats what the code proves"
+    assert "read-back" in context.lower() and "fresh session" in context, "nobody checks the context files"
+    assert "docs/project/rules/always.md" in context and "correction" in context, "a correction is lost"

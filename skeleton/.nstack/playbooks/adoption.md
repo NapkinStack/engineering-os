@@ -192,11 +192,36 @@ yet; record each step in section 4, with `adoption.md` copied onto the branch.
 ## 5. Context
 
 One pull request holds what the code could not say: each module's `AGENTS.md` and README, what
-the responsibility and the module map written at import leave out, and the charter or the front page's
-sentence. It opens the `debt` issues, closes `adoption.md` with its decision, and deletes the locks:
-from its merge the modules change as product work. Once it is merged, tell the decider that the
-source can be archived; never delete it yourself. The next
-pull request is product work.
+the responsibility and the module map written at import leave out, the project's rules
+(`docs/project/rules/`), and the charter or the front page's sentence. The method files — the
+kernel `AGENTS.md`, the playbooks, the handbook — stay the template's. A source's own
+`AGENTS.md` or `CLAUDE.md` is study material (stage 1): what it says of this project, and the
+code does not prove, goes through the interview like any other claim.
+
+Write each context file **from the interview and the study**, never from the template completed
+by your reading of the code: an agent pays for these files on every task, and a generated one
+tells it nothing it could not read.
+
+- **Every sentence cites its source** at its end: an answer or a claim of `adoption.md`, `(R2)`,
+  `(C7)`, or `(R2, C7)`. A sentence with no source is not written. `adoption.md` stays as the
+  record these ids point to. A rule's source goes in its *Why* column, not in brackets.
+- **Only what nothing else states.** A claim the code proves — a framework, a command a
+  manifest declares, a folder's layout — or a sentence another file of the project holds is left
+  out, so the file stays short. Every answer that names a user, an invariant or a cost lands in one.
+- **Read-back.** Before the pull request, show the decider the files' text, not the diff: a few
+  minutes. The decider corrects in their own words; you rewrite each correction as in stage 2,
+  read it back, and record it as a new answer it then cites (`R6`).
+- **Test.** The verifier, in a fresh session given only these files, answers each interview
+  question; an answer that differs from the decider's names a missing sentence. The result is in
+  the test sheet.
+
+The pull request also appends a row to `docs/project/rules/always.md`, from
+`.nstack/forms/rules.md`: **a person's correction of an agent, on what a context file should
+have said, becomes a sentence of that file in the task's own pull request**, cited
+`(correction, @<handle>, <YYYY-MM-DD>)`. The pull request opens the `debt` issues, closes
+`adoption.md` with its decision, and deletes the locks: from its merge the modules change as
+product work. Once it is merged, tell the decider that the source can be archived; never delete
+it yourself. The next pull request is product work.
 
 ---
 
