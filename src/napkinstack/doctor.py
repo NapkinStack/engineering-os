@@ -169,8 +169,8 @@ CHECKLIST = [  # (rule, setting, action)
     # G20: a hold of a deliverable is refused twice by the remote, unless forced (ADR-0007): its
     # branches are rewritten or deleted by nobody.
     ("G20", "Hold branches `nstack/hold/**/*` cannot be force-pushed nor deleted",
-     "Settings → Rules → Rulesets, a ruleset on the branches nstack/hold/**/* — not nstack/hold/**, "
-     "which stops at a slash — with nobody on its bypass list: block force pushes and restrict deletions"),
+     "Settings → Rules → Rulesets, a ruleset on the branches nstack/hold/**/* "
+     "with nobody on its bypass list: block force pushes and restrict deletions"),
     # G21: where another agent approves (PDR-0021), the one who pushed last never
     # approves what they pushed — the author's own fix included.
     ("G21", "The most recent push approved by someone other than its pusher (approval: agent)",
@@ -270,29 +270,42 @@ def _status_rules(client: GitHub) -> list[dict]:
 
 
 # A name at a hold's depth, nstack/hold/<cycle>/<id>: GitHub answers for a branch that need not
-# exist, and a ruleset's `**` stops at a slash (fnmatch, FNM_PATHNAME) — a probe one level up
-# would read a pattern that covers no hold.
+# exist, so the forge itself says which rulesets cover the branches the holds really are.
 HOLD_PROBE = "nstack/hold/probe/probe"
 
 
 def _holds_kept(client: GitHub) -> bool:
-    """G20: the rules applying to a hold's branch refuse a forced push and a deletion, from
-    rulesets nobody may bypass."""
+    """G20: the rules applying to a hold's branch refuse a forced push and a deletion, each from a
+    ruleset nobody may bypass. GitHub layers rulesets: one the project made of its own, which someone
+    may bypass, takes nothing from another that holds the same rule (D337)."""
     found = [rule for rule in client.get(f"/rules/branches/{HOLD_PROBE}")
              if rule.get("type") in ("non_fast_forward", "deletion")]
-    if {rule.get("type") for rule in found} != {"non_fast_forward", "deletion"}:
-        return False
+    unbypassed: dict[int, bool] = {}
     for ruleset in sorted({rule["ruleset_id"] for rule in found if rule.get("ruleset_id")}):
         actors = client.get(f"/rulesets/{ruleset}?includes_parents=true").get("bypass_actors")
         if actors is None:
             raise NotVerified("bypass list not visible: the token lacks the Administration: read permission")
-        if actors:
-            return False
-    return True
+        unbypassed[ruleset] = not actors
+    return all(any(rule.get("type") == kind and unbypassed.get(rule.get("ruleset_id"), False) for rule in found)
+               for kind in ("non_fast_forward", "deletion"))
 
 
 def _parameters(client: GitHub, kind: str) -> dict:
-    return (_rule(client, kind) or {}).get("parameters") or {}
+    """The parameters of every rule of this kind that applies, from every ruleset: GitHub layers
+    them and the strictest holds (D239 for required checks, D337 for pull requests) — a count is
+    its highest, a flag is on when one rule turns it on."""
+    held: dict = {}
+    for rule in _rules(client):
+        if rule.get("type") != kind:
+            continue
+        for key, value in (rule.get("parameters") or {}).items():
+            if isinstance(value, bool):
+                held[key] = held.get(key) is True or value
+            elif isinstance(value, int) and isinstance(held.get(key), int):
+                held[key] = max(held[key], value)
+            else:
+                held.setdefault(key, value)
+    return held
 
 
 def _security(client: GitHub) -> bool:
