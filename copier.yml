@@ -25,6 +25,10 @@ _exclude:
   - "{% if forge | default('github') != 'gitlab' %}/.gitlab{% endif %}"
   - "{% if forge | default('github') not in ['forgejo', 'gitea'] %}/.gitea{% endif %}"
   - "{% if forge | default('github') not in ['other', 'none'] %}/docs/pull_request_template.md{% endif %}"
+  # The adapters of PDR-0028 (ADR-0014): only for a declared tool that does not read AGENTS.md by
+  # default. The answer is read as the engine's agents.normalise reads it; a test holds the two the same.
+  - "{% if 'gemini-cli' not in (agents | default('') | lower).split(',') | map('trim') | list %}/.gemini{% endif %}"
+  - "{% if 'aider' not in (agents | default('') | lower).split(',') | map('trim') | list %}/.aider.conf.yml{% endif %}"
 
 # The seats: files whose content is the project's (PDR-0010). Written once, as a form, when
 # the project is created; no update merges them again. The table of
@@ -128,3 +132,12 @@ agent_sockets:
   type: bool
   default: false
   help: Whether an agent's sandbox opens Unix sockets, for audio, display or bus tests — any host socket with them
+
+# The agent tools the team uses (PDR-0028, ADR-0014): a comma-separated list, open — a name the engine
+# does not know is kept. Asked at init; empty, nothing changes. `nstack config agents` changes it.
+agents:
+  type: str
+  default: ""
+  help: >-
+    The agent tools the team uses, comma-separated — claude-code, codex, cursor, copilot, windsurf, cline,
+    kiro, junie, antigravity, gemini-cli, aider, or another — empty if not decided yet

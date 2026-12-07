@@ -286,12 +286,16 @@ def init(destination: Path, answers: dict[str, str | None], source: str, ref: st
     # The decider's settings are not asked at init: each starts at its default, from the one table
     # `nstack config` reads (#529) — the forge's CI on GitHub, a week's hold (ADR-0007), a human code
     # owner (PDR-0021), no Unix socket in an agent's sandbox (D212), a budget of 400 lines and 15 files.
-    from napkinstack import config
+    from napkinstack import agents, config
 
     for key, setting in config.SETTINGS.items():
-        data.setdefault(key, setting.default({"forge": named}))
+        if key != "agents":  # the one setting asked at init (ADR-0014): Copier asks it at a terminal
+            data.setdefault(key, setting.default({"forge": named}))
+    if "agents" in data:
+        data["agents"] = agents.shown(data["agents"])
     # No terminal — an agent's run, a script —, no question: Copier's own refusal names no flag.
     if not sys.stdin.isatty():
+        data.setdefault("agents", "")  # not decided: every skills folder, no adapter
         flags = {"--project-name": "project_name", "--owner-team": "owner_team"}
         if named != "none":  # --github-repo alone settles the forge as GitHub; another forge is named with --forge
             flags["--github-repo" if named == "github" else "--repository"] = "github_repo" if named == "github" else "repository"
@@ -750,7 +754,8 @@ def _refresh_skills(root: Path) -> str | None:
         return None
     done, said = _generate_skills(root)
     if done and not said:
-        return "Skills regenerated from the updated playbooks (.claude/skills/, .agents/skills/), in the update's commit."
+        return ("Skills regenerated from the updated playbooks, in the folders the declared agent tools read, in "
+                "the update's commit.")
     if done:  # generated, but git ignores a folder: the commit left it out
         return "Skills regenerated from the updated playbooks, but not all in the update's commit:\n" + said
     return ("The skills could not be regenerated from the updated playbooks:\n"
@@ -1055,6 +1060,12 @@ def change_answer(root: Path, name: str, wanted: object, was: str, session: str 
         print("      Action: in each file, keep the right version between <<<<<<< and >>>>>>>, then "
               f"git add --all && git commit -m 'NapkinStack: {name} {was} -> {shown}'{trailer}.")
         return 1
+    if name == "agents" and (root / ".nstack" / "skills.yaml").is_file():
+        # The skills follow the declared tools (ADR-0014), in the same commit: S3 reads the same answer.
+        done, said = _generate_skills(root)
+        if not done or said:
+            print(f"WARNING: the skills could not all be written for the new answer:\n{said}"
+                  "      Action: fix what it says, then nstack skills, and commit them on this branch.")
     changed = [path for path in _git(root, "status", "--porcelain").stdout.splitlines() if path]
     message = f"NapkinStack: {name} {was} -> {shown}" + (f"\n\nAgent-Session: {session}" if session else "")
     for args in (("add", "--all"), ("commit", "--quiet", "--message", message)):

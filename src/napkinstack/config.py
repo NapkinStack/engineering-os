@@ -48,6 +48,9 @@ SETTINGS: dict[str, Setting] = {
     "review_budget_lines": Setting(int, lambda answers: 400,
                                    "lines a pull request changes before P2 warns, generated files left out"),
     "review_budget_files": Setting(int, lambda answers: 15, "files a pull request changes before P2 warns"),
+    "agents": Setting(str, lambda answers: "",
+                      "the agent tools the team uses, comma-separated: their adapters and skills "
+                      "folders follow; empty, all skills folders and no adapter"),
 }
 AT_INIT = {"project_name": "set at init",
            "forge": "nstack update --forge <name> moves it, with the files it writes",
@@ -117,6 +120,10 @@ def _parse(name: str, said: str) -> tuple[object, str | None]:
         return None, "true or false"
     if setting.kind is int:
         return (int(said), None) if whole(said) else (None, "a whole number above 0")
+    if not setting.choices:  # free text: the agent tools, an open list (PDR-0028)
+        from napkinstack import agents
+
+        return agents.shown(said), None
     return (said, None) if said in setting.choices else (None, " or ".join(setting.choices))
 
 

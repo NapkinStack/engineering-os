@@ -60,7 +60,7 @@ def _init(args: argparse.Namespace) -> int:
 
     answers = {"project_name": args.project_name, "forge": args.forge, "github_repo": args.github_repo,
                "repository": args.repository,
-               "owner_team": args.owner_team}
+               "owner_team": args.owner_team, "agents": args.agents}
     return project.init(args.destination, answers, args.source or project.SOURCE,
                         args.ref or project.default_ref())
 
@@ -81,7 +81,7 @@ def _adopt_start(args: argparse.Namespace) -> int:
     from napkinstack import project  # Copier is only loaded for init, update and adopt start
 
     answers = {"project_name": args.project_name, "forge": args.forge, "github_repo": args.github_repo,
-               "repository": args.repository, "owner_team": args.owner_team}
+               "repository": args.repository, "owner_team": args.owner_team, "agents": args.agents}
     return adopt.start(args.source, args.destination, answers, args.source_template or project.SOURCE,
                        args.ref or project.default_ref(), args.session)
 
@@ -298,6 +298,8 @@ def build_parser() -> argparse.ArgumentParser:
     ini.add_argument("--owner-team", help="owner of the foundation: organisation/team, or a user "
                                           "when the project has no organisation — on GitHub, never an "
                                           "organisation's name alone (asked when absent)")
+    ini.add_argument("--agents", help="the agent tools the team uses, comma-separated — claude-code, codex, "
+                                      "gemini-cli, aider… (asked when absent; empty if not decided yet)")
     ini.add_argument("--source", help="template: URL or path (default: the NapkinStack repository)")
     ini.add_argument("--ref", help="skeleton version: a tag vX.Y.Z, or a commit (default: the one of nstack)")
     ini.set_defaults(func=_init)
@@ -307,7 +309,8 @@ def build_parser() -> argparse.ArgumentParser:
     st = ads.add_parser("start", help="creates the project as init does, and records the source and what it is read at")
     st.add_argument("source", help="the existing project: a folder, or a repository's address read anonymously")
     st.add_argument("destination", type=Path, help="project folder, missing or empty, outside the source")
-    for flag in ("--project-name", "--github-repo", "--repository", "--owner-team", "--source-template", "--ref"):
+    for flag in ("--project-name", "--github-repo", "--repository", "--owner-team", "--agents", "--source-template",
+                 "--ref"):
         st.add_argument(flag, help="as nstack init's" + (" --source" if flag == "--source-template" else ""))
     st.add_argument("--forge", choices=["github", "gitlab", "forgejo", "gitea", "other", "none"], help="as nstack init's")
     st.add_argument("--session", help="the agent's session, written as the commit's Agent-Session trailer")

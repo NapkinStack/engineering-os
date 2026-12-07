@@ -24,6 +24,7 @@ it does not:
 | Cursor, GitHub Copilot, Windsurf, Cline, Kiro, Junie | Natively, nested files too | — |
 | Claude Code | Natively from v2.1.277, nested files when it opens one there | a `CLAUDE.md`, `.claude/CLAUDE.md` or `CLAUDE.local.md` exists in the folder or above it — `/init` writes one —; the version is older; before v2.1.281, on Amazon Bedrock or with telemetry off |
 | Gemini CLI | Only when `context.fileName` names it in `.gemini/settings.json` | always, by default: it reads `GEMINI.md` |
+| Antigravity CLI, which replaced Gemini CLI on unpaid tiers on 2026-06-18 (noted by ADR-0014) | Natively, `AGENTS.md` and `GEMINI.md` from the starting folder up to the root | — |
 | Aider | Only when its configuration reads it (`read: AGENTS.md`) | always, by default |
 
 When it fails, the agent works with none of the kernel: no five laws, no identity, no playbook
