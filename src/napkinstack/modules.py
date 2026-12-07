@@ -258,7 +258,7 @@ def next_steps(root: Path, name: str, criticality: str, user_facing: bool) -> li
              "the decider who settles it",
              "MANIFEST.yaml: the responsibility in ONE sentence",
              f"modules/{name}/AGENTS.md: what is specific to the module, never the kernel — from the "
-             "decider's words in the creation ADR's interview, each sentence cites its source "
+             "decider's answers recorded in its creation ADR, each sentence cites its source "
              "(.nstack/handbook/04-ai-context.md §7)",
              "Before its first file of code: commands.check and commands.test for its stack — "
              "fitness (M7) requires them once the module holds more than its description"]

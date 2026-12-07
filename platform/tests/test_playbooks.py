@@ -302,26 +302,27 @@ def test_the_context_is_written_from_the_interview_cited_read_back_and_kept_by_i
     assert "cites its source" in context and "(R2)" in context and "not written" in context, context
     assert "only what nothing else states" in context.lower(), "a context file repeats what the code proves"
     assert "read-back" in context.lower() and "fresh session" in context, "nobody checks the context files"
-    assert "docs/project/rules/always.md" in context and "correction" in context, "a correction is lost"
+    assert "correction" in context and "kernel" in context, "a correction is lost"
 
 
 def test_a_context_file_is_kept_by_the_project_s_events_not_only_at_adoption() -> None:
     """D340, #661: the discipline of adoption's stage 5 — and the rule that a correction becomes a
     sentence — reached only adopted projects. One text says how a context file is written and when
-    it changes; a new project gets the correction rule at its intake; a decision names the
-    context files it changes; a context file that contradicts the code is reported and corrected."""
+    it changes; the kernel holds the correction rule for every project; a decision names the
+    context files it changes; a stale fact gives way to the code, a rule or a decision does not."""
     context = (SKELETON / "handbook/04-ai-context.md").read_text(encoding="utf-8")
     section = stage(context, "7. Writing and keeping a context file")
     section = section.lower()
     for said in ("cites its source", "only what nothing else states", "read back", "fresh session",
                  "correction", "module is created", "decision is accepted", "contradicts the code"):
         assert said in section, f"04-ai-context.md §7 does not say: {said}"
-    assert "04-ai-context.md" in stage(DISCOVERY, "1. Intake") and "correction" in stage(DISCOVERY, "1. Intake")
-    assert "04-ai-context.md" in stage(FRAMING, "1. Frame the project") and "correction" in stage(FRAMING, "1. Frame the project")
     for form in ("adr.md", "pdr.md"):
         assert "Context files this changes" in (SKELETON / "forms" / form).read_text(encoding="utf-8"), form
     kernel = (SKELETON.parent / "AGENTS.md").read_text(encoding="utf-8")
-    assert "contradicts the code" in stage(kernel, "9. Precedence of instructions"), "a stale context file wins silently"
+    precedence = stage(kernel, "9. Precedence of instructions")
+    assert "statement of fact contradicts the code" in precedence and "a rule or a decision stands" in precedence, \
+        "a stale fact wins silently, or the code overrides a deliberate rule"
+    assert "correction of an agent" in precedence, "the correction rule reaches only adopted projects"
     assert "04-ai-context.md" in stage(adoption(), "5. Context"), "adoption keeps a copy of its own"
 
 

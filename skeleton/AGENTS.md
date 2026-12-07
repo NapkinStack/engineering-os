@@ -246,5 +246,5 @@ Security and high-risk actions   ← always first
   > this kernel
 ```
 
-When a local instruction contradicts a security rule or one of the five laws, the higher rule wins;
-when a context file contradicts the code, the code does. Either is **reported**, never silently resolved, and the sentence corrected in the task's pull request.
+When a local instruction contradicts a security rule or one of the five laws, the higher rule wins; when a context file's statement of fact contradicts the code, the code does, while a rule or a decision stands and the code is reported. Either is **reported**, never silently resolved.
+A person's correction of an agent, on what a context file should have said, becomes a sentence of that file in the task's own pull request (`.nstack/handbook/04-ai-context.md` §7).

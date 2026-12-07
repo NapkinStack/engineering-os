@@ -189,10 +189,10 @@ from the decider's words, and kept current by the project's events, never regene
 
 | Event | What changes, in that event's own pull request |
 |---|---|
-| A person's **correction** of an agent, on what a context file should have said | The sentence is added to that file, cited `(correction, @<handle>, <YYYY-MM-DD>)` |
-| A **module is created** | Its `AGENTS.md`: what is specific to it, from its creation ADR's interview |
+| A person's **correction** of an agent, on what a context file should have said (the kernel, §9) | The sentence is added to that file, cited `(correction, @<handle>, <YYYY-MM-DD>)` |
+| A **module is created** | Its `AGENTS.md`: what is specific to it, from the decider's answers recorded in its creation ADR |
 | A **decision is accepted** that changes how the work is done | Each file its record names under *Context files this changes* |
-| A context file **contradicts the code** | The agent reports it and follows the code; the sentence is corrected, or the code if the sentence is the decision |
+| A context file **contradicts the code** | The agent reports it. A statement of fact gives way: the agent follows the code and the sentence is corrected. A rule or a decision stands: the code that departs from it is reported, and changed by its own task |
 
 No command does this: an engine cannot write the sentences, and a command runs when someone
 remembers it. Adoption writes the first files the same way (`.nstack/playbooks/adoption.md` §5).
