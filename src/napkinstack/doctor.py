@@ -645,9 +645,20 @@ def _latest() -> str | None:
 
 
 def listed(version: str) -> bool | None:
-    """Whether the registry lists this version (D201), or None when it did not answer."""
-    releases = (_page() or {}).get("releases")
-    return version in releases if isinstance(releases, dict) else None
+    """Whether the registry lists this version (D201), or None when it did not answer. Asked of the
+    version's own page (D334): PyPI's CDN serves the project page up to 15 minutes old, which still
+    leaves out a version just published."""
+    request = urllib.request.Request(f"{registry()}/pypi/napkinstack/{version}/json",
+                                     headers={"Accept": "application/json", "User-Agent": f"nstack/{__version__}"})
+    try:
+        with urllib.request.urlopen(request, timeout=5):
+            return True
+    except urllib.error.HTTPError as error:
+        return False if error.code == 404 else None
+    except urllib.error.URLError as error:  # a file:// registry: a missing page is a version not listed
+        return False if isinstance(error.reason, FileNotFoundError) else None
+    except (OSError, http.client.HTTPException):
+        return None
 
 
 def _number(version: str) -> tuple[int, ...]:
