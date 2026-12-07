@@ -1,6 +1,6 @@
 # ADR-0014 — Declare the agent tools, and write an adapter only where one is needed
 
-- **Status**: Proposed (2026-12-07), the how of PDR-0028
+- **Status**: Accepted (2026-12-07), the how of PDR-0028; built in D341
 - **Date**: 2026-12-07
 - **Decision makers**: NapkinStack maintainers (`@NapkinStack/maintainers`)
 - **Scope**: `copier.yml` and the skeleton (two adapter files), `nstack init`, `nstack config`,
