@@ -106,6 +106,9 @@ Read at <cycle>'s closure, <YYYY-MM-DD>: met | missed | superseded -->
 
 **Impacts on other modules or contracts:**
 
+**Context files this changes:** <each module's `AGENTS.md` or `docs/project/rules/` file whose
+sentence this decision changes, edited in the pull request that accepts it — or "none".>
+
 **Rule to automate:** <which fitness function or check follows from this decision? If
 none is possible, explain why. `.nstack/handbook/07-governance.md` §2>
 

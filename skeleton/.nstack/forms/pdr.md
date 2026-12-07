@@ -136,4 +136,6 @@ Read at <cycle>'s closure, <YYYY-MM-DD>: met | missed | superseded -->
 - **Existing users**: <migration, communication, learning>
 - **Modules and contracts**:
 - **Support and documentation**:
+- **Context files this changes**: <each module's `AGENTS.md` or `docs/project/rules/` file whose
+  sentence this decision changes, edited in the pull request that accepts it — or "none">
 - **Data**: <collection, retention, compliance>
