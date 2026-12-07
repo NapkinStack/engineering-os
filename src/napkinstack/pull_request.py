@@ -118,6 +118,9 @@ SESSION = re.compile(r"^\s*session[ \t]+(?P<session>[\w.:/-]*\w)", re.I)
 NOREPLY = re.compile(r"(?:\d+\+)?(?P<login>[^@<>\s]+)@users\.noreply\.github\.com", re.I)
 SESSION_TRAILER = "Agent-Session"
 FORGE_COMMITTER = "noreply@github.com"  # GitHub's web-flow: the forge's own merges and squashes
+# Automation that runs no agent session (D339, #659): its commits have no session to name. Named
+# one by one, not every bot: a project's agents are GitHub Apps too, and an unknown bot still fails.
+THIRD_PARTY_BOTS = frozenset({"dependabot[bot]", "renovate[bot]", "github-actions[bot]", "pre-commit-ci[bot]"})
 LOG = (f"%h%x1f%ae%x1f%ce%x1f%(trailers:key={SESSION_TRAILER},valueonly,separator=%x1d)"
        "%x1f%(trailers:key=Co-authored-by,valueonly,separator=%x1d)%x1e")
 
@@ -298,7 +301,7 @@ def authors(root: Path, base: str, head: str, opener: str) -> tuple[set[str], se
         logins |= {login.removesuffix("[bot]") for login in found}
         named = {value.strip() for value in named.split("\x1d") if value.strip()}
         sessions |= {session.casefold() for session in named}
-        if not named and any(login.endswith("[bot]") for login in found):
+        if not named and _agent(found):
             unnamed.append(commit)
     # An agent's merge names its session too (D301, #557): the session that resolved a conflict wrote
     # code of the change, so it cannot verify it — read for the session, never as a person's authorship.
@@ -311,9 +314,14 @@ def authors(root: Path, base: str, head: str, opener: str) -> tuple[set[str], se
             continue
         if found := {value.strip().casefold() for value in named.split("\x1d") if value.strip()}:
             sessions |= found
-        elif any(m["login"].lower().endswith("[bot]") for m in NOREPLY.finditer(f"{author} {committer}")):
+        elif _agent({m["login"].lower() for m in NOREPLY.finditer(f"{author} {committer}")}):
             unnamed.append(commit)
     return logins, sessions, unnamed
+
+
+def _agent(logins: set[str]) -> bool:
+    """Whether a commit of these accounts is an agent's: a bot's, other than THIRD_PARTY_BOTS."""
+    return any(login.endswith("[bot]") and login not in THIRD_PARTY_BOTS for login in logins)
 
 
 # A later commit does not name the earlier ones: the trailer is read on every commit an agent
