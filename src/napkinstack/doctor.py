@@ -42,7 +42,8 @@ Rules:
       without Contents: read — it is said, never counted
   L11 each agent tool's way in leads to AGENTS.md (ADR-0014): the adapter of a declared tool that
       needs one is there and names it; a CLAUDE.md, .claude/CLAUDE.md or CLAUDE.local.md at the root
-      or in a module imports it with an @AGENTS.md line, whatever the answer. An unknown tool, or an
+      or in a module imports it with an @AGENTS.md line, whatever the answer; an answer that is no
+      comma-separated list is a gap. An unknown tool, or an
       adapter left for a tool no longer declared, is said, never a gap
   N1  information, never a gap (D91): a published version newer than the project's, read from
       the registry — the one place a project learns of it. Elsewhere, only `nstack update` asks
@@ -554,6 +555,10 @@ def _agent_tools(root: Path, answers: dict) -> tuple[str, str]:
 
     names = agents.declared(answers)
     gaps: list[str] = []
+    if "agents" in answers and not isinstance(answers["agents"], str):
+        gaps.append(f"agents in {ANSWERS} is {answers['agents']!r}, not a comma-separated list of names: the engine "
+                    "reads it as no tool declared.\nAction: nstack config agents \"<tool>, <tool>\" writes it "
+                    "right (\"\" when the team has not decided).")
     said: list[str] = []
     for name in names:
         tool = agents.TOOLS.get(name)
