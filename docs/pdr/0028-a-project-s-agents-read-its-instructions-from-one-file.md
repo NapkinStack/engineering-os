@@ -1,7 +1,7 @@
 # PDR-0028 — A project's agents read its instructions from one file, whichever tool they run in
 
-- **Status**: Proposed (2026-12-07, D338, #655), from the maintainer's request that every agent a team
-  uses reads the same instructions, with no file the team must keep in step by hand
+- **Status**: Accepted (2026-12-07, on the decider's word), from #655; proposed in #656, after
+  an independent analysis. Several tools may be declared at once (asked by the decider, 2026-12-07)
 - **Date**: 2026-12-07
 - **Decision makers**: NapkinStack maintainers (`@NapkinStack/maintainers`)
 - **Modules affected**: the project's answers and `nstack config`, `nstack init` and the adoption
