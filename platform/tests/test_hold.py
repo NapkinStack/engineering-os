@@ -1010,8 +1010,8 @@ def test_the_kernel_says_where_the_person_comes_from_and_agrees_with_the_engine(
 
 class Rules:
     """A forge answering the rules that apply to a branch, and the rulesets they come from, as
-    doctor reads them. A hold is two levels under the prefix — cycle, then deliverable — and a
-    ruleset's `**` stops at a slash (GitHub's fnmatch, FNM_PATHNAME): the probe has a hold's depth."""
+    doctor reads them. A hold is two levels under the prefix — cycle, then deliverable —: the probe
+    has a hold's depth, so the forge answers for the branches the holds really are."""
 
     def __init__(self, on_holds, bypass=()):
         self.on_holds, self.bypass = on_holds, list(bypass)
@@ -1055,6 +1055,30 @@ def test_g20_is_a_gap_when_someone_may_bypass_the_holds_ruleset():
 
     assert doctor.CHECKS["G20"](Rules(["non_fast_forward", "deletion"],
                                       bypass=[{"actor_id": 5, "actor_type": "RepositoryRole"}])) is False
+
+
+class TwoRulesets:
+    """Two rulesets on the holds, each refusing a forced push and a deletion; `bypass` names the ids
+    someone may bypass (D337: GitHub layers them, and one nobody bypasses holds the hold)."""
+
+    def __init__(self, bypass):
+        self.bypass = set(bypass)
+
+    def get(self, path, missing=False):
+        if path.startswith("/rulesets/"):
+            ruleset = int(path.split("/")[2].split("?")[0])
+            return {"id": ruleset, "bypass_actors": [{"actor_id": 5}] if ruleset in self.bypass else []}
+        return [{"type": kind, "ruleset_id": ruleset} for ruleset in (9, 10) for kind in ("deletion", "non_fast_forward")]
+
+
+@pytest.mark.parametrize("bypass, kept", [((9,), True), ((10,), True), ((), True), ((9, 10), False)],
+                         ids=["old one bypassable", "new one bypassable", "neither", "both"])
+def test_g20_holds_when_one_ruleset_nobody_bypasses_refuses_both(bypass, kept):
+    """Downstream, 2026-12-07: an older ruleset of the project's own on `nstack/hold/**` sat beside
+    nstack-holds; one bypassable ruleset made G20 missing although the other held every hold."""
+    from napkinstack import doctor
+
+    assert doctor.CHECKS["G20"](TwoRulesets(bypass)) is kept
 
 
 def test_the_settings_say_both_rulesets_are_created_once(tmp_path, capsys):
