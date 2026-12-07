@@ -395,3 +395,31 @@ def test_an_agent_s_update_without_its_session_is_refused_before_anything_is_wri
     assert cli.main(["update", "--root", str(root), "--session", "s-1", *forge]) == 0 and len(called) == 1
     monkeypatch.delenv("NSTACK_AGENT")
     assert cli.main(["update", "--root", str(root), *forge]) == 0 and len(called) == 2, "a person's run is unchanged"
+
+
+def test_the_agents_answer_writes_its_adapters_and_skills_and_withdrawing_it_removes_them(tmp_path, made, capsys):
+    """ADR-0014: init with gemini-cli writes the Gemini adapter and only .agents/skills/; config agents ""
+    renders the project again — the adapter goes (measured: Copier removes a file its answer now excludes)
+    and both skills folders are written, in the branch's one commit."""
+    root = tmp_path / "demo"
+    answers = {"project_name": "Demo", "owner_team": "acme/platform", "forge": "github", "github_repo": "acme/demo",
+               "agents": "Gemini-CLI, codex"}
+    assert project.init(root, answers, str(made), "HEAD") == 0
+    assert yaml.safe_load((root / ".copier-answers.yml").read_text(encoding="utf-8"))["agents"] == "gemini-cli, codex"
+    assert "AGENTS.md" in (root / ".gemini/settings.json").read_text(encoding="utf-8")
+    assert not (root / ".aider.conf.yml").exists() and not (root / ".claude/skills").exists()
+    assert any((root / ".agents/skills").glob("*/SKILL.md"))
+    capsys.readouterr()
+    assert config.run(root, "agents", "", session="s-9") == 0, capsys.readouterr().out
+    assert not (root / ".gemini/settings.json").exists()
+    assert any((root / ".claude/skills").glob("*/SKILL.md")) and any((root / ".agents/skills").glob("*/SKILL.md"))
+    assert not _git(root, "status", "--porcelain"), "everything in the branch's commit"
+    from napkinstack import skills
+
+    assert skills.run(root, check_only=True) == 0
+
+
+def test_a_project_that_never_answered_agents_gets_no_adapter(tmp_path, made):
+    root = _project(tmp_path, made)
+    assert not (root / ".gemini").exists() and not (root / ".aider.conf.yml").exists()
+    assert yaml.safe_load((root / ".copier-answers.yml").read_text(encoding="utf-8"))["agents"] == ""

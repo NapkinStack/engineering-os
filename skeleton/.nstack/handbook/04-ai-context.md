@@ -70,6 +70,14 @@ during implementation is the symptom of a failed framing, not of a useful discov
 10. another module                      NEVER without an explicit crossing
 ```
 
+**Which tools read `AGENTS.md`.** Every file above named `AGENTS.md` reaches the agent only if its
+tool reads it. Codex, Cursor, GitHub Copilot, Windsurf, Cline, Kiro, Junie and Antigravity read it
+by default; Claude Code from v2.1.281, unless a `CLAUDE.md`, `.claude/CLAUDE.md` or
+`CLAUDE.local.md` is found first — that file then holds the line `@AGENTS.md`. Gemini CLI and
+Aider read it through an adapter, which the project writes only when the team declares them: the
+`agents` answer, changed with `nstack config agents "<list>"`. `nstack doctor` checks each way in
+(L11); the skills go only to the folders the declared tools read.
+
 Before exploring, an agent must be able to answer five questions. If one has no answer,
 the problem is the framing, not the context:
 

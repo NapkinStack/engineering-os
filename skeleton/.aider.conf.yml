@@ -1,0 +1,4 @@
+# Written by NapkinStack because the team declared aider (agents in .copier-answers.yml):
+# Aider reads no context file unless it is named here. AGENTS.md is the project's one source.
+read:
+  - AGENTS.md

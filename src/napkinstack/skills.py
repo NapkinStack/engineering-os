@@ -1,7 +1,8 @@
 """
 Generates the agents' skills from the playbooks: one SKILL.md per playbook (the Agent Skills
 format), in every folder an agent tool reads — `.claude/skills/` for Claude Code,
-`.agents/skills/` for Codex and the other tools that follow the open layout (D245).
+`.agents/skills/` for Codex and the other tools that follow the open layout (D245) —, only those
+the project's declared tools read (the `agents` answer, ADR-0014): both while it is empty.
 
 The playbooks are the SOURCE OF TRUTH (.nstack/handbook/06-decisions.md §9). Skills are derived
 from them: generated files, never edited by hand — and committed (D252), as a lockfile is, so that
@@ -28,7 +29,7 @@ A root with neither .nstack/playbooks/ nor .nstack/skills.yaml, such as the Napk
 repository itself, is out of scope.
 
 Usage:
-    nstack skills [--root ROOT]            # generates .claude/skills/ and .agents/skills/
+    nstack skills [--root ROOT]            # generates them where the declared tools read them
     nstack skills --check [--root ROOT]    # checks without writing
 """
 
@@ -41,6 +42,8 @@ from pathlib import Path
 
 import yaml
 
+from napkinstack import agents
+
 SKILL_NAME = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*")
 BANNER = (
     "<!-- GENERATED from {source} by nstack skills - DO NOT EDIT.\n"
@@ -48,8 +51,9 @@ BANNER = (
 )
 MAPPING = Path(".nstack") / "skills.yaml"
 MARK = "by nstack skills - DO NOT EDIT"  # in every generated skill's banner, never in a person's
-# Where each agent tool looks for skills: Claude Code, then Codex and the open layout (D245).
-FOLDERS = (Path(".claude") / "skills", Path(".agents") / "skills")
+# Where each agent tool looks for skills: Claude Code, then Codex and the open layout (D245). Only
+# those the project's declared tools read are written (ADR-0014): agents.folders says which.
+FOLDERS = agents.FOLDERS
 
 
 def normalise(text: str) -> str:
@@ -143,15 +147,24 @@ def run(root: Path, check_only: bool = False) -> int:
             print(f"  FAIL {failure}")
         return 1
 
-    # S3 - generation or comparison, in each folder an agent tool reads
-    present = [folder for folder in FOLDERS if _generated(root / folder, set(mapping))]
-    if check_only and not present:
+    # S3 - generation or comparison, in each folder a declared agent tool reads (ADR-0014)
+    names = _declared(root)
+    wanted = agents.folders(names)
+    generated = [folder for folder in FOLDERS if _generated(root / folder, set(mapping))]
+    unwanted = [folder for folder in generated if folder not in wanted]
+    # Once a folder holds generated skills, every folder a declared tool reads is asked for them; with
+    # no answer, only those generated (a project from before D245 has .claude/skills/ alone).
+    present = [folder for folder in wanted if generated and (names or folder in generated)]
+    if check_only and not generated:
         print("Skills: S1, S2 and S4 compliant. S3 not applicable: "
               f"no skill generated here, in {' or '.join(f'{folder.as_posix()}/' for folder in FOLDERS)}.")
         return 0
 
     if check_only:
-        stale: list[str] = []
+        stale: list[str] = [f"[S3] skill '{made.parent.name}' in {folder.as_posix()}/, which no declared tool reads "
+                            f"(agents: {', '.join(names)})"
+                            for folder in unwanted for made in sorted((root / folder).glob("*/SKILL.md"))
+                            if MARK in made.read_text(encoding="utf-8", errors="replace")]
         for folder in present:
             for name, entry in sorted(mapping.items()):
                 path, content = build(root, name, entry, folder)
@@ -164,12 +177,23 @@ def run(root: Path, check_only: bool = False) -> int:
                 print(f"  FAIL {item}")
             print("\nRun `nstack skills` to regenerate.")
             return 1
-        print(f"Skills: {len(mapping)} in sync with the playbooks.")
+        print(f"Skills: {len(mapping)} in sync with the playbooks"
+              + (f", in {' and '.join(f'{folder.as_posix()}/' for folder in present)}." if present else "."))
         return 0
 
     removed: set[str] = set()
     refused: list[str] = []
-    for folder in FOLDERS:
+    withdrawn = []
+    for folder in unwanted:
+        try:
+            if _withdraw(root / folder):
+                withdrawn.append(folder)
+        except OSError as exc:  # the sandbox protects .claude/skills/ alone (D261)
+            if folder != FOLDERS[0]:
+                raise
+            refused.append(f"{folder.as_posix()}/ could not be written ({exc.strerror or exc}): the skills generated "
+                           "there, which no declared tool reads, are still there")
+    for folder in wanted:
         try:
             for name, entry in sorted(mapping.items()):
                 path, content = build(root, name, entry, folder)
@@ -189,16 +213,19 @@ def run(root: Path, check_only: bool = False) -> int:
                 if not any(made_dir.iterdir()):
                     made_dir.rmdir()
                 removed.add(made_dir.name)
-    written = [folder.as_posix() for folder in FOLDERS if not any(said.startswith(f"{folder.as_posix()}/") for said in refused)]
+    written = [folder.as_posix() for folder in wanted if not any(said.startswith(f"{folder.as_posix()}/") for said in refused)]
     print(f"Skills generated in {' and '.join(f'{folder}/' for folder in written) or 'no folder'}: {len(mapping)}"
           + (f"; removed, their playbook gone: {', '.join(sorted(removed))}" if removed else ""))
     for name in sorted(mapping):
         print(f"  - {name}")
+    for folder in withdrawn:
+        print(f"Removed from {folder.as_posix()}/: the skills generated there, which no declared tool reads "
+              f"(agents: {', '.join(names)}); a person's own skills are kept.")
     for said in refused:
         print(f"WARNING: {said}. Inside an agent's sandbox, that folder is protected: an agent never rewrites its "
               "own instructions.\n"
               "      Action: a person runs nstack skills outside any sandbox and commits it — S3 says it until then.")
-    for folder in _ignored(root):
+    for folder in _ignored(root, wanted):
         print(f"WARNING: {folder}/ is ignored by git: an agent starting from a fresh clone would not have the "
               "skills.\n"
               f"      Action: remove the {folder}/ line from .gitignore — nstack update does — then commit the folder.")
@@ -215,10 +242,35 @@ def _generated(folder: Path, names: set[str]) -> bool:
         for made in folder.glob("*/SKILL.md"))
 
 
-def _ignored(root: Path) -> list[str]:
+def _declared(root: Path) -> list[str]:
+    """The agent tools the project declares: none when its answers file is absent or unreadable."""
+    try:
+        answers = yaml.safe_load((root / ".copier-answers.yml").read_text(encoding="utf-8"))
+    except (OSError, yaml.YAMLError):
+        return []
+    return agents.declared(answers) if isinstance(answers, dict) else []
+
+
+def _withdraw(folder: Path) -> bool:
+    """The skills nstack generated in a folder no declared tool reads, removed — never a person's own
+    (no banner). Whether one was."""
+    done = False
+    for made in sorted(folder.glob("*/SKILL.md")):
+        if MARK in made.read_text(encoding="utf-8", errors="replace"):
+            made.unlink()
+            if not any(made.parent.iterdir()):
+                made.parent.rmdir()
+            done = True
+    for empty in (folder, folder.parent):
+        if empty.is_dir() and not any(empty.iterdir()):
+            empty.rmdir()
+    return done
+
+
+def _ignored(root: Path, folders: tuple[Path, ...] = FOLDERS) -> list[str]:
     """The skill folders git ignores here, which a commit would leave out: none outside a repository."""
     found = []
-    for folder in FOLDERS:
+    for folder in folders:
         try:
             done = subprocess.run(["git", "-C", str(root), "check-ignore", "-q", f"{folder.as_posix()}/x/SKILL.md"],
                                   capture_output=True, check=False)

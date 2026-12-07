@@ -474,8 +474,16 @@ format, written where each tool looks: `.claude/skills/` for Claude Code, `.agen
 Codex and the other tools that read that layout. A tool that reads both may list a skill twice:
 the same bytes, so either one loads the same playbook.
 
+**Only the folders the team's tools read.** The `agents` answer names the agent tools the team
+uses, comma-separated — `claude-code, codex`, for example —, asked by `nstack init` (`--agents`) and
+changed by `nstack config agents "<list>"` in a pull request. `.claude/skills/` is written when
+`claude-code` is declared, `.agents/skills/` when any other tool is, and both while the answer is
+empty; a folder no declared tool reads loses the skills generated there, never a person's own.
+The same answer writes `.gemini/settings.json` for `gemini-cli` and `.aider.conf.yml` for `aider` —
+the two tools that do not read `AGENTS.md` by default — and removes them when the tool leaves it.
+
 ```bash
-nstack skills           # generates .claude/skills/ and .agents/skills/ from .nstack/playbooks/
+nstack skills           # generates the skills from .nstack/playbooks/, where the declared tools read them
 nstack skills --check   # checks they are in sync (runs in {{ ci }})
 ```
 

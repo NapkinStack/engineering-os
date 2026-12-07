@@ -40,6 +40,10 @@ Rules:
       own validation of the default branch's file (#382): an organisation by its bare name, a
       deleted user or a team without access is no owner. Unread — a private repository and a token
       without Contents: read — it is said, never counted
+  L11 each agent tool's way in leads to AGENTS.md (ADR-0014): the adapter of a declared tool that
+      needs one is there and names it; a CLAUDE.md, .claude/CLAUDE.md or CLAUDE.local.md at the root
+      or in a module imports it with an @AGENTS.md line, whatever the answer. An unknown tool, or an
+      adapter left for a tool no longer declared, is said, never a gap
   N1  information, never a gap (D91): a published version newer than the project's, read from
       the registry — the one place a project learns of it. Elsewhere, only `nstack update` asks
       it, whether the version it lays is published yet (D201)
@@ -538,6 +542,48 @@ def _left_behind(answers: dict) -> str | None:
     return branch if status in ("ahead", "diverged") else None
 
 
+CLAUDE_FILES = ("CLAUDE.md", ".claude/CLAUDE.md", "CLAUDE.local.md")  # where Claude Code reads its own
+
+
+def _agent_tools(root: Path, answers: dict) -> tuple[str, str]:
+    """L11 (ADR-0014): each way in leads to AGENTS.md — the adapter of a declared tool that needs one,
+    and any file Claude Code reads first, whatever the answer: a CLAUDE.md is found, and AGENTS.md is
+    then read only when it imports it. An unknown tool, or an adapter left for a tool no longer
+    declared, is said, never a gap."""
+    from napkinstack import agents
+
+    names = agents.declared(answers)
+    gaps: list[str] = []
+    said: list[str] = []
+    for name in names:
+        tool = agents.TOOLS.get(name)
+        if tool is None:
+            said.append(f"{name}: no adapter is known for it — the team checks that it reads AGENTS.md.")
+        elif tool.adapter and not (root / tool.adapter).is_file():
+            gaps.append(f"{tool.adapter} is missing, and {name} is declared: without it {name} does not read "
+                        "AGENTS.md.\nAction: nstack update writes it (or nstack config agents, to withdraw "
+                        f"{name}).")
+        elif tool.adapter and "AGENTS.md" not in (root / tool.adapter).read_text(encoding="utf-8", errors="replace"):
+            gaps.append(f"{tool.adapter} does not name AGENTS.md: {name} does not read the project's "
+                        "instructions.\nAction: put AGENTS.md back in it, as the skeleton writes it.")
+    if names:
+        for name, tool in agents.TOOLS.items():
+            if tool.adapter and name not in names and (root / tool.adapter).exists():
+                said.append(f"{tool.adapter} is there, and {name} is not declared: if the team uses {name}, nstack "
+                            "config agents adds it; if it was written for a tool that left, it can go.")
+    modules = sorted(path for path in (root / "modules").glob("*/") if path.is_dir())
+    for folder in [root, *modules]:
+        for name in CLAUDE_FILES:
+            path = folder / name
+            if path.is_file() and not re.search(r"^\s*@(\./)?AGENTS\.md\s*$", path.read_text(encoding="utf-8", errors="replace"), re.M):
+                gaps.append(f"{path.relative_to(root).as_posix()} has no @AGENTS.md line: Claude Code reads it, "
+                            "and not the AGENTS.md beside it.\nAction: add the line @AGENTS.md at its top, and keep "
+                            "the rules in AGENTS.md.")
+    if gaps:
+        return GAP, "\n".join(gaps + said)
+    return OK, "Said: " + " ".join(said) if said else ""
+
+
 def _workstation(root: Path, answers: dict) -> list[tuple[str, str, str, str]]:
     commit = str(answers.get("_commit") or "")
     project = commit.removeprefix("v")
@@ -629,6 +675,7 @@ def _workstation(root: Path, answers: dict) -> list[tuple[str, str, str, str]]:
                         "request; each change then carries its record, made by nstack attest."
                         if forced else ""))
     results.append(("L9", "The forge answered is the one the files are written for", *l9))
+    results.append(("L11", "Each agent tool's way in leads to AGENTS.md", *_agent_tools(root, answers)))
     return results
 
 
