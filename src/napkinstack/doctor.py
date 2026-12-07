@@ -292,7 +292,21 @@ def _holds_kept(client: GitHub) -> bool:
 
 
 def _parameters(client: GitHub, kind: str) -> dict:
-    return (_rule(client, kind) or {}).get("parameters") or {}
+    """The parameters of every rule of this kind that applies, from every ruleset: GitHub layers
+    them and the strictest holds (D239 for required checks, D337 for pull requests) — a count is
+    its highest, a flag is on when one rule turns it on."""
+    held: dict = {}
+    for rule in _rules(client):
+        if rule.get("type") != kind:
+            continue
+        for key, value in (rule.get("parameters") or {}).items():
+            if isinstance(value, bool):
+                held[key] = held.get(key) is True or value
+            elif isinstance(value, int) and isinstance(held.get(key), int):
+                held[key] = max(held[key], value)
+            else:
+                held.setdefault(key, value)
+    return held
 
 
 def _security(client: GitHub) -> bool:

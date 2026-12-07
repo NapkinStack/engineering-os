@@ -54,3 +54,39 @@ def test_the_ruleset_in_place_on_another_default_branch_is_not_planned_again():
     assert not missing
     calls, _ = settings.plan(None, missing | {"G19"})
     assert [path for _, _, path, _ in calls] == ["/branches/<the default branch>/rename"]
+
+
+# --- D337: two rulesets each bring a pull_request rule; GitHub holds the strictest of them ---
+# Downstream, 2026-12-07, on v0.35.12: an older ruleset "main" (0 approvals, no code owner, no
+# last-push approval) came first in the branch's rules, nstack-checklist (1, yes, yes) second.
+# G2, G3 and G21 said missing, and settings planned the checklist's ruleset a second time.
+
+LAX = {"type": "pull_request", "ruleset_id": 1, "parameters": {
+    "required_approving_review_count": 0, "require_code_owner_review": False,
+    "dismiss_stale_reviews_on_push": False, "require_last_push_approval": False}}
+STRICT = {"type": "pull_request", "ruleset_id": 2, "parameters": {
+    "required_approving_review_count": 1, "require_code_owner_review": True,
+    "dismiss_stale_reviews_on_push": True, "require_last_push_approval": True}}
+
+
+class Layered(Forge):
+    def __init__(self, rules):
+        super().__init__("main")
+        self.rules = rules
+
+    def get(self, path, missing=False):
+        if path == "/rules/branches/main":
+            self.read.append(path)
+            return self.rules
+        return super().get(path, missing)
+
+
+def test_the_strictest_pull_request_rule_of_every_ruleset_is_read():
+    for order in ([LAX, STRICT], [STRICT, LAX]):
+        forge = Layered(order)
+        assert [rule for rule in ("G1", "G2", "G3", "G13", "G21") if not doctor.CHECKS[rule](forge)] == [], order
+
+
+def test_a_lax_rule_alone_is_still_missing():
+    forge = Layered([LAX])
+    assert [rule for rule in ("G2", "G3", "G13", "G21") if not doctor.CHECKS[rule](forge)] == ["G2", "G3", "G13", "G21"]
