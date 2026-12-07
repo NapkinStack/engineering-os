@@ -569,13 +569,13 @@ def _agent_tools(root: Path, answers: dict) -> tuple[str, str]:
     if names:
         for name, tool in agents.TOOLS.items():
             if tool.adapter and name not in names and (root / tool.adapter).exists():
-                said.append(f"{tool.adapter} is still there, and {name} is not declared: delete it, unless the "
-                            f"team uses {name} — then nstack config agents adds it.")
+                said.append(f"{tool.adapter} is there, and {name} is not declared: if the team uses {name}, nstack "
+                            "config agents adds it; if it was written for a tool that left, it can go.")
     modules = sorted(path for path in (root / "modules").glob("*/") if path.is_dir())
     for folder in [root, *modules]:
         for name in CLAUDE_FILES:
             path = folder / name
-            if path.is_file() and not re.search(r"^\s*@AGENTS\.md\s*$", path.read_text(encoding="utf-8", errors="replace"), re.M):
+            if path.is_file() and not re.search(r"^\s*@(\./)?AGENTS\.md\s*$", path.read_text(encoding="utf-8", errors="replace"), re.M):
                 gaps.append(f"{path.relative_to(root).as_posix()} has no @AGENTS.md line: Claude Code reads it, "
                             "and not the AGENTS.md beside it.\nAction: add the line @AGENTS.md at its top, and keep "
                             "the rules in AGENTS.md.")

@@ -313,6 +313,7 @@ def init(destination: Path, answers: dict[str, str | None], source: str, ref: st
         return 1
 
     settle_checks(destination, given=data)
+    _normalise_agents(destination)  # asked by Copier at a terminal: written as the engine reads it
     skilled, skills_said = _generate_skills(destination)  # committed with the project: a fresh clone's agent has them
     created = _answers(destination)
     version = created.get("_commit", ref)
@@ -724,6 +725,19 @@ def update(root: Path, ref: str, session: str | None = None) -> int:
     print(f"\n{next_step(root, branch)}")
     print(after_merge(root, current))
     return 0
+
+
+def _normalise_agents(root: Path) -> None:
+    """The `agents` answer as `nstack config` would write it, when Copier stored it as typed."""
+    from napkinstack import agents
+
+    path = root / ANSWERS
+    text = path.read_text(encoding="utf-8")
+    said = (yaml.safe_load(text) or {}).get("agents")
+    if isinstance(said, str) and said != agents.shown(said):
+        lines = [f"agents: {yaml.safe_dump(agents.shown(said)).splitlines()[0]}" if line.startswith("agents:") else line
+                 for line in text.splitlines()]
+        path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
 def _generate_skills(root: Path) -> tuple[bool, str]:

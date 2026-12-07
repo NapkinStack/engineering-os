@@ -152,7 +152,9 @@ def run(root: Path, check_only: bool = False) -> int:
     wanted = agents.folders(names)
     generated = [folder for folder in FOLDERS if _generated(root / folder, set(mapping))]
     unwanted = [folder for folder in generated if folder not in wanted]
-    present = [folder for folder in generated if folder in wanted]
+    # Once a folder holds generated skills, every folder a declared tool reads is asked for them; with
+    # no answer, only those generated (a project from before D245 has .claude/skills/ alone).
+    present = [folder for folder in wanted if generated and (names or folder in generated)]
     if check_only and not generated:
         print("Skills: S1, S2 and S4 compliant. S3 not applicable: "
               f"no skill generated here, in {' or '.join(f'{folder.as_posix()}/' for folder in FOLDERS)}.")
@@ -181,7 +183,16 @@ def run(root: Path, check_only: bool = False) -> int:
 
     removed: set[str] = set()
     refused: list[str] = []
-    withdrawn = [folder for folder in unwanted if _withdraw(root / folder)]
+    withdrawn = []
+    for folder in unwanted:
+        try:
+            if _withdraw(root / folder):
+                withdrawn.append(folder)
+        except OSError as exc:  # the sandbox protects .claude/skills/ alone (D261)
+            if folder != FOLDERS[0]:
+                raise
+            refused.append(f"{folder.as_posix()}/ could not be written ({exc.strerror or exc}): the skills generated "
+                           "there, which no declared tool reads, are still there")
     for folder in wanted:
         try:
             for name, entry in sorted(mapping.items()):

@@ -150,5 +150,49 @@ def test_l11_an_unknown_tool_and_a_stale_adapter_are_said_never_a_gap(tmp_path):
     status, detail = _l11(tmp_path, "my-own-tool")
     assert status == doctor.OK
     assert "my-own-tool" in detail and "no adapter is known" in detail, detail
-    assert ".aider.conf.yml" in detail and "aider is not declared" in detail, detail
+    assert ".aider.conf.yml" in detail and "aider is not declared" in detail and "can go" in detail, detail
     assert _l11(tmp_path, "")[1] == "", "an empty answer asserts nothing: the team's own files are theirs"
+
+
+def test_a_protected_folder_no_declared_tool_reads_is_said_never_a_traceback(tmp_path, capsys):
+    """The sandbox write-protects .claude/skills/ (D261): withdrawing from it is refused like writing to it."""
+    import os
+
+    _skilled(tmp_path, None)
+    assert skills.run(tmp_path) == 0
+    (tmp_path / ".copier-answers.yml").write_text("agents: codex\n", encoding="utf-8")
+    protected = [tmp_path / ".claude/skills", tmp_path / ".claude/skills/kept"]
+    for folder in protected:
+        os.chmod(folder, 0o555)
+    try:
+        capsys.readouterr()
+        assert skills.run(tmp_path) == 0
+        out = capsys.readouterr().out
+        assert "WARNING: .claude/skills/ could not be written" in out, out
+    finally:
+        for folder in protected:
+            os.chmod(folder, 0o755)
+
+
+def test_s3_names_a_declared_tool_s_folder_left_without_skills(tmp_path, capsys):
+    _skilled(tmp_path, "codex")
+    assert skills.run(tmp_path) == 0
+    (tmp_path / ".copier-answers.yml").write_text("agents: 'claude-code, codex'\n", encoding="utf-8")
+    capsys.readouterr()
+    assert skills.run(tmp_path, check_only=True) == 1
+    assert "[S3] skill 'kept' missing from .claude/skills/" in capsys.readouterr().out
+
+
+def test_l11_accepts_the_relative_import(tmp_path):
+    (tmp_path / "CLAUDE.md").write_text("@./AGENTS.md\n", encoding="utf-8")
+    assert _l11(tmp_path, "")[0] == doctor.OK
+
+
+def test_an_answer_typed_at_copier_s_prompt_is_written_as_the_engine_reads_it(tmp_path):
+    from napkinstack import project
+
+    (tmp_path / ".copier-answers.yml").write_text("_commit: v1\nagents: ' Gemini-CLI ,Codex'\nforge: github\n",
+                                                  encoding="utf-8")
+    project._normalise_agents(tmp_path)
+    assert yaml.safe_load((tmp_path / ".copier-answers.yml").read_text(encoding="utf-8")) == {
+        "_commit": "v1", "agents": "gemini-cli, codex", "forge": "github"}
