@@ -22,6 +22,42 @@ a patch.
 
 ---
 
+## v0.35.13 — 2026-12-07
+
+D337: `doctor` and `settings` read every ruleset's `pull_request` rule as GitHub applies them,
+the strictest of each, and a hold is covered by any one ruleset nobody bypasses. D339: T2 no
+longer refuses a Dependabot, Renovate or pre-commit.ci pull request for commits that name no
+session.
+
+A patch: nothing that was green turns red.
+
+**In the engine**
+
+- **`nstack doctor`, `nstack settings`**: when several rulesets bring a `pull_request` rule to
+  the default branch, each setting is read at its strictest — the highest count of approvals, a
+  flag on when one rule turns it on (G2, G3, G13, G21). Before, the first rule alone was read:
+  behind an older, laxer ruleset these said missing and `settings` planned the checklist again.
+  G20 holds when, for each of deletion and force-push, one ruleset nobody may bypass refuses it
+  on the holds — a ruleset of the project's own counts; one bypassable ruleset no longer makes
+  it missing whatever another holds.
+- **`nstack pr-check`, T2**: a commit of `dependabot[bot]`, `renovate[bot]` or
+  `pre-commit-ci[bot]` without an `Agent-Session` trailer is no longer an agent's commit that
+  names no session — that automation runs no session. Those accounts still count as authors.
+  Any other bot, `github-actions[bot]` included (an agent run in a workflow commits as it),
+  still fails.
+
+**In your project** — 2 files
+
+- **`.nstack/handbook/INSTALL.md`**: the claim that a ruleset's `**` stops at a slash is
+  withdrawn; a ruleset of your own that already covers the holds counts, when nobody may bypass it.
+- **`.nstack/handbook/05-workflow.md`** §7: names the automation whose commits need no session.
+
+**Migration**
+
+- None.
+
+---
+
 ## v0.35.12 — 2026-12-07
 
 D334: `nstack update` no longer says a version just published is not on PyPI yet. D335: a test
