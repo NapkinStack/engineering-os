@@ -22,6 +22,36 @@ a patch.
 
 ---
 
+## v0.35.12 — 2026-12-07
+
+D334: `nstack update` no longer says a version just published is not on PyPI yet. D335: a test
+no longer fails when the run crosses midnight. D336: adoption's context files are written from
+the interview, each sentence cited, read back, and kept by the corrections that follow.
+
+A patch: nothing that was green turns red.
+
+**In the engine**
+
+- **`nstack update`**: whether the version it lays is published is asked of that version's own
+  page on the registry, `/pypi/napkinstack/<version>/json`. The project page it read before is
+  served by PyPI's CDN up to 15 minutes old, so the note "not on PyPI yet" could show right after
+  a release.
+
+**In your project** — 1 file
+
+- **`.nstack/playbooks/adoption.md`** §5: the method files stay the template's, and a source's
+  own `AGENTS.md` or `CLAUDE.md` is study material; every sentence of a context file cites an
+  interview answer or a study claim, `(R2)`, `(C7)`; only what nothing else states; the decider
+  reads the text back; the verifier, in a fresh session, answers the interview from the files
+  alone; the context pull request adds to `docs/project/rules/always.md` the rule that a
+  correction of an agent becomes a sentence of the context file.
+
+**Migration**
+
+- None.
+
+---
+
 ## v0.35.11 — 2026-12-07
 
 D333: what v0.35.10 changed is stated where a project reads it — no behaviour of the engine is
