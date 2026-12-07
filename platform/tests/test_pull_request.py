@@ -190,6 +190,22 @@ AUTHORSHIP = {
                                   "napkinstack-agent[bot]", "the verifier, session author-1, wrote commits", 1),
     "an agent commit naming no session": ({"GIT_AUTHOR_EMAIL": AGENT}, "", "session verifier-7",
                                           "napkinstack-agent[bot]", "an agent's commits name no session", 1),
+    "a Dependabot commit, a session verifying (D339)": (
+        {"GIT_AUTHOR_EMAIL": "49699333+dependabot[bot]@users.noreply.github.com", "GIT_COMMITTER_EMAIL": "noreply@github.com"},
+        "", "session verifier-7", "dependabot[bot]", "Pull request rules: compliant.", 0),
+    "a Renovate commit, a session verifying (D339)": (
+        {"GIT_AUTHOR_EMAIL": "29139614+renovate[bot]@users.noreply.github.com",
+         "GIT_COMMITTER_EMAIL": "29139614+renovate[bot]@users.noreply.github.com"},
+        "", "session verifier-7", "renovate[bot]", "Pull request rules: compliant.", 0),
+    "Dependabot is still an author (D339)": (
+        {"GIT_AUTHOR_EMAIL": "49699333+dependabot[bot]@users.noreply.github.com"}, "", "@dependabot", "alice",
+        "the verifier @dependabot is an author", 1),
+    "another App's commit naming no session (D339)": (
+        {"GIT_AUTHOR_EMAIL": "356216031+kitokey-sam[bot]@users.noreply.github.com"}, "", "session verifier-7",
+        "alice", "an agent's commits name no session", 1),
+    "a workflow's commit naming no session (D339)": (
+        {"GIT_AUTHOR_EMAIL": "41898282+github-actions[bot]@users.noreply.github.com"}, "", "session verifier-7",
+        "alice", "an agent's commits name no session", 1),
     "another session: compliant": ({"GIT_AUTHOR_EMAIL": AGENT}, "Agent-Session: author-1", "session verifier-7",
                                    "napkinstack-agent[bot]", "Pull request rules: compliant.", 0),
     "another person: compliant": ({"GIT_AUTHOR_EMAIL": AGENT}, "Agent-Session: author-1", "@dana",
