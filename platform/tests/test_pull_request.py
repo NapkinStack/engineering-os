@@ -13,6 +13,7 @@ from pathlib import Path
 import pytest
 import yaml
 
+from conftest import RUN_DAY
 from napkinstack import cli, pull_request
 from test_guardrails import VALID, degrade, write_module
 from test_plan import CHARTER, cycle, deliverable, framed, write
@@ -449,7 +450,7 @@ def test_a_framework_update_is_neither_delivery_nor_a_sheet(tmp_path, capsys, mo
     assert result == 0, output
 
 
-BROKEN = cycle(start=datetime.date.today() - datetime.timedelta(days=22))  # ended yesterday
+BROKEN = cycle(start=RUN_DAY - datetime.timedelta(days=22))  # ended yesterday
 CYCLE_CASES = {
     # PDR-0007: a project with no accepted charter is unframed. The cycle rules bound work
     # inside a cycle; where there is none they have nothing to say, and they say nothing.
@@ -468,8 +469,9 @@ CYCLE_CASES = {
     "K2 circuit breaker": (lambda r: framed(r, cycles={"01-first.md": BROKEN}), "Deliverable: D1", "",
                            "FAIL [K2] circuit breaker: 01-first.md ended on", 1),
     # The cycle form: `end` is the first day the cycle is over. K2 let the end date through (D138).
+    # The engine reads the held day (conftest): this lambda runs at test time, so it reads it too (D335).
     "K2 on the end date itself": (lambda r: framed(r, cycles={"01-first.md": cycle(
-        start=datetime.date.today() - datetime.timedelta(weeks=3))}), "Deliverable: D1", "",
+        start=RUN_DAY - datetime.timedelta(weeks=3))}), "Deliverable: D1", "",
         "FAIL [K2] circuit breaker: 01-first.md ended on", 1),
     "K3 no deliverable named": (framed, "", "", "FAIL [K3] no deliverable named", 1),
     "K3 deliverable outside the cycle": (framed, "Deliverable: D9", "", "FAIL [K3] deliverable D9 is not in 01-first.md", 1),
