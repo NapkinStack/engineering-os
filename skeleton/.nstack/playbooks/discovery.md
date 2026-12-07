@@ -38,6 +38,9 @@ Ask, once, **in which language the project writes** — its documents, its code,
 messages. The idea file may be in one language and the framework's forms in another; nobody
 notices until half the documents are in each. The answer is the project's first rule: one
 line of `docs/project/rules/always.md`, written now, with the idea file left as it was given.
+Its second line, from the start: a person's correction of an agent, on what a context file
+should have said, becomes a sentence of that file in the task's own pull request
+(`.nstack/handbook/04-ai-context.md` §7).
 
 Ask, once, **what has already been asked of, promised to, or received from someone outside the
 team** — a client, a vendor, a partner — by mail, chat or meeting. A fresh session remembers none

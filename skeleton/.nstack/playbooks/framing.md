@@ -66,7 +66,9 @@ value costs; a lower value is the decider's to choose, and is written as a devia
 reason and the event that ends it.
 
 When no discovery came first, ask too **in which language the project writes**; the answer is
-its first rule (`docs/project/rules/always.md`).
+its first rule (`docs/project/rules/always.md`), and the second is the correction rule
+(`.nstack/handbook/04-ai-context.md` §7): a person's correction of an agent, on what a context
+file should have said, becomes a sentence of that file in the task's own pull request.
 
 **A constraint that binds how the work is done becomes a rule of the project**, proposed
 with the charter: one line of `docs/project/rules/<subject>.md`, from

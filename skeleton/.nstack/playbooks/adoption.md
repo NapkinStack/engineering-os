@@ -198,7 +198,7 @@ kernel `AGENTS.md`, the playbooks, the handbook — stay the template's. A sourc
 `AGENTS.md` or `CLAUDE.md` is study material (stage 1): what it says of this project, and the
 code does not prove, goes through the interview like any other claim.
 
-Write each context file **from the interview and the study**, never from the template completed
+Write each context file as `.nstack/handbook/04-ai-context.md` §7 says, **from the interview and the study**, never from the template completed
 by your reading of the code: an agent pays for these files on every task, and a generated one
 tells it nothing it could not read.
 

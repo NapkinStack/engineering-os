@@ -303,3 +303,31 @@ def test_the_context_is_written_from_the_interview_cited_read_back_and_kept_by_i
     assert "only what nothing else states" in context.lower(), "a context file repeats what the code proves"
     assert "read-back" in context.lower() and "fresh session" in context, "nobody checks the context files"
     assert "docs/project/rules/always.md" in context and "correction" in context, "a correction is lost"
+
+
+def test_a_context_file_is_kept_by_the_project_s_events_not_only_at_adoption() -> None:
+    """D340, #661: the discipline of adoption's stage 5 — and the rule that a correction becomes a
+    sentence — reached only adopted projects. One text says how a context file is written and when
+    it changes; a new project gets the correction rule at its intake; a decision names the
+    context files it changes; a context file that contradicts the code is reported and corrected."""
+    context = (SKELETON / "handbook/04-ai-context.md").read_text(encoding="utf-8")
+    section = stage(context, "7. Writing and keeping a context file")
+    section = section.lower()
+    for said in ("cites its source", "only what nothing else states", "read back", "fresh session",
+                 "correction", "module is created", "decision is accepted", "contradicts the code"):
+        assert said in section, f"04-ai-context.md §7 does not say: {said}"
+    assert "04-ai-context.md" in stage(DISCOVERY, "1. Intake") and "correction" in stage(DISCOVERY, "1. Intake")
+    assert "04-ai-context.md" in stage(FRAMING, "1. Frame the project") and "correction" in stage(FRAMING, "1. Frame the project")
+    for form in ("adr.md", "pdr.md"):
+        assert "Context files this changes" in (SKELETON / "forms" / form).read_text(encoding="utf-8"), form
+    kernel = (SKELETON.parent / "AGENTS.md").read_text(encoding="utf-8")
+    assert "contradicts the code" in stage(kernel, "9. Precedence of instructions"), "a stale context file wins silently"
+    assert "04-ai-context.md" in stage(adoption(), "5. Context"), "adoption keeps a copy of its own"
+
+
+def test_a_new_module_s_agents_file_is_written_from_the_decider_s_words(tmp_path) -> None:
+    """D340: a module's creation said what its AGENTS.md holds, not where its sentences come from."""
+    from napkinstack.modules import next_steps
+
+    step = next(s for s in next_steps(tmp_path, "billing", "standard", False) if "AGENTS.md" in s)
+    assert "decider" in step and "cites its source" in step and "04-ai-context.md" in step, step

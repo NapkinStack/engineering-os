@@ -168,3 +168,31 @@ Asking for clarification on something findable in thirty seconds is an unjustifi
 coordination cost. Moving ahead on an undeclared assumption is worse. The right middle
 answer: **move ahead with an explicitly stated assumption**, and surface it in the
 closing summary.
+
+---
+
+## 7. Writing and keeping a context file
+
+A context file is what an agent reads on every task it is given: a module's `AGENTS.md`,
+the project's rules (`docs/project/rules/`). It pays for every sentence on every task, and a
+file generated from the code tells it nothing it could not read. It is written by the agent,
+from the decider's words, and kept current by the project's events, never regenerated.
+
+- **Every sentence cites its source**: an answer of the decider, a decision, an incident,
+  with its date. A sentence with no source is not written. A rule's source goes in its *Why*.
+- **Only what nothing else states**: what the code, a manifest or another file proves is
+  left out, so the file stays short.
+- **Read back**: before the pull request, the decider reads the text, not the diff, and
+  corrects it in their own words.
+- **Tested** when the file is first written: a fresh session given only the file answers
+  the questions it was written from; a different answer names a missing sentence.
+
+| Event | What changes, in that event's own pull request |
+|---|---|
+| A person's **correction** of an agent, on what a context file should have said | The sentence is added to that file, cited `(correction, @<handle>, <YYYY-MM-DD>)` |
+| A **module is created** | Its `AGENTS.md`: what is specific to it, from its creation ADR's interview |
+| A **decision is accepted** that changes how the work is done | Each file its record names under *Context files this changes* |
+| A context file **contradicts the code** | The agent reports it and follows the code; the sentence is corrected, or the code if the sentence is the decision |
+
+No command does this: an engine cannot write the sentences, and a command runs when someone
+remembers it. Adoption writes the first files the same way (`.nstack/playbooks/adoption.md` §5).

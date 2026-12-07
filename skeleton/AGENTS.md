@@ -246,5 +246,5 @@ Security and high-risk actions   ← always first
   > this kernel
 ```
 
-When a local instruction contradicts a security rule or one of the five laws: the higher
-rule wins, and the contradiction is **reported**, not silently resolved.
+When a local instruction contradicts a security rule or one of the five laws, the higher rule wins;
+when a context file contradicts the code, the code does. Either is **reported**, never silently resolved, and the sentence corrected in the task's pull request.

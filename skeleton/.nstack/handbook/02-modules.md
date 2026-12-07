@@ -159,7 +159,8 @@ Never duplicate a kernel rule there. A local `AGENTS.md` that repeats the kernel
 bug — it wastes context and creates a risk of divergence.
 
 Typical content of a local `AGENTS.md`: internal conventions nobody could guess, known
-traps, business invariants, non-standard commands, areas not to change and why.
+traps, business invariants, non-standard commands, areas not to change and why. How it is
+written and when it changes: `04-ai-context.md` §7.
 
 ---
 
