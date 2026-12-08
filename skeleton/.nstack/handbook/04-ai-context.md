@@ -97,8 +97,12 @@ framework requires none.
 what commands print: each sees everything the agent reads and runs. It is chosen as a dependency
 is — a row of `.nstack/tooling-profile.md` or a decision record, the decider's — and never
 installed by an agent. A project-shared `.mcp.json` stays ignored (`.gitignore`) unless a decision
-record allows it: each server pinned to a version, no secret in the file; that record's pull
-request removes the line from `.gitignore`, and the file is reviewed like code from then on.
+record allows it, on three conditions: each server pinned — an exact version (`npx -y pkg@1.2.3`)
+or an image digest (`@sha256:…`), never `latest` nor a bare package name; no secret — a
+credential is a variable each person sets (`${VAR}`), never a value in the file; no workstation
+path — commands and paths relative to the repository, as hygiene H1 then checks. That record's
+pull request removes the line from `.gitignore` — `nstack update` keeps it removed, bringing only
+the framework's own changes — and the file is reviewed like code from then on.
 
 **One session, one task.** A session keeps what its earlier tasks needed. When the task
 changes — another deliverable, another module — it writes down what the next one needs,
