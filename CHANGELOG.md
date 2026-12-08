@@ -22,6 +22,49 @@ a patch.
 
 ---
 
+## v0.38.0 — 2026-12-08
+
+D344 to D347: the CI's required checks are taken only from GitHub Actions, a merge queue runs
+them, a signed sheet's re-run no longer leaves the newest run cancelled, and the pre-push identity
+check reads only what a push can carry.
+
+A minor: G4 and G22 can turn a project red.
+
+**In the engine**
+
+- **`nstack settings`** writes each of the five CI jobs pinned to the GitHub Actions App, its id
+  read from the forge (`/apps/github-actions`; GitHub Enterprise Server has its own); unread, they
+  are written with any source and a G4 note says what to set (D345).
+- **`nstack doctor`, G4**: fails a CI job required from any source or from another App — an agent
+  App holding Commit statuses: write could otherwise post it green. A required
+  `nstack / local checks` is said, never a gap: pinned, or any source where several identities
+  attest (D345).
+- **`nstack doctor`, G22**: accepts a merge queue only where the project's three workflows
+  trigger on `merge_group`, else a gap whose action is `nstack update`; a queue with
+  `nstack / local checks` required is a gap, since nothing posts that status on the commit a
+  queue makes (D346).
+
+**In your project**
+
+- `governance.yml`, `module-checks.yml` and `pull-request.yml` trigger on `merge_group`: on a
+  queue entry the tree is judged again against the group's base, and the pull request's own jobs
+  are skipped, counted passed (D346).
+- `sheet-signed.yml`: after its re-run, a newer run of the check that the re-run cancelled is
+  re-run in its place (D344).
+- `.nstack/fitness-before-push.sh`: nstack's own push of one ref is read alone; a local branch
+  whose upstream is gone is not read; a commit GitHub made (`GitHub <noreply@github.com>`) is not
+  counted (D347).
+- RULES G4 and G22, `07-governance.md` §7, INSTALL (the checks' source, App permissions, the
+  pre-push check's scope), the verification playbook.
+
+**Migration.** Run `nstack doctor`: it names any CI check required from any source. Fix it with
+`nstack settings --apply`, which writes a second ruleset, pinned (GitHub requires every rule
+layered on the branch; remove the unpinned one by hand afterwards), or set each check's source to
+GitHub Actions in the ruleset. `nstack update` brings the `merge_group` triggers; a queue with
+`nstack / local checks` required is turned off.
+
+---
+
 ## v0.37.0 — 2026-12-08
 
 D343: a pull request's title must name its deliverable as the squash leaves it on the main line,
