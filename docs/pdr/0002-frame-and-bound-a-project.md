@@ -529,6 +529,35 @@ deliverable; who decides them; the circuit breaker.
 
 ---
 
+## Clarification of 2026-12-08 — the coordinator, and one writer per module's files at a time
+
+Added from a downstream project that runs one coordinating agent and five named expert agents on
+one machine (#626), without changing the decision: the postures stay generic, and the author
+never verifies or approves its own work.
+
+**Observation.** Nothing said who assigns the deliverables, names the verifier of each change,
+orders the merges and speaks to the decider when several agents work: each project wrote it in
+its own rules, differently. And the handbook's boundary rule — two agents in parallel work on two
+distinct modules — read as broken by a practice the framework otherwise allows: several authors
+on one module, each on its own held deliverable and branch, merged one at a time and up to date
+(G22). No conflict appeared at merge.
+
+**Clarification.**
+
+- **The coordinator is an optional posture**, held by one agent where several work: it names
+  each author its deliverable, which the author claims and holds from its own session, names each
+  change's verifier — a fresh session, never its author —, lands one at a time in the order
+  `05-workflow.md` §4 sets (PDR-0029), and is the only agent that addresses the decider. It
+  loads `.nstack/playbooks/coordination.md`. A project with one agent has none.
+- **The boundary rule is one writer per module's files at a time**: parallel work is on distinct
+  modules, or on distinct held deliverables of one module merged one at a time.
+
+What this does not change: the other postures, who decides, the holds, G22. No runtime, no
+command, no agent-to-agent protocol: the posture is a text, agent-client and forge agnostic.
+Prior art on #626.
+
+---
+
 ## Removal condition
 
 > The cycle and its checks will be removed if, **over the pilot's first two cycles, the

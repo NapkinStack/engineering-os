@@ -153,7 +153,7 @@ Use several agents **only** when the benefit is clear:
 
 | Legitimate case | Why |
 |---|---|
-| Genuinely parallel work on distinct modules | The partitioning is already guaranteed by the boundaries |
+| Genuinely parallel work: distinct modules, or distinct held deliverables of one module | The boundaries, or the holds and one merge at a time, keep the writers apart |
 | Independent review | A context uncontaminated by the generation detects more |
 | An isolated investigation or spike | Avoids polluting the main task's context |
 | Comparing two approaches | Each reasoned without knowing the other |
@@ -167,8 +167,13 @@ the same decision formats. They **never** each invent their own conventions. Typ
 roles: Architect, Product, Software Engineer, QA, Security, UX/UI, DevOps/SRE, Reviewer,
 Researcher.
 
-**Boundary rule.** Two agents working in parallel work on two distinct modules. Two
-agents on the same module means a merge conflict and an impossible review.
+**Boundary rule: one writer per module's files at a time.** Two agents never write the same
+files at once. Parallel work is on distinct modules, or on distinct deliverables of one module,
+each held (`nstack claim`) on its own branch and merged one at a time, brought up to date at the
+last moment (G22). Two agents on the same deliverable, or on the same files, means a merge
+conflict and an impossible review. Where several agents work, one may pilot them: the
+**coordinator** names each author its deliverable, names each verifier, orders the merges and alone addresses the decider
+(`coordination.md`).
 
 ---
 
