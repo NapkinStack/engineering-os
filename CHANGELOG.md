@@ -22,6 +22,66 @@ a patch.
 
 ---
 
+## v0.39.0 — 2026-12-09
+
+D348 to D360: three product decisions accepted — PDR-0029 (many pull requests on one slow module
+land in order), PDR-0030 (the forge gates only on what a listed party reports), PDR-0031 (a
+project's tools are reviewed against its needs) —; their first stages: landing in order by hand,
+verified once at the turn, with or without a forge, and an agent-side tool treated as a
+dependency. `nstack attest` says why a module's checks ran, refuses before any check what would
+fail after them, and a repository with no remote measures against its own `main`.
+
+A minor: no rule is added that can turn a project red; a repository with no remote changes its
+default base.
+
+**In the engine**
+
+- **`nstack attest`**: a module's checks that ran rather than being kept say `run in full —` and
+  why — asked again, what they read could not be told, an engine whose code is not named, or no
+  passed run of the same inputs by this engine and person within 7 days and 20 commits; a kept
+  run already said `kept from` (D358).
+- **`nstack attest`, `pr-check`, `pr-scope`, `compat`**: in a repository with no remote at all,
+  `--base` defaults to its own `main` (`origin/main` otherwise, unchanged). A base not found says
+  *no remote, `--base main`* there, the fetch depth elsewhere; `attest` refuses such a base before
+  any check (D358).
+- **`nstack attest`, `attest --void`**: with no git identity, nothing runs — the record is a note
+  git writes in your name —, and the Action gives the two `git config` commands. Before, the run
+  was spent, then a traceback (D360).
+
+**In your project**
+
+- `05-workflow.md` §4, *Many pull requests ready on one slow module*: one lander; first ready,
+  first landed — reviewed, signed, its checks green, the author's *ready to land*; one turn at a
+  time, the others untouched; a turn lapses after two hours idle; a red landing attest leaves the
+  order, unless the failure is the default branch's own: its fix lands first, the turn kept. The
+  order is never a file on the default branch (D355, D359).
+- `05-workflow.md` §4, *Verify at the turn, once*: the default branch merged in, one landing attest
+  — a module's checks kept when nothing they read moved and the same person attests —, the
+  verifier re-signs on its record where a sheet is owed, running nothing again. With no forge: the
+  lander's list holds the order, the lander squashes, the merge's message names the attested head
+  and who approved (D355, D359).
+- `08-quality.md`, the tests playbook: the runner may retry a failed test once, bounded and named
+  in the pull request, never at `critical`; a test named twice in a month is quarantined (D355).
+- The verification playbook: at a landing turn, re-sign on the landing attest's record; mutants
+  only on what moved since the signed commit (D355).
+- `04-ai-context.md` §3: an agent-side tool — hook, proxy, server, output filter — is a
+  dependency, chosen by the decider, never installed by an agent. A project-shared `.mcp.json`
+  stays ignored unless a decision record allows it: servers pinned, no secret, no workstation
+  path, the `.gitignore` line removed in that record's pull request (D356). `nstack update` never
+  adds that line back by itself; where the framework changed the lines next to it, the update
+  stops on a conflict in `.gitignore`: keep the framework's new lines, without `.mcp.json` (D357).
+- The tooling profile's choice criteria: for an agent tool, an effect measured by someone other
+  than its vendor, and the declared agent tools it works with; `security.md`'s supply-chain table
+  gains the row (D356).
+- INSTALL: the no-forge section says the default base; the command list, that a record is a git
+  note in your identity and module checks are kept for the same person (D358, D360).
+
+**Migration.** None required. A project that shares `.mcp.json` by a decision record meets a
+conflict in `.gitignore` on this update: keep the framework's new comment, without the
+`.mcp.json` line.
+
+---
+
 ## v0.38.0 — 2026-12-08
 
 D344 to D354: the CI's required checks are taken only from GitHub Actions, a merge queue runs
