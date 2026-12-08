@@ -1,7 +1,7 @@
 # PDR-0031 — A project's tools are reviewed against its needs: the product's at discovery, the agents' against a measured cost
 
-- **Status**: Proposed (2026-12-08), from #675: an independent study, then the decider's direction on
-  the issue (2026-12-08); questions to the decider, last section
+- **Status**: Accepted (2026-12-08, on the decider's word), from #675: an independent study, then the
+  decider's direction on the issue (2026-12-08); the four questions answered, last section
 - **Date**: 2026-12-08
 - **Decision makers**: NapkinStack maintainers (`@NapkinStack/maintainers`)
 - **Modules affected**: a new playbook *tooling review* and its skill, `discovery.md`, `framing.md`
@@ -176,7 +176,7 @@ measurement, it stops and says what to measure.
 
 | # | Stage | Gate |
 |---|---|---|
-| 1 | The rules of §3 (text) | — |
+| 1 | The rules of §3 (text), and the shared `.mcp.json` the decider allowed (question 4) | — |
 | 2 | The playbook and its skill; the discovery and adoption lines; the closure's offer | Stage 1 |
 | 3 | `nstack plan` says at a closure that a review may be offered, where a module was created or a tool's criterion fell due in the cycle — only if stage 2's closures show it forgotten | Two closures read |
 
@@ -214,11 +214,14 @@ a review from measured usage that covers both scopes; the rules of §3 stay.
 - **Context files this changes**: none — the kernel gains no line; `04-ai-context.md` is the handbook.
 - **Data**: none.
 
-## Open questions for the decider
+## The decider's answers (2026-12-08)
 
-1. Discovery: does the product review sit after *Shape* and before the challenge (proposed), or at the
-   decision?
-2. A closure: is the review **offered** among the decisions due (proposed), or only run on a trigger that
-   fired in the cycle?
-3. Adoption: does the interview record agent-side tools already in use as profile rows (proposed: yes)?
-4. A project-shared `.mcp.json`, ignored today by H1: allowed by a decision record, or never?
+1. Discovery: does the product review sit after *Shape* and before the challenge, or at the decision?
+   **After *Shape*, before the challenge**, as proposed.
+2. A closure: is the review offered among the decisions due, or only run on a trigger that fired in the
+   cycle? **Offered**, as proposed.
+3. Adoption: does the interview record agent-side tools already in use as profile rows? **Yes**, as
+   proposed.
+4. A project-shared `.mcp.json`, ignored today by H1: allowed by a decision record, or never? **Allowed
+   by a decision record**, on two conditions: each server pinned to a version, and no secret in the file.
+   Without such a record the file stays ignored.
