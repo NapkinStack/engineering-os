@@ -184,8 +184,8 @@ that passes on its retry is green and **named**: its name goes in the pull reque
 where the reviewer reads it. Two failures stay red. What stays forbidden: a retry without a bound,
 one nobody names, a whole run started again until it passes — nstack never re-runs a check
 — and any retry at criticality `critical`, whose runner keeps retries off. A test named twice
-in a month is quarantined. A disabled test carries an issue and a date to pick it back up;
-without that, it never comes back.
+in a month is quarantined by the team: an issue, an owner and a date. A disabled test carries an
+issue and a date to pick it back up; without that, it never comes back.
 
 Fixed waits (`sleep`) are the most widespread cause of flakiness: wait for an
 **observable state**, never for a duration.

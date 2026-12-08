@@ -102,8 +102,8 @@ You verify on someone's machine, beside work that goes on. Leave it as you found
    the `Confirmed` column with the head commit and what moved since — after a `;` when the cell holds an
    earlier confirmation; at criticality
    `critical`, every scenario is run again (`.nstack/handbook/05-workflow.md` §7). At a landing
-   turn, the landing attest has already run the automated ones at the head: re-sign on its evidence,
-   without running them yourself (`05-workflow.md` §4, *Verify at the turn, once*).
+   turn, the landing attest has already run the automated ones at the head, or kept them: re-sign on
+   its record, without running them yourself (`05-workflow.md` §4, *Verify at the turn, once*).
 5. **Only then read the diff**, to explain a failure — never to decide a result — and ask one
    question of its tests: **is the entry point a real user calls exercised the way they call
    it?** A suite that always passes what the user never passes is green on a path nobody takes.
