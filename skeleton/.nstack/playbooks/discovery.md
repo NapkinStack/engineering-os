@@ -34,6 +34,14 @@ problem, what the product does — and ask the decider to correct it. Record the
 the front matter. Until the decider confirms the paragraph, mark it *unconfirmed*: the round
 cannot be decided while it is.
 
+When the team already states its intent in a file — an `intent/<change>.md` from Anthropic's
+AI-native SDLC playbook (*Capture intent*: problem, outcome, users, constraints, open questions)
+or a product's `INTENT.md` —, it is an **input**, like the idea file: kept unchanged in
+`docs/project/inputs/`, cited where the discovery uses it (`inputs/<file>`, its heading), and
+never rewritten. You never generate one: the discovery and, after it, the charter are where the
+intent is written; a second copy beside them drifts from the first day. What it leaves open
+becomes your questions; what it settles, you do not ask again.
+
 Ask, once, **in which language the project writes** — its documents, its code, its commit
 messages. The idea file may be in one language and the framework's forms in another; nobody
 notices until half the documents are in each. The answer is the project's first rule: one

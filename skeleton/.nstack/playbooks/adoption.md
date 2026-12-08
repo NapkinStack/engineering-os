@@ -43,6 +43,10 @@ code cannot show — intent, users, why a choice was made — is a numbered **as
 `A2`…, a row each), worded as the question that would settle it. *Settled by* stays empty until
 stage 2.
 
+An intent file the source keeps — `intent/*.md`, `INTENT.md` (glossary) — states what the team
+wanted: cite it, by its path in the source, as the evidence of the assumptions it answers, and
+leave to the interview what it leaves open or the code contradicts.
+
 Assumptions are about the **product**: who it serves, what it must keep doing, what a failure
 costs them. A technical point — which commands are contractual, which test proves what — you
 derive from those answers and the code, and write as a claim; you never ask it.
@@ -199,7 +203,9 @@ the responsibility and the module map written at import leave out, the project's
 (`docs/project/rules/`), and the charter or the front page's sentence. The method files — the
 kernel `AGENTS.md`, the playbooks, the handbook — stay the template's. A source's own
 `AGENTS.md` or `CLAUDE.md` is study material (stage 1): what it says of this project, and the
-code does not prove, goes through the interview like any other claim.
+code does not prove, goes through the interview like any other claim. So is an intent file the
+source keeps (stage 1): this pull request copies it unchanged into `docs/project/inputs/`, where
+the context files cite it from then on; it is never rewritten and never generated.
 
 Write each context file as `.nstack/handbook/04-ai-context.md` §7 says, **from the interview
 and the study**, never from the template completed by your reading of the code: an agent pays
