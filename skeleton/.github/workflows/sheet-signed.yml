@@ -70,16 +70,18 @@ jobs:
           # A pull request event may have started a newer run while the runs were read (#668): the
           # re-run's attempt cancels it in the concurrency group, and GitHub judges the required check
           # on that newest run's suite, not on the attempt. Such a run ended cancelled is re-run in
-          # its place — the latest wins; one running or passed reads the sheet itself.
+          # its place — the latest wins — and watched in turn: a still newer one may be what it
+          # cancels. One left running or passed is left to read the sheet; a failed read is no failure.
           for _ in $(seq 1 6); do
             sleep 5
             newer=$(gh api "repos/$REPO/actions/workflows/pull-request.yml/runs?head_sha=$head&per_page=1" \
-              --jq ".workflow_runs[0] // empty | select(.id > $id) | \"\(.id) \(.status) \(.conclusion)\"")
+              --jq ".workflow_runs[0] // empty | select(.id > $id) | \"\(.id) \(.status) \(.conclusion)\"") \
+              || continue
             case "$newer" in
               *" completed cancelled")
-                gh api -X POST "repos/$REPO/actions/runs/${newer%% *}/rerun" >/dev/null
-                echo "Test sheet and cycle, run ${newer%% *}, cancelled by that re-run, started again on $head."
-                break ;;
+                id=${newer%% *}
+                gh api -X POST "repos/$REPO/actions/runs/$id/rerun" >/dev/null
+                echo "Test sheet and cycle, run $id, cancelled by that re-run, started again on $head." ;;
               *" completed "*) break ;;
             esac
           done

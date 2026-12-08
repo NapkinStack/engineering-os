@@ -1489,9 +1489,31 @@ def test_a_newer_run_the_re_run_cancelled_is_re_run_in_its_place(tmp_path):
 
 
 @NEEDS_JQ
+def test_a_run_the_second_re_run_cancels_is_re_run_in_turn(tmp_path):
+    """#668, the verifier's N1: a label toggled off and on starts runs 2 and 3; run 2's re-run, made
+    before run 3 was listed, cancels it. The job watches the run it re-ran in turn: run 3 is re-run."""
+    running = {"status": "in_progress", "conclusion": None}
+    cancelled = {"status": "completed", "conclusion": "cancelled"}
+    posts, _ = run_sheet_signed(
+        tmp_path, [{"id": 1, **RUN_PASSED}],
+        {"1": [{"id": 2, **cancelled}, {"id": 1, **running}],
+         "2": [{"id": 3, **cancelled}, {"id": 2, **running}, {"id": 1, **cancelled}]})
+    assert posts == [f"POST repos/o/r/actions/runs/{n}/rerun" for n in (1, 2, 3)], posts
+
+
+@NEEDS_JQ
+def test_the_re_run_s_own_attempt_cancelled_is_no_newer_run(tmp_path):
+    """#668, the verifier's N3: only a run newer than the one re-run counts; its own attempt ended
+    cancelled, with nothing newer listed, is not re-run again."""
+    posts, _ = run_sheet_signed(tmp_path, [{"id": 1, **RUN_PASSED}],
+                                {"1": [{"id": 1, "status": "completed", "conclusion": "cancelled"}]})
+    assert posts == ["POST repos/o/r/actions/runs/1/rerun"], posts
+
+
+@NEEDS_JQ
 def test_a_newer_run_left_running_or_passed_is_not_re_run(tmp_path):
-    """#668: only a newer run ended cancelled is re-run; one running reads the sheet itself, one passed
-    already did; with no newer run, the one re-run is the only call."""
+    """#668: only a newer run ended cancelled is re-run; one running is left to read the sheet, one
+    passed already did; with no newer run, the one re-run is the only call."""
     for newer in ({"status": "in_progress", "conclusion": None}, RUN_PASSED):
         case = tmp_path / newer["status"]
         case.mkdir()

@@ -67,9 +67,11 @@ Option 4.
    request's head commit and re-runs it; a run not completed is cancelled first, never waited for,
    since with one self-hosted runner it waits behind this job (clarified for D329, #633). The re-run is an attempt of the
    same run: the check shows its latest attempt, and D218's objection does not arise. Who signed
-   stays pr-check's to judge (T2: the verifier named, posted by them, edited by no one). A run a pull request event started while the runs were read is cancelled by
-   the re-run, in the concurrency group, and GitHub judges the required check on that newest run: the
-   job reads the runs again and re-runs such a run ended cancelled (clarified for D344, #668).
+   stays pr-check's to judge (T2: the verifier named, posted by them, edited by no one). A run a
+   pull request event started while the runs were read may be cancelled by the re-run, in the
+   concurrency group, and GitHub judges the required check on that newest run: the job reads the runs
+   again for 30 seconds and re-runs such a run ended cancelled, then watches it in turn (clarified for
+   D344, #668).
 3. **The label stays**, as the fallback and for a sheet signed where the workflow cannot run: a
    review from a fork, whose token is read-only.
 4. **Not required.** Its run is no check of the pull request's head (a comment's), or a passing
