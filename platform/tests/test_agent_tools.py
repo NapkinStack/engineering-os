@@ -196,3 +196,18 @@ def test_an_answer_typed_at_copier_s_prompt_is_written_as_the_engine_reads_it(tm
     project._normalise_agents(tmp_path)
     assert yaml.safe_load((tmp_path / ".copier-answers.yml").read_text(encoding="utf-8")) == {
         "_commit": "v1", "agents": "gemini-cli, codex", "forge": "github"}
+
+
+@pytest.mark.parametrize("written", [None, ["codex"], 42])
+def test_l11_an_answer_that_is_no_list_of_names_is_a_gap(tmp_path, written):
+    """N3: an `agents` written by hand as no string is read as nothing declared; L11 says so."""
+    status, detail = doctor._agent_tools(tmp_path, {"agents": written})
+    assert status == doctor.GAP and "not a comma-separated list" in detail and "nstack config agents" in detail, detail
+    assert doctor._agent_tools(tmp_path, {})[0] == doctor.OK, "no answer at all: a project from before the question"
+
+
+def test_withdrawing_an_answer_never_given_changes_nothing(tmp_path, capsys):
+    """N6: `nstack config agents ""` on a project that never answered: the same as no answer, no branch."""
+    (tmp_path / ".copier-answers.yml").write_text("_commit: v0.35.13\n", encoding="utf-8")
+    assert config.run(tmp_path, "agents", "") == 0
+    assert "agents is already" in capsys.readouterr().out

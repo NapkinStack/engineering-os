@@ -178,7 +178,8 @@ def run(root: Path, name: str | None = None, said: str | None = None, session: s
               "its commit must name the session, or pr-check's T2 refuses it.\n      Action: nstack config "
               f"{name} {said} --session <this session>.")
         return 1
-    if _same(wanted, current) and source != "default":
+    # An empty `agents` and none at all say the same: nothing declared (no branch to write it).
+    if _same(wanted, current) and (source != "default" or name == "agents"):
         print(f"{name} is already {_shown(wanted)}: nothing to change.")
         return 0
     return project.change_answer(root, name, wanted, _shown(current), session)
