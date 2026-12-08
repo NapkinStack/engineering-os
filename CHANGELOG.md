@@ -22,6 +22,44 @@ a patch.
 
 ---
 
+## v0.36.0 — 2026-12-08
+
+D341, D342: a project declares the agent tools it uses, and its adapters, skills folders and
+`doctor` L11 follow that one answer (PDR-0028, ADR-0014). D340: a project's context files are
+kept by the events that change them, not only at adoption.
+
+A minor: `nstack doctor` can turn red where it was green (L11).
+
+**In the engine**
+
+- **`nstack init --agents`, `nstack adopt start --agents`, `nstack config agents "<list>"`**: the
+  `agents` answer, a comma-separated open list (`claude-code, codex, gemini-cli`…), asked at init
+  at a terminal, empty otherwise. `nstack config agents ""` withdraws it; on a project that never
+  answered, it changes nothing.
+- **`nstack skills`**: `.claude/skills/` only when `claude-code` is declared, `.agents/skills/` when
+  any other tool is, both while the answer is empty. Generated skills leave a folder no declared
+  tool reads; a person's own stay. S3 fails on generated skills left there. `nstack config agents`
+  regenerates them in its branch's commit.
+- **`nstack doctor`, L11**: a declared tool's adapter missing or not naming `AGENTS.md`; a
+  `CLAUDE.md`, `.claude/CLAUDE.md` or `CLAUDE.local.md` at the root or in a module without an
+  `@AGENTS.md` line, whatever the answer; an `agents` answer that is no comma-separated list. An
+  unknown tool, or an adapter left behind, is said, never a gap.
+
+**In your project**
+
+- `copier.yml` asks `agents`. `.gemini/settings.json` is written only for `gemini-cli` and
+  `.aider.conf.yml` only for `aider`, and removed when the tool leaves the answer.
+- `04-ai-context.md` §3 says which tools read `AGENTS.md`; §7 says how a context file is written
+  and the four events that change it (D340). Kernel §9 holds the correction rule. The ADR and PDR
+  forms gain *Context files this changes*. The adoption interview asks the agent tools. The tooling
+  profile gains *Agent tools* (Claude Code from v2.1.281). RULES L11, INSTALL, CONTRIBUTING.
+
+**Migration.** Nothing until you answer: an update writes `agents: ''`, no adapter, both skills
+folders. If `nstack doctor` names a `CLAUDE.md` under L11, add the line `@AGENTS.md` at its top
+and keep the rules in `AGENTS.md`. Then, on a branch: `nstack config agents "<your tools>"`.
+
+---
+
 ## v0.35.13 — 2026-12-07
 
 D337: `doctor` and `settings` read every ruleset's `pull_request` rule as GitHub applies them,
