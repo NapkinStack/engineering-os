@@ -104,7 +104,12 @@ kill, a lost session, file watchers run out. A check that holds such a resource 
 sealed run does. The lock is the project's: the command its manifest declares (`commands.test`,
 `commands.check`…) takes it with the machine's own tool — `flock` on Linux, a service manager's
 limit, a CI runner's resource group —; nstack ships none and checks none. A full `nstack attest`
-is kept apart by the module commands it runs, each under its own lock. The command:
+is kept apart by the module commands it runs, each under its own lock.
+
+A check comes under a lock once two of its runs at once have failed on this machine for one of
+these reasons — never by precaution: a machine with room for both would queue for nothing, and
+how much one run does in parallel is its test tool's (its workers, sized to the machine), not
+the lock's. The command:
 
 - **waits, and says for whom** — a second check queues behind the first, never dropped;
 - **lets go when it ends, killed too** — a lock held by an open file, as `flock` takes it, is
