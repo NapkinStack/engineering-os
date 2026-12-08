@@ -143,9 +143,29 @@ started: two branches that each took "the next one" on the same morning meet on 
 line. It narrows the window and does not close it: a pull request merged while yours waits
 can still conflict with it, and the branch is brought current again by its author.
 
-**Splitting a change into pull requests that sit on one another.** Each is opened on the
-branch of the one before, and each carries its own sheet when the module asks for one. Three
-things the forge and the sheet do then, to know before the first merge:
+**Splitting a change into pull requests that sit on one another — a stack.** A deliverable too
+large for one review budget is split into parts, each opened on the branch of the part below,
+the bottom one on the default branch. nstack needs no stack tool and ships none: GitHub's stacked
+pull requests, a CLI such as gh-stack, Graphite or Git Town, and Gerrit's relation chains all
+make the same shape, and plain git does too. What holds for each part:
+
+- **its own review.** A part is measured against the part below — the budget, the one module,
+  its authors and its sheet — as the forge's run reads it, its base being that branch. Each
+  part names the deliverable (`D<n> (1/3) — …`), carries its own sheet when the module asks for
+  one, and is signed on its own (T2);
+- **its own record**, where the checks are attested: a record belongs to a head, and each part
+  has one. Attest a part against the part below — `nstack attest --base origin/<the part below>
+  --body-file <its description>` —; against the default branch, which is the default, the run
+  measures every part beneath it with it, and its P2 warns of a budget the part alone does not
+  exceed;
+- **one update for the stack**, at its turn to land: the bottom part takes the default branch in,
+  each part above takes the part below in, by a merge (*Up to date before merging*, below), and
+  the moved heads are attested from the bottom up;
+- **landed from the bottom**: in one gesture where the forge lands a stack (GitHub's stacked pull
+  requests, a Gerrit chain), part by part otherwise, as follows. Once every part is merged,
+  `nstack deliver D<n>` reads each part's merge (`project.md`).
+
+Three things the forge and the sheet do when a stack lands part by part, to know before the first merge:
 
 - merging the first **and deleting its branch** closes the next one, which was opened on it:
   merge without deleting, point the next at the default branch, then delete;
