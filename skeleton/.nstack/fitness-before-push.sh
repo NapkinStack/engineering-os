@@ -16,13 +16,15 @@
 # agent's own (#456): a commit git made up from the machine would publish its user and host name.
 # Read: every commit of the ref pushed, the local branches and the tags that the remote does not hold
 # yet — pre-commit names only the first ref of a push of several (#679 scopes it to what can be pushed):
-# - nstack's own push (a hold's event, a record) is always one ref: that ref alone is read;
-# - a local branch whose upstream is gone — merged and deleted on the forge — is not read: what it
-#   holds is no part of a push, unless named, and then it is the ref read;
-# - a commit the forge made (committer GitHub <noreply@github.com>: a merge, Update branch) is not
-#   counted: it was public the moment it was made, and this check guards against publishing by accident.
-# What a fetch brought — the
-# remote-tracking branches, the attested records fetched beside them, and what nstack claim fetched
+# - nstack's own push (a hold's event, a record) is always one ref: that ref alone is read, its own
+#   unpushed chain included — a person's record made in this clone is pushed from their session;
+# - a local branch whose upstream is gone or unknown here — merged and deleted on the forge, once a
+#   fetch pruned it — is not read: what it holds is no part of a push, unless named, then it is read;
+# - a commit GitHub made (committer GitHub <noreply@github.com>: a merge, Update branch) is not counted:
+#   it was public the moment it was made, and this check guards against publishing by accident.
+#   Another forge's merges are not recognised: they are counted, and git fetch clears them.
+# What a fetch brought — the remote-tracking branches, the attested records fetched beside them,
+# and what nstack claim fetched
 # under refs/nstack-remote/ (the default branch, holds, work branches) — is the remote's already (#484).
 # A merge of the forge's can still reach here through no such ref: a merge of main made in another
 # clone and fetched into FETCH_HEAD, origin/main stale. Before refusing, the hook fetches the default
@@ -43,7 +45,7 @@ if [ -n "${NSTACK_AGENT:-}" ]; then
   SCOPE="--branches --tags"
   case "${PRE_COMMIT_REMOTE_BRANCH:-}" in refs/heads/nstack/hold/*|refs/notes/nstack/*) SCOPE="" ;; esac
   PUSHED=${PRE_COMMIT_TO_REF:-${PRE_COMMIT_LOCAL_BRANCH:-}}  # a first push from a root names no TO_REF
-  GONE=$(git for-each-ref --format='%(upstream:track) %(refname:short)' refs/heads 2>/dev/null |
+  GONE=$(git for-each-ref --format='%(upstream:track) %(refname:lstrip=2)' refs/heads 2>/dev/null |
     sed -n 's/^\[gone\] /--exclude=/p')
   foreign() {
     # shellcheck disable=SC2086 # SCOPE and GONE are lists of options, split on purpose

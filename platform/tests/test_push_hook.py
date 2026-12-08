@@ -323,9 +323,9 @@ def _stale(project: Path, env: dict, **identity: str) -> None:
     run = lambda *args, extra=None: subprocess.run(["git", *args], cwd=project, check=True, capture_output=True,
                                                    env={**env, **(extra or {})})
     run("switch", "-q", "-c", "d153-stale")
-    run("push", "-q", "-u", "origin", "d153-stale")
+    run("push", "-q", "-u", "origin", "refs/heads/d153-stale:refs/heads/d153-stale")
     run("commit", "-q", "--allow-empty", "-m", "another's", extra=identity)
-    run("push", "-q", "origin", "--delete", "d153-stale")
+    run("push", "-q", "origin", "--delete", "refs/heads/d153-stale")
     run("fetch", "-q", "--prune")
     run("switch", "-q", "-")
 
@@ -357,7 +357,32 @@ def test_a_hold_s_push_judges_its_own_ref_alone(tmp_path):
     assert "not agent scout's identity" not in _hold(project, env).stdout
     subprocess.run(["git", "-c", "user.name=f", "-c", "user.email=f@host.example", "commit", "-q", "--allow-empty",
                     "-m", "made up, in the event"], cwd=project, check=True, env=env)
-    assert _hold(project, env).returncode == 1, "what the hold's ref carries is still read"
+    result = _hold(project, env)
+    assert result.returncode == 1 and "not agent scout's identity" in result.stdout, result.stdout
+
+
+def test_a_hold_s_first_event_a_root_is_read_without_to_ref(tmp_path):
+    """pre-commit names a root's first push by its local sha alone: that event is read."""
+    project, env = _repo(tmp_path)
+    made_up = {**env, "GIT_AUTHOR_NAME": "f", "GIT_AUTHOR_EMAIL": "f@host.example",
+               "GIT_COMMITTER_NAME": "f", "GIT_COMMITTER_EMAIL": "f@host.example"}
+    tree = subprocess.run(["git", "write-tree"], cwd=project, capture_output=True, text=True, check=True,
+                          env=env).stdout.strip()
+    root = subprocess.run(["git", "commit-tree", tree, "-m", "claim D153"], cwd=project, capture_output=True,
+                          text=True, check=True, env=made_up).stdout.strip()
+    result = subprocess.run(["sh", ".nstack/fitness-before-push.sh"], cwd=project, capture_output=True, text=True,
+                            env={**env, "PATH": "/usr/bin:/bin", "PRE_COMMIT_LOCAL_BRANCH": root,
+                                 "PRE_COMMIT_REMOTE_BRANCH": "refs/heads/nstack/hold/c1/D153"}, timeout=60)
+    assert result.returncode == 1 and "not agent scout's identity" in result.stdout, result.stdout
+
+
+def test_a_gone_branch_is_not_read_beside_a_tag_of_its_name(tmp_path):
+    project, env = _repo(tmp_path)
+    subprocess.run(["git", "tag", "d153-stale"], cwd=project, check=True, env=env)
+    _stale(project, env, GIT_COMMITTER_NAME="p", GIT_COMMITTER_EMAIL="p@example.org",
+           GIT_AUTHOR_NAME="p", GIT_AUTHOR_EMAIL="p@example.org")
+    subprocess.run(["git", "commit", "-q", "--allow-empty", "-m", "mine"], cwd=project, check=True, env=env)
+    assert "not agent scout's identity" not in _hook(project, env).stdout
 
 
 def test_a_branch_whose_upstream_is_gone_is_not_read(tmp_path):
