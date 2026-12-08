@@ -1592,7 +1592,7 @@ repo_c acme/compliant
 in_place "s#^_commit: .*#_commit: v0.9.6#" "$C/.copier-answers.yml"
 OUT=$(GH_TOKEN=fake-token nstack doctor --root "$C" 2>&1) \
   || { echo "FAIL: a contributor's checkout ahead of the project reported as a gap."; echo "$OUT"; exit 1; }
-echo "$OUT" | head -1 | grep -qF "Judged by an UNPUBLISHED NapkinStack — a local checkout" \
+head -1 <<<"$OUT" | grep -qF "Judged by an UNPUBLISHED NapkinStack — a local checkout" \
   && grep_text "$OUT" -qE "SOURCES +\[L1\]" && grep_text "$OUT" -qF "which holds the project's v0.9.6" \
   && grep_text "$OUT" -qF "To judge as CI does: uv tool install" \
   || { echo "FAIL: a contributor's checkout badly reported."; echo "$OUT"; exit 1; }
