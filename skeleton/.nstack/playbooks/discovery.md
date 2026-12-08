@@ -38,7 +38,8 @@ When the team already states its intent in a file — an `intent/<change>.md` fr
 AI-native SDLC playbook (*Capture intent*: problem, outcome, users, constraints, open questions)
 or a product's `INTENT.md` —, it is an **input**, like the idea file: kept unchanged in
 `docs/project/inputs/`, cited where the discovery uses it (`inputs/<file>`, its heading), and
-never rewritten. You never generate one: the discovery and, after it, the charter are where the
+never rewritten — it may be the idea file itself: `nstack discover intent/<change>.md`. You
+never generate one: the discovery and, after it, the charter are where the
 intent is written; a second copy beside them drifts from the first day. What it leaves open
 becomes your questions; what it settles, you do not ask again.
 
