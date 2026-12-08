@@ -213,25 +213,33 @@ lands. Three habits keep that from costing the team:
 time. Where two or more pull requests are ready on a module whose checks take long, or more than
 one person or agent lands, each merge sends every other one back to an update and a full run,
 unless somebody holds the order. Hold it then, by hand, where the whole team reads it: a comment
-on each pull request, or a line in the team's tracker when there is no forge.
+on each pull request, or a line in the team's tracker when there is no forge — never a file on the
+default branch, whose every line would move it and send the entry whose turn it is back to an
+update. With no forge and no tracker, the lander's own list is the order, and each merge's message
+says what it landed.
 
 - **One lander.** The person or agent who lands says so there; nobody else updates a waiting pull
   request. Another takes over by saying so in the same place.
 - **First ready, first landed.** A pull request enters the order when it is reviewed — not yet
-  approved where stale approvals are dismissed (G13) —, its sheet signed and its checks green:
-  its author writes *ready to land*, and the date of that comment is its place. From then on the
+  approved where stale approvals are dismissed (G13) —, its sheet signed and its checks green —
+  the CI's run or its author's `nstack attest` on its head, the run its review read:
+  its author writes *ready to land*, or the lander writes it on the author's word, and the date of
+  that word is its place; two at once enter in the order their authors gave. From then on the
   author pushes nothing to it: a push sends it back, and it enters again, last, once done.
 - **One turn at a time.** The lander writes *turn taken* on the first entry, brings the default
   branch into it, and it alone is attested, re-signed and merged; the others wait untouched — no
   update, no attest, no re-sign. Two entries may hold turns side by side only when neither
   changes what the other's checks read: the modules they run, those they consume from or
   assemble, and every path outside the modules (§7, the inputs).
-- **A turn is bounded**: a turn whose *turn taken* is two hours old, with no push, attest or
-  signature on its pull request since, passes to the next entry; the lander writes whose turn
+- **A turn is bounded**: a turn whose *turn taken* is two hours old — by the comment's date, or
+  the tracker line's —, with no push, attest or signature on its pull request since, passes to the next entry; the lander writes whose turn
   lapsed. The lapsed entry keeps its place and takes the next free turn. A turn holds no work, so
   no one's word is needed to pass it.
 - **A red landing attest leaves the order**: the lander writes why, the author fixes it, and the
-  pull request enters again, last.
+  pull request enters again, last. Except when the failure is the default branch's own — the same
+  check red on its tip, nothing of the entry's in it —: the entry keeps its turn, the fix lands
+  first, alone, by its own pull request, and the turn goes on; leaving the order would send every
+  entry after it round the same failure.
 - **The order is coordination, not a guardrail**: a merge made outside it is still judged by the
   checks as it lands.
 
@@ -241,15 +249,22 @@ the turn, the head the forge will merge is verified, so that its evidence is not
 1. the default branch is merged in and the head pushed — by its author when the lander cannot
    push to it (a fork that does not let maintainers edit): the lander asks, the turn waits;
 2. `nstack attest` on that head — the **landing attest**: a module's checks run in full when the
-   update moved what they read, and are kept when it did not — its line says which, *run in
-   full* or *kept from* an earlier run; the sheet's check fails only because the signature names
-   the earlier head;
-3. the verifier **re-signs** on the landing attest's record, kept or fresh, running nothing
+   update moved what they read — a module's manifest is one of them —, and are kept when it did
+   not and the same person attests: a lander attesting another's head runs them once — its line
+   says which, *run in full* or *kept from* an earlier run; the sheet's check fails only because
+   the signature names the earlier head;
+3. where a sheet is owed, the verifier **re-signs** on the landing attest's record, kept or fresh, running nothing
    again: the rows follow §7's rules for a new commit, with the landing head as the head, and
    mutants only on what moved since the signed commit (`verification.md`, *Mutants*);
-4. `nstack attest` again, to read the signed sheet into the record;
+4. where a sheet is owed, `nstack attest` again, to read the signed sheet into the record;
 5. where stale approvals are dismissed (G13), the approval, which reads only what the update
-   brought; then the merge, and the next entry's turn.
+   brought; then the merge, and the next entry's turn. With no forge, the lander makes the squash
+   (`git merge --squash`, then one commit: the title the pull request would have, its author
+   kept as `--author`), whose message names the attested head: the record stays in the notes
+   under that id once the branch is gone, and nothing else then points to it. The attest's
+   `--body-file` is the description the review read, handed over by its author. Where the project
+   asks for a human approval, that person's word is the merge's condition — nothing at the forge
+   records it, so the merge's message names who gave it, and without a name the entry waits.
 
 ```mermaid
 flowchart LR
