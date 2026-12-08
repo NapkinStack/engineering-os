@@ -28,6 +28,7 @@ An agent speaking to a person uses these words, and explains one the first time 
 |---|---|---|---|
 | **Discovery** | An idea tested before anything is built: evidence, a hypothesis, a challenge, then a decision | `docs/project/discovery.md` | "The discovery of an export tool ended in kill." |
 | **go · clarify · kill** | A discovery's decision: build it, ask more, or drop it | `decision:` in a discovery | "go, with a smaller first cycle." |
+| **Intent file** | A file where a team already states what it wants and why, kept by another method: `intent/<change>.md` (Anthropic's AI-native SDLC playbook) or a product's `INTENT.md`. Read as an input of a discovery or an adoption, never generated: the discovery and the charter hold the intent | `docs/project/inputs/` | "The intent file's open questions opened the interview." |
 | **Charter** | The project's founding page: users, problem, constraints, success criteria, what is out | `docs/project/charter.md` | "The charter says: used at every meeting for two weeks." |
 | **Framed · unframed** | A project with an accepted charter is framed and its work is bounded by cycles; before that it is unframed — a stage, not a fault | The first lines of `pr-check` and `plan` | "Unframed: the cycle rules say nothing yet." |
 | **Cycle** | A bounded stretch of work: one goal, a few deliverables, an appetite, an end date | `docs/project/cycles/` | "Cycle 03, the window, from 17/10 to 07/11." |
