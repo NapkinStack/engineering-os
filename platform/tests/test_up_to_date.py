@@ -57,10 +57,12 @@ def test_g4_and_g22_read_every_ruleset_layered_on_the_branch():
         def get(self, path, missing=False):
             if path == "":
                 return {"default_branch": "main"}
+            if path == "/apps/github-actions":
+                return {"id": 15368}
             return [{"type": "required_status_checks", "ruleset_id": 1, "parameters": {
-                        "required_status_checks": [{"context": job} for job in doctor.JOBS[:2]],
+                        "required_status_checks": [{"context": job, "integration_id": 15368} for job in doctor.JOBS[:2]],
                         "strict_required_status_checks_policy": False}},
                     {"type": "required_status_checks", "ruleset_id": 2, "parameters": {
-                        "required_status_checks": [{"context": job} for job in doctor.JOBS[2:]],
+                        "required_status_checks": [{"context": job, "integration_id": 15368} for job in doctor.JOBS[2:]],
                         "strict_required_status_checks_policy": True}}]
     assert doctor.CHECKS["G22"](Layered()) is True and doctor.CHECKS["G4"](Layered()) is True

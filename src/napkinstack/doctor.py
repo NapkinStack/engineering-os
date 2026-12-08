@@ -51,7 +51,11 @@ Rules:
   N2  information, never a gap (D219): a workflow whose last runs on the default branch all
       failed — RED_STREAK or more in a row — named with its first failing run. A workflow outside
       the required checks can stay red for weeks while every pull request merges green
-  G1-G22  the GitHub settings of CHECKLIST; G6 is not applicable outside a public
+  N3  information, never a gap (#670): a required `nstack / local checks` from any source — pinned
+      where one identity attests; where several do, any source stays, the status no stronger than
+      the record (ADR-0006)
+  G1-G22  the GitHub settings of CHECKLIST — G4 the five CI jobs each required from the GitHub
+          Actions App, whose id is read from the forge (#670); G6 is not applicable outside a public
           repository, G21 outside `approval: agent`, and on a private one G1-G5, G12, G13, G17,
           G18 and G20-G22 name the GitHub plan or option required
 
@@ -97,6 +101,7 @@ BLOCKING = ("G1", "G2", "G3", "G4", "G12", "G13", "G21", "G22")
 API_VERSION = "2026-03-10"
 JOBS = ("Fitness functions", "PR scope and review budget", "Hooks and secrets", "Test sheet and cycle",
         "Module checks")
+ACTIONS_APP = "github-actions"  # the App whose checks the CI jobs are; a required job pins it (#670)
 THIRD_PARTY_ACTIONS = ("astral-sh/setup-uv",)  # non-GitHub actions of the skeleton workflows
 # The pull requests' three exceptions, then what the shipped issue templates put on an issue: a
 # label that does not exist is dropped by GitHub without a word (D128).
@@ -135,9 +140,10 @@ CHECKLIST = [  # (rule, setting, action)
      f"{RULESET}: require a pull request before merging"),
     ("G2", "At least 1 approving review", f"{RULESET}: at least 1 approval required"),
     ("G3", "Code owner review required", f"{RULESET}: require Code Owners review"),
-    ("G4", "Required checks: " + ", ".join(f"`{job}`" for job in JOBS),
-     f"{RULESET}: require these status checks. GitHub offers a check only once it has run: "
-     "open a first pull request, then select them"),
+    ("G4", "Required checks: " + ", ".join(f"`{job}`" for job in JOBS) + ", each from GitHub Actions",
+     f"{RULESET}: require these status checks, each with GitHub Actions as its source — any source lets "
+     "whoever may write commit statuses, an agent's App included, post them; `nstack settings` writes them "
+     "pinned. GitHub offers a check only once it has run: open a first pull request, then select them"),
     ("G5", "Secret Protection and push protection",
      f"{SECURITY}: enable Secret Protection and push protection"),
     ("G6", "Private vulnerability reporting, public repository (the `SECURITY.md` channel)",
@@ -228,9 +234,11 @@ class GitHub:
         self.cache: dict[str, tuple[int, object]] = {}
 
     def get(self, path: str, missing: bool = False):
-        """JSON of /repos/<repo><path>; None when `missing` and 404; NotVerified otherwise."""
+        """JSON of /repos/<repo><path> — of <path> itself for an App, `/apps/<slug>`, which no
+        repository holds; None when `missing` and 404; NotVerified otherwise."""
         if path not in self.cache:
-            request = urllib.request.Request(f"{self.api}/repos/{self.repo}{path}", headers={
+            url = f"{self.api}{path}" if path.startswith("/apps/") else f"{self.api}/repos/{self.repo}{path}"
+            request = urllib.request.Request(url, headers={
                 "Accept": "application/vnd.github+json", "Authorization": f"Bearer {self.token}",
                 "X-GitHub-Api-Version": API_VERSION, "User-Agent": f"nstack/{__version__}"})
             try:
@@ -266,6 +274,21 @@ def _rules(client: GitHub) -> list[dict]:
 
 def _rule(client: GitHub, kind: str) -> dict | None:
     return next((rule for rule in _rules(client) if rule.get("type") == kind), None)
+
+
+def actions_app(client: GitHub) -> int | None:
+    """The id of the GitHub Actions App, which runs the CI jobs, read from the forge (#670): an id
+    written here would be github.com's, and GitHub Enterprise Server has its own. Unread, or read
+    without an id, it is NotVerified: a None would match every check required from any source."""
+    where = f"{getattr(client, 'api', '')}/apps/{ACTIONS_APP}"
+    try:
+        app = client.get(f"/apps/{ACTIONS_APP}")
+    except NotVerified as error:
+        raise NotVerified(f"the GitHub Actions App could not be read at {where} ({error}); it needs no "
+                          "permission: is the API reachable, and Actions enabled?") from None
+    if not isinstance(app, dict) or not app.get("id"):
+        raise NotVerified(f"the GitHub Actions App read at {where} gave no id")
+    return app["id"]
 
 
 def _status_rules(client: GitHub) -> list[dict]:
@@ -384,8 +407,9 @@ CHECKS: dict[str, Callable[[GitHub], bool]] = {
     "G1": lambda c: _rule(c, "pull_request") is not None,
     "G2": lambda c: _parameters(c, "pull_request").get("required_approving_review_count", 0) >= 1,
     "G3": lambda c: _parameters(c, "pull_request").get("require_code_owner_review") is True,
-    "G4": lambda c: set(JOBS) <= {check.get("context") for rule in _status_rules(c)
-                                  for check in rule.get("required_status_checks", [])},
+    "G4": lambda c: (lambda app: set(JOBS) <= {check.get("context") for rule in _status_rules(c)
+                                               for check in rule.get("required_status_checks", [])
+                                               if check.get("integration_id") == app})(actions_app(c)),
     "G5": _security,
     "G6": lambda c: c.get("/private-vulnerability-reporting").get("enabled") is True,
     "G7": _allowed_actions,
@@ -802,6 +826,28 @@ def _default_branch_runs(client: GitHub) -> None:
         print(f"  ok             no workflow failing on its last {RED_STREAK} runs on {default}")
 
 
+LOCAL_CHECKS = "nstack / local checks"  # attest.CONTEXT, bound by a test: doctor does not import attest
+
+
+def _local_checks_source(client: GitHub) -> None:
+    """#670: a required `nstack / local checks` names one expected source at most. Pinned where one
+    identity attests; where several do, any source stays — the status is no stronger than the record,
+    whose notes anyone with contents: write pushes (ADR-0006). Said, never a gap."""
+    try:
+        required = [check for rule in _status_rules(client) for check in rule.get("required_status_checks", [])
+                    if check.get("context") == LOCAL_CHECKS]
+    except NotVerified:
+        return
+    if not required:
+        return
+    if any(check.get("integration_id") for check in required):
+        print(f"  ok             `{LOCAL_CHECKS}` is required, its source pinned")
+        return
+    print(f"  SAID           `{LOCAL_CHECKS}` is required from any source — information, not a gap\n"
+          "                 Where one identity attests, pin its App as the source; where several do, any source "
+          "stays: the status is no stronger than the record, whose notes anyone with contents: write pushes.")
+
+
 def _private(client: GitHub) -> bool:
     """Repository not public (private or internal); visibility unreadable: treated as public."""
     try:
@@ -930,6 +976,7 @@ def run(root: Path) -> int:
         results.append((rule, setting, status, detail))
         _display(rule, setting, status, detail)
     if client is not None:
+        _local_checks_source(client)
         _default_branch_runs(client)
 
     gaps = sum(status == GAP for _, _, status, _ in results)

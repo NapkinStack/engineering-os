@@ -176,7 +176,9 @@ Settings → Rules → Rulesets → on the main branch (private repository: Team
 - [ ] At least 1 approving review
 - [ ] Code owner review required
 - [ ] Stale approvals dismissed when new commits are pushed
-- [ ] Required checks: `Fitness functions`, `PR scope and review budget`, `Hooks and secrets`, `Test sheet and cycle`, `Module checks`
+- [ ] Required checks: `Fitness functions`, `PR scope and review budget`, `Hooks and secrets`, `Test sheet and cycle`, `Module checks`, each from GitHub Actions
+      — the source each check names in the ruleset: with *any source*, whoever may write commit
+      statuses, an agent's App included, can post one green; `nstack settings` writes them pinned
 - [ ] Bypass list empty: nobody merges around the rules, administrators included
 - [ ] Main branch cannot be deleted
 - [ ] Main branch history cannot be rewritten: no force push
@@ -293,7 +295,8 @@ asks the owner to approve its installation. What the App gets — set by the com
 by no check afterwards:
 
 - [ ] Permissions: Contents, Pull requests and Issues read and write; Commit statuses write,
-      for the attested record's status; Actions and Checks read; Workflows write only when
+      for the attested record's status — harmless to the CI's checks once each is required from
+      GitHub Actions, and not needed by an App that never attests; Actions and Checks read; Workflows write only when
       agents maintain CI (`--workflows`); never Administration
 - [ ] No webhook; private, unless `--mine`
 - [ ] Its private key stored outside any repository; in CI, the CI's secrets

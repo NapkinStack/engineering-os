@@ -175,7 +175,7 @@ repository *unguarded*; `W1` does not run.
 | `G1` | A direct push to the default branch is possible | `07-governance.md` §7 |
 | `G2` | No approving review is required | `07-governance.md` §7 |
 | `G3` | No code owner review is required | `07-governance.md` §7 |
-| `G4` | A check of the list is not required | `07-governance.md` §8 |
+| `G4` | A check of the list is not required, or required from another source than GitHub Actions | `07-governance.md` §7 |
 | `G5` | No secret scanning, or no push protection | `08-quality.md` §6 |
 | `G6` | No private vulnerability reporting, on a public repository | `SECURITY.md` |
 | `G7` | Actions allowed beyond the list | `07-governance.md` §7 |
