@@ -44,7 +44,8 @@ coverage/
 .claude/routines/
 .claude/workflows/
 
-# MCP server configuration: names local commands and absolute paths (hygiene H1)
+# MCP server configuration: names local commands and absolute paths (hygiene H1). Shared only by a
+# decision record, servers pinned, no secret (.nstack/handbook/04-ai-context.md §3)
 .mcp.json
 
 # System noise

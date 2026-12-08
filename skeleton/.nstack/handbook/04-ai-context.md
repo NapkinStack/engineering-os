@@ -93,6 +93,13 @@ read in full: nothing filters out the lines of the error being fixed. The tool t
 is the workstation's, or one the project names in its rules (`docs/project/rules/`); the
 framework requires none.
 
+**An agent-side tool is a dependency.** A hook, a proxy, a server an agent calls, a filter over
+what commands print: each sees everything the agent reads and runs. It is chosen as a dependency
+is — a row of `.nstack/tooling-profile.md` or a decision record, the decider's — and never
+installed by an agent. A project-shared `.mcp.json` stays ignored (`.gitignore`) unless a decision
+record allows it: each server pinned to a version, no secret in the file; that record's pull
+request removes the line from `.gitignore`, and the file is reviewed like code from then on.
+
 **One session, one task.** A session keeps what its earlier tasks needed. When the task
 changes — another deliverable, another module — it writes down what the next one needs,
 where things stand and what is left, and a fresh session starts from that. A wide search runs
