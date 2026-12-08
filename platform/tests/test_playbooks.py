@@ -338,3 +338,16 @@ def test_a_new_module_s_agents_file_is_written_from_the_decider_s_words(tmp_path
 
     step = next(s for s in next_steps(tmp_path, "billing", "standard", False) if "AGENTS.md" in s)
     assert "decider" in step and "cites its source" in step and "04-ai-context.md" in step, step
+
+
+# --- An unframed project: what the loading order names before it exists (#702) ---
+# A fresh agent on a project just made by `nstack init` followed the kernel's loading order and
+# guessed whether to skip the charter, the cycle and always.md, none of which existed yet.
+
+def test_the_loading_order_skips_what_does_not_exist_yet():
+    loading = KERNEL[KERNEL.index("Load, in this order"): KERNEL.index("**Playbooks — triggers.**")]
+    assert "what exists" in loading and "skipped" in loading, loading
+    ai = (SKELETON / "handbook/04-ai-context.md").read_text(encoding="utf-8")
+    order = ai[ai.index("## 3. Loading order and budget"): ai.index("**Which tools read `AGENTS.md`.**")]
+    assert "steps 2 to 5 load nothing" in order and "proposed charter" in order, order
+    assert "only when the task is one" in order and "PDR-0007" not in order, order

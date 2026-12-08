@@ -116,7 +116,7 @@ A red CI is never a detail. A bypassed gate is an incident.
 
 Context is a limited resource. **Never scan the repository "just in case".**
 
-Load, in this order, and nothing more:
+Load, in this order, what exists — a file not written yet is skipped — and nothing more:
 
 ```
 kernel (this file)
