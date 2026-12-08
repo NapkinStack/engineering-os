@@ -9,6 +9,7 @@ workstation on git 2.56.
 from __future__ import annotations
 
 import json
+import re
 import subprocess
 from pathlib import Path
 
@@ -131,9 +132,18 @@ def test_an_ignore_line_a_decision_removed_never_comes_back_unasked(tmp_path, ca
         assert ".mcp.json" not in text.splitlines(), text
         return
     assert "conflicts with the project's adaptations" in said and ".gitignore" in said, said
-    before = text.split("<<<<<<< before updating\n", 1)[1].split("=======\n", 1)[0]
+    # the project's side ends at the base section (merge.conflictStyle diff3, zdiff3) or at the separator
+    before = re.split(r"^(?:\|{7}|={7})[^\n]*\n", text.split("<<<<<<< before updating\n", 1)[1], maxsplit=1,
+                      flags=re.M)[0]
     outside = text.split("<<<<<<< before updating\n", 1)[0] + text.split(">>>>>>> after updating\n", 1)[1]
     assert ".mcp.json" not in before.splitlines() and ".mcp.json" not in outside.splitlines(), text
+
+
+def test_the_skeleton_ignores_mcp_json_once_by_its_plain_name():
+    """What keeps the line from coming back without a conflict: the framework never moves it nor adds a
+    variant (`/.mcp.json`, `.mcp*.json`), which a project's removal would not cover."""
+    lines = (ROOT / "skeleton/.gitignore").read_text(encoding="utf-8").splitlines()
+    assert [line for line in lines if "mcp" in line.lower() and not line.startswith("#")] == [".mcp.json"]
 
 
 def test_copier_s_old_git_warning_is_not_shown(old, capfd):

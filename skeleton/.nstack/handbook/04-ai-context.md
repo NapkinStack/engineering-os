@@ -102,9 +102,10 @@ or an image digest (`@sha256:…`), never `latest` nor a bare package name; no s
 credential is a variable each person sets (`${VAR}`), never a value in the file; no workstation
 path — commands and paths relative to the repository, as hygiene H1 then checks. That record's
 pull request removes the line from `.gitignore`, and the file is reviewed like code from then on.
-`nstack update` never puts the line back unasked: where the framework changed the lines around
-it, the update stops on a conflict in `.gitignore`, and the side marked *before updating* is the
-one to keep.
+`nstack update` never adds the line back by itself: where the framework changed the lines next to
+it, the update stops on a conflict in `.gitignore` — keep the framework's new lines, without the
+`.mcp.json` line, which the side marked *after updating* (and a `||||||| last update` section,
+where git shows one) still holds.
 
 **One session, one task.** A session keeps what its earlier tasks needed. When the task
 changes — another deliverable, another module — it writes down what the next one needs,
