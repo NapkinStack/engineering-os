@@ -11,7 +11,9 @@ name: Pull request
 # and an attested record, pushed as notes, is no event that could replace it (D218, #394): its
 # event is its own status, `nstack / local checks`, when a ruleset requires it (D221, #399).
 #
-# The description is untrusted input: it reaches nstack through env:, never a script.
+# The title is read too: K3 checks it names the deliverable as the squash leaves it on main (#666).
+#
+# The description and the title are untrusted input: they reach nstack through env:, never a script.
 
 on:
   pull_request:
@@ -45,6 +47,7 @@ jobs:
       - name: Test sheet and cycle
         env:
           PR_BODY: ${{ github.event.pull_request.body }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
           PR_LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           PR_AUTHOR: ${{ github.event.pull_request.user.login }}

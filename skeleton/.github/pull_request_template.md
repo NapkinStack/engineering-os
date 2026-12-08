@@ -1,6 +1,6 @@
 > From outside the organisation? Read *From outside the organisation* in `CONTRIBUTING.md` first.
 
-# <title: what this changes, from the behaviour's point of view>
+# <title: D<n> — what this changes, from the behaviour's point of view (or "… (D<n>)": the squash keeps the title, K3)>
 
 Closes #
 

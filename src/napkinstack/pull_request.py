@@ -788,8 +788,9 @@ def _planned_work(root: Path, reason: str, warn: Callable[[str], None]) -> None:
 
 
 def check_cycle(root: Path, body: str, labels: set[str], today: datetime.date, fail: Fail,
-                warn: Callable[[str], None] = lambda message: None) -> None:
-    """K1 to K4, for delivery work."""
+                warn: Callable[[str], None] = lambda message: None, titles: list[str] | None = None) -> None:
+    """K1 to K4, for delivery work. `titles`: what a squash may leave as the merge's subject — the pull
+    request's title, and its one commit's subject when it has one —, None when the title is not given."""
     if LABEL in labels:
         if not JUSTIFICATION.search(body):
             fail("K4", f"label {LABEL} without its justification.\n      Action: add "
@@ -837,6 +838,12 @@ def check_cycle(root: Path, body: str, labels: set[str], today: datetime.date, f
     elif match[1] not in states:
         fail("K3", f"deliverable {match[1]} is not in {path.name}.\n      Action: name one of "
                    f"{', '.join(states) or 'its deliverables'}, or re-frame the cycle with the decider.")
+    elif unread := _titles_unread(match[1], titles):
+        fail("K3", f"{unread} does not name {match[1]} as nstack deliver reads a merge: the squash leaves it on the "
+                   f"default branch, and the description may not follow it there.\n      Action: "
+                   f"\"{match[1]} — <what it does>\" or \"<what it does> ({match[1]})\"" + (
+                       ", the pull request's title and its one commit's subject (git commit --amend)"
+                       if titles and len(titles) > 1 else ", as the pull request's title") + ".")
     elif not plan.one_of(states[match[1]], {"ready", "in-progress"}):
         fail("K3", f"deliverable {match[1]} is '{states[match[1]]}': work starts on a ready "
                    "deliverable (definition of ready).")
@@ -858,6 +865,28 @@ def check_cycle(root: Path, body: str, labels: set[str], today: datetime.date, f
             action = (f"nstack claim {match[1]} — the hold says it is in progress; "
                       f"{path.name} changes never in a delivery's pull request.")
         warn(f"[K3] deliverable {match[1]} is still 'ready' and nobody holds it on {where}{action}")
+
+
+def _squash_subject(root: Path, base: str, head: str) -> list[str]:
+    """What GitHub's squash takes over the title: the subject of the pull request's one commit — merges
+    counted, as the kernel's update from main makes one (#666). Other forges take the title."""
+    if os.environ.get("GITHUB_ACTIONS") != "true" and project.forge(root) != "github":
+        return []
+    commits = _git(root, "rev-list", f"{base}..{head}").stdout.split()
+    return [_git(root, "log", "-1", "--format=%s", commits[0]).stdout.strip()] if len(commits) == 1 else []
+
+
+def _titles_unread(ident: str, titles: list[str] | None) -> str:
+    """The first of what a squash may leave as the subject from which `deliver` would not read the
+    deliverable — read by its own reader, as the forge appends the pull request's number (#666)."""
+    from napkinstack import hold
+
+    for number, title in enumerate(titles or []):
+        if title.strip().startswith(('Revert "', 'Reapply "')):
+            continue  # a revert is read through what it reverts, never as a merge of its own
+        if ident not in hold._delivers(f"{title.strip()} (#0)", ""):
+            return f"{'The title' if number == 0 else 'Its one commit'} '{title.strip()}'"
+    return ""
 
 
 def _on_record(root: Path, path: Path, data: dict, ident: str) -> bool:
@@ -1341,7 +1370,8 @@ def check_attested(root: Path, head: str, fail, warn=lambda message: None) -> st
     return f"attested on a workstation, by {record['by']}, at {record['at']}"
 
 
-def run(root: Path, base: str, body_file: Path | None = None, labels_given: str | None = None) -> int:
+def run(root: Path, base: str, body_file: Path | None = None, labels_given: str | None = None,
+        title: str | None = None) -> int:
     if body_file is not None:
         if not body_file.is_file():
             print(f"FAIL [pr-check] {body_file} not found: no description to read.\n"
@@ -1437,7 +1467,9 @@ def run(root: Path, base: str, body_file: Path | None = None, labels_given: str 
                              lambda commit: bool(tree_of(commit)) and tree_of(commit) == tree_of(head),
                              hands if isinstance(hands, set) else None, same_inputs(root, head, base, warnings.append)) if carried else []
     if modules:
-        check_cycle(root, body, labels, datetime.date.today(), fail, warnings.append)
+        title = (os.environ.get("PR_TITLE", "") if title is None else title).strip()
+        titles = [title, *_squash_subject(root, base, head)] if title else None
+        check_cycle(root, body, labels, datetime.date.today(), fail, warnings.append, titles)
         logins, sessions, unnamed = authorship
         check_hold(root, body, labels, (logins, sessions | merge_sessions(root, base, head), unnamed),
                    fail, warnings.append, identities(root, base, head))
