@@ -675,6 +675,46 @@ def test_the_base_branch_s_rules_say_whether_the_status_is_required(tmp_path, mo
     assert pull_request.status_required(tmp_path) is False, "a workstation's pr-check reads the record itself"
 
 
+@pytest.mark.parametrize(("by_branch", "read_after", "required"), [
+    ({"part-1": [], "main": [{"type": "required_status_checks", "parameters": {"required_status_checks": [
+        {"context": attest.CONTEXT}]}}]}, ["main"], True),
+    ({"part-1": [], "main": []}, ["main"], False),
+    ({"part-1": [{"type": "deletion"}], "main": [{"type": "required_status_checks", "parameters": {
+        "required_status_checks": [{"context": attest.CONTEXT}]}}]}, [], False),
+])
+def test_a_stacked_part_on_a_branch_with_no_rules_is_judged_by_the_default_branch_s(tmp_path, monkeypatch, by_branch,
+                                                                                     read_after, required):
+    """#669: a part opened on the part below, a branch no ruleset covers. Its run read that branch's rules,
+    none, and judged the record itself — red for every part above the bottom, until a later event, and the
+    forge's one-gesture landing judges each part as if it targeted the default branch. A base with rules of
+    its own (a release branch) keeps them: the default branch's are not read for it."""
+    read = []
+
+    class Answer:
+        def __init__(self, request):
+            read.append(request.full_url.split("/rules/branches/")[1].split("?")[0])
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_):
+            return False
+
+        def read(self):
+            return json.dumps(by_branch[read[-1]]).encode()
+
+    event = tmp_path / "event.json"
+    event.write_text(json.dumps({"repository": {"default_branch": "main"}}), encoding="utf-8")
+    monkeypatch.setattr(pull_request.urllib.request, "urlopen", lambda request, timeout=None: Answer(request))
+    monkeypatch.setenv("GITHUB_ACTIONS", "true")
+    monkeypatch.setenv("GITHUB_REPOSITORY", "owner/p")
+    monkeypatch.setenv("GITHUB_BASE_REF", "part-1")
+    monkeypatch.setenv("GITHUB_EVENT_PATH", str(event))
+    monkeypatch.setenv("GH_TOKEN", "t")
+    assert pull_request.status_required(tmp_path) is required
+    assert read == ["part-1", *read_after]
+
+
 def test_attest_refuses_a_label_the_pull_request_does_not_carry_and_records_where_labels_came_from(
         tmp_path, monkeypatch, capsys):
     """#368: a record held "justified by label" of a label no pull request carried."""
