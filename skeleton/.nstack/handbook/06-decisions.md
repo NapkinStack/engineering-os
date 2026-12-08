@@ -365,7 +365,7 @@ grey: owed — asked of a human, read by no check.
 
 | Document | Says | Becomes writable when | Then kept current by |
 |---|---|---|---|
-| The idea and its discovery — `docs/project/inputs/`, `discovery.md` | The idea as given; evidence with its sources; the decision | The discovery starts | Each round, until decided |
+| The idea and its discovery — `docs/project/inputs/`, `discovery.md` | The idea as given, and an intent file the team already keeps, unchanged; evidence with its sources; the decision | The discovery starts | Each round, until decided |
 | Front page, its sentence — `README.md` | What the product does, for whom | The discovery is decided **go** | — |
 | Charter — `docs/project/charter.md` | Users, problem, constraints, success criteria | The framing | The decider alone (§4) |
 | Front page, whole — `README.md` | What it is, how to run it, where its decisions live | The charter is **accepted** | Each cycle's closure |
