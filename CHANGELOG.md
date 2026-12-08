@@ -24,9 +24,13 @@ a patch.
 
 ## v0.38.0 — 2026-12-08
 
-D344 to D347: the CI's required checks are taken only from GitHub Actions, a merge queue runs
-them, a signed sheet's re-run no longer leaves the newest run cancelled, and the pre-push identity
-check reads only what a push can carry.
+D344 to D354: the CI's required checks are taken only from GitHub Actions, a merge queue runs
+them, a signed sheet's re-run no longer leaves the newest run cancelled, the pre-push identity
+check reads only what a push can carry; a split deliverable may be a stack, whose parts are judged
+by the default branch's rules; a session restarts at a work boundary; an intent file is read as an
+input. Three product decisions are proposed, not yet accepted: PDR-0029 (many pull requests on one
+slow module land in order), PDR-0030 (the forge gates only on what a listed party reports),
+PDR-0031 (a project's tools are reviewed against its needs) — nothing of them is built (D348–D350).
 
 A minor: G4 and G22 can turn a project red.
 
@@ -43,6 +47,10 @@ A minor: G4 and G22 can turn a project red.
   trigger on `merge_group`, else a gap whose action is `nstack update`; a queue with
   `nstack / local checks` required is a gap, since nothing posts that status on the commit a
   queue makes (D346).
+- **`nstack pr-check`** on GitHub, for a pull request whose base no rule covers — a part of a
+  stack, opened on the part below —: reads the default branch's rules to know whether
+  `nstack / local checks` is required, as the part's landing will be judged. Before, it judged the
+  record itself and failed A1 at the push of every part above the bottom (D351).
 
 **In your project**
 
@@ -54,6 +62,17 @@ A minor: G4 and G22 can turn a project red.
 - `.nstack/fitness-before-push.sh`: nstack's own push of one ref is read alone; a local branch
   whose upstream is gone is not read; a commit GitHub made (`GitHub <noreply@github.com>`) is not
   counted (D347).
+- `05-workflow.md` §4: a split deliverable as a stack — each part reviewed, signed and attested
+  against the part below (`nstack attest --base origin/<the part below>`), one turn for the stack,
+  landed from the bottom; GitHub's stacked pull requests, gh-stack, Graphite, Git Town and Gerrit
+  named as ways, none required (D351).
+- The pause-and-resume playbook: the context budget is a signal, a fraction of the tool's window;
+  past it a session restarts at the next work boundary — a pull request merged or handed to its
+  verifier, a deliverable done, before a wait longer than the prompt cache; the note gains a
+  *Hypotheses* line (D353).
+- The discovery and adoption playbooks, 06-decisions, the glossary: an intent file
+  (`intent/<change>.md`, `INTENT.md`) is an input, kept unchanged in `docs/project/inputs/`, never
+  generated; it may be the idea file of `nstack discover` (D352, D354).
 - RULES G4 and G22, `07-governance.md` §7, INSTALL (the checks' source, App permissions, the
   pre-push check's scope), the verification playbook.
 
