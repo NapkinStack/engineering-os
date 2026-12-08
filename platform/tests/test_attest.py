@@ -461,6 +461,23 @@ def test_with_no_remote_nothing_travels_and_the_sole_committer_is_never_refused(
     assert attest.run(tmp_path, base_ref.default(tmp_path), None, "") == 0  # its own branch, the CLI's default
 
 
+
+def test_with_no_git_identity_nothing_runs_and_the_action_says_how_to_set_one(tmp_path, monkeypatch, capsys):
+    """D360 (#696): git refused the note only once every check had run — a full run spent, then a traceback."""
+    project(tmp_path)
+    monkeypatch.setattr(attest, "CHECKS", counted(tmp_path))
+    for name in IDENTITY:
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(tmp_path / "no-global"))
+    monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
+    git(tmp_path, "config", "user.useConfigOnly", "true")
+    for void in (False, True):
+        code = attest.void(tmp_path, "HEAD", "unsound", "HEAD", False) if void else attest.run(tmp_path, "HEAD", None, "")
+        assert code == 1 and runs(tmp_path) == 0
+        out = capsys.readouterr().out
+        assert "FAIL [attest] git knows no identity here" in out and "git config user.email" in out, out
+    assert not git(tmp_path, "notes", "--ref=nstack/checks", "list")
+
 def test_a_base_that_does_not_resolve_is_named_never_an_identity_blamed(tmp_path, monkeypatch, capsys):
     project(tmp_path)
     git(tmp_path, "remote", "add", "origin", str(tmp_path / "nowhere.git"))
