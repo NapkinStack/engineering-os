@@ -51,6 +51,8 @@ the decider confirms it.>
 
 **No-gos:** <the decider's; the framer's, marked proposed>
 
+**Product tools:** <what the product needs the project to run — the review's proposal, none included; the decider's answer>
+
 **Open questions:**
 
 ## 5. Challenge

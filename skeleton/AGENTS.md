@@ -1,8 +1,7 @@
 # AI Engineering OS — Kernel
 
-> This file is **resident**: it is loaded for every task. It is therefore deliberately
-> short. Anything not needed for *every* task lives elsewhere: in a playbook, in a
-> module's local `AGENTS.md`, or — preferably — in an automated check.
+> This file is **resident**: it is loaded for every task. It is therefore deliberately short. Anything not
+> needed for *every* task lives elsewhere: in a playbook, in a module's local `AGENTS.md`, or — preferably — in an automated check.
 >
 > **Budget: 250 lines.** Adding a rule here means removing another one or automating it.
 
@@ -146,6 +145,7 @@ One session, one working tree: never share a checkout with another session — e
 | verifying a change you did not write, filling in a test sheet | `verification.md` |
 | a document a human will read, a pull request's description included: writing or changing one | `documentation.md` |
 | stopping, restarting, handing work over, or resuming a session | `pause-and-resume.md` |
+| a tool the product or its agents need: proposing, reviewing or replacing one | `tooling-review.md` |
 
 **Crossing a boundary.** If the task requires changing a second module:
 

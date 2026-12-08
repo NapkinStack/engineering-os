@@ -264,7 +264,7 @@ happens without touching the OS.
 | Git, issue and pull request interaction | Traceability and small batches |
 | Agent identity | Changes arrive under the agent's own name, behind the approval the project asks for |
 | UI inspection and screenshots | UX validation beyond "it compiles" |
-| Driving a browser or an emulator | Explored scenarios of a test sheet, with their evidence |
+| Driving a browser, an emulator or a desktop interface | Explored scenarios of a test sheet, with their evidence |
 | Security analysis | Integrated automated checks |
 | Architecture analysis | Support for the fitness functions |
 | Specialised agents | Independent review, isolated investigation |
