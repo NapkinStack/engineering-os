@@ -1,0 +1,91 @@
+# Playbook — Coordination
+
+> **Trigger.** Load this playbook when you are touching: piloting other agents: assigning
+> deliverables, naming verifiers, ordering merges.
+>
+> **This project's own rules** on the subject, when it has any: `docs/project/rules/coordination.md`
+> — read them with this playbook. They add to it or tighten it.
+
+---
+
+## The posture: one coordinator, several authors, one voice
+
+```mermaid
+flowchart LR
+    D["Decider"] <-- "one voice" --> C["Coordinator"]
+    C -- "assigns a held deliverable" --> A1["Author 1"]
+    C -- "assigns a held deliverable" --> A2["Author 2"]
+    A1 -- "pull request" --> V["Verifier<br/>never its author"]
+    A2 -- "pull request" --> V
+    V -- "signed sheet" --> Q["Merge order<br/>one at a time"]
+    C -. "keeps the order" .-> Q
+    classDef person fill:#1f2937,color:#fff
+    class D person
+```
+
+*Legend: solid arrows are what moves between postures; the dotted one is the order the coordinator
+keeps; the dark box is the human.*
+
+With several agents on one project, one of them — the **coordinator** — assigns the work, names
+who verifies each change, orders the merges and is the only one who addresses the decider. It is
+a posture, not a tool: any agent, in any client, on any forge or none, can hold it. A project
+with one agent has no coordinator; the author does all of this for its own deliverable.
+
+The coordinator adds no rule: every author still holds its deliverable, every change still has a
+verifier who is not its author, every merge still lands up to date (G22). The coordinator makes
+those rules hold for several agents at once, and keeps the decider's attention for decisions.
+
+---
+
+## Assign: one held deliverable per author
+
+1. Take the deliverables from the accepted cycle (`nstack plan`), or the issues no cycle plans.
+2. Give each author one, held in that author's name before its first change:
+   `nstack claim D<n> --session <the author's session> --person <the person it works for>`. A
+   hold is the author's, not the coordinator's: its session renews it, and it is never worked
+   around.
+3. Several authors may work on one module, each on its own held deliverable and its own branch:
+   the boundary is **one writer per module's files at a time**, not one agent per module
+   (`.nstack/handbook/04-ai-context.md` §5). Two deliverables that change the same files are
+   given to one author, or ordered one after the other.
+4. Give the author the deliverable, its acceptance criteria, its module and its oracle — not your
+   own reading of the code. Its context is its own (`.nstack/handbook/04-ai-context.md` §3).
+
+## Name the verifier of each change
+
+Each change that owes a test sheet gets a verifier who did not write it: a fresh session, another
+author, or a person (`verification.md`). The coordinator names it, never itself for a change it
+wrote, and never the author. The verifier's findings go to the author, who fixes them; the
+coordinator does not rewrite them.
+
+## Order the merges
+
+- Keep **one list**: the pull requests ready to land, in order. On a forge with a merge queue, the
+  queue is the list; without one, the list is the coordinator's, in its resume note
+  (`pause-and-resume.md`).
+- **One merge at a time**: each pull request is brought up to date at the last moment, and its
+  checks pass on that update before it lands (G22, `.nstack/handbook/05-workflow.md`).
+- Order by what unblocks the most: a contract before its consumers, a fix others wait on first.
+- Merge only where the project lets an agent merge, on an approval its rules accept
+  (`.nstack/handbook/07-governance.md` §7); otherwise give whoever merges the list and the next
+  one.
+
+## Speak to the decider, once per milestone
+
+- The coordinator is the only agent that addresses the decider. Authors bring their questions to
+  it; it answers what the record already answers and takes the rest to the decider, together.
+- One message per milestone — a deliverable merged, a decision needed, a stop — never an
+  acknowledgement, never a running commentary.
+- A question the decider must settle names its options and a recommendation; what is the
+  decider's stays the decider's (`.nstack/handbook/06-decisions.md`).
+
+---
+
+## Never
+
+- Author a change you also verify, or approve your own work.
+- Claim a deliverable in your own name for another agent to write, or move another agent's hold.
+- Push to another author's branch, or fix its code yourself: send the finding back.
+- Decide for the decider: a scope, an appetite, a stop.
+- Add a channel, a file or a tool to coordinate: the holds, the pull requests, `nstack plan` and
+  the forge already say who does what.

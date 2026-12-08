@@ -87,6 +87,12 @@ skills:
       context with evidence, interviewing the decider, proposing the module cut, importing
       the code unchanged with its history and proving it behaves the same.
 
+  coordination:
+    source: .nstack/playbooks/coordination.md
+    description: >
+      Piloting several agents on one project: assigning held deliverables, naming each
+      change's verifier, ordering merges one at a time and speaking to the decider alone.
+
   tooling-review:
     source: .nstack/playbooks/tooling-review.md
     description: >
