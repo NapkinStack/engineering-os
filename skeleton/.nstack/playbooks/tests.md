@@ -103,9 +103,10 @@ kill, a lost session, file watchers run out. A check that holds such a resource 
 **named machine lock**, one name per resource; a check that shares nothing stays free, as a
 sealed run does. The lock is the project's: the command its manifest declares (`commands.test`,
 `commands.check`…) takes it with the machine's own tool — `flock` on Linux, a service manager's
-limit, a CI runner's resource group —; nstack ships none and checks none. The command:
+limit, a CI runner's resource group —; nstack ships none and checks none. A full `nstack attest`
+is kept apart by the module commands it runs, each under its own lock. The command:
 
-- **waits, and says so** — a second check queues behind the first, never dropped;
+- **waits, and says for whom** — a second check queues behind the first, never dropped;
 - **lets go when it ends, killed too** — a lock held by an open file, as `flock` takes it, is
   released by the system with the process;
 - **never waits for itself** — a locked command that runs another under the same name finds it
@@ -115,14 +116,17 @@ limit, a CI runner's resource group —; nstack ships none and checks none. The 
 #!/bin/sh
 # scripts/locked.sh <name> <command…> — e.g. commands.test: scripts/locked.sh browser npm test
 name=$1; shift
-held=$(printf 'LOCK_HELD_%s' "$name")
-[ -n "$(printenv "$held")" ] && exec "$@"           # the caller holds it: never wait for yourself
+held=LOCK_HELD_$(printf %s "$name" | tr -c 'A-Za-z0-9_' _)
+[ -n "$(printenv "$held")" ] && exec "$@"   # the caller holds it: never wait for yourself
 export "$held=1"
-lock="${XDG_RUNTIME_DIR:-/tmp}/$name.lock"
-flock -n -E 199 "$lock" "$@"; code=$?
-[ "$code" -ne 199 ] && exit "$code"          # 199: the lock was busy
-echo "waiting for the $name lock: another check holds it" >&2
-exec flock "$lock" "$@"
+lock="${XDG_RUNTIME_DIR:-${TMPDIR:-/tmp}}/$(printf %s "$name" | tr / _)-$(id -u).lock"
+exec 9>>"$lock"                             # the lock is this open file: it goes with the process
+if ! flock -n 9; then
+  echo "waiting for the $name lock, held by: $(cat "$lock")" >&2
+  flock 9
+fi
+echo "$$ $*" > "$lock"                      # whom the next one waits for
+exec "$@"
 ```
 
 ---
