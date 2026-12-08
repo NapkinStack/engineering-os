@@ -318,7 +318,12 @@ module checks the commit's record passed — they read the tree and the base, ne
 when the base commit, the engine and the person are the same, and the engine is published or named
 by a commit with no change of its own — tracked or not. The record says which run they come from
 (`kept_from`), with that run's evidence; what the tree's ignored files, the environment or the tools
-outside it hold is not compared: `nstack attest --again` runs them. They are also kept
+outside it hold is not compared: `nstack attest --again` runs them. The other checks' steps that read
+only the tree, the history and the base — the fitness functions, the hooks on every file, the secrets in
+the history, and the review budget when the labels are the same — are kept on the same terms, on the same
+commit only, each step naming its run (`kept_from`); the step that reads the messages for a session link and
+the test sheet's check read the description, the signed sheet or the forge, and always run: a re-read costs
+seconds. The module checks are also kept
 across commits — a merge of the default branch that touched nothing they read: their modules,
 those they consume from or assemble, `contracts/`, `platform/` and the files outside the modules but the
 project's records (`docs/project/`, `docs/adr/`, `docs/pdr/`) and the Markdown files at the

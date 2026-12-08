@@ -11,7 +11,9 @@ has. A passed `Module checks` is kept, not run again, while the digest of what i
 unchanged — the modules it runs and those they consume from or assemble, the files outside the
 modules, `contracts/` and `platform/` included, the project's records (`docs/project/`, `docs/adr/`,
 `docs/pdr/`) left out, the engine and the person — for 7 days and 20 commits of the default branch at most (ADR-0006,
-D223). A ruleset that requires that name gates the merge on the record, and the forge's pull
+D223). On the same commit, base, engine and person, every other step that reads only the tree, the
+history and the base — and the labels, where it reads them — is kept too (PDR-0029 §2.2): a re-read
+runs only what reads the description, the signed sheet or the forge. A ruleset that requires that name gates the merge on the record, and the forge's pull
 request run leaves the record to it (D221): notes start no run, a status is an event.
 A record is *attested*, never *checked*: it makes a claim traceable, not true.
 
@@ -50,6 +52,10 @@ class Step:
     signature: str  # what the job's own `run` holds: the test binding the list to the workflows reads it
     label: str
     command: str  # bash, at the root; NSTACK_BASE, NSTACK_BODY, NSTACK_TMP and PR_LABELS are set
+    # What it reads (PDR-0029 §2.2): the tree, the history and the base alone — a pass in the commit's
+    # record, on the same base, engine and person, stands; `labels` too — and the same labels.
+    kept: bool = False
+    labels: bool = False
 
 
 @dataclass(frozen=True)
@@ -63,14 +69,15 @@ class Check:
 # step in one place and not the other fails platform/tests/test_attest.py.
 CHECKS: tuple[Check, ...] = (
     Check("Fitness functions", (
-        Step("nstack fitness", "Manifests, boundaries, skills, plan, hygiene", "nstack fitness --root ."),)),
+        Step("nstack fitness", "Manifests, boundaries, skills, plan, hygiene", "nstack fitness --root .", kept=True),)),
     Check("PR scope and review budget", (
-        Step("nstack pr-scope", "One PR = one module", 'nstack pr-scope --root . --base "$NSTACK_BASE"'),)),
+        Step("nstack pr-scope", "One PR = one module", 'nstack pr-scope --root . --base "$NSTACK_BASE"',
+             kept=True, labels=True),)),
     Check("Hooks and secrets", (
         Step("pre-commit run --all-files", "Hooks on every file",
-             "SKIP=gitleaks pre-commit run --all-files --show-diff-on-failure"),
+             "SKIP=gitleaks pre-commit run --all-files --show-diff-on-failure", kept=True),
         Step("pre-commit run gitleaks-history", "Secrets in the whole git history",
-             "pre-commit run gitleaks-history --hook-stage manual --all-files"),
+             "pre-commit run gitleaks-history --hook-stage manual --all-files", kept=True),
         Step("pre-commit run no-session-link", "No private session link in a message",
              '{ cat "$NSTACK_BODY"; git log --format=%B "$NSTACK_BASE..HEAD"; } > "$NSTACK_TMP/said.txt" '
              '&& pre-commit run no-session-link --hook-stage commit-msg --commit-msg-filename "$NSTACK_TMP/said.txt"'),
@@ -170,8 +177,12 @@ def latest(root: Path, commit: str) -> dict | None:
 def kept_from_voided(root: Path, check: dict, commit: str) -> bool:
     """Whether a check a record kept comes from a run since voided (#429): its first run, on the
     commit it was kept from, or on this one."""
-    first = check.get("kept_from") if isinstance(check, dict) else None
-    return bool(first) and str(first) in voided_runs(root, str(check.get("kept_commit") or commit))
+    if not isinstance(check, dict):
+        return False
+    gone = voided_runs(root, str(check.get("kept_commit") or commit))
+    firsts = [check.get("kept_from")] + [step.get("kept_from") for step in check.get("steps") or []
+                                         if isinstance(step, dict)]
+    return any(first and str(first) in gone for first in firsts)
 
 
 def void(root: Path, ref: str, reason: str, base: str = "origin/main", accept_identity: bool = False) -> int:
@@ -552,6 +563,37 @@ def _kept(previous: dict | None, check: Check, engine: str, origin: str | None, 
     if root is not None and kept_from_voided(root, found, str(previous.get("commit", ""))):
         return None  # kept, on this commit, from a run since voided: a clone that had not seen the void (#429)
     return {**found, "kept_from": found.get("kept_from") or previous.get("at")}
+
+
+def _kept_steps(previous: dict | None, check: Check, engine: str, origin: str | None, base_commit: str | None,
+                who: str, said: str, labels: list[str], root: Path) -> dict[str, dict]:
+    """The steps of a check the commit's record last passed, by label, when what each reads is the
+    same (PDR-0029 §2.2): the commit, the base commit, the engine — published, or one whose commit
+    names its code —, the person, and the labels for a step that reads them. A step that reads the
+    description, the signed sheet or the forge is never kept: a re-read is for them."""
+    if previous is None or base_commit is None or not (origin is None or NAMED.fullmatch(origin)):
+        return {}
+    if (previous.get("engine"), previous.get("origin"), previous.get("published"), previous.get("base_commit"),
+            previous.get("by")) != (engine, said, origin is None, base_commit, who):
+        return {}
+    named = previous.get("labels", {}).get("names") if isinstance(previous.get("labels"), dict) else None
+    checks = previous.get("checks") if isinstance(previous.get("checks"), list) else []
+    found = next((c for c in checks if isinstance(c, dict) and c.get("name") == check.name), None)
+    if not found or found.get("kept_commit"):
+        return {}
+    ran = {step.get("label"): step for step in found.get("steps") or [] if isinstance(step, dict)}
+    kept = {}
+    for step in check.steps:
+        before = ran.get(step.label)
+        if not step.kept or not before or before.get("exit") != 0 or before.get("command") != unplaced(step.command, root):
+            continue
+        if step.labels and named != labels:
+            continue
+        first = before.get("kept_from") or found.get("kept_from") or previous.get("at")
+        if str(first) in voided_runs(root, str(previous.get("commit", ""))):
+            continue  # kept, on this commit, from a run since voided: a clone that had not seen the void (#429)
+        kept[step.label] = {**before, "kept_from": first}
+    return kept
 
 
 def sheet_of(body: str) -> dict | None:
@@ -993,8 +1035,20 @@ def run(root: Path, base: str, body_file: Path | None, labels: str | None, accep
                           f"same inputs ({digest[:12]}), within {FRESH_DAYS} days and {FRESH_COMMITS} commits of the "
                           "default branch (nstack attest --again runs it)", flush=True)
                     continue
+                held = _kept_steps(previous, check, engine, origin, base_commit, who, unplaced(origin, root),
+                                   sorted(judged), root)
+                if held and len(held) == len(check.steps):
+                    first = min(str(step["kept_from"]) for step in held.values())
+                    results.append({"name": check.name, "passed": True, "steps": list(held.values())})
+                    print(f"ok   [attest] {check.name}: kept from the record of {first} — same commit, base, engine "
+                          "and person (nstack attest --again runs it)", flush=True)
+                    continue
                 steps, outputs = [], []
                 for step in check.steps:
+                    if step.label in held:
+                        steps.append(held[step.label])
+                        outputs.append("")
+                        continue
                     returncode, output = running.step(check.name, step, root, env)
                     steps.append({"label": step.label, "command": step.command, "exit": returncode,
                                   "output": capped(output),
@@ -1006,6 +1060,11 @@ def run(root: Path, base: str, body_file: Path | None, labels: str | None, accep
                 failed = "; ".join(f"{s['label']} exited {s['exit']}" for s in steps if s["exit"])
                 # D358 (#696): a kept check's pass says it ran, so that a landing's cost is read, not timed.
                 ran = f": run in full — {_why_run(again, digest, base_commit, origin)}" if check.kept else ""
+                if held:
+                    first = min(str(step["kept_from"]) for step in held.values())
+                    ran += (f": {len(held)} of {len(check.steps)} steps kept from the record of {first} — same commit, "
+                            "base, engine and person; "
+                            + ", ".join(s.label for s in check.steps if s.label not in held) + " run")
                 print(f"FAIL [attest] {check.name}: {failed}" if failed else f"ok   [attest] {check.name}{ran}",
                       flush=True)
                 for step, whole in zip(steps, outputs):
@@ -1031,7 +1090,8 @@ def run(root: Path, base: str, body_file: Path | None, labels: str | None, accep
               "labels": {"names": sorted(judged), "from": labels_from},
               # The audits of the run the module checks come from: kept with them, never read again (#275).
               "evidence": (previous.get("evidence") if isinstance(previous.get("evidence"), list) else [])
-              if previous and any(r.get("kept_from") for r in results) else evidence_of(root, commit)}
+              if previous and any(r.get("kept_from") for r in results if r.get("name") == "Module checks")
+              else evidence_of(root, commit)}
     remote = fetch(root)
     before = _git(root, "notes", f"--ref={NOTES}", "show", commit, check=False)
     lines = (before.stdout.rstrip("\n") + "\n" if before.returncode == 0 and before.stdout.strip() else "")

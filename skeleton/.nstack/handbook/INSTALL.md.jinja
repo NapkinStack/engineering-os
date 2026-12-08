@@ -459,6 +459,7 @@ nstack pr-check --body-file <file> [--labels a,b]   # test sheet and cycle, as C
                                                     # with a token and one open pull request at the head, its own labels are read
 nstack attest --body-file <file> [--labels a,b]     # the CI's checks run here, recorded on the commit; labels as pr-check takes them
                                                     # module checks kept while what they read is unchanged, by the same person, 7 days at most (--again runs them)
+                                                    # again on the same commit, the steps reading only the tree are kept too: a re-read runs the sheet's and the messages' checks
                                                     # the record is a git note in your identity: none set (user.name, user.email), nothing runs
 nstack attest --void <commit> --reason "<why>"     # a record known unsound: never kept from again, the head attested again
                                                     # --accept-identity: a first record under an identity the history does not show yet
