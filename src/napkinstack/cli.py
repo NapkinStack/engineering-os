@@ -226,7 +226,8 @@ def build_parser() -> argparse.ArgumentParser:
     at.add_argument("--accept-identity", action="store_true",
                     help="record under an identity the project's history does not show yet — a first record of yours")
     at.add_argument("--again", action="store_true",
-                    help="runs every check, even the module checks this commit's record passed with the same base and engine")
+                    help="runs every check and step, even those this commit's record passed with the same base, engine and person "
+                         "— a re-read keeps them: use it when something outside the tree they read changed")
     at.add_argument("--void", metavar="COMMIT",
                     help="marks COMMIT's record as known unsound, with --reason: no check is kept from it any more, "
                          "and pr-check reads it unattested until attested again; nothing runs")
