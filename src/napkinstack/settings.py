@@ -74,9 +74,12 @@ LABEL_MEANING = {"cross-module": "A pull request touching several modules, with 
 Call = tuple[str, str, str, dict | None]  # (rules closed, method, path under the repository, body)
 
 
-def ruleset(missing: set[str]) -> dict:
+def ruleset(missing: set[str], actions: int | None = None) -> dict:
     """One ruleset holding the rules that are missing, on the default branch, with nobody on
-    its bypass list. Never the ones in place: a rule is not written twice."""
+    its bypass list. Never the ones in place: a rule is not written twice. Each required check is
+    pinned to `actions`, the GitHub Actions App's id read from the forge, when it was read (#670) —
+    over checks already required from any source, a second, pinned rule: GitHub requires every rule
+    layered on the branch, and the old one is left to whoever wrote it."""
     rules: list[dict] = []
     if "G17" in missing:
         rules.append({"type": "deletion"})
@@ -90,7 +93,8 @@ def ruleset(missing: set[str]) -> dict:
     if missing & {"G4", "G22"}:
         # Up to date before merging (G22, #430): what the checks judged is what lands, main included.
         rules.append({"type": "required_status_checks", "parameters": {
-            "required_status_checks": [{"context": job} for job in doctor.JOBS],
+            "required_status_checks": [{"context": job, **({"integration_id": actions} if actions else {})}
+                                       for job in doctor.JOBS],
             "strict_required_status_checks_policy": True}})
     return {"name": RULESET_NAME, "target": "branch", "enforcement": "active",
             "conditions": {"ref_name": {"include": ["~DEFAULT_BRANCH"], "exclude": []}},
@@ -141,7 +145,16 @@ def plan(client: doctor.GitHub | None, missing: set[str]) -> tuple[list[Call], l
     notes: list[str] = []
     in_ruleset = missing & set(IN_RULESET)
     if in_ruleset:
-        body = {**ruleset(in_ruleset), "name": _free(client, RULESET_NAME)}
+        actions = None
+        if client is not None and missing & {"G4", "G22"}:
+            try:
+                actions = doctor.actions_app(client)
+            except doctor.NotVerified:
+                actions = None
+        body = {**ruleset(in_ruleset, actions), "name": _free(client, RULESET_NAME)}
+        if missing & {"G4", "G22"} and not actions:
+            notes.append("G4  the GitHub Actions App was not read: the checks are written with any source. "
+                         "Set each one's source to GitHub Actions in the ruleset, or run this again with a token.")
         calls.append((", ".join(sorted(in_ruleset, key=_order)), "POST", "/rulesets", body))
         if "G4" in in_ruleset:
             # D26: the rulesets API took checks it never saw run (measured 2026-11-19, D244); the
@@ -346,6 +359,13 @@ def _refused(token: str | None, repo: str) -> str | None:
     return None
 
 
+def applied_notes(notes: list[str]) -> list[str]:
+    """The notes still owed by hand once --apply ran the calls. G4's never-seen-run note is for calls
+    run by hand: --apply retries a refused check, and says so. The unread-source note stays: the checks
+    went in with any source (#670)."""
+    return [note for note in notes if not (note.startswith("G4 ") and "never seen run" in note)]
+
+
 def _unread(unread: list[str], source: str) -> str:
     """What --apply says of the rules it could not read, so wrote nothing for (#523)."""
     who = ("a gh login that administers the repository" if source == "gh" else
@@ -394,8 +414,7 @@ def _apply(client: Forge, root: Path, calls: list[Call], notes: list[str], sourc
                 answer = f"{answer}; without the required checks: {answer_again}"
         print(f"  {'applied ' if done else 'REFUSED '} {closed}: {method} {path or '/'} ({answer})")
         failed += not done
-    # G4's note is for calls run by hand: here a refused check was retried above, and said.
-    notes = [note for note in notes if not note.startswith("G4 ")]
+    notes = applied_notes(notes)
     if notes:
         print("\nLeft to do by hand:")
         for note in notes:

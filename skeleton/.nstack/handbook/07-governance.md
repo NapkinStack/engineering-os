@@ -341,8 +341,13 @@ leaves A1 and A2 to it, and says so — and T4 too, for an automated row that wa
 head's record: attest's own run keeps the row or fails it with the head's inputs digest. Posting it needs a token that may write commit statuses
 (an agent's App made by `nstack agent add` has it; an older App gets Commit statuses: write in
 its settings, accepted on its installation); without one, the record is said *not shown*, and
-the merge waits. A required name is matched by any check of that name: where every record is an
-agent's, the ruleset can pin the status's source to the agent's App.
+the merge waits. A required name is matched by any status of that name unless the ruleset names
+its source. The CI's five checks are required from GitHub Actions (`G4`): the token that posts the
+record's status may write any status, and without a source an agent's App could post `Module
+checks` green on its own head. `nstack / local checks` names one source at most: where one
+identity attests, pin its App; where several do, any source stays — the status is no stronger
+than the record, whose notes anyone with contents: write pushes — and `doctor` says
+so, as information.
 
 The record names who ran it, as git would sign a commit made in that checkout, and travels to the
 remote with the notes: it never publishes an address the project's history does not already show.

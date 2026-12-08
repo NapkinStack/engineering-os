@@ -56,7 +56,8 @@ class Forge(http.server.BaseHTTPRequestHandler):
 
 @pytest.fixture
 def forge(tmp_path, monkeypatch):
-    Forge.routes = {"": {"default_branch": "main", "visibility": "public"}, "/rulesets?per_page=100": []}
+    Forge.routes = {"": {"default_branch": "main", "visibility": "public"}, "/rulesets?per_page=100": [],
+                    "/apps/github-actions": {"slug": "github-actions", "id": 15368}}  # #670
     Forge.answers, Forge.writes = {}, []
     server = http.server.HTTPServer(("127.0.0.1", 0), Forge)
     threading.Thread(target=server.serve_forever, daemon=True).start()

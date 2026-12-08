@@ -1223,8 +1223,9 @@ rules = [
     {"type": "pull_request", "ruleset_id": 1, "parameters": {"required_approving_review_count": 1, "require_code_owner_review": True,
                                                              "dismiss_stale_reviews_on_push": True}},
     {"type": "required_status_checks", "ruleset_id": 1, "parameters": {"required_status_checks": [
-        {"context": "Fitness functions"}, {"context": "PR scope and review budget"}, {"context": "Hooks and secrets"},
-        {"context": "Test sheet and cycle"}, {"context": "Module checks"}],
+        {"context": job, "integration_id": 15368}  # each from GitHub Actions (G4, #670)
+        for job in ("Fitness functions", "PR scope and review budget", "Hooks and secrets", "Test sheet and cycle",
+                    "Module checks")],
         "strict_required_status_checks_policy": True}},  # G22
 ]
 labels = {f"/labels/{name}": {"name": name} for name in ("cross-module", "over-budget", "out-of-cycle", "verified",
@@ -1298,6 +1299,8 @@ class API(http.server.BaseHTTPRequestHandler):
         status, body = 404, {"message": "Not Found"}
         if not self.headers.get("Authorization", "").startswith("Bearer "):
             status, body = 401, {"message": "Requires authentication"}
+        elif self.path == "/apps/github-actions":  # an App, read from the API root (#670)
+            status, body = 200, {"slug": "github-actions", "id": 15368}
         elif self.path.startswith("/repos/"):
             owner, name, *rest = self.path.removeprefix("/repos/").split("/")
             repo, path = f"{owner}/{name}", ("/" + "/".join(rest)) if rest else ""
