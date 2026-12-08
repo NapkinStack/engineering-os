@@ -3,8 +3,9 @@
 > Claims are labelled **[V]** verified (code `file:line` at v0.38.0, a primary source, or a measurement
 > posted on #627), **[M]** model or design reasoning, untested, **[U]** unverified, with what would settle it.
 
-- **Status**: Proposed (2026-12-08), from #627; the independent analysis is posted there, with the
-  pilot's measurements and the trust-model analysis (§0, §2.1, §6). Open questions below
+- **Status**: Accepted (2026-12-08, on the decider's word), from #627; the independent analysis is
+  posted there, with the pilot's measurements and the trust-model analysis (§0, §2.1, §6). The four
+  questions answered, the fourth amended by the decider (§3.3), last section
 - **Date**: 2026-12-08
 - **Decision makers**: NapkinStack maintainers (`@NapkinStack/maintainers`)
 - **Modules affected**: `nstack attest` (record fields, kept steps, train), `pr-check` (A2, T4),
@@ -253,8 +254,12 @@ evidence:
 ```
 
 A new rule, **M14**, fails an entry without `test`, `issue`, `owner` or `until`, or an `until` more than 30 days after
-the commit that sets it; an entry past its `until` is a warning of `nstack fitness` and `nstack runs`,
-naming its owner — never red by a date alone (the C10 precedent). The runner skips a quarantined test;
+the commit that sets it. An entry past its `until` (amended by the decider, 2026-12-08) is never
+silent and never forgotten: a warning on each of the module's pull requests, of `nstack fitness` and of
+`nstack runs`, naming its owner; a line of `nstack plan`'s *Needs you*; and the cycle cannot close
+while one is past due — the closure fails until the entry is renewed, with a new `until` within the
+30 days, or removed. A delivery pull request is never red by the date alone (the C10 precedent): the
+debt stops the cycle's end, not the work. The runner skips a quarantined test;
 nstack cannot see that, and says so in `tests.md` §5.
 
 3.4 **`critical` refuses the retry**: a new machine row of the §7 matrix, *A test passed only on retry
@@ -506,7 +511,7 @@ previous one's gate is met.
 | 0 | `merge_group` compatibility, the queue + `nstack / local checks` gap | done in D346 | a live queue on an organisation clone: entries pass; whether a squash queue lands the tested SHA [U] | shipped (v0.38.0) |
 | 1 | **Text**: the order held by whoever lands (by hand), verify at turn, the re-sign rules, mutants in-diff, the bounded-retry rule (§2.1, §3.1, §3.5) | none (text); the oracle's doc checks | a fresh agent session, given the handbook alone, lands three pull requests in order | — |
 | 2 | **The cheap re-read**: kept steps (§2.2) | each step kept on same commit/base/engine/person; not kept on another person, another label set, `--again`, a void; the session-link step and pr-check always run | on a clone with a 5-minute fake module: the re-read ≤ 60 s; the record's `kept_from` per step | the pilot measures the re-read time on its slow module |
-| 3 | **Flaky names and quarantine** (§3.2–3.4): `flaky.txt` → audit → record; M14; the `critical` row | a pass on retry named, green; a double failure red; `critical` red on a flaky name; M14 each missing field, too far a date; the second flake said | a module whose runner retries (pytest `--reruns 1`) on a clone: names reach the record and `nstack runs` | names on every pass-on-retry of the pilot for one week |
+| 3 | **Flaky names and quarantine** (§3.2–3.4): `flaky.txt` → audit → record; M14; the `critical` row | a pass on retry named, green; a double failure red; `critical` red on a flaky name; M14 each missing field, too far a date; the second flake said; a past-due entry warned on the module's pull request, in *Needs you*, and the cycle's closure red until it is renewed or removed | a module whose runner retries (pytest `--reruns 1`) on a clone: names reach the record and `nstack runs` | names on every pass-on-retry of the pilot for one week |
 | 4 | **History** (§4): record fields, `nstack runs`, the suggestion | fields written, kept runs without `seconds`; development vs landing split; partial old records said; the Dorfman line at given q | `nstack runs` on the pilot's notes reproduces #627's hand figures (≈ 14 % up to date, ≈ 0 landing defects, ≈ 8 % of pull requests with a landing flake) | baseline measured: full runs per merged head |
 | 5 | **`nstack land`**: order, lanes, turns, lapse, G20 scope, the pre-push check's scope (§1) | two writers race and one is refused; conflict rule (module, consumed, shared barrier); lapse; an author's push after `enter` sends the entry back; a fork's head: the author's gesture printed; a push of the order read alone; a merge outside the order said; forge none | two agents landing four pull requests on one module and two on another on a clone: no double update, ≤ 1.3 full runs per merge, lanes in parallel | the pilot: full runs per merged head ≤ 1.2 over 30 merges |
 | 6 | **Train, fast-forward** (§5.1–5.4, 5.5 first bullet, 5.7–5.9) | step trees equal a member's own update (fork from an older base, a rename, a conflict excluded, overlap excluded); push refused when main moved, rebuilt and kept by digest; a red tip one by one; flaky tip once; window ± ; `critical` refused; `trains: off` lands one | forge `none` clone: 3 members, tip green, main = S3; a defect in B, then a flake, counted against the model; K3/`deliver` read each step | built only when a project's `nstack runs` shows the §5.8 condition on a lane for two weeks |
@@ -586,11 +591,12 @@ measured as significant); parallel end-to-end on one machine (the project's).
   repository (a public repository publishes them; the path scrubbing of `07-governance.md` §7 applies, and a
   module's test names are already in its tree).
 
-## Open questions for the decider
+## The decider's answers (2026-12-08)
 
-1. `land_turn_minutes` default (120) and whether a lapsed turn needs a person's word (proposed: no).
-2. The q ≤ 10 % and ≥ 20 landing attempts thresholds for trains (model-based: the analysis' table at f = 0
-   and f = 10 %).
-3. Whether `high` modules may ride trains (proposed: yes; only `critical` is excluded, as the matrix's
-   `rerun_at_head` row).
-4. Whether the quarantine past its `until` stays a warning (proposed) or fails the module's own pull requests.
+1. `land_turn_minutes` default (120) and whether a lapsed turn needs a person's word: **120 minutes, no
+   word** for a lapsed turn, as proposed.
+2. The q ≤ 10 % and ≥ 20 landing attempts thresholds for trains: **yes**, as proposed.
+3. Whether `high` modules may ride trains: **yes**; only `critical` is excluded, as proposed.
+4. Whether the quarantine past its `until` stays a warning or fails the module's own pull requests:
+   **amended** — a warning on the module's pull requests, a line of `nstack plan`'s *Needs you*, and the
+   cycle's closure blocked while one is past due (§3.3).
