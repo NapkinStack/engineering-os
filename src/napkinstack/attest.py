@@ -977,7 +977,11 @@ def run(root: Path, base: str, body_file: Path | None, labels: str | None, accep
                 results.append({"name": check.name, "passed": passed, "steps": steps,
                                 **({"inputs": digest} if check.kept and digest else {})})
                 failed = "; ".join(f"{s['label']} exited {s['exit']}" for s in steps if s["exit"])
-                print(f"FAIL [attest] {check.name}: {failed}" if failed else f"ok   [attest] {check.name}", flush=True)
+                # D358 (#696): a kept check's pass says it ran, so that a landing's cost is read, not timed.
+                ran = (": run in full — asked again" if again else ": run in full — no earlier run of the same inputs "
+                       "to keep") if check.kept else ""
+                print(f"FAIL [attest] {check.name}: {failed}" if failed else f"ok   [attest] {check.name}{ran}",
+                      flush=True)
                 for step, whole in zip(steps, outputs):
                     if step["exit"]:
                         print("\n".join(f"       {line}" for line in why(whole)), flush=True)

@@ -522,13 +522,17 @@ def test_a_passed_module_check_is_kept_for_the_same_commit_base_and_engine(tmp_p
     monkeypatch.setattr(attest, "CHECKS", counted(root))
     monkeypatch.setattr(attest.provenance, "engine", lambda: ("0.17.0", None))
     assert attest.run(root, "HEAD", None, "") == 0 and runs(root) == 1
+    said = capsys.readouterr().out
+    # D358 (#696): a run says it ran in full, so that what a landing cost is read, not timed
+    assert "ok   [attest] Module checks: run in full — no earlier run of the same inputs to keep" in said, said
+    assert "ok   [attest] Passes\n" in said, said
     first = records(root, head)[0]["at"]
-    capsys.readouterr()
     assert attest.run(root, "HEAD", None, "") == 0 and runs(root) == 1
     kept = records(root, head)[-1]["checks"][1]
     assert kept["passed"] and kept["kept_from"] == first, kept
     assert f"ok   [attest] Module checks: kept from the record of {first}" in capsys.readouterr().out
     assert attest.run(root, "HEAD", None, "", again=True) == 0 and runs(root) == 2
+    assert "ok   [attest] Module checks: run in full — asked again" in capsys.readouterr().out
     monkeypatch.setattr(attest.provenance, "engine", lambda: ("0.17.1", None))
     assert attest.run(root, "HEAD", None, "") == 0 and runs(root) == 3
 

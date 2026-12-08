@@ -60,6 +60,15 @@ def declared_generated(root: Path, paths: list[str]) -> set[str]:
 def run(root: Path, base: str) -> int:
     if subprocess.run(["git", "rev-parse", "--verify", "--quiet", base], cwd=root,
                       capture_output=True).returncode:
+        remote = base.split("/", 1)[0] if "/" in base else ""
+        if remote and subprocess.run(["git", "remote", "get-url", remote], cwd=root,
+                                     capture_output=True).returncode:
+            # D358 (#696): a project with no forge has no remote; the default named one it never has.
+            print(f"FAIL [pr-scope] base '{base}' not found: this repository has no remote '{remote}', so the change "
+                  "cannot be measured against it.\n"
+                  "      Action: pass the local default branch, --base main (where the project has no forge, "
+                  "the repository is this folder).")
+            return 1
         print(f"FAIL [pr-scope] base '{base}' not found: the change cannot be measured.\n"
               "      Action: fetch the history (fetch-depth: 0), or pass an existing commit.")
         return 1
