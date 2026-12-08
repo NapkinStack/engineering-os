@@ -99,17 +99,16 @@ evidence:
 agents on one machine also run builds, browser-driven tests, whole test suites, a full
 `nstack attest`. Two of them that hold what the machine has once — memory, a display, a browser
 driver's sessions, the user's file watchers — fail for no reason of their own: an out-of-memory
-kill, a lost session, file watchers run out. A check that holds such a resource runs under a
-**named machine lock**, one name per resource; a check that shares nothing stays free, as a
+kill, a lost session, file watchers run out. Once two such checks run at once have failed on this
+machine for one of those reasons, each runs under a **named machine lock**, one name per
+resource — never by precaution: a machine with room for both would queue for nothing, and how
+much one run does in parallel is its test tool's (its workers, sized to the machine), not the
+lock's. `nstack e2e` keeps its own rule above. A check that shares nothing stays free, as a
 sealed run does. The lock is the project's: the command its manifest declares (`commands.test`,
 `commands.check`…) takes it with the machine's own tool — `flock` on Linux, a service manager's
 limit, a CI runner's resource group —; nstack ships none and checks none. A full `nstack attest`
-is kept apart by the module commands it runs, each under its own lock.
-
-A check comes under a lock once two of its runs at once have failed on this machine for one of
-these reasons — never by precaution: a machine with room for both would queue for nothing, and
-how much one run does in parallel is its test tool's (its workers, sized to the machine), not
-the lock's. The command:
+is kept apart by the module commands it runs, each under its own lock. The command that takes
+the lock:
 
 - **waits, and says for whom** — a second check queues behind the first, never dropped;
 - **lets go when it ends, killed too** — a lock held by an open file, as `flock` takes it, is

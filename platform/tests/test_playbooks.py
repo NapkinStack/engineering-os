@@ -370,7 +370,8 @@ def test_a_heavy_check_runs_under_the_project_s_named_lock(tmp_path):
         assert clause in flat, clause
     # A lock is taken once two runs collided on this machine, never by precaution: a bigger machine
     # would queue for nothing, and a run's own parallelism is its test tool's (D366).
-    assert "once two of its runs at once have failed on this machine" in flat, flat
+    assert "Once two such checks run at once have failed on this machine" in flat, flat
+    assert "`nstack e2e` keeps its own rule above" in flat, flat
     assert "its test tool's" in flat and "never by precaution" in flat, flat
     if shutil.which("flock") is None:
         pytest.skip("flock is not on this machine: the example is Linux's, the rule above is the contract")
