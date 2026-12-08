@@ -250,18 +250,21 @@ the turn, the head the forge will merge is verified, so that its evidence is not
    push to it (a fork that does not let maintainers edit): the lander asks, the turn waits;
 2. `nstack attest` on that head — the **landing attest**: a module's checks run in full when the
    update moved what they read — a module's manifest is one of them —, and are kept when it did
-   not — its line says which, *run in full* or *kept from* an earlier run; the sheet's check fails
-   only because the signature names the earlier head;
-3. the verifier **re-signs** on the landing attest's record, kept or fresh, running nothing
+   not and the same person attests: a lander attesting another's head runs them once — its line
+   says which, *run in full* or *kept from* an earlier run; the sheet's check fails only because
+   the signature names the earlier head;
+3. where a sheet is owed, the verifier **re-signs** on the landing attest's record, kept or fresh, running nothing
    again: the rows follow §7's rules for a new commit, with the landing head as the head, and
    mutants only on what moved since the signed commit (`verification.md`, *Mutants*);
-4. `nstack attest` again, to read the signed sheet into the record;
+4. where a sheet is owed, `nstack attest` again, to read the signed sheet into the record;
 5. where stale approvals are dismissed (G13), the approval, which reads only what the update
    brought; then the merge, and the next entry's turn. With no forge, the lander makes the squash
    (`git merge --squash`, then one commit: the title the pull request would have, its author
-   kept); the landing attest's record stays on the attested head, in the notes, once its branch
-   is gone; and where the project asks for a human approval, that person's word is the merge's
-   condition — nothing at the forge records it, so the merge's message names who gave it.
+   kept as `--author`), whose message names the attested head: the record stays in the notes
+   under that id once the branch is gone, and nothing else then points to it. The attest's
+   `--body-file` is the description the review read, handed over by its author. Where the project
+   asks for a human approval, that person's word is the merge's condition — nothing at the forge
+   records it, so the merge's message names who gave it, and without a name the entry waits.
 
 ```mermaid
 flowchart LR
