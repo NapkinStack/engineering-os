@@ -1411,8 +1411,10 @@ def run(root: Path, base: str, body_file: Path | None = None, labels_given: str 
         print("Pull request description not provided (PR_BODY or --body-file): not checked.")
         return 0
     if _git(root, "rev-parse", "--verify", "--quiet", base).returncode:
+        from napkinstack import base_ref
+
         print(f"FAIL [pr-check] base '{base}' not found: the change cannot be read.\n"
-              "      Action: fetch the history (fetch-depth: 0), or pass an existing commit.")
+              f"      Action: {base_ref.action(root)}")
         return 1
     files = changed_files(root, base)
     head = (os.environ.get("PR_HEAD_SHA") or _git(root, "rev-parse", "HEAD").stdout).strip().lower()

@@ -181,7 +181,7 @@ def build_parser() -> argparse.ArgumentParser:
     cp = _add(sub, "compat", "a frozen contract version changes only with a proof (V1, commands.compat)",
               lambda a: compat.run(a.root, a.module, a.base))
     cp.add_argument("module", nargs="?", help="module holding the contracts (default: all)")
-    cp.add_argument("--base", default="origin/main", help="the branch the change is measured against (default: origin/main; a repository with no remote passes its own, --base main)")
+    cp.add_argument("--base", help="the branch the change is measured against (default: origin/main; in a repository with no remote, its own main)")
     rl = _add(sub, "release", "makes one module's artefacts, or all of them, each into dist/<module>, emptied first "
                               "(commands.release), with what follows a named module passed to it",
               lambda a: _release(a))
@@ -199,14 +199,14 @@ def build_parser() -> argparse.ArgumentParser:
     md.add_argument("--json", action="store_true", help="a JSON list, for CI")
     ps = _add(sub, "pr-scope", "one PR = one module, review budget (P1-P2)",
               lambda a: pr_scope.run(a.root, a.base))
-    ps.add_argument("--base", default="origin/main", help="the branch the change is measured against (default: origin/main; a repository with no remote passes its own, --base main)")
+    ps.add_argument("--base", help="the branch the change is measured against (default: origin/main; in a repository with no remote, its own main)")
     nc = _add(sub, "new-contract", "creates a contract — and, the first time, the module that holds them all",
               lambda a: modules.create_contract(a.root, a.name, a.owner))
     nc.add_argument("name", help="the contract's name, kebab-case")
     nc.add_argument("--owner", help="owner of the contracts module (default: the foundation's owner)")
     pc = _add(sub, "pr-check", "test sheet, cycle and attested checks, read from the pull request description (T1-T5, K1-K5, A1-A2, C1, C9, R1-R2)",
               lambda a: pull_request.run(a.root, a.base, a.body_file, a.labels, a.title))
-    pc.add_argument("--base", default="origin/main", help="the branch the change is measured against (default: origin/main; a repository with no remote passes its own, --base main)")
+    pc.add_argument("--base", help="the branch the change is measured against (default: origin/main; in a repository with no remote, its own main)")
     pc.add_argument("--body-file", type=Path, help="the description, when PR_BODY is not set")
     pc.add_argument("--title", help="the pull request's title, when PR_TITLE is not set: K3 checks the squash will name "
                                     "its deliverable")
@@ -219,7 +219,7 @@ def build_parser() -> argparse.ArgumentParser:
     at = _add(sub, "attest", "runs the CI's checks here and records the run on the commit, in git",
               lambda a: attest.void(a.root, a.void, a.reason or "", a.base, a.accept_identity) if a.void
               else attest.run(a.root, a.base, a.body_file, a.labels, a.accept_identity, a.again))
-    at.add_argument("--base", default="origin/main", help="the branch the change is measured against (default: origin/main; a repository with no remote passes its own, --base main)")
+    at.add_argument("--base", help="the branch the change is measured against (default: origin/main; in a repository with no remote, its own main)")
     at.add_argument("--body-file", type=Path, help="the pull request's description, for its checks")
     at.add_argument("--labels", help="the pull request's labels, comma-separated (default: PR_LABELS); with a "
                                          "token and one open pull request at the head, its own are read")
@@ -407,6 +407,10 @@ def main(argv: list[str] | None = None) -> int:
         print(late, file=sys.stderr, flush=True)
     parser = build_parser()
     args = parser.parse_args(argv)
+    if getattr(args, "base", "") is None:  # D358 (#696): a repository with no remote measures against its own main
+        from napkinstack import base_ref
+
+        args.base = base_ref.default(args.root)
     if args.command == "attest" and (bool(args.void) != bool(args.reason) or (args.void and (args.again or args.body_file
                                                                                             or args.labels))):
         parser.error("attest: --void and --reason go together, and with no run: never with --again, "

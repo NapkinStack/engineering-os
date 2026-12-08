@@ -18,7 +18,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-from napkinstack import attest
+from napkinstack import attest, base_ref
 
 ROOT = Path(__file__).resolve().parents[2]
 WORKFLOWS = sorted((ROOT / "skeleton/.github/workflows").glob("*.yml"))
@@ -458,7 +458,7 @@ def test_a_new_contributor_records_once_they_accept_their_identity(tmp_path, mon
 def test_with_no_remote_nothing_travels_and_the_sole_committer_is_never_refused(tmp_path, monkeypatch):
     project(tmp_path)
     monkeypatch.setattr(attest, "CHECKS", PASSING)
-    assert attest.run(tmp_path, "origin/main", None, "") == 0
+    assert attest.run(tmp_path, base_ref.default(tmp_path), None, "") == 0  # its own branch, the CLI's default
 
 
 def test_a_base_that_does_not_resolve_is_named_never_an_identity_blamed(tmp_path, monkeypatch, capsys):
@@ -511,6 +511,28 @@ def counted(root: Path) -> tuple[attest.Check, ...]:
             attest.Check("Module checks", (attest.Step("count", "count runs", f"echo run >> {root}/../runs"),), kept=True))
 
 
+
+@pytest.mark.parametrize(("again", "digest", "base_commit", "origin", "said"), [
+    (True, "d", "b", None, "asked again"),
+    (False, None, "b", None, "what it reads could not be told, so nothing is kept"),
+    (False, "d", None, None, "what it reads could not be told, so nothing is kept"),
+    (False, "d", "b", "a local checkout at v1.0.0-3-gabc1234-dirty", "an engine whose code is not named keeps nothing"),
+    (False, "d", "b", None, "no passed run of the same inputs"),
+])
+def test_a_run_says_why_nothing_was_kept(again, digest, base_commit, origin, said):
+    """D358 (#696): the reason, never a claim that no earlier run exists when its inputs could not be read."""
+    assert attest._why_run(again, digest, base_commit, origin).startswith(said)
+
+
+def test_with_no_remote_a_base_not_found_is_refused_before_any_check(tmp_path, monkeypatch, capsys):
+    root = tmp_path / "p"
+    root.mkdir()
+    project(root)
+    monkeypatch.setattr(attest, "CHECKS", counted(root))
+    assert attest.run(root, "origin/main", None, "") == 1 and runs(root) == 0
+    out = capsys.readouterr().out
+    assert "FAIL [attest] base 'origin/main' not found" in out and "--base main" in out, out
+
 def runs(root: Path) -> int:
     return (root.parent / "runs").read_text().count("run") if (root.parent / "runs").exists() else 0
 
@@ -524,7 +546,8 @@ def test_a_passed_module_check_is_kept_for_the_same_commit_base_and_engine(tmp_p
     assert attest.run(root, "HEAD", None, "") == 0 and runs(root) == 1
     said = capsys.readouterr().out
     # D358 (#696): a run says it ran in full, so that what a landing cost is read, not timed
-    assert "ok   [attest] Module checks: run in full — no earlier run of the same inputs to keep" in said, said
+    assert "ok   [attest] Module checks: run in full — no passed run of the same inputs, by this engine and person, " \
+           "within 7 days and 20 commits, to keep" in said, said
     assert "ok   [attest] Passes\n" in said, said
     first = records(root, head)[0]["at"]
     assert attest.run(root, "HEAD", None, "") == 0 and runs(root) == 1

@@ -408,6 +408,18 @@ FRESH_DAYS = 7  # a check kept by its inputs, at most this old (ADR-0006, D223)
 FRESH_COMMITS = 20  # and the default branch moved by at most this many commits since its run
 
 
+def _why_run(again: bool, digest: str | None, base_commit: str | None, origin: str | None) -> str:
+    """Why a check that can be kept ran (D358, #696): a landing's cost is read, not timed."""
+    if again:
+        return "asked again"
+    if digest is None or base_commit is None:
+        return "what it reads could not be told, so nothing is kept"
+    if not (origin is None or NAMED.fullmatch(origin)):
+        return "an engine whose code is not named keeps nothing"
+    return (f"no passed run of the same inputs, by this engine and person, within {FRESH_DAYS} days and "
+            f"{FRESH_COMMITS} commits, to keep")
+
+
 SHARED_MODULES = ("contracts", "platform")  # read by every module: counted as shared files (D223)
 # The project's records — charter, cycles, rules, log; ADRs; PDRs: no module check reads them (D242).
 # The rest of the root `docs/` stays an input: a module's end-to-end run may check a page it ships.
@@ -902,6 +914,13 @@ def run(root: Path, base: str, body_file: Path | None, labels: str | None, accep
     commit = _git(root, "rev-parse", "HEAD").stdout.strip()
     engine, origin = provenance.engine()
     base_commit = _git(root, "rev-parse", "--verify", "--quiet", f"{base}^{{commit}}", check=False).stdout.strip() or None
+    from napkinstack import base_ref
+
+    if base_commit is None and base_ref.remoteless(root):
+        # D358 (#696): with no remote, every check reading the base would fail, each with its own Action.
+        print(f"FAIL [attest] base '{base}' not found: the change cannot be measured.\n"
+              f"      Action: {base_ref.action(root)}")
+        return 1
     previous = None if again else latest(root, commit)
     previous = None if previous and previous.get("void") else previous  # a void keeps nothing, evidence included
     # The option, else PR_LABELS as the caller set it: one way for attest and pr-check (D147) — and the
@@ -978,8 +997,7 @@ def run(root: Path, base: str, body_file: Path | None, labels: str | None, accep
                                 **({"inputs": digest} if check.kept and digest else {})})
                 failed = "; ".join(f"{s['label']} exited {s['exit']}" for s in steps if s["exit"])
                 # D358 (#696): a kept check's pass says it ran, so that a landing's cost is read, not timed.
-                ran = (": run in full — asked again" if again else ": run in full — no earlier run of the same inputs "
-                       "to keep") if check.kept else ""
+                ran = f": run in full — {_why_run(again, digest, base_commit, origin)}" if check.kept else ""
                 print(f"FAIL [attest] {check.name}: {failed}" if failed else f"ok   [attest] {check.name}{ran}",
                       flush=True)
                 for step, whole in zip(steps, outputs):
