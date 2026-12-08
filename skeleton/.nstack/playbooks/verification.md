@@ -101,7 +101,9 @@ You verify on someone's machine, beside work that goes on. Leave it as you found
    it is never confirmed; an *explored* one keeps its commit and is confirmed in
    the `Confirmed` column with the head commit and what moved since — after a `;` when the cell holds an
    earlier confirmation; at criticality
-   `critical`, every scenario is run again (`.nstack/handbook/05-workflow.md` §7).
+   `critical`, every scenario is run again (`.nstack/handbook/05-workflow.md` §7). At a landing
+   turn, the landing attest has already run the automated ones at the head, or kept them: re-sign on
+   its record, without running them yourself (`05-workflow.md` §4, *Verify at the turn, once*).
 5. **Only then read the diff**, to explain a failure — never to decide a result — and ask one
    question of its tests: **is the entry point a real user calls exercised the way they call
    it?** A suite that always passes what the user never passes is green on a path nobody takes.
@@ -123,6 +125,10 @@ mutant. A mutant can make the code loop forever, so it is never run unbounded:
   EXIT`, or mutate in a throwaway copy of your own (above).
 - **Report the counts** — killed, survived, timed out — and each survivor with its line: a
   survivor is a test that does not pin what it claims.
+- **At a landing turn, only what moved.** Once a sheet is signed, a re-signature at the landing
+  head mutates only what moved since the signed commit (`cargo mutants --in-diff`, Stryker
+  `--incremental`), and nothing when no file of the change, its tests or what they consume
+  moved (`.nstack/handbook/05-workflow.md` §4, *Verify at the turn, once*).
 
 ---
 

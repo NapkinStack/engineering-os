@@ -209,6 +209,65 @@ lands. Three habits keep that from costing the team:
   the ruleset waits for, and which keeps a module's checks while nothing they read moved (§7) —
   and it merges.
 
+**Many pull requests ready on one slow module.** The habits above assume one merge waits at a
+time. Where two or more pull requests are ready on a module whose checks take long, or more than
+one person or agent lands, each merge sends every other one back to an update and a full run,
+unless somebody holds the order. Hold it then, by hand, where the whole team reads it: a comment
+on each pull request, or a line in the team's tracker when there is no forge.
+
+- **One lander.** The person or agent who lands says so there; nobody else updates a waiting pull
+  request. Another takes over by saying so in the same place.
+- **First ready, first landed.** A pull request enters the order when it is reviewed — not yet
+  approved where stale approvals are dismissed (G13) —, its sheet signed and its checks green:
+  its author writes *ready to land*, and the date of that comment is its place. From then on the
+  author pushes nothing to it: a push sends it back, and it enters again, last, once done.
+- **One turn at a time.** The lander writes *turn taken* on the first entry, brings the default
+  branch into it, and it alone is attested, re-signed and merged; the others wait untouched — no
+  update, no attest, no re-sign. Two entries may hold turns side by side only when neither
+  changes what the other's checks read: the modules they run, those they consume from or
+  assemble, and every path outside the modules (§7, the inputs).
+- **A turn is bounded**: a turn whose *turn taken* is two hours old, with no push, attest or
+  signature on its pull request since, passes to the next entry; the lander writes whose turn
+  lapsed. The lapsed entry keeps its place and takes the next free turn. A turn holds no work, so
+  no one's word is needed to pass it.
+- **A red landing attest leaves the order**: the lander writes why, the author fixes it, and the
+  pull request enters again, last.
+- **The order is coordination, not a guardrail**: a merge made outside it is still judged by the
+  checks as it lands.
+
+**Verify at the turn, once.** The verifier may make the first full verification at any head. At
+the turn, the head the forge will merge is verified, so that its evidence is not spent twice:
+
+1. the default branch is merged in and the head pushed — by its author when the lander cannot
+   push to it (a fork that does not let maintainers edit): the lander asks, the turn waits;
+2. `nstack attest` on that head — the **landing attest**: a module's checks run in full when the
+   update moved what they read, and are kept when it did not; the sheet's check fails only
+   because the signature names the earlier head;
+3. the verifier **re-signs** on the landing attest's record, kept or fresh, running nothing
+   again: the rows follow §7's rules for a new commit, with the landing head as the head, and
+   mutants only on what moved since the signed commit (`verification.md`, *Mutants*);
+4. `nstack attest` again, to read the signed sheet into the record;
+5. where stale approvals are dismissed (G13), the approval, which reads only what the update
+   brought; then the merge, and the next entry's turn.
+
+```mermaid
+flowchart LR
+    W["Ready to land,<br/>untouched"] --> T["Turn taken:<br/>default branch merged in"]
+    T --> A["Landing attest"]
+    A --> S["Re-signed on<br/>its record"]
+    S --> R["Attest again:<br/>the sheet read"]
+    R --> M["Approval where G13,<br/>merge"]
+    M --> N["Next entry's turn"]
+    A -.->|red| F["Leaves the order:<br/>the author fixes it"]
+    F -.-> W
+    P["Author's push"] -.-> W
+    style A fill:#065f46,color:#fff
+    style F fill:#7c2d12,color:#fff
+```
+
+**Legend** — green: the one full run a merge costs · red: a landing attest that failed · dotted:
+back to the end of the order.
+
 **Once merged, a branch is gone.** A merged branch is history, not a place to work: left
 there, it is one more name to read past, and one day somebody builds on it. The forge
 deletes it at the merge when it is set to (`G16`, `07-governance.md` §7) — a guardrail worth
