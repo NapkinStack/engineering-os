@@ -158,7 +158,9 @@ def test_a_github_project_s_update_writes_forge_github_and_changes_nothing_else(
                    ".agents/skills/pause-and-resume/SKILL.md",
                    ".nstack/playbooks/adoption.md", ".nstack/forms/adoption.md",  # D318 (#601)
                    ".claude/skills/adoption/SKILL.md", ".agents/skills/adoption/SKILL.md",
-                   ".github/workflows/sheet-signed.yml"}  # D319 (#607), on GitHub only
+                   ".github/workflows/sheet-signed.yml",  # D319 (#607), on GitHub only
+                   ".nstack/playbooks/tooling-review.md", ".claude/skills/tooling-review/SKILL.md",
+                   ".agents/skills/tooling-review/SKILL.md"}  # D361 (PDR-0031)
     assert before <= after and after - before == added_since, f"files added or removed: {sorted(after ^ before)}"
 
 

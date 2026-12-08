@@ -91,6 +91,11 @@ if the idea is right. If this stage changes the users or the model, revisit stag
   decider; if it does not, that is a finding.
 - **No-gos** — what the product deliberately will not do: the decider's, and any the framer
   proposes, marked *proposed*.
+- **The tools the product needs** — what this product's nature asks of the project before its
+  first test sheet: a way to drive its interface, a browser, contract tests… `tooling-review.md`,
+  product scope: the candidates with their sources, and "none". The decider's answers are recorded
+  here; the pull request that records a **go** writes the chosen ones as rows of
+  `.nstack/tooling-profile.md`.
 
 ## 5. Challenge — in another session
 

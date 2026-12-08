@@ -86,3 +86,11 @@ skills:
       Taking over an existing project: reading the source without writing it, deriving its
       context with evidence, interviewing the decider, proposing the module cut, importing
       the code unchanged with its history and proving it behaves the same.
+
+  tooling-review:
+    source: .nstack/playbooks/tooling-review.md
+    description: >
+      Reviewing a project's tools against its needs: the tools its product needs, proposed
+      at discovery and adoption, and tools that make its agents cheaper, only against a
+      measured cost; live primary sources, independent measurements, none as an answer, the
+      decider's choice recorded, never installed by an agent.

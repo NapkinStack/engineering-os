@@ -93,6 +93,9 @@ correct; a decider who asks gets a short, realistic example, never a longer expl
 - which agent tools the team uses — propose those whose files the study found (`CLAUDE.md`,
   `.cursor/`, `GEMINI.md`…): the `agents` answer, `nstack config agents "<list>"`, which writes
   an adapter only for a tool that does not read `AGENTS.md` by default (`04-ai-context.md` §3);
+- which agent-side tools the project already runs — the hooks, servers and output filters the
+  study found: each a row of `.nstack/tooling-profile.md` with the decider's word; then the tools
+  the product needs and no row fills, `tooling-review.md`'s product scope;
 - what has been promised to, or received from, someone outside the team: each an entry of the
   project's log issue (`.nstack/handbook/06-decisions.md` §9), never a secret.
 
