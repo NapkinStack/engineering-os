@@ -251,7 +251,10 @@ configuration, the one `nstack agent run` hands git, with `user.useConfigOnly`: 
 the agent makes commits as the App too, and a repository with no identity refuses the commit —
 git never makes one up from this machine's user and host name, which a push would publish. In
 the project's clone, the pre-push hook refuses a commit whose author or committer is not the
-agent's. `nstack agent status` says an agent whose configuration lacks it; `nstack agent run`
+agent's, among what a push can carry and the remote does not hold: the ref pushed, the local
+branches, the tags — not a branch merged and deleted on the forge (its upstream gone), not a commit
+the forge made (a merge, *Update branch*: public already), and, for nstack's own push (a hold's
+event, a record), its ref alone. `nstack agent status` says an agent whose configuration lacks it; `nstack agent run`
 writes it for an agent made before.
 
 **Your agent tool's configuration is still yours.** The tool you start — Claude Code, another —

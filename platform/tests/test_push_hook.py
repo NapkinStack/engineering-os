@@ -308,6 +308,75 @@ def test_the_hook_fetches_only_to_refuse_and_from_the_remote_pushed_to(tmp_path)
     assert named.returncode == 1 and "this hook fetched the remote's" in named.stdout, named.stdout
 
 
+# --- #679: the identity check read every local branch, not what is pushed -------------------------
+# A project using nstack, 2026-12-08: `nstack deliver` pushes one hold ref, and was refused for a stale
+# local branch holding a merge GitHub made with Update branch, its remote branch deleted after the
+# squash: a commit no remote ref reaches, and no part of the push.
+
+FORGE = {"GIT_COMMITTER_NAME": "GitHub", "GIT_COMMITTER_EMAIL": "noreply@github.com",
+         "GIT_AUTHOR_NAME": "demo-lina[bot]", "GIT_AUTHOR_EMAIL": "9002+demo-lina[bot]@users.noreply.github.com"}
+
+
+def _stale(project: Path, env: dict, **identity: str) -> None:
+    """A local branch pushed once, a commit of another identity on it, its remote branch then deleted
+    and pruned: what a squash merge leaves behind."""
+    run = lambda *args, extra=None: subprocess.run(["git", *args], cwd=project, check=True, capture_output=True,
+                                                   env={**env, **(extra or {})})
+    run("switch", "-q", "-c", "d153-stale")
+    run("push", "-q", "-u", "origin", "d153-stale")
+    run("commit", "-q", "--allow-empty", "-m", "another's", extra=identity)
+    run("push", "-q", "origin", "--delete", "d153-stale")
+    run("fetch", "-q", "--prune")
+    run("switch", "-q", "-")
+
+
+def _hold(project: Path, env: dict) -> subprocess.CompletedProcess:
+    """deliver's push: one hold ref, its event the agent's own commit."""
+    subprocess.run(["git", "commit", "-q", "--allow-empty", "-m", "deliver D153"], cwd=project, check=True, env=env)
+    tip = subprocess.run(["git", "rev-parse", "HEAD"], cwd=project, capture_output=True, text=True, check=True,
+                         env=env).stdout.strip()
+    return subprocess.run(["sh", ".nstack/fitness-before-push.sh"], cwd=project, capture_output=True, text=True,
+                          env={**env, "PATH": "/usr/bin:/bin", "PRE_COMMIT_TO_REF": tip,
+                               "PRE_COMMIT_REMOTE_BRANCH": "refs/heads/nstack/hold/D153"}, timeout=60)
+
+
+def test_a_stale_branch_s_forge_merge_never_refuses_deliver(tmp_path):
+    project, env = _repo(tmp_path)
+    _stale(project, env, **FORGE)
+    result = _hold(project, env)
+    assert "not agent scout's identity" not in result.stdout, result.stdout
+
+
+def test_a_hold_s_push_judges_its_own_ref_alone(tmp_path):
+    """Every push the engine makes is one ref: a made-up identity on another branch is not in it."""
+    project, env = _repo(tmp_path)
+    subprocess.run(["git", "switch", "-q", "-c", "leaky"], cwd=project, check=True, env=env)
+    subprocess.run(["git", "-c", "user.name=f", "-c", "user.email=f@host.example", "commit", "-q", "--allow-empty",
+                    "-m", "made up"], cwd=project, check=True, env=env)
+    subprocess.run(["git", "switch", "-q", "-"], cwd=project, check=True, env=env)
+    assert "not agent scout's identity" not in _hold(project, env).stdout
+    subprocess.run(["git", "-c", "user.name=f", "-c", "user.email=f@host.example", "commit", "-q", "--allow-empty",
+                    "-m", "made up, in the event"], cwd=project, check=True, env=env)
+    assert _hold(project, env).returncode == 1, "what the hold's ref carries is still read"
+
+
+def test_a_branch_whose_upstream_is_gone_is_not_read(tmp_path):
+    """A colleague's commit on a branch merged and deleted on the forge is no part of a work push."""
+    project, env = _repo(tmp_path)
+    _stale(project, env, GIT_COMMITTER_NAME="p", GIT_COMMITTER_EMAIL="p@example.org",
+           GIT_AUTHOR_NAME="p", GIT_AUTHOR_EMAIL="p@example.org")
+    subprocess.run(["git", "commit", "-q", "--allow-empty", "-m", "mine"], cwd=project, check=True, env=env)
+    assert "not agent scout's identity" not in _hook(project, env).stdout
+
+
+def test_a_commit_the_forge_made_is_never_the_agent_s_to_refuse(tmp_path):
+    """GitHub makes and signs Update branch merges: public the moment they exist, whatever ref brings them."""
+    project, env = _repo(tmp_path)
+    subprocess.run(["git", "commit", "-q", "--allow-empty", "-m", "merge main (Update branch)"], cwd=project,
+                   check=True, env={**env, **FORGE})
+    assert "not agent scout's identity" not in _hook(project, env).stdout
+
+
 # --- #521: a rebase or a cherry-pick carries a misplaced Agent-Session past the commit-msg hook ----------
 # git runs commit-msg on a commit, an amend included, never on a rebase or a cherry-pick: a message
 # written before the hook, or where it was not installed, reached the push unchanged, and T2 said so
