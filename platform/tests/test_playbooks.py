@@ -351,3 +351,49 @@ def test_the_loading_order_skips_what_does_not_exist_yet():
     order = ai[ai.index("## 3. Loading order and budget"): ai.index("**Which tools read `AGENTS.md`.**")]
     assert "steps 2 to 5 load nothing" in order and "proposed charter" in order, order
     assert "only when the task is one" in order and "PDR-0007" not in order, order
+
+# --- Heavy checks beyond e2e: one rule, a named lock, the project's command (#628) ---
+# Several agents on one machine ran builds, browser-driven tests and whole suites at once: lost
+# driver sessions, out-of-memory kills, file watchers run out, and a lock that deadlocked itself.
+
+def test_a_heavy_check_runs_under_the_project_s_named_lock(tmp_path):
+    import os
+    import shutil
+    import subprocess
+    import time
+
+    tests = (SKELETON / "playbooks/tests.md").read_text(encoding="utf-8")
+    rule = tests[tests.index("**Heavy checks beyond `nstack e2e`"): tests.index("## 2. The oracle")]
+    flat = " ".join(rule.split())
+    assert "named machine lock" in flat and "nstack ships none and checks none" in flat, flat
+    for clause in ("waits, and says for whom", "lets go when it ends, killed too", "never waits for itself"):
+        assert clause in flat, clause
+    if shutil.which("flock") is None:
+        pytest.skip("flock is not on this machine: the example is Linux's, the rule above is the contract")
+    script = rule[rule.index("```sh\n") + 6: rule.rindex("```")]
+    locked = tmp_path / "locked.sh"
+    locked.write_text(script, encoding="utf-8")
+    locked.chmod(0o755)
+    env = {**os.environ, "XDG_RUNTIME_DIR": str(tmp_path)}
+    name = "browser-driver"  # not a shell identifier: the wrapper must not choke on it
+    nested = subprocess.run([locked, name, locked, name, "true"], env=env, timeout=10)
+    assert nested.returncode == 0, "a locked command that calls another under the same name deadlocked"
+    once = tmp_path / "runs"
+    failed = subprocess.run([locked, name, "sh", "-c", f"echo run >> {once}; exit 199"], env=env, timeout=10)
+    assert failed.returncode == 199 and once.read_text().count("run") == 1, "a check's own exit code ran it twice"
+    ready, release = tmp_path / "ready", tmp_path / "release"
+    holder = subprocess.Popen([locked, name, "sh", "-c",
+                               f"touch {ready}; while [ ! -e {release} ]; do sleep 0.05; done"], env=env)
+    try:
+        deadline = time.monotonic() + 10
+        while not ready.exists() and time.monotonic() < deadline:
+            time.sleep(0.05)
+        waiter = subprocess.Popen([locked, name, "true"], env=env, stderr=subprocess.PIPE, text=True)
+        line = waiter.stderr.readline()
+        assert f"waiting for the {name} lock, held by: {holder.pid} " in line, line
+        assert waiter.poll() is None, "the second check ran while the first held the lock"
+        release.touch()
+        assert waiter.wait(timeout=10) == 0
+    finally:
+        release.touch()
+        holder.wait(timeout=10)
