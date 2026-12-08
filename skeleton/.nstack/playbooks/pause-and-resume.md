@@ -35,11 +35,23 @@ another tool and to another person. The source is the repository and the forge.
 
 A long session costs more and reads worse: every turn resends its whole context, and a model
 recalls less of a full context than of a short one. Restart it — stop, then resume in a **new**
-session from the note — at a quiet point (nothing running, the last work pushed), when:
+session from the note — at a quiet point (nothing running, the last work pushed).
 
-- its context has passed the budget the project's rules set (`docs/project/rules/pause-and-resume.md`), or the
-  person asks; with no budget written, at the end of a deliverable rather than in its middle;
-- or the next work is another deliverable than the one the context is full of.
+**The budget is a signal, not an order.** The project's rules set it as a fraction of the tool's
+context window (`docs/project/rules/pause-and-resume.md`); with none written, the boundaries below
+alone decide. Past it, the session restarts at the **next work boundary**, never in the middle of a
+task:
+
+- a pull request merged, or handed to its verifier;
+- a deliverable done, or the next work being another deliverable than the one the context is
+  full of;
+- **before a wait longer than the prompt cache lives** — a review, a run, the decider's answer:
+  past the cache's life the whole context is paid again at the next turn, so a large context
+  that waits costs most, and the restart loses nothing the wait would not.
+
+Or when the person asks. A session cut on a token count alone, mid-task, loses what it had
+excluded: its successor tries the same lead again. Near the tool's own limit, with no boundary
+in sight, write the note **first** — its *Hypotheses* line included —, then stop.
 
 Never by resuming the old conversation (`--continue`, `--resume`): that brings its context
 back. Your tool's compaction is a safety net, not a restart: it keeps a summary you did not write.
@@ -74,6 +86,7 @@ whole at each stop: it states the present, not a journal.
 - Open: D32, branch d32-export, pushed, no pull request yet — next: the test sheet; mine
 - Owed by others: the decider's approval of #42; the verifier's run of #44
 - Not pushed: (nothing) — or the commit, the files, and the hook's refusal
+- Hypotheses: (none open) — or what is being tested, and the leads already excluded, with why
 - Next id: D33
 - Relaunch: nstack agent run <agent> -- <tool>
 ```

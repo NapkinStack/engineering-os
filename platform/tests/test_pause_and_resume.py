@@ -48,7 +48,8 @@ def test_the_playbook_s_note_holds_within_its_own_cap():
     example = re.search(r"```markdown\n(.*?)```", PLAYBOOK, re.S)
     assert example and len(example.group(1).splitlines()) <= 15
     note = example.group(1)
-    for field in ("Merged since the last note:", "Open:", "next:", "Owed by others:", "Not pushed:", "Next id:", "Relaunch:"):
+    for field in ("Merged since the last note:", "Open:", "next:", "Owed by others:", "Not pushed:", "Hypotheses:",
+                  "Next id:", "Relaunch:"):
         assert field in note, field
     assert "Rewrite it\nwhole at each stop" in PLAYBOOK
 
@@ -98,3 +99,14 @@ def test_the_playbook_says_when_to_restart_and_what_to_check_after():
     resume = PLAYBOOK.split("## Resume", 1)[1]
     check = re.search(r"\*\*Check the session before the first gesture\.\*\*(.*?)\n[0-9]\.", resume, re.S)
     assert check and "nstack agent status" in check.group(1) and "model and effort" in check.group(1)
+
+
+def test_a_restart_waits_for_a_work_boundary_and_never_for_a_token_count_alone():
+    """#620: a verifier restarted on its token count mid-diagnosis lost a lead it had excluded. The budget
+    is a signal, a fraction of the tool's window; the restart waits for the next boundary — a pull
+    request merged or handed to its verifier, a deliverable done, a wait longer than the prompt cache."""
+    when = PLAYBOOK.split("## When to restart", 1)[1].split("\n## ", 1)[0]
+    assert "signal" in when and "window" in when and "boundary" in when
+    for boundary in ("merged", "verifier", "deliverable", "cache"):
+        assert boundary in when, boundary
+    assert "Hypotheses" in when
