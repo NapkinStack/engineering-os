@@ -15,9 +15,13 @@ name: Pull request
 #
 # The description and the title are untrusted input: they reach nstack through env:, never a script.
 
+# merge_group: a merge queue waits on every required check, this one included. A group has no
+# description: the pull request was judged before it entered the queue, so the job is skipped there,
+# which counts as passed.
 on:
   pull_request:
     types: [opened, edited, synchronize, reopened, labeled, unlabeled]
+  merge_group:
 
 permissions:
   contents: read        # the head, and the attested record in the remote's notes (A1, A2)
@@ -26,12 +30,13 @@ permissions:
 # Each event's run reads the description and the head as they were at that event: a later event
 # of the same pull request cancels the earlier run, so the verdict shown is the last one's.
 concurrency:
-  group: pull-request-${{ github.event.pull_request.number }}
+  group: pull-request-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
   description:
     name: Test sheet and cycle
+    if: github.event_name == 'pull_request'
     runs-on: ${{ vars.NSTACK_RUNS_ON || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

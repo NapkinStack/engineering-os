@@ -16,8 +16,11 @@ name: Governance
 # project's NapkinStack version (_commit in .copier-answers.yml), which only changes
 # through nstack update.
 
+# A merge queue runs only the workflows that trigger on merge_group: on a queue entry the tree is
+# judged again, and the pull request's own scope job is skipped, which counts as passed.
 on:
   pull_request:
+  merge_group:
   push:
     branches: [main]
 
@@ -98,7 +101,7 @@ jobs:
       # cannot be bypassed. Values from the context come through env (zizmor).
       - name: No private session link in a message
         env:
-          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
           DESCRIPTION: ${{ github.event.pull_request.body }}
         run: |
           said="$RUNNER_TEMP/said.txt"

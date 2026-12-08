@@ -17,8 +17,10 @@ name: Modules
 # Module names come from the paths the pull request changed: they are never inserted
 # into a script, only read from an environment variable.
 
+# merge_group: a merge queue's entry, the tree that will land, checked against the group's base.
 on:
   pull_request:
+  merge_group:
   push:
     branches: [main]
 
@@ -47,7 +49,7 @@ jobs:
       # runner — module by module (.nstack/handbook/05-workflow.md §7, 09-platform.md §2).
       - name: Every changed module
         env:
-          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
         run: bash .nstack/check-modules.sh
 
       # The evidence the test sheet links to (.nstack/handbook/05-workflow.md §7), kept even on

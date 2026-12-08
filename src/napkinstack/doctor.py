@@ -53,9 +53,10 @@ Rules:
       the required checks can stay red for weeks while every pull request merges green
   N3  information, never a gap (#670): a required `nstack / local checks` from any source — pinned
       where one identity attests; where several do, any source stays, the status no stronger than
-      the record (ADR-0006)
+      the record (ADR-0006); and, under a merge queue, that nothing posts it on a queue entry (#677)
   G1-G22  the GitHub settings of CHECKLIST — G4 the five CI jobs each required from the GitHub
-          Actions App, whose id is read from the forge (#670); G6 is not applicable outside a public
+          Actions App, whose id is read from the forge (#670); G22 by a merge queue only where the
+          project's workflows of the required checks trigger on merge_group (#677); G6 is not applicable outside a public
           repository, G21 outside `approval: agent`, and on a private one G1-G5, G12, G13, G17,
           G18 and G20-G22 name the GitHub plan or option required
 
@@ -232,6 +233,7 @@ class GitHub:
     def __init__(self, repo: str, token: str, api: str) -> None:
         self.repo, self.token, self.api = repo, token, api.rstrip("/")
         self.cache: dict[str, tuple[int, object]] = {}
+        self.root: Path | None = None  # the project's, where a G rule reads its files too (#677)
 
     def get(self, path: str, missing: bool = False):
         """JSON of /repos/<repo><path> — of <path> itself for an App, `/apps/<slug>`, which no
@@ -361,6 +363,38 @@ def _workflows(client: GitHub) -> bool:
             and permissions.get("can_approve_pull_request_reviews") is False)
 
 
+QUEUED = ("governance.yml", "module-checks.yml", "pull-request.yml")  # the required checks' workflows
+
+
+def _queue_runs_checks(client: GitHub) -> bool:
+    """G22 by a merge queue (#677): a queue checks what will land, too — but runs only the workflows
+    that trigger on merge_group, and waits on every required check until it times out. Read from the
+    project's own workflows, where the client knows the project's root — the checkout's, which is
+    the default branch's once an update that brings the trigger has merged. A workflow not found
+    runs on no entry either."""
+    root = getattr(client, "root", None)
+    if root is None:
+        return True
+    flows = Path(root) / ".github" / "workflows"
+    silent = [name for name in QUEUED
+              if not (flows / name).is_file() or "merge_group" not in _triggers(flows / name)]
+    if silent:
+        raise Gap(f"a merge queue protects the branch, but {', '.join(silent)} never run on a queue entry "
+                  "(not found, or no merge_group trigger): every entry would wait on its required checks and time out. "
+                  "Action: nstack update brings the trigger; or require branches up to date instead of the queue")
+    return True
+
+
+def _triggers(path: Path) -> set:
+    """The events a workflow triggers on; YAML reads a bare `on:` as True."""
+    try:
+        flow = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    except yaml.YAMLError:
+        return set()
+    on = flow.get("on", flow.get(True)) if isinstance(flow, dict) else None
+    return {on} if isinstance(on, str) else set(on or ())
+
+
 def _no_bypass(client: GitHub) -> bool:
     """G12: every ruleset applying to main has an empty bypass list (ADR-0004)."""
     rulesets = {rule["ruleset_id"] for rule in _rules(client) if rule.get("ruleset_id")}
@@ -429,7 +463,7 @@ CHECKS: dict[str, Callable[[GitHub], bool]] = {
     "G20": _holds_kept,
     "G21": lambda c: _parameters(c, "pull_request").get("require_last_push_approval") is True,
     "G22": lambda c: (any(rule.get("strict_required_status_checks_policy") is True for rule in _status_rules(c))
-                      or _rule(c, "merge_queue") is not None),  # a queue checks what will land, too
+                      or (_rule(c, "merge_queue") is not None and _queue_runs_checks(c))),
 }
 
 
@@ -840,6 +874,14 @@ def _local_checks_source(client: GitHub) -> None:
         return
     if not required:
         return
+    try:
+        queue = _rule(client, "merge_queue") is not None
+    except NotVerified:
+        queue = False
+    if queue:
+        print(f"  SAID           `{LOCAL_CHECKS}` is required, and a merge queue protects the branch — information, "
+              "not a gap\n                 Nothing ever posts the status on a queue entry: every entry would wait and "
+              "time out. A queue is for checks a CI runs; where checks are attested, require branches up to date.")
     if any(check.get("integration_id") for check in required):
         print(f"  ok             `{LOCAL_CHECKS}` is required, its source pinned")
         return
@@ -951,6 +993,7 @@ def run(root: Path) -> int:
     if token:
         client = GitHub(str(answers.get("github_repo")), token,
                         os.environ.get("GITHUB_API_URL") or "https://api.github.com")
+        client.root = root  # G22 reads whether the project's workflows run on a queue (#677)
     else:
         client = None
         print("  No token (GH_TOKEN or GITHUB_TOKEN): no setting is read.\n"

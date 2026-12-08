@@ -183,7 +183,8 @@ Settings → Rules → Rulesets → on the main branch (private repository: Team
 - [ ] Main branch cannot be deleted
 - [ ] Main branch history cannot be rewritten: no force push
 - [ ] The most recent push approved by someone other than its pusher (approval: agent)
-- [ ] Branches up to date before merging: the checks judged what will land, main included
+- [ ] Branches up to date before merging: the checks judged what will land, main included — or a merge
+      queue, whose entries the required checks' workflows run on (`merge_group`; `07-governance.md` §7)
 
 GitHub offers a check to require only once it has run: open a first pull request, then
 select them.

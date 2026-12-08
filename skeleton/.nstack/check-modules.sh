@@ -17,8 +17,8 @@ set -uo pipefail
 
 BASE=${BASE:?the commit the change is compared with}
 if ! git rev-parse --verify --quiet "$BASE^{commit}" >/dev/null; then
-  if [ "${GITHUB_EVENT_NAME:-}" = pull_request ]; then
-    echo "::error::Base $BASE of the pull request not found: its modules cannot be listed." \
+  if [ "${GITHUB_EVENT_NAME:-}" = pull_request ] || [ "${GITHUB_EVENT_NAME:-}" = merge_group ]; then
+    echo "::error::Base $BASE of the pull request or queue entry not found: its modules cannot be listed." \
       "Action: run the jobs again; the checkout fetches the whole history."
     exit 1
   fi
