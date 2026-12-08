@@ -109,4 +109,5 @@ def test_a_restart_waits_for_a_work_boundary_and_never_for_a_token_count_alone()
     assert "signal" in when and "window" in when and "boundary" in when
     for boundary in ("merged", "verifier", "deliverable", "cache"):
         assert boundary in when, boundary
-    assert "Hypotheses" in when
+    assert "Hypotheses" in when and "never in the middle of a\ntask" in when
+    assert "note **first**" in when and "only hard ceiling" in when and "--resume" in when

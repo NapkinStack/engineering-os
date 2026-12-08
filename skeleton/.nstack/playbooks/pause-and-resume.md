@@ -47,14 +47,16 @@ task:
   full of;
 - **before a wait longer than the prompt cache lives** — a review, a run, the decider's answer:
   past the cache's life the whole context is paid again at the next turn, so a large context
-  that waits costs most, and the restart loses nothing the wait would not.
+  that waits costs most, and the restart loses nothing the wait would not;
+- or when the person asks.
 
-Or when the person asks. A session cut on a token count alone, mid-task, loses what it had
+A session cut on a token count alone, mid-task, loses what it had
 excluded: its successor tries the same lead again. Near the tool's own limit, with no boundary
 in sight, write the note **first** — its *Hypotheses* line included —, then stop.
 
 Never by resuming the old conversation (`--continue`, `--resume`): that brings its context
 back. Your tool's compaction is a safety net, not a restart: it keeps a summary you did not write.
+It is the only hard ceiling — nstack sets no other.
 
 ## Stop
 
