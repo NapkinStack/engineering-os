@@ -572,6 +572,14 @@ def _publishable(root: Path, base: str, accept_identity: bool) -> tuple[str, str
     """Who a line of the notes will name, and why it may not travel: the notes go to the remote, and
     never publish an address the project does not already show (#235) — a run's record, or a void."""
     who, address = _identity(root)
+    if not who:
+        # D360 (#696): git signs the note as it would a commit; without an identity it refused only once
+        # the checks had all run, in a traceback.
+        refused = _git(root, "var", "GIT_COMMITTER_IDENT", check=False).stderr.strip().splitlines()
+        return who, ("FAIL [attest] git knows no identity here, and the record is a note git writes in its name"
+                     + (f": {refused[-1]}" if refused else "") + ".\n"
+                     "      Action: set this checkout's identity — git config user.name \"<name>\" and git config "
+                     "user.email \"<address>\", the one the project works under — then nstack attest again.")
     remote = _remote(root)
     if remote is not None and not accept_identity and not NOREPLY.fullmatch(address):
         if _git(root, "rev-parse", "--verify", "--quiet", f"{base}^{{commit}}", check=False).returncode != 0:
