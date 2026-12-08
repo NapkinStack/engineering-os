@@ -226,9 +226,10 @@ on each pull request, or a line in the team's tracker when there is no forge.
   update, no attest, no re-sign. Two entries may hold turns side by side only when neither
   changes what the other's checks read: the modules they run, those they consume from or
   assemble, and every path outside the modules (§7, the inputs).
-- **A turn is bounded**: a turn whose *turn taken* is two hours old with nothing moved since
-  passes to the next entry; the lander writes whose turn lapsed. It holds no work, so no one's
-  word is needed to pass it.
+- **A turn is bounded**: a turn whose *turn taken* is two hours old, with no push, attest or
+  signature on its pull request since, passes to the next entry; the lander writes whose turn
+  lapsed. The lapsed entry keeps its place and takes the next free turn. A turn holds no work, so
+  no one's word is needed to pass it.
 - **A red landing attest leaves the order**: the lander writes why, the author fixes it, and the
   pull request enters again, last.
 - **The order is coordination, not a guardrail**: a merge made outside it is still judged by the
