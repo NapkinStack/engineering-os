@@ -1,7 +1,7 @@
 # PDR-0030 — The forge gates only on what a party the project lists reports; a record is evidence, never authentication
 
-- **Status**: Proposed (2026-12-08), from an independent trust-model analysis made on #670 and #627's
-  frictions; four questions to the decider, last section
+- **Status**: Accepted (2026-12-08, on the decider's word), from an independent trust-model analysis
+  made on #670 and #627's frictions; the four questions answered as proposed, last section
 - **Date**: 2026-12-08
 - **Decision makers**: NapkinStack maintainers (`@NapkinStack/maintainers`)
 - **Modules affected**: the project's answers (`attesters`), `nstack attest`, `nstack settings`,
@@ -232,13 +232,17 @@ If the criterion is not met: the verifier is removed and the single-App pin stay
 - **Data**: the verifier's status names the attester; records unchanged but for `reviewed`.
 - **Context files this changes**: none.
 
-## Open questions for the decider
+## The decider's answers (2026-12-08)
+
+The four questions, each answered as proposed by the decider on 2026-12-08:
 
 1. **On a private GitHub repository, may the record replace CI's `Module checks` alone** — the one job
-   that needs a desktop or hardware — when the decider says so, the other four staying CI's? (Proposed:
-   yes, by a decider's answer, never on a public repository.)
+   that needs a desktop or hardware — when the decider says so, the other four staying CI's? **Yes**, by a
+   decider's answer, never on a public repository.
 2. **`attesters`'s form and owner**: forge logins and App slugs, changed by a pull request a human code
-   owner approves? (Proposed: yes; keys later, with question 4.)
-3. **Public repositories never replaced by a record, fixed by rule** rather than by an answer? (Proposed: yes.)
+   owner approves? **Yes**; keys later, with question 4.
+3. **Public repositories never replaced by a record, fixed by rule** rather than by an answer? **Yes.**
 4. **Signed records off GitHub** (SSH, an allowed-signers file read from the default branch): built only
-   when a project off GitHub asks? (Proposed: yes.)
+   when a project off GitHub asks? **Yes.**
+
+Next: stage 0, the measurement on an organisation clone; stage 1 may start now.
