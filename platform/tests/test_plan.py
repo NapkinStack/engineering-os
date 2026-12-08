@@ -1018,6 +1018,7 @@ def test_the_command_says_it_before_the_plan(tmp_path, capsys):
     (["D1 (1/2) — the first half"], None),
     (["shell D1: the work"], "The title 'shell D1: the work'"),
     (["D1 — the work", "wip"], "Its one commit 'wip'"),
+    (['Revert "D1 — the work"'], None),
 ])
 def test_k3_refuses_a_title_the_squash_would_leave_unread(tmp_path, titles, refused):
     from napkinstack import pull_request

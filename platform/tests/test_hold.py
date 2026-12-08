@@ -2988,3 +2988,13 @@ def test_the_record_keeps_the_pull_request_beside_a_named_merge(shared):
     assert hold.deliver(alice, "D1", ["#7"], person="@alice", merged=[sha[:9]]) == 0
     tip = hold.read(alice, "03-the-window", "D1").tip
     assert f"Hold-Merged: {sha} #7" in git(alice, "log", "-1", "--format=%B", tip)
+
+
+def test_merged_reads_a_forge_merge_commit_s_title_before_refusing_another_deliverable_s(shared, capsys):
+    """#666, verifier: "Merge pull request #5 from …" carries its title on the body's first line."""
+    alice = clone(shared, "alice")
+    landed(alice, "Merge pull request #5 from a/b\n\nD2 — the work")
+    sha = git(alice, "rev-parse", "origin/main").strip()
+    capsys.readouterr()
+    assert hold.deliver(alice, "D1", ["#5"], person="@alice", merged=[sha[:9]]) == 1
+    assert "a merge of D2" in capsys.readouterr().out

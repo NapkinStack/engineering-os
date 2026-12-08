@@ -1277,7 +1277,8 @@ def deliver(root: Path, ident: str, given: list[str], session: str | None = None
                       "state, or on a table's row with its id —, then again; else name another merge.")
                 return 1
     if _stands(root, name, cycle, ident, current, seen):
-        print(f"{ident} is already delivered: {_recorded_said(current)}.")
+        print(f"{ident} is already delivered: {_recorded_said(current)}."
+              + (" The merges named with --merged are not added to that record." if claimed else ""))
         return 0
     charter = plan.read_front_matter(root / plan.CHARTER)[0] if (root / plan.CHARTER).is_file() else None
     decider = str((charter or {}).get("decider") or "")
@@ -1363,6 +1364,9 @@ def _named_merges(root: Path, base: str, ident: str, given: list[str]) -> dict[s
             return (f"--merged {one} is not on the default branch's line: only a merge there delivers.\n"
                     "      Action: name the commit its squash or merge left on the default branch (git log --first-parent).")
         subject, _, body = _git(root, "log", "-1", "--format=%s%x00%b", sha).stdout.partition("\0")
+        if pulled := _MERGED.match(subject):  # read as _read_merges reads it: the title on the body's first line
+            title = body.partition("\n")[0].strip()
+            subject = f"#{pulled[1]}" if not title or _NAMED.match(title) else f"{title} (#{pulled[1]})"
         if subject.startswith(("Revert \"", "Reapply \"")):
             return (f"--merged {one} is a revert or a reapply ({subject[:60]}): it delivers nothing of its own.\n"
                     "      Action: name the merge that brought the work.")

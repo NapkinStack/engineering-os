@@ -882,6 +882,8 @@ def _titles_unread(ident: str, titles: list[str] | None) -> str:
     from napkinstack import hold
 
     for number, title in enumerate(titles or []):
+        if title.strip().startswith(('Revert "', 'Reapply "')):
+            continue  # a revert is read through what it reverts, never as a merge of its own
         if ident not in hold._delivers(f"{title.strip()} (#0)", ""):
             return f"{'The title' if number == 0 else 'Its one commit'} '{title.strip()}'"
     return ""
