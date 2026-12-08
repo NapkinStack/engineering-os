@@ -1030,3 +1030,27 @@ def test_k3_refuses_a_title_the_squash_would_leave_unread(tmp_path, titles, refu
         assert not said, said
     else:
         assert said and refused in said[0] and '"D1 — <what it does>"' in said[0], said
+
+
+@pytest.mark.parametrize(("forge", "merge", "expected"), [
+    ("github", False, ["wip"]),
+    ("github", True, []),
+    ("gitlab", False, []),
+])
+def test_the_one_commit_subject_counts_on_github_with_merges_counted(tmp_path, monkeypatch, forge, merge, expected):
+    """#666, N1/N2: GitHub's squash takes the one commit's subject; a merge from main makes two commits."""
+    import subprocess
+    from napkinstack import pull_request, project
+    monkeypatch.delenv("GITHUB_ACTIONS", raising=False)
+    monkeypatch.setattr(project, "forge", lambda root: forge)
+    run = lambda *args: subprocess.run(["git", *args], cwd=tmp_path, check=True, capture_output=True, text=True).stdout
+    run("init", "-q", "-b", "main")
+    run("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "base")
+    run("switch", "-q", "-c", "work")
+    run("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "wip")
+    if merge:
+        run("switch", "-q", "main")
+        run("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "on main")
+        run("switch", "-q", "work")
+        run("-c", "user.name=t", "-c", "user.email=t@t", "merge", "-q", "--no-ff", "-m", "Merge main", "main")
+    assert pull_request._squash_subject(tmp_path, "main", "HEAD") == expected

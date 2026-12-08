@@ -208,7 +208,8 @@ def read(root: Path, cycle: str, ident: str) -> Hold:
             if session not in found.sessions:
                 found.sessions.append(session)
         found.criteria = [one.strip() for one in criteria.split("\x1d") if one.strip()] if event == "deliver" else []
-        found.merged = [one.strip() for one in merged.split("\x1d") if one.strip()] if event == "deliver" else []
+        # "<full sha> #<n>": the commit, then the pull request its subject names, when it names one (#666)
+        found.merged = [one.split()[0] for one in merged.split("\x1d") if one.strip()] if event == "deliver" else []
         found.worked = int(at)
     tips = _git(root, "for-each-ref", "--format=%(committerdate:unix)", _work_refs(root, ident)).stdout.split()
     found.worked = max([found.worked, *map(int, tips)])
@@ -1175,6 +1176,7 @@ def _stands(root: Path, name: str | None, cycle: str, ident: str, found: Hold, m
     if ident in merges.earlier:
         live = live or [("", None)]
     answers = {answer for one in found.criteria for answer in one.split()[1:]}  # a criterion may name several
+    answers |= set(found.merged)  # a merge named with --merged is cited: its revert takes the record down (#666)
     def cited(merge: tuple[str, str | None]) -> bool:
         return any(answer == f"#{merge[1]}" or merge[0].startswith(answer) for answer in answers)
     return bool(live) and not any(cited(merge) for merge in gone)
@@ -1262,6 +1264,18 @@ def deliver(root: Path, ident: str, given: list[str], session: str | None = None
             print(f"FAIL [deliver] {sha[:9]} was merged before the cycle started: it is no merge of this cycle.\n"
                   f"      Action: name a merge of this cycle, or carry {ident} over as the cycle file says.")
             return 1
+    pulls = {sha: _pull_of(root, sha) for sha in claimed}
+    for other in (str(item.get("id")).upper() for item in data["deliverables"] if isinstance(item, dict)):
+        if other == ident or not claimed:
+            continue
+        taken = set(read(root, cycle, other).merged) & set(claimed)
+        for sha in sorted(taken):  # one merge named for two deliverables: only as the cycle says (#598)
+            if not (pulls[sha] and re.search(rf"#{pulls[sha]}\b", _named_for(path, ident))):
+                print(f"FAIL [deliver] {sha[:9]} is named already as a merge of {other} (its record's --merged): it is not "
+                      f"{ident}'s too unless {path.name} says so.\n      Action: if it delivers {ident} too, the cycle file names "
+                      f"{'#' + pulls[sha] if pulls[sha] else 'its pull request'} for {ident} — in its section (### {ident}), beside its "
+                      "state, or on a table's row with its id —, then again; else name another merge.")
+                return 1
     if _stands(root, name, cycle, ident, current, seen):
         print(f"{ident} is already delivered: {_recorded_said(current)}.")
         return 0
@@ -1306,11 +1320,13 @@ def deliver(root: Path, ident: str, given: list[str], session: str | None = None
             return 1
         if not known:
             print(f"FAIL [deliver] {ident}, criterion {number}: {answer} is no merge of {ident}, nor named in {path.name}.\n"
+                  f"{_unread(root, base, ident, data)}"
                   f"      Action: name one of {', '.join('#' + one[1] if one[1] else one[0][:9] for one in mine) or 'none'}, "
                   "or the acceptance issue named beside its state, in its section, or in a table's row with its id.")
             return 1
     sha = _event(root, current.tip, ident, "deliver", person, session,
-                 criteria=[f"{number} {' '.join(answers[number])}" for number in sorted(answers)], merged=list(claimed))
+                 criteria=[f"{number} {' '.join(answers[number])}" for number in sorted(answers)],
+                 merged=[f"{sha} #{pulls[sha]}" if pulls[sha] else sha for sha in claimed])
     ok, where = _record(root, name, cycle, ident, sha)
     if not ok and (refused := _refusal("deliver", ident, where, _after_refusal(root, cycle, ident, current.tip, sha))):
         print(refused)
@@ -1335,17 +1351,34 @@ def _named_merges(root: Path, base: str, ident: str, given: list[str]) -> dict[s
     line = set(_git(root, "rev-list", "--first-parent", base).stdout.split()) if given else set()
     named: dict[str, str] = {}
     for one in given:
-        sha = _git(root, "rev-parse", "--verify", "--quiet", f"{one}^{{commit}}").stdout.strip()
-        if not sha or sha not in line:
+        if not re.fullmatch(r"[0-9a-fA-F]{7,40}", one):
+            return (f"--merged {one} is no commit id: a branch or a tag moves, the merge does not.\n"
+                    "      Action: name the commit, 7 to 40 hexadecimal characters (git log --first-parent --oneline).")
+        found = _git(root, "rev-parse", "--verify", f"{one}^{{commit}}", check=False)
+        sha = found.stdout.strip() if found.returncode == 0 else ""
+        if not sha:
+            why = "is ambiguous: several commits start so" if "ambiguous" in found.stderr else "names no commit this clone holds"
+            return (f"--merged {one} {why}.\n      Action: git fetch, then name the commit with more of its characters.")
+        if sha not in line:
             return (f"--merged {one} is not on the default branch's line: only a merge there delivers.\n"
                     "      Action: name the commit its squash or merge left on the default branch (git log --first-parent).")
         subject, _, body = _git(root, "log", "-1", "--format=%s%x00%b", sha).stdout.partition("\0")
+        if subject.startswith(("Revert \"", "Reapply \"")):
+            return (f"--merged {one} is a revert or a reapply ({subject[:60]}): it delivers nothing of its own.\n"
+                    "      Action: name the merge that brought the work.")
         others = _delivers(subject, body) - {ident}
         if others:
             return (f"--merged {one} is a merge of {', '.join(sorted(others))}, as its message says: it is not {ident}'s "
                     "to claim.\n      Action: name a merge whose message names no other deliverable.")
         named[sha] = ident
     return named
+
+
+def _pull_of(root: Path, sha: str) -> str | None:
+    """The pull request a merge's subject names — a squash's "(#12)", a merge commit's "#12" —, or None."""
+    subject = _git(root, "log", "-1", "--format=%s", sha).stdout.strip()
+    found = _PULL.search(subject) or _MERGED.match(subject)
+    return found[1] if found else None
 
 
 def _unread(root: Path, base: str, ident: str, data: dict) -> str:
@@ -1367,8 +1400,9 @@ def _unread(root: Path, base: str, ident: str, data: dict) -> str:
 def deliver_command(root: Path, ident: str | None, given: list[str], session: str | None, person: str | None, states: bool,
                     merged: list[str] | None = None) -> int:
     """One deliverable, or the states at a closure: never both, never neither."""
-    if states and (ident or given):
-        print("FAIL [deliver] --write-states takes no deliverable and no --held.\n      Action: nstack deliver --write-states.")
+    if states and (ident or given or merged):
+        print("FAIL [deliver] --write-states takes no deliverable, no --held and no --merged.\n"
+              "      Action: nstack deliver --write-states.")
         return 1
     if states:
         return write_states(root)

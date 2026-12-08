@@ -2912,7 +2912,7 @@ def test_merged_names_only_a_live_merge_of_the_cycle_not_another_deliverable_s(s
     capsys.readouterr()
     assert hold.deliver(alice, "D1", ["#7"], session="s", person="@alice", merged=[named]) == 1
     out = capsys.readouterr().out
-    said = {"another's": "a merge of D2", "unknown": "not on the default branch's line", "reverted": "reverted"}[why]
+    said = {"another's": "a merge of D2", "unknown": "names no commit this clone holds", "reverted": "reverted"}[why]
     assert said in out and "Action:" in out, out
     assert not hold.read(alice, "03-the-window", "D1").recorded
 
@@ -2921,3 +2921,70 @@ def test_a_part_marked_k_of_n_after_the_id_is_read():
     assert hold._delivers("D145 (1/2) — shell: a step (#1527)", "") == {"D145"}
     assert hold._delivers("D145 (2/3): the rest (#1530)", "") == {"D145"}
     assert hold._delivers("shell D153: a step (#1528)", "") == set()
+
+
+def test_a_merge_named_for_another_deliverable_is_refused_until_the_cycle_names_it(shared, capsys):
+    """#666, B1: --merged names one merge for one deliverable; a second only as the cycle says (#598)."""
+    alice = clone(shared, "alice")
+    path = alice / "docs/project/cycles/03-the-window.md"
+    path.write_text(path.read_text(encoding="utf-8").replace(
+        "    state: proposed\n", '    state: ready\n    acceptance:\n      - "it exports"\n'), encoding="utf-8")
+    git(alice, "add", "-A")
+    landed(alice, "shell: two steps (#7)")
+    sha = git(alice, "rev-parse", "origin/main").strip()
+    assert hold.deliver(alice, "D2", ["#7"], person="@alice", merged=[sha[:9]]) == 0
+    assert hold.read(alice, "03-the-window", "D2").merged == [sha]
+    capsys.readouterr()
+    assert hold.deliver(alice, "D1", ["#7"], person="@alice", merged=[sha[:9]]) == 1
+    out = capsys.readouterr().out
+    assert "named already as a merge of D2" in out and "names #7 for D1" in out, out
+    path.write_text(path.read_text(encoding="utf-8") + "\n### D1\n\nHeld by #7 too.\n", encoding="utf-8")
+    git(alice, "add", "-A")
+    git(alice, "commit", "-q", "-m", "names #7 for D1")
+    git(alice, "push", "-q", "origin", "main")
+    assert hold.deliver(alice, "D1", ["#7"], person="@alice", merged=[sha[:9]]) == 0
+
+
+def test_a_named_merge_reverted_takes_the_record_down_beside_another_live_merge(shared, capsys):
+    """#666, B2: the record cites its named merge, so its revert is seen even while another merge lives."""
+    alice = clone(shared, "alice")
+    landed(alice, "D1 — the first half (#7)")
+    landed(alice, "shell D1: the second half (#8)")
+    sha = git(alice, "rev-parse", "origin/main").strip()
+    assert hold.deliver(alice, "D1", ["#7"], person="@alice", merged=[sha[:9]]) == 0
+    assert hold.delivered(alice, *hold.plan.accepted_cycle(alice)) == {"D1"}
+    landed(alice, 'Revert "shell D1: the second half (#8)"\n\nThis reverts commit ' + sha + ".")
+    hold.refresh(alice)
+    assert hold.delivered(alice, *hold.plan.accepted_cycle(alice)) == set()
+
+
+@pytest.mark.parametrize(("named", "said"), [
+    ("main", "no commit id"),
+    ("revert", "a revert or a reapply"),
+])
+def test_merged_takes_a_commit_id_and_never_a_revert(shared, capsys, named, said):
+    """#666, N7: a branch or a tag moves; a revert delivers nothing of its own."""
+    alice = clone(shared, "alice")
+    landed(alice, "shell D1: the work (#7)")
+    sha = git(alice, "rev-parse", "origin/main").strip()
+    landed(alice, 'Revert "shell D1: the work (#7)"\n\nThis reverts commit ' + sha + ".")
+    given = "main" if named == "main" else git(alice, "rev-parse", "origin/main").strip()[:9]
+    capsys.readouterr()
+    assert hold.deliver(alice, "D1", ["#7"], person="@alice", merged=[given]) == 1
+    assert said in capsys.readouterr().out
+
+
+def test_write_states_takes_no_merged(shared, capsys):
+    alice = clone(shared, "alice")
+    assert hold.deliver_command(alice, None, [], None, None, True, ["abc1234"]) == 1
+    assert "no --merged" in capsys.readouterr().out
+
+
+def test_the_record_keeps_the_pull_request_beside_a_named_merge(shared):
+    """#666, N8: Hold-Merged keeps the commit and the pull request its subject names."""
+    alice = clone(shared, "alice")
+    landed(alice, "shell D1: the work (#7)")
+    sha = git(alice, "rev-parse", "origin/main").strip()
+    assert hold.deliver(alice, "D1", ["#7"], person="@alice", merged=[sha[:9]]) == 0
+    tip = hold.read(alice, "03-the-window", "D1").tip
+    assert f"Hold-Merged: {sha} #7" in git(alice, "log", "-1", "--format=%B", tip)

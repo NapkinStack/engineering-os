@@ -161,7 +161,7 @@ from then on the plan check refuses an accepted charter over a form left as it c
   A deliverable a closed cycle deferred comes back the same way, under its id. `nstack deliver`
   counts the merges that name it — a title opening `D<n> —`, `D<n>:` or `D<n> <scope>:`, or ending `(D<n>)`, a part
   letter allowed after the id (`D<n>a —`, `(D<n>b)`), or a part marked after it (`D<n> 3c —`, `D<n>-1:`,
-  `D<n> (a) —`, one letter, `(D<n> 2)`), or a `Deliverable: D<n>` line — the id alone; one merged before the cycle started — on its start day, before the commit that accepted it (`.nstack/handbook/project.md`) — is carried over, and only a person's
+  `D<n> (a) —`, one letter, `D<n> (1/2) —`, `(D<n> 2)`), or a `Deliverable: D<n>` line — the id alone; a scope before the id (`shell D<n>:`) is not read, and such a merge is named with `nstack deliver D<n> --merged <commit>`; one merged before the cycle started — on its start day, before the commit that accepted it (`.nstack/handbook/project.md`) — is carried over, and only a person's
   answer can then be cited for its criteria. `out-of-cycle` is not its path, and its hold ended
   with the closed cycle (`nstack unclaim` says so).
 - **An urgent fix** outside the cycle — an incident, a production defect — goes in a pull

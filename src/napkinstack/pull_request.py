@@ -867,6 +867,15 @@ def check_cycle(root: Path, body: str, labels: set[str], today: datetime.date, f
         warn(f"[K3] deliverable {match[1]} is still 'ready' and nobody holds it on {where}{action}")
 
 
+def _squash_subject(root: Path, base: str, head: str) -> list[str]:
+    """What GitHub's squash takes over the title: the subject of the pull request's one commit — merges
+    counted, as the kernel's update from main makes one (#666). Other forges take the title."""
+    if os.environ.get("GITHUB_ACTIONS") != "true" and project.forge(root) != "github":
+        return []
+    commits = _git(root, "rev-list", f"{base}..{head}").stdout.split()
+    return [_git(root, "log", "-1", "--format=%s", commits[0]).stdout.strip()] if len(commits) == 1 else []
+
+
 def _titles_unread(ident: str, titles: list[str] | None) -> str:
     """The first of what a squash may leave as the subject from which `deliver` would not read the
     deliverable — read by its own reader, as the forge appends the pull request's number (#666)."""
@@ -1457,9 +1466,7 @@ def run(root: Path, base: str, body_file: Path | None = None, labels_given: str 
                              hands if isinstance(hands, set) else None, same_inputs(root, head, base, warnings.append)) if carried else []
     if modules:
         title = (os.environ.get("PR_TITLE", "") if title is None else title).strip()
-        subjects = _git(root, "log", "--no-merges", "--format=%s", f"{base}..{head}").stdout.splitlines()
-        # GitHub's squash takes the one commit's subject over the title when there is one commit.
-        titles = ([title] + (subjects if len(subjects) == 1 else [])) if title else None
+        titles = [title, *_squash_subject(root, base, head)] if title else None
         check_cycle(root, body, labels, datetime.date.today(), fail, warnings.append, titles)
         logins, sessions, unnamed = authorship
         check_hold(root, body, labels, (logins, sessions | merge_sessions(root, base, head), unnamed),
