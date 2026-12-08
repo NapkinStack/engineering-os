@@ -4,7 +4,8 @@ name: Sheet signed
 # (.nstack/playbooks/verification.md). Neither starts `Test sheet and cycle`: this workflow
 # re-runs that check's latest run for the pull request's head, so it reads the signature. It
 # judges nothing — who signed is pr-check's (T2) — and the re-run is an attempt of the same run,
-# never a check beside it. The `verified` label still starts a run, as the fallback.
+# never a check beside it; a newer run that re-run cancelled is re-run in its place (#668). The
+# `verified` label still starts a run, as the fallback.
 #
 # A comment is untrusted input: nothing of it reaches a shell, nothing is checked out.
 
@@ -66,3 +67,21 @@ jobs:
           fi
           gh api -X POST "repos/$REPO/actions/runs/$id/rerun" >/dev/null
           echo "Test sheet and cycle, run $id, started again on $head: it reads the sheet signed now."
+          # A pull request event may have started a newer run while the runs were read (#668): the
+          # re-run's attempt cancels it in the concurrency group, and GitHub judges the required check
+          # on that newest run's suite, not on the attempt. Such a run ended cancelled is re-run in
+          # its place — the latest wins — and watched in turn: a still newer one may be what it
+          # cancels. One left running or passed is left to read the sheet; a failed read is no failure.
+          for _ in $(seq 1 6); do
+            sleep 5
+            newer=$(gh api "repos/$REPO/actions/workflows/pull-request.yml/runs?head_sha=$head&per_page=1" \
+              --jq ".workflow_runs[0] // empty | select(.id > $id) | \"\(.id) \(.status) \(.conclusion)\"") \
+              || continue
+            case "$newer" in
+              *" completed cancelled")
+                id=${newer%% *}
+                gh api -X POST "repos/$REPO/actions/runs/$id/rerun" >/dev/null
+                echo "Test sheet and cycle, run $id, cancelled by that re-run, started again on $head." ;;
+              *" completed "*) break ;;
+            esac
+          done

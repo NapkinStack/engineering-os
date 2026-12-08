@@ -1407,3 +1407,120 @@ def test_a_scenario_the_signed_sheet_removes_is_the_author_s_to_drop_from_the_de
     assert code == "T1" and "S2" in text and "S3" in text, text
     assert "the author removes S2 from the description" in action and "Removed: S2 — <why>" in action, action
     assert "the verifier signs again" in action and "S3" in action.split("the verifier signs again")[1], action
+
+
+GH_STUB = r'''#!/usr/bin/env python3
+"""A stand-in for `gh api`: the runs of the head, read and changed as GitHub would (#668)."""
+import json, os, subprocess, sys
+state_file = os.environ["STUB_STATE"]
+state = json.load(open(state_file))
+args = sys.argv[1:]
+assert args[0] == "api", args
+args = args[1:]
+jq = args[args.index("--jq") + 1] if "--jq" in args else None
+method = args[args.index("-X") + 1] if "-X" in args else "GET"
+path = next(a for a in args if a.startswith("repos/"))
+state["calls"].append(f"{method} {path}")
+if method == "POST" and path.endswith("/rerun"):
+    run = int(path.split("/")[-2])
+    after = state["after_rerun"].pop(str(run), None)
+    if after is not None:  # the concurrency group: what the re-run's attempt did to the other runs
+        state["runs"] = after
+    else:
+        for found in state["runs"]:
+            if found["id"] == run:
+                found.update(status="in_progress", conclusion=None)
+    answer = None
+elif method == "POST":
+    answer = None
+elif "/pulls/" in path:
+    answer = {"head": {"sha": "abc123"}}
+elif "/runs?" in path:
+    per_page = int(path.split("per_page=")[1].split("&")[0])
+    answer = {"workflow_runs": sorted(state["runs"], key=lambda r: -r["id"])[:per_page]}
+else:
+    run = int(path.split("/")[-1])
+    answer = next(r for r in state["runs"] if r["id"] == run)
+json.dump(state, open(state_file, "w"))
+if answer is not None:
+    text = json.dumps(answer)
+    if jq:
+        text = subprocess.run(["jq", "-r", jq], input=text, capture_output=True, text=True, check=True).stdout
+    sys.stdout.write(text)
+'''
+
+
+def run_sheet_signed(tmp_path, runs, after_rerun):
+    """The workflow's script run with a stubbed forge client and an instant `sleep`: its POSTs, its output."""
+    import json
+    workflow = yaml.safe_load((Path(__file__).parents[2] / "skeleton/.github/workflows/sheet-signed.yml").read_text(encoding="utf-8"))
+    (job,) = workflow["jobs"].values()
+    script = "".join(step.get("run", "") for step in job["steps"])
+    stubs = tmp_path / "bin"
+    stubs.mkdir()
+    (stubs / "gh").write_text(GH_STUB, encoding="utf-8")
+    (stubs / "sleep").write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+    for stub in stubs.iterdir():
+        stub.chmod(0o755)
+    state = tmp_path / "state.json"
+    state.write_text(json.dumps({"runs": runs, "after_rerun": after_rerun, "calls": []}), encoding="utf-8")
+    env = {**os.environ, "PATH": f"{stubs}:{os.environ['PATH']}", "STUB_STATE": str(state),
+           "GH_TOKEN": "x", "REPO": "o/r", "NUMBER": "7"}
+    done = subprocess.run(["bash", "-e", "-c", script], env=env, capture_output=True, text=True)
+    assert done.returncode == 0, done.stdout + done.stderr
+    return [call for call in json.loads(state.read_text())["calls"] if call.startswith("POST")], done.stdout
+
+
+NEEDS_JQ = pytest.mark.skipif(not __import__("shutil").which("jq"), reason="the stub filters as --jq does, with jq")
+RUN_PASSED = {"status": "completed", "conclusion": "success"}
+
+
+@NEEDS_JQ
+def test_a_newer_run_the_re_run_cancelled_is_re_run_in_its_place(tmp_path):
+    """#668: a pull request event started run 2 while the job read the runs, which showed run 1 only;
+    run 1's re-run joined the concurrency group and cancelled run 2. GitHub judges the required check
+    on the newest suite, run 2's, cancelled: the merge was refused. The job re-runs run 2."""
+    posts, out = run_sheet_signed(
+        tmp_path, [{"id": 1, **RUN_PASSED}],
+        {"1": [{"id": 2, "status": "completed", "conclusion": "cancelled"},
+               {"id": 1, "status": "in_progress", "conclusion": None}]})
+    assert posts == ["POST repos/o/r/actions/runs/1/rerun", "POST repos/o/r/actions/runs/2/rerun"], posts
+    assert "run 2" in out, out
+
+
+@NEEDS_JQ
+def test_a_run_the_second_re_run_cancels_is_re_run_in_turn(tmp_path):
+    """#668, the verifier's N1: a label toggled off and on starts runs 2 and 3; run 2's re-run, made
+    before run 3 was listed, cancels it. The job watches the run it re-ran in turn: run 3 is re-run."""
+    running = {"status": "in_progress", "conclusion": None}
+    cancelled = {"status": "completed", "conclusion": "cancelled"}
+    posts, _ = run_sheet_signed(
+        tmp_path, [{"id": 1, **RUN_PASSED}],
+        {"1": [{"id": 2, **cancelled}, {"id": 1, **running}],
+         "2": [{"id": 3, **cancelled}, {"id": 2, **running}, {"id": 1, **cancelled}]})
+    assert posts == [f"POST repos/o/r/actions/runs/{n}/rerun" for n in (1, 2, 3)], posts
+
+
+@NEEDS_JQ
+def test_the_re_run_s_own_attempt_cancelled_is_no_newer_run(tmp_path):
+    """#668, the verifier's N3: only a run newer than the one re-run counts; its own attempt ended
+    cancelled, with nothing newer listed, is not re-run again."""
+    posts, _ = run_sheet_signed(tmp_path, [{"id": 1, **RUN_PASSED}],
+                                {"1": [{"id": 1, "status": "completed", "conclusion": "cancelled"}]})
+    assert posts == ["POST repos/o/r/actions/runs/1/rerun"], posts
+
+
+@NEEDS_JQ
+def test_a_newer_run_left_running_or_passed_is_not_re_run(tmp_path):
+    """#668: only a newer run ended cancelled is re-run; one running is left to read the sheet, one
+    passed already did; with no newer run, the one re-run is the only call."""
+    for newer in ({"status": "in_progress", "conclusion": None}, RUN_PASSED):
+        case = tmp_path / newer["status"]
+        case.mkdir()
+        posts, _ = run_sheet_signed(case, [{"id": 1, **RUN_PASSED}],
+                                    {"1": [{"id": 2, **newer}, {"id": 1, "status": "in_progress", "conclusion": None}]})
+        assert posts == ["POST repos/o/r/actions/runs/1/rerun"], (newer, posts)
+    alone = tmp_path / "alone"
+    alone.mkdir()
+    posts, _ = run_sheet_signed(alone, [{"id": 1, **RUN_PASSED}], {})
+    assert posts == ["POST repos/o/r/actions/runs/1/rerun"], posts

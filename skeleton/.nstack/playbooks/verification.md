@@ -40,7 +40,8 @@ description lists, in its words: the check refuses a signed sheet that lacks one
 otherwise (T1), which is how an author's later edit of the rows shows. The **latest** comment or review holding
 such a sheet is the one judged: a fix, or a scenario added, is signed again in a new comment, never
 by editing the old one. On GitHub, posting it is the whole gesture: the workflow *Sheet signed*
-re-runs the check, which reads it. Where it cannot — a review from a fork, or a run that did not
+re-runs the check, which reads it — and again the newer run a label or an edit started at the
+same moment, when that re-run cancelled it. Where it cannot — a review from a fork, or a run that did not
 stop when cancelled, which it says — add the `verified` label to start the check, or remove and add it
 again (missing from a project made before it: `nstack settings --apply` creates it, G11). Where checks are attested, the author runs
 `nstack attest` again once you have signed: with a token (`GH_TOKEN`) it reads your comment, as CI
