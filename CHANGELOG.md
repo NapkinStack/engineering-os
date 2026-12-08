@@ -22,6 +22,41 @@ a patch.
 
 ---
 
+## v0.37.0 — 2026-12-08
+
+D343: a pull request's title must name its deliverable as the squash leaves it on the main line,
+and a merge whose message names it in no way `deliver` reads can still be recorded, by name.
+
+A minor: K3 can turn a pull request red.
+
+**In the engine**
+
+- **`nstack pr-check`, K3**: fails a title from which `deliver` would not read the deliverable,
+  with the exact form as action — `D<n> — …` or `… (D<n>)`; `D<n> (k/n) — …` is read, a scope
+  before the id (`shell D153: …`) is not. On GitHub, a pull request of one commit is checked on
+  that commit's subject too, which the squash takes then. The title comes from `PR_TITLE` or
+  `--title`; with neither, it is not checked. A `Revert`/`Reapply` title is read through what it
+  reverts.
+- **`nstack deliver D<n> --merged <commit>`**, repeatable: names a merge on the main line since
+  the cycle started, alive, naming no other deliverable — one merge for two deliverables only as
+  the cycle names its pull request. The record keeps it (`Hold-Merged: <commit> #<n>`) and cites
+  it: a revert of it takes the record down, even beside another live merge. Only a commit id is
+  taken, never a revert; `--write-states` refuses it. A refusal, a criterion's too, lists the
+  cycle's merges that mention the id.
+
+**In your project**
+
+- The GitHub workflow `pull-request.yml` passes the title as `PR_TITLE`; the pull request
+  template's title says the form. RULES K3, `project.md`, `framing.md` §4, the kernel's step 12,
+  CONTRIBUTING, INSTALL.
+
+**Migration.** Rename an open pull request whose title puts a scope before the id:
+`shell D153: …` → `D153 — shell: …`. `nstack update` brings `PR_TITLE`; until then K3 does not
+read the title. A deliverable merged under such a title is recorded with
+`nstack deliver D<n> --merged <commit>`.
+
+---
+
 ## v0.36.0 — 2026-12-08
 
 D341, D342: a project declares the agent tools it uses, and its adapters, skills folders and
