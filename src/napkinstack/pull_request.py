@@ -1149,7 +1149,8 @@ def labels_for(root: Path, head: str, given: str) -> tuple[set[str], str, str | 
 
 
 def status_required(root: Path) -> bool:
-    """Whether the base branch's rules require the record's own status, `nstack / local checks`
+    """Whether the base branch's rules — the default branch's for a base no rule covers, a stacked part
+    (#669) — require the record's own status, `nstack / local checks`
     (D221, #399): read on the forge's run only, from the rules that apply to the branch — readable
     with the job's token. A record is made after the description's last edit (D214) and travels by
     notes, which start no run; its status, posted by `nstack attest` with it, is the event that
@@ -1162,19 +1163,45 @@ def status_required(root: Path) -> bool:
     if os.environ.get("GITHUB_ACTIONS") != "true" or not branch or not token or "/" not in repository:
         return False
     api = os.environ.get("GITHUB_API_URL") or "https://api.github.com"
-    request = urllib.request.Request(f"{api}/repos/{repository}/rules/branches/{urllib.parse.quote(branch, safe='')}"
-                                     "?per_page=100",
-                                     headers={"Accept": "application/vnd.github+json", "User-Agent": "nstack",
-                                              "Authorization": f"Bearer {token}"})
-    try:
-        with urllib.request.urlopen(request, timeout=10) as response:
-            rules = json.loads(response.read())
-    except (OSError, ValueError):
+
+    def rules_of(name: str) -> list | None:
+        request = urllib.request.Request(f"{api}/repos/{repository}/rules/branches/{urllib.parse.quote(name, safe='')}"
+                                         "?per_page=100",
+                                         headers={"Accept": "application/vnd.github+json", "User-Agent": "nstack",
+                                                  "Authorization": f"Bearer {token}"})
+        try:
+            with urllib.request.urlopen(request, timeout=10) as response:
+                found = json.loads(response.read())
+        except (OSError, ValueError):
+            return None
+        return found if isinstance(found, list) else None
+
+    def requires(rules: list) -> bool:
+        return any(isinstance(rule, dict) and rule.get("type") == "required_status_checks"
+                   and any(isinstance(check, dict) and check.get("context") == attest.CONTEXT
+                           for check in (rule.get("parameters") or {}).get("required_status_checks") or [])
+                   for rule in rules)
+
+    rules = rules_of(branch)
+    if rules is None:
         return False
-    return any(isinstance(rule, dict) and rule.get("type") == "required_status_checks"
-               and any(isinstance(check, dict) and check.get("context") == attest.CONTEXT
-                       for check in (rule.get("parameters") or {}).get("required_status_checks") or [])
-               for rule in rules if isinstance(rules, list))
+    if not rules and (default := _default_branch()) and default != branch:
+        # A part of a stack (#669), opened on the part below: a branch no rule covers. It lands where the
+        # default branch's rules judge it — the forge's stacked landing judges each part as if it targeted
+        # the stack's base — so those are read. A base with rules of its own keeps them.
+        rules = rules_of(default) or []
+    return requires(rules)
+
+
+def _default_branch() -> str:
+    """The repository's default branch, as the event that started the run names it."""
+    try:
+        event = json.loads(Path(os.environ.get("GITHUB_EVENT_PATH", "")).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return ""
+    repository = event.get("repository") if isinstance(event, dict) else None
+    found = repository.get("default_branch") if isinstance(repository, dict) else None
+    return found if isinstance(found, str) else ""
 
 
 def _module_inputs(record: dict | None, root: Path | None = None, commit: str = "") -> tuple[str, str, str | None] | None:

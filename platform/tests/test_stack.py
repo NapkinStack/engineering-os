@@ -62,7 +62,8 @@ def test_a_part_is_measured_against_the_part_below_alone(tmp_path, capsys):
 
 
 def test_against_the_default_branch_a_part_is_measured_with_every_part_beneath_it(tmp_path, capsys):
-    """`nstack attest`'s default base: the part's record warns of a budget the part alone keeps."""
+    """What `nstack attest` measures at its default base, the default branch: a warning the part alone
+    does not earn."""
     out = scope(stack(tmp_path), "main", capsys)
     assert "600/400 lines, 2/15 files" in out and "WARNING [P2]" in out, out
 
@@ -80,7 +81,9 @@ def test_after_a_squash_of_the_part_below_the_part_moved_onto_the_default_branch
 
 
 def test_a_part_s_authors_are_its_own_and_an_update_from_the_part_below_adds_none(tmp_path):
-    """T2 per part: the verifier of a part is judged against that part's sessions only."""
+    """T2 per part: the verifier of a part is judged against that part's sessions only. An update merged
+    by a hand that names no session adds none; an agent's merge names its own (D301), counted as the
+    part's."""
     root = stack(tmp_path)
     assert pull_request.authors(root, "part1", "HEAD", "")[1] == {"s-two"}
     assert pull_request.authors(root, "main", "HEAD", "")[1] == {"s-one", "s-two"}
