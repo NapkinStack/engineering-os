@@ -18,12 +18,6 @@ def flat(text: str) -> str:
     return " ".join(text.split())
 
 
-def test_the_kernel_holds_within_its_budget():
-    """P4: adding the playbook's row removed a line elsewhere; the budget is the kernel's own word."""
-    assert "**Budget: 250 lines.**" in KERNEL
-    assert len(KERNEL.splitlines()) <= 250, len(KERNEL.splitlines())
-
-
 def test_the_kernel_triggers_the_review():
     assert "| a tool the product or its agents need: proposing, reviewing or replacing one | `tooling-review.md` |" in KERNEL
 
@@ -72,6 +66,7 @@ def test_the_playbook_names_no_tool():
     tools = {part.split()[0] for cell in cells
              for part in re.split(r"[,;—]| and ", re.sub(r"`[^`]*`|\([^)]*\)", "", cell)) if part.split()}
     tools -= {"Tool", "The", "Agent", "---"}
+    tools |= {"Playwright", "Selenium", "Puppeteer", "Appium", "Pact", "Cypress"}  # leaders the review would meet
     assert {"uv", "gitleaks", "pre-commit", "Mermaid"} <= tools, tools
     prose = re.sub(r"```mermaid\n.*?```", "", PLAYBOOK, flags=re.S)
     named = {tool for tool in tools if re.search(rf"(?<![\w-]){re.escape(tool)}(?![\w-])", prose)}

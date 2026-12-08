@@ -96,7 +96,8 @@ framework requires none.
 **An agent-side tool is a dependency.** A hook, a proxy, a server an agent calls, a filter over
 what commands print: each sees everything the agent reads and runs. It is chosen as a dependency
 is — a row of `.nstack/tooling-profile.md` or a decision record, the decider's — and never
-installed by an agent; `tooling-review.md` proposes one only against a cost the project measured. A project-shared `.mcp.json` stays ignored (`.gitignore`) unless a decision
+installed by an agent; `tooling-review.md` proposes one to make agents cheaper only against a cost
+the project measured. A project-shared `.mcp.json` stays ignored (`.gitignore`) unless a decision
 record allows it, on three conditions: each server pinned — an exact version (`npx -y pkg@1.2.3`)
 or an image digest (`@sha256:…`), never `latest` nor a bare package name; no secret — a
 credential is a variable each person sets (`${VAR}`), never a value in the file; no workstation

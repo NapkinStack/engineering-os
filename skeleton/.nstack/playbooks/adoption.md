@@ -94,8 +94,9 @@ correct; a decider who asks gets a short, realistic example, never a longer expl
   `.cursor/`, `GEMINI.md`…): the `agents` answer, `nstack config agents "<list>"`, which writes
   an adapter only for a tool that does not read `AGENTS.md` by default (`04-ai-context.md` §3);
 - which agent-side tools the project already runs — the hooks, servers and output filters the
-  study found: each a row of `.nstack/tooling-profile.md` with the decider's word; then the tools
-  the product needs and no row fills, `tooling-review.md`'s product scope;
+  study found: each a row of `.nstack/tooling-profile.md` with the decider's word, written by
+  stage 5's pull request; then the tools the product needs and no row fills, `tooling-review.md`'s
+  product scope;
 - what has been promised to, or received from, someone outside the team: each an entry of the
   project's log issue (`.nstack/handbook/06-decisions.md` §9), never a secret.
 
@@ -203,7 +204,8 @@ yet; record each step in section 4, with `adoption.md` copied onto the branch.
 
 One pull request holds what the code could not say: each module's `AGENTS.md` and README, what
 the responsibility and the module map written at import leave out, the project's rules
-(`docs/project/rules/`), and the charter or the front page's sentence. The method files — the
+(`docs/project/rules/`), the tooling profile's rows the interview recorded, and the charter or
+the front page's sentence. The method files — the
 kernel `AGENTS.md`, the playbooks, the handbook — stay the template's. A source's own
 `AGENTS.md` or `CLAUDE.md` is study material (stage 1): what it says of this project, and the
 code does not prove, goes through the interview like any other claim. So is an intent file the

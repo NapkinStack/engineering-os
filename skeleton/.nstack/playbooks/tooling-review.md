@@ -35,7 +35,7 @@ tool: that is a person's gesture, outside your session.
 | Scope | What it covers | Runs when |
 |---|---|---|
 | **Product** | What this product's nature needs: a way to drive a desktop interface and read its accessibility tree, a browser for a web application, contract tests for an API, fixtures for a data pipeline, load or accessibility checks | The product is known: no measurement needed |
-| **Agent efficiency** | What makes the agents' work cheaper: compact output, search then excerpt, the model a task runs on, restarts at a boundary, context hygiene | **Only against a cost the project measured**: which share of which sessions, from which source. With none, the review stops here and names the measurement to make |
+| **Agent efficiency** | What makes the agents' work cheaper: compact output, search then excerpt, the model a task runs on, restarts at a boundary, context hygiene | **Only against a cost the project measured**: which share of which sessions, from which source — the agent tool's own usage report over comparable sessions. With none, the review stops here and names the measurement to make |
 
 ## When it runs
 
@@ -76,8 +76,8 @@ Nothing runs on a timer: a market survey is not a fact a check can compute.
    smaller — as rows; and for a candidate, **a trial**: what is measured before and after, on
    comparable work.
 6. **The decider decides.** Recording is the decider's answer, written:
-   - a tool chosen: its row of `.nstack/tooling-profile.md` — *Tool chosen*, and *Decision* with
-     the date and the review;
+   - a tool chosen: its row of `.nstack/tooling-profile.md` — the capability it serves, a row
+     added when none fits —, *Tool chosen*, and *Decision* with the date and the review;
    - a **structuring** tool — one that sees every command or all traffic, or a server the team
      shares — gets a decision record (`.nstack/handbook/06-decisions.md`) with its way out and a
      **dated success criterion**, `**YYYY-MM-DD**`, read at its closure like any other (C10); a
@@ -87,12 +87,12 @@ Nothing runs on a timer: a market survey is not a fact a check can compute.
 
 ```markdown
 **Need:** <from the product, or the measured cost: share, sessions, source>
-**Tool-free levers:** <tried or proposed first — efficiency scope>
+**Tool-free levers:** <efficiency scope only: tried or proposed first>
 
 | Candidate | Address and coordinates | Licence | Maintained | Security | Agent tools | Measured, independently | Way out |
 |---|---|---|---|---|---|---|---|
 | None | — | — | — | — | — | — | — |
-| <tool> | <repository · package@version> | <licence> | <last release, maintainers> | <policy, advisories> | <declared ones it works with> | <source, or "none"> | <what replacing it costs> |
+| <tool> | <repository · package@version> | <licence> | <last release, maintainers> | <policy, advisories> | <declared ones it works with> | <source, or "none": required for the efficiency scope> | <what replacing it costs> |
 
 **Proposed:** <one row, and why> · **Trial:** <measured before and after, on what work>
 **Decided:** <the decider's answer, date>

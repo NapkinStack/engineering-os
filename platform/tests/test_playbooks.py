@@ -80,6 +80,12 @@ KERNEL = (SKELETON.parent / "AGENTS.md").read_text(encoding="utf-8")
 ROWS = dict((playbook, phrase) for phrase, playbook in _re.findall(r"^\| ([^|]+?) \| `(\w[\w-]*\.md)` \|$", KERNEL, _re.M))
 
 
+def test_the_kernel_holds_within_its_budget():
+    """P4: a row added to the kernel removes a line elsewhere; the budget is the kernel's own word."""
+    assert "**Budget: 250 lines.**" in KERNEL
+    assert len(KERNEL.splitlines()) <= 250, len(KERNEL.splitlines())
+
+
 def test_the_kernel_lists_every_playbook_once():
     playbooks = sorted(path.name for path in (SKELETON / "playbooks").glob("*.md"))
     assert sorted(ROWS) == playbooks, f"kernel §4 lists {sorted(ROWS)}, the skeleton holds {playbooks}"
