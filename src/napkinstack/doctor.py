@@ -53,10 +53,11 @@ Rules:
       the required checks can stay red for weeks while every pull request merges green
   N3  information, never a gap (#670): a required `nstack / local checks` from any source — pinned
       where one identity attests; where several do, any source stays, the status no stronger than
-      the record (ADR-0006); and, under a merge queue, that nothing posts it on a queue entry (#677)
+      the record (ADR-0006)
   G1-G22  the GitHub settings of CHECKLIST — G4 the five CI jobs each required from the GitHub
           Actions App, whose id is read from the forge (#670); G22 by a merge queue only where the
-          project's workflows of the required checks trigger on merge_group (#677); G6 is not applicable outside a public
+          project's workflows of the required checks trigger on merge_group and `nstack / local
+          checks` is not required, which nothing posts on a queue entry (#677); G6 is not applicable outside a public
           repository, G21 outside `approval: agent`, and on a private one G1-G5, G12, G13, G17,
           G18 and G20-G22 name the GitHub plan or option required
 
@@ -371,7 +372,13 @@ def _queue_runs_checks(client: GitHub) -> bool:
     that trigger on merge_group, and waits on every required check until it times out. Read from the
     project's own workflows, where the client knows the project's root — the checkout's, which is
     the default branch's once an update that brings the trigger has merged. A workflow not found
-    runs on no entry either."""
+    runs on no entry either. A required `nstack / local checks` never reports on an entry: nothing
+    posts it on the commit the queue makes, so the queue cannot work there, whatever else is set."""
+    if any(check.get("context") == LOCAL_CHECKS for rule in _status_rules(client)
+           for check in rule.get("required_status_checks", [])):
+        raise Gap(f"a merge queue protects the branch, and `{LOCAL_CHECKS}` is required: nothing posts it on "
+                  "the commit a queue makes, so every entry would wait and time out. A queue is for checks a CI "
+                  "runs. Action: turn the queue off and require branches up to date, or stop requiring the status")
     root = getattr(client, "root", None)
     if root is None:
         return True
@@ -462,8 +469,8 @@ CHECKS: dict[str, Callable[[GitHub], bool]] = {
     "G19": lambda c: _merges(c, "default_branch").get("default_branch") == "main",
     "G20": _holds_kept,
     "G21": lambda c: _parameters(c, "pull_request").get("require_last_push_approval") is True,
-    "G22": lambda c: (any(rule.get("strict_required_status_checks_policy") is True for rule in _status_rules(c))
-                      or (_rule(c, "merge_queue") is not None and _queue_runs_checks(c))),
+    "G22": lambda c: (_rule(c, "merge_queue") is not None and _queue_runs_checks(c)
+                      or any(rule.get("strict_required_status_checks_policy") is True for rule in _status_rules(c))),
 }
 
 
@@ -874,14 +881,6 @@ def _local_checks_source(client: GitHub) -> None:
         return
     if not required:
         return
-    try:
-        queue = _rule(client, "merge_queue") is not None
-    except NotVerified:
-        queue = False
-    if queue:
-        print(f"  SAID           `{LOCAL_CHECKS}` is required, and a merge queue protects the branch — information, "
-              "not a gap\n                 Nothing ever posts the status on a queue entry: every entry would wait and "
-              "time out. A queue is for checks a CI runs; where checks are attested, require branches up to date.")
     if any(check.get("integration_id") for check in required):
         print(f"  ok             `{LOCAL_CHECKS}` is required, its source pinned")
         return

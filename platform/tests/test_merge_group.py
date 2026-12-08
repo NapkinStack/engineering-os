@@ -59,7 +59,8 @@ class Queue:
         if path.startswith("/rules/branches/"):
             return [{"type": "merge_queue", "parameters": {}},
                     {"type": "required_status_checks", "parameters": {
-                        "required_status_checks": self.checks, "strict_required_status_checks_policy": False}}]
+                        "required_status_checks": self.checks,
+                        "strict_required_status_checks_policy": getattr(self, "strict", False)}}]
         return {}
 
 
@@ -82,10 +83,15 @@ def test_g22_refuses_a_queue_no_workflow_runs_on_and_names_the_fix(tmp_path):
     assert "nstack update" in str(gap.value), gap.value
 
 
-def test_a_queue_with_the_local_checks_required_is_said(tmp_path, capsys):
-    doctor._local_checks_source(Queue(_project(tmp_path), local_checks=True))
-    out = capsys.readouterr().out
-    assert "merge queue" in out and "time out" in out and "branches up to date" in out, out
+def test_a_queue_with_the_local_checks_required_is_a_gap_even_beside_up_to_date(tmp_path):
+    """Nothing posts the status on the commit a queue makes: a configuration that always fails."""
+    queue = Queue(_project(tmp_path), local_checks=True)
+    with pytest.raises(doctor.Gap, match="time out") as gap:
+        doctor.CHECKS["G22"](queue)
+    assert "branches up to date" in str(gap.value), gap.value
+    queue.strict = True
+    with pytest.raises(doctor.Gap, match="nstack / local checks"):
+        doctor.CHECKS["G22"](queue)
 
 
 def test_g22_refuses_a_queue_whose_workflow_is_not_found(tmp_path):
