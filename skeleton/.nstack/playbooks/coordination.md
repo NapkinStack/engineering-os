@@ -40,10 +40,10 @@ those rules hold for several agents at once, and keeps the decider's attention f
 ## Assign: one held deliverable per author
 
 1. Take the deliverables from the accepted cycle (`nstack plan`), or the issues no cycle plans.
-2. Give each author one, held in that author's name before its first change:
-   `nstack claim D<n> --session <the author's session> --person <the person it works for>`. A
-   hold is the author's, not the coordinator's: its session renews it, and it is never worked
-   around.
+2. Name each author its one; the author claims it from its own session before its first change
+   (`nstack claim D<n> --session <its session> --person <the person it works for>`). A hold is
+   its author's — its identity, its session, renewed by its own agent restarted —, never
+   claimed for it and never worked around.
 3. Several authors may work on one module, each on its own held deliverable and its own branch:
    the boundary is **one writer per module's files at a time**, not one agent per module
    (`.nstack/handbook/04-ai-context.md` §5). Two deliverables that change the same files are
@@ -53,19 +53,20 @@ those rules hold for several agents at once, and keeps the decider's attention f
 
 ## Name the verifier of each change
 
-Each change that owes a test sheet gets a verifier who did not write it: a fresh session, another
-author, or a person (`verification.md`). The coordinator names it, never itself for a change it
+Each change that owes a test sheet gets a verifier who did not write it: a session started fresh
+for it — another author may start one —, or a person (`verification.md`). The coordinator names it, never itself for a change it
 wrote, and never the author. The verifier's findings go to the author, who fixes them; the
 coordinator does not rewrite them.
 
 ## Order the merges
 
-- Keep **one list**: the pull requests ready to land, in order. On a forge with a merge queue, the
-  queue is the list; without one, the list is the coordinator's, in its resume note
-  (`pause-and-resume.md`).
+- The coordinator is the **lander**, or names one, and keeps the order exactly as
+  `.nstack/handbook/05-workflow.md` §4, *Many pull requests ready on one slow module*, says: where
+  the whole team reads it, first ready first landed, one turn at a time, verified once at the turn.
+  A forge's merge queue stands for it only where the required checks run in CI
+  (`.nstack/handbook/07-governance.md` §7).
 - **One merge at a time**: each pull request is brought up to date at the last moment, and its
-  checks pass on that update before it lands (G22, `.nstack/handbook/05-workflow.md`).
-- Order by what unblocks the most: a contract before its consumers, a fix others wait on first.
+  checks pass on that update before it lands (G22).
 - Merge only where the project lets an agent merge, on an approval its rules accept
   (`.nstack/handbook/07-governance.md` §7); otherwise give whoever merges the list and the next
   one.
@@ -84,7 +85,7 @@ coordinator does not rewrite them.
 ## Never
 
 - Author a change you also verify, or approve your own work.
-- Claim a deliverable in your own name for another agent to write, or move another agent's hold.
+- Claim a deliverable for another agent, or move another agent's hold.
 - Push to another author's branch, or fix its code yourself: send the finding back.
 - Decide for the decider: a scope, an appetite, a stop.
 - Add a channel, a file or a tool to coordinate: the holds, the pull requests, `nstack plan` and

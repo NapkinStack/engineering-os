@@ -90,7 +90,7 @@ skills:
   coordination:
     source: .nstack/playbooks/coordination.md
     description: >
-      Piloting several agents on one project: assigning held deliverables, naming each
+      Piloting several agents on one project: naming each author its deliverable, naming each
       change's verifier, ordering merges one at a time and speaking to the decider alone.
 
   tooling-review:

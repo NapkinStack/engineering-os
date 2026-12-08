@@ -172,7 +172,7 @@ files at once. Parallel work is on distinct modules, or on distinct deliverables
 each held (`nstack claim`) on its own branch and merged one at a time, brought up to date at the
 last moment (G22). Two agents on the same deliverable, or on the same files, means a merge
 conflict and an impossible review. Where several agents work, one may pilot them: the
-**coordinator** assigns, names each verifier, orders the merges and alone addresses the decider
+**coordinator** names each author its deliverable, names each verifier, orders the merges and alone addresses the decider
 (`coordination.md`).
 
 ---

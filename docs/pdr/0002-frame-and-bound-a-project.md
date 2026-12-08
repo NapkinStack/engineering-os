@@ -544,9 +544,10 @@ on one module, each on its own held deliverable and branch, merged one at a time
 
 **Clarification.**
 
-- **The coordinator is an optional posture**, held by one agent where several work: it assigns
-  held deliverables (the hold stays the author's), names each change's verifier — never its
-  author —, orders the merges one at a time, and is the only agent that addresses the decider. It
+- **The coordinator is an optional posture**, held by one agent where several work: it names
+  each author its deliverable, which the author claims and holds from its own session, names each
+  change's verifier — a fresh session, never its author —, lands one at a time in the order
+  `05-workflow.md` §4 sets (PDR-0029), and is the only agent that addresses the decider. It
   loads `.nstack/playbooks/coordination.md`. A project with one agent has none.
 - **The boundary rule is one writer per module's files at a time**: parallel work is on distinct
   modules, or on distinct held deliverables of one module merged one at a time.

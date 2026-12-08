@@ -34,12 +34,14 @@ def test_the_boundary_rule_is_one_writer_at_a_time_not_one_agent_per_module():
 
 def test_the_coordinator_keeps_every_rule_and_adds_none():
     text = flat(PLAYBOOK)
-    assert "nstack claim D<n> --session <the author's session>" in text, "the hold is the author's"
+    assert "the author claims it from its own session" in text, "the hold is the author's, identity included"
+    assert "Many pull requests ready on one slow module" in text, "the landing order is PDR-0029's, not the playbook's own"
+    assert "resume note" not in text and "unblocks the most" not in text
     assert "never itself for a change it wrote, and never the author" in text
     assert "One merge at a time" in text and "G22" in text
     assert "only agent that addresses the decider" in text and "One message per milestone" in text
     never = flat(PLAYBOOK[PLAYBOOK.index("## Never"):])
-    for rule in ("verify", "another agent's hold", "another author's branch", "Decide for the decider",
+    for rule in ("verify", "Claim a deliverable for another agent", "another author's branch", "Decide for the decider",
                  "Add a channel, a file or a tool"):
         assert rule in never, rule
 
