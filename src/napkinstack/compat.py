@@ -111,8 +111,10 @@ def _base_tree(root: Path, base: str, into: Path) -> Path:
 
 def run(root: Path, module: str | None, base: str) -> int:
     if _git(root, "rev-parse", "--verify", "--quiet", f"{base}^{{commit}}").returncode:
+        from napkinstack import base_ref
+
         print(f"FAIL [V1] base '{base}' not found: the merged contract versions cannot be read.\n"
-              "      Action: fetch the history (fetch-depth: 0), or pass an existing commit.")
+              f"      Action: {base_ref.action(root)}")
         return 1
     fork = _git(root, "merge-base", base, "HEAD").stdout.strip() or base
     changed = changed_files(root, fork)

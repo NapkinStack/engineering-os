@@ -241,8 +241,9 @@ the turn, the head the forge will merge is verified, so that its evidence is not
 1. the default branch is merged in and the head pushed — by its author when the lander cannot
    push to it (a fork that does not let maintainers edit): the lander asks, the turn waits;
 2. `nstack attest` on that head — the **landing attest**: a module's checks run in full when the
-   update moved what they read, and are kept when it did not; the sheet's check fails only
-   because the signature names the earlier head;
+   update moved what they read, and are kept when it did not — its line says which, *run in
+   full* or *kept from* an earlier run; the sheet's check fails only because the signature names
+   the earlier head;
 3. the verifier **re-signs** on the landing attest's record, kept or fresh, running nothing
    again: the rows follow §7's rules for a new commit, with the landing head as the head, and
    mutants only on what moved since the signed commit (`verification.md`, *Mutants*);

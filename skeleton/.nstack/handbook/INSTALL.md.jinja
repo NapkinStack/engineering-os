@@ -366,8 +366,10 @@ It never reads your `gh` login by itself; to have it read with that login, for o
 {% elif forge == "none" %}## No forge — nothing refuses a change
 
 Without a forge, nothing stands between a commit and the main branch but the team's habits:
-the hooks run on each workstation, and `nstack attest` records the checks on each commit. Hosted
-on a forge one day, the project should have it refuse:
+the hooks run on each workstation, and `nstack attest` records the checks on each commit. With no
+remote, the commands that measure a change — `attest`, `pr-check`, `pr-scope`, `compat` — measure it
+against the repository's own `main`, the default when nothing is passed; given a remote, against
+`origin/main`. Hosted on a forge one day, the project should have it refuse:
 
 - [ ] A pull request required: no direct push to the main branch
 - [ ] At least 1 approval

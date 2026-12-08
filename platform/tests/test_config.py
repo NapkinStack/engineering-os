@@ -81,6 +81,26 @@ def test_pr_scope_reads_the_project_s_budget_the_environment_first(tmp_path, mon
     assert said in capsys.readouterr().out
 
 
+def test_a_repository_with_no_remote_is_measured_against_its_own_main(tmp_path, capsys):
+    """D358 (#696): with no forge there is no remote, and `origin/main` was the default: every command reading a
+    base failed, its Action the CI's fetch depth."""
+    from napkinstack import base_ref, cli, compat
+    from napkinstack.fitness import pr_scope
+
+    root = _scoped(tmp_path, "_commit: v0.34.9\n", 3)
+    assert base_ref.default(root) == "main"
+    for run in (lambda: pr_scope.run(root, "origin/main"), lambda: compat.run(root, None, "origin/main")):
+        assert run() == 1
+        out = capsys.readouterr().out
+        assert "this repository has no remote: pass its own default branch, --base main" in out, out
+        assert "fetch-depth" not in out, out
+    cli.main(["pr-scope", "--root", str(root)])
+    assert "base 'origin/main' not found" not in capsys.readouterr().out
+    _git(root, "remote", "add", "origin", str(tmp_path / "elsewhere"))
+    assert base_ref.default(root) == "origin/main"
+    assert pr_scope.run(root, "origin/main") == 1 and "fetch-depth: 0" in capsys.readouterr().out
+
+
 def test_an_answer_that_is_no_budget_is_refused_naming_its_source(tmp_path, capsys):
     from napkinstack.fitness import pr_scope
 

@@ -60,8 +60,10 @@ def declared_generated(root: Path, paths: list[str]) -> set[str]:
 def run(root: Path, base: str) -> int:
     if subprocess.run(["git", "rev-parse", "--verify", "--quiet", base], cwd=root,
                       capture_output=True).returncode:
+        from napkinstack import base_ref
+
         print(f"FAIL [pr-scope] base '{base}' not found: the change cannot be measured.\n"
-              "      Action: fetch the history (fetch-depth: 0), or pass an existing commit.")
+              f"      Action: {base_ref.action(root)}")
         return 1
     from napkinstack import config
 
