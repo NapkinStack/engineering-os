@@ -321,7 +321,8 @@ by a commit with no change of its own — tracked or not. The record says which 
 outside it hold is not compared: `nstack attest --again` runs them. The other checks' steps that read
 only the tree, the history and the base — the fitness functions, the hooks on every file, the secrets in
 the history, and the review budget when the labels are the same — are kept on the same terms, on the same
-commit only, each step naming its run (`kept_from`); the step that reads the messages for a session link and
+commit only — the fitness functions on the same day, since some of their rules read the date —, each step
+naming its run (`kept_from`), the environment not compared; the step that reads the messages for a session link and
 the test sheet's check read the description, the signed sheet or the forge, and always run: a re-read costs
 seconds. The module checks are also kept
 across commits — a merge of the default branch that touched nothing they read: their modules,

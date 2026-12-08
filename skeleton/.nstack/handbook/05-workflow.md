@@ -257,7 +257,7 @@ the turn, the head the forge will merge is verified, so that its evidence is not
    again: the rows follow §7's rules for a new commit, with the landing head as the head, and
    mutants only on what moved since the signed commit (`verification.md`, *Mutants*);
 4. where a sheet is owed, `nstack attest` again, to read the signed sheet into the record — a
-   re-read: on the same head, by the same person, every step that reads only the tree is kept from
+   re-read: on the same head, base and engine, by the same person, every step that reads only the tree is kept from
    the landing attest, and only what reads the description, the sheet or the forge runs: seconds;
 5. where stale approvals are dismissed (G13), the approval, which reads only what the update
    brought; then the merge, and the next entry's turn. With no forge, the lander makes the squash

@@ -128,8 +128,10 @@ def test_a_void_keeps_nothing_and_a_step_kept_from_a_voided_run_is_said(tmp_path
 def test_the_project_s_steps_declare_what_they_read():
     """§2.2's table: the session-link step and pr-check are never kept; Module checks keeps by its own rule."""
     flags = {(check.name, step.label): (step.kept, step.labels) for check in attest.CHECKS for step in check.steps}
+    assert [step.label for check in attest.CHECKS for step in check.steps if step.dated] == [
+        "Manifests, boundaries, skills, plan, hygiene"], "fitness reads the date (a removal date passed)"
     assert flags == {
-        ("Fitness functions", "Manifests, boundaries, skills, plan, hygiene"): (True, False),
+        ("Fitness functions", "Manifests, boundaries, skills, plan, hygiene"): (True, False),  # the same day: dated
         ("PR scope and review budget", "One PR = one module"): (True, True),
         ("Hooks and secrets", "Hooks on every file"): (True, False),
         ("Hooks and secrets", "Secrets in the whole git history"): (True, False),
@@ -137,3 +139,51 @@ def test_the_project_s_steps_declare_what_they_read():
         ("Test sheet and cycle", "Test sheet and cycle"): (False, False),
         ("Module checks", "Every changed module"): (False, False),
     }
+
+
+def test_a_step_kept_through_a_re_read_is_not_kept_once_a_merged_void_names_its_first_run(tmp_path, monkeypatch):
+    """Another clone voided the first run; its void line reaches this note by a merge of notes, naming that
+    run alone: the re-read that kept from it stays the latest record, and nothing is kept through it."""
+    import json
+
+    root, head = setup(tmp_path, monkeypatch)
+    assert attest.run(root, "HEAD", None, "") == 0 and len(ran(root)) == 6
+    first = records(root, head)[0]["at"]
+    assert attest.run(root, "HEAD", None, "") == 0 and len(ran(root)) == 2
+    note = git(root, "notes", f"--ref={attest.NOTES}", "show", head)
+    void = {"record": attest.RECORD, "commit": head, "at": "0000-01-01T00:00:00+00:00", "void": True,
+            "voids": [first], "reason": "voided on another clone"}
+    git(root, "notes", f"--ref={attest.NOTES}", "add", "--force", "-m", note + "\n" + json.dumps(void), head)
+    assert attest.latest(root, head)["at"] != first, "the re-read is still the record"
+    assert attest.run(root, "HEAD", None, "") == 0 and len(ran(root)) == 6
+
+
+def test_a_step_whose_command_changed_is_not_kept(tmp_path, monkeypatch):
+    root, _ = setup(tmp_path, monkeypatch)
+    assert attest.run(root, "HEAD", None, "") == 0 and len(ran(root)) == 6
+    checks = list(steps(root))
+    checks[0] = attest.Check("Tree", (attest.Step("tree", "tree", f"echo tree >> {root}/../runs # v2", kept=True),))
+    monkeypatch.setattr(attest, "CHECKS", tuple(checks))
+    assert attest.run(root, "HEAD", None, "") == 0 and ran(root) == ["tree", "said", "sheet"]
+
+
+def test_a_step_whose_rules_read_the_date_is_kept_on_the_same_day_only(tmp_path, monkeypatch):
+    import datetime
+
+    root, _ = setup(tmp_path, monkeypatch)
+    checks = list(steps(root))
+    checks[0] = attest.Check("Tree", (attest.Step("tree", "tree", f"echo tree >> {root}/../runs", kept=True,
+                                                  dated=True),))
+    monkeypatch.setattr(attest, "CHECKS", tuple(checks))
+    assert attest.run(root, "HEAD", None, "") == 0 and len(ran(root)) == 6
+    assert attest.run(root, "HEAD", None, "") == 0 and ran(root) == ["said", "sheet"]
+
+    tomorrow = datetime.date.today() + datetime.timedelta(days=1)
+
+    class Tomorrow(datetime.date):
+        @classmethod
+        def today(cls):
+            return tomorrow
+
+    monkeypatch.setattr(attest.datetime, "date", Tomorrow)
+    assert attest.run(root, "HEAD", None, "") == 0 and ran(root) == ["tree", "said", "sheet"]

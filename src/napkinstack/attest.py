@@ -56,6 +56,7 @@ class Step:
     # record, on the same base, engine and person, stands; `labels` too — and the same labels.
     kept: bool = False
     labels: bool = False
+    dated: bool = False  # its rules read today's date (a removal date passed): kept on the same day only
 
 
 @dataclass(frozen=True)
@@ -69,7 +70,8 @@ class Check:
 # step in one place and not the other fails platform/tests/test_attest.py.
 CHECKS: tuple[Check, ...] = (
     Check("Fitness functions", (
-        Step("nstack fitness", "Manifests, boundaries, skills, plan, hygiene", "nstack fitness --root .", kept=True),)),
+        Step("nstack fitness", "Manifests, boundaries, skills, plan, hygiene", "nstack fitness --root .", kept=True,
+             dated=True),)),
     Check("PR scope and review budget", (
         Step("nstack pr-scope", "One PR = one module", 'nstack pr-scope --root . --base "$NSTACK_BASE"',
              kept=True, labels=True),)),
@@ -589,11 +591,21 @@ def _kept_steps(previous: dict | None, check: Check, engine: str, origin: str | 
             continue
         if step.labels and named != labels:
             continue
+        if step.dated and _day(previous.get("at")) != datetime.date.today():
+            continue
         first = before.get("kept_from") or found.get("kept_from") or previous.get("at")
         if str(first) in voided_runs(root, str(previous.get("commit", ""))):
             continue  # kept, on this commit, from a run since voided: a clone that had not seen the void (#429)
         kept[step.label] = {**before, "kept_from": first}
     return kept
+
+
+def _day(at) -> datetime.date | None:
+    """The local day a record was made on, for a step whose rules read the date."""
+    try:
+        return datetime.datetime.fromisoformat(str(at)).astimezone().date()
+    except ValueError:
+        return None
 
 
 def sheet_of(body: str) -> dict | None:
