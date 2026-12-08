@@ -209,6 +209,54 @@ lands. Three habits keep that from costing the team:
   the ruleset waits for, and which keeps a module's checks while nothing they read moved (§7) —
   and it merges.
 
+**Many pull requests ready on one slow module.** Where two or more pull requests wait on a module
+whose checks take long, or more than one person or agent lands, each merge sends every other one
+back to an update and a full run, unless somebody holds the order. Hold it then, by hand: one
+person or agent lands, and nobody else updates a waiting pull request.
+
+- **The order is first ready, first landed.** A pull request enters it when it is reviewed, its
+  sheet signed and its checks green: its author says so where the team reads it, and pushes
+  nothing to it afterwards. An author's push sends it back to wait, and it enters again once done.
+- **One turn at a time.** The lander takes the first entry's turn, brings the default branch into
+  it, and it alone is attested, re-signed and merged; the others wait untouched — no update, no
+  attest, no re-sign. Two entries may take their turns side by side when neither changes a file
+  the other's checks read, nor a path outside every module, which every module reads.
+- **A turn is bounded**: a turn nothing has moved for two hours passes to the next entry, and the
+  lander says whose turn lapsed. It holds no work, so no one's word is needed to pass it.
+- **The order is coordination, not a guardrail**: a merge made outside it is still judged by the
+  checks as it lands.
+
+**Verify at the turn, once.** The verifier may make the first full verification at any head. At
+the turn, the head the forge will merge is verified, so that its evidence is not spent twice:
+
+1. the default branch is merged in, and the head pushed;
+2. `nstack attest` on that head — the **landing attest**: a module's checks run in full when the
+   update moved what they read, and are kept when it did not; the sheet's check waits for the
+   signature, and only it;
+3. the verifier **re-signs** on that attest's evidence, without running anything again: each
+   *automated* row takes the landing head in its Commit cell and the landing run as its evidence;
+   each *explored* row is confirmed on the landing head, saying what the update moved, and is
+   explored again only when it moved what the scenario reads; mutants only on what moved since
+   the signed commit (`verification.md`, *Mutants*); at `critical`, every scenario runs again
+   at the head, as §7 says;
+4. `nstack attest` again, to read the signed sheet into the record;
+5. where stale approvals are dismissed (G13), the approval, which reads only what the update
+   brought; then the merge.
+
+```mermaid
+flowchart LR
+    W["Waiting, untouched<br/>(reviewed, signed, green)"] --> T["Its turn:<br/>default branch merged in"]
+    T --> A["Landing attest"]
+    A --> S["Re-signed on<br/>its evidence"]
+    S --> R["Attest again:<br/>the sheet read"]
+    R --> M["Approval where G13,<br/>merge"]
+    M --> N["Next entry's turn"]
+    P["Author's push"] -.-> W
+    style A fill:#065f46,color:#fff
+```
+
+**Legend** — green: the one full run a merge costs · dotted: an author's push sends an entry back to wait.
+
 **Once merged, a branch is gone.** A merged branch is history, not a place to work: left
 there, it is one more name to read past, and one day somebody builds on it. The forge
 deletes it at the merge when it is set to (`G16`, `07-governance.md` §7) — a guardrail worth
