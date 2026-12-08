@@ -351,3 +351,38 @@ def test_the_loading_order_skips_what_does_not_exist_yet():
     order = ai[ai.index("## 3. Loading order and budget"): ai.index("**Which tools read `AGENTS.md`.**")]
     assert "steps 2 to 5 load nothing" in order and "proposed charter" in order, order
     assert "only when the task is one" in order and "PDR-0007" not in order, order
+
+# --- Heavy checks beyond e2e: one rule, a named lock, the project's command (#628) ---
+# Several agents on one machine ran builds, browser-driven tests and whole suites at once: lost
+# driver sessions, out-of-memory kills, file watchers run out, and a lock that deadlocked itself.
+
+def test_a_heavy_check_runs_under_the_project_s_named_lock(tmp_path):
+    import os
+    import shutil
+    import subprocess
+
+    tests = (SKELETON / "playbooks/tests.md").read_text(encoding="utf-8")
+    rule = tests[tests.index("**Heavy checks beyond `nstack e2e`"): tests.index("## 2. The oracle")]
+    flat = " ".join(rule.split())
+    assert "named machine lock" in flat and "nstack ships none and checks none" in flat, flat
+    for clause in ("waits, and says so", "lets go when it ends, killed too", "never waits for itself"):
+        assert clause in flat, clause
+    if shutil.which("flock") is None:
+        return  # the example is Linux's; the rule above is the contract
+    script = rule[rule.index("```sh\n") + 6: rule.rindex("```")]
+    locked = tmp_path / "locked.sh"
+    locked.write_text(script, encoding="utf-8")
+    locked.chmod(0o755)
+    env = {**os.environ, "XDG_RUNTIME_DIR": str(tmp_path)}
+    nested = subprocess.run([locked, "x", locked, "x", "true"], env=env, timeout=10)
+    assert nested.returncode == 0, "a locked command that calls another under the same name deadlocked"
+    failed = subprocess.run([locked, "x", "sh", "-c", "exit 3"], env=env, timeout=10)
+    assert failed.returncode == 3, "the check's own exit code is passed through"
+    first = subprocess.Popen([locked, "x", "sleep", "1"], env=env)
+    try:
+        import time
+        time.sleep(0.3)
+        second = subprocess.run([locked, "x", "true"], env=env, timeout=10, capture_output=True, text=True)
+        assert second.returncode == 0 and "waiting for the x lock" in second.stderr, second.stderr
+    finally:
+        first.wait(timeout=10)

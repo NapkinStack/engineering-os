@@ -95,6 +95,36 @@ evidence:
   sealed: true   # every row of the table above holds: runs beside any other
 ```
 
+**Heavy checks beyond `nstack e2e`: one rule, a named lock, the project's command.** Several
+agents on one machine also run builds, browser-driven tests, whole test suites, a full
+`nstack attest`. Two of them that hold what the machine has once — memory, a display, a browser
+driver's sessions, the user's file watchers — fail for no reason of their own: an out-of-memory
+kill, a lost session, file watchers run out. A check that holds such a resource runs under a
+**named machine lock**, one name per resource; a check that shares nothing stays free, as a
+sealed run does. The lock is the project's: the command its manifest declares (`commands.test`,
+`commands.check`…) takes it with the machine's own tool — `flock` on Linux, a service manager's
+limit, a CI runner's resource group —; nstack ships none and checks none. The command:
+
+- **waits, and says so** — a second check queues behind the first, never dropped;
+- **lets go when it ends, killed too** — a lock held by an open file, as `flock` takes it, is
+  released by the system with the process;
+- **never waits for itself** — a locked command that runs another under the same name finds it
+  already held (a variable it sets) and runs without it: re-entering its own lock is a deadlock.
+
+```sh
+#!/bin/sh
+# scripts/locked.sh <name> <command…> — e.g. commands.test: scripts/locked.sh browser npm test
+name=$1; shift
+held=$(printf 'LOCK_HELD_%s' "$name")
+[ -n "$(printenv "$held")" ] && exec "$@"           # the caller holds it: never wait for yourself
+export "$held=1"
+lock="${XDG_RUNTIME_DIR:-/tmp}/$name.lock"
+flock -n -E 199 "$lock" "$@"; code=$?
+[ "$code" -ne 199 ] && exit "$code"          # 199: the lock was busy
+echo "waiting for the $name lock: another check holds it" >&2
+exec flock "$lock" "$@"
+```
+
 ---
 
 ## 2. The oracle
