@@ -33,6 +33,10 @@ The project · security · confidentiality · reliability · cost · maturity ·
 and above all **the ability to be automated**. A tool useful only interactively can never
 become a guarantee.
 
+For an agent-side tool — a hook, a proxy, a server, a filter — two more: its effect measured by
+someone other than its vendor, or said to be unmeasured; and which of the declared agent tools
+(the `agents` answer) it works with.
+
 > Never add a tool because it is popular. The Prior Art Gate applies to tools too
 > (`.nstack/handbook/06-decisions.md`).
 

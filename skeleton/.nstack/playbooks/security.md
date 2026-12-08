@@ -84,6 +84,7 @@ This is the most frequent source of vulnerabilities, and the easiest to test.
 | New dependency | Niche filter (`.nstack/handbook/06-decisions.md` §3) + declared in the manifest | Review: undeclared dependency (to automate) |
 | Reported vulnerability | Handle it by severity and real exposure, not by score alone | Automated analysis in CI |
 | Unmaintained dependency | Open a *Technical debt* issue with the exit strategy | Dependency review |
+| Agent-side tool (hook, proxy, server, output filter) | A dependency: it sees everything the agent reads and runs. Chosen by the decider, never installed by an agent; a project-shared server that agent sessions load without asking — `.mcp.json` — only by a decision record, each server pinned to an exact version, no secret in the file (`.nstack/handbook/04-ai-context.md` §3) | Review, as code |
 
 ---
 
