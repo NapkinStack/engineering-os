@@ -349,4 +349,5 @@ def test_the_loading_order_skips_what_does_not_exist_yet():
     assert "what exists" in loading and "skipped" in loading, loading
     ai = (SKELETON / "handbook/04-ai-context.md").read_text(encoding="utf-8")
     order = ai[ai.index("## 3. Loading order and budget"): ai.index("**Which tools read `AGENTS.md`.**")]
-    assert "unframed" in order and "framing.md" in order and "discovery.md" in order, order
+    assert "steps 2 to 5 load nothing" in order and "proposed charter" in order, order
+    assert "only when the task is one" in order and "PDR-0007" not in order, order

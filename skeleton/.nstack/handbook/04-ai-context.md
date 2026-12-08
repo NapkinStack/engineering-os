@@ -70,10 +70,12 @@ during implementation is the symptom of a failed framing, not of a useful discov
 10. another module                      NEVER without an explicit crossing
 ```
 
-**What does not exist yet is skipped.** An unframed project (PDR-0007) has no charter and no cycle,
-and a new one no rules file: steps 2 and 3 load nothing, and their absence is a stage, not a gap to
-fill before working. It says which playbook applies: an idea still to test is `discovery.md`, a
-project to bound is `framing.md` — and `nstack plan` says the stage the project is in.
+**What does not exist yet is skipped.** A project fresh from `nstack init` has no charter, no
+cycle, no rules file and no module: steps 2 to 5 load nothing. An unframed project (`project.md`,
+*Framed, or unframed*) may still hold a proposed charter or a discovery, and a framed one no rules
+file: load what is there. The absence is no gap to fill before working — the work goes on unframed.
+Discovery (`discovery.md`) or framing (`framing.md`) is loaded only when the task is one, by the
+kernel's table; `nstack plan` names the stage the project is in.
 
 **Which tools read `AGENTS.md`.** Every file above named `AGENTS.md` reaches the agent only if its
 tool reads it. Codex, Cursor, GitHub Copilot, Windsurf, Cline, Kiro, Junie and Antigravity read it
