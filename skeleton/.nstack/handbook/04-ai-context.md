@@ -101,8 +101,10 @@ record allows it, on three conditions: each server pinned — an exact version (
 or an image digest (`@sha256:…`), never `latest` nor a bare package name; no secret — a
 credential is a variable each person sets (`${VAR}`), never a value in the file; no workstation
 path — commands and paths relative to the repository, as hygiene H1 then checks. That record's
-pull request removes the line from `.gitignore` — `nstack update` keeps it removed, bringing only
-the framework's own changes — and the file is reviewed like code from then on.
+pull request removes the line from `.gitignore`, and the file is reviewed like code from then on.
+`nstack update` never puts the line back unasked: where the framework changed the lines around
+it, the update stops on a conflict in `.gitignore`, and the side marked *before updating* is the
+one to keep.
 
 **One session, one task.** A session keeps what its earlier tasks needed. When the task
 changes — another deliverable, another module — it writes down what the next one needs,

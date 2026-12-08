@@ -113,6 +113,29 @@ def test_a_detached_head_elsewhere_is_still_refused(old, tmp_path, capsys):
     assert "git switch --detach main" in said and "nstack update makes its own branch: make none before" in said
 
 
+def test_an_ignore_line_a_decision_removed_never_comes_back_unasked(tmp_path, capsys):
+    """D357: a decision record shares `.mcp.json` and removes its `.gitignore` line (04-ai-context §3).
+    From v0.38.0 the framework rewrote the comment above that line: the update stops on a conflict
+    whose *before updating* side, the one to keep, holds no such line. It is never put back unasked."""
+    root = tmp_path / "shared"
+    answers = {"project_name": "Demo", "github_repo": "acme/demo", "owner_team": "acme/platform"}
+    assert project.init(root, answers, str(ROOT), "v0.38.0") == 0
+    ignore = root / ".gitignore"
+    ignore.write_text(ignore.read_text(encoding="utf-8").replace(".mcp.json\n", ""), encoding="utf-8")
+    git(root, "commit", "-q", "-am", "DR-0001: the project shares its MCP configuration")
+    capsys.readouterr()
+    code = project.update(root, "HEAD")
+    said = capsys.readouterr().out
+    text = ignore.read_text(encoding="utf-8")
+    if code == 0:
+        assert ".mcp.json" not in text.splitlines(), text
+        return
+    assert "conflicts with the project's adaptations" in said and ".gitignore" in said, said
+    before = text.split("<<<<<<< before updating\n", 1)[1].split("=======\n", 1)[0]
+    outside = text.split("<<<<<<< before updating\n", 1)[0] + text.split(">>>>>>> after updating\n", 1)[1]
+    assert ".mcp.json" not in before.splitlines() and ".mcp.json" not in outside.splitlines(), text
+
+
 def test_copier_s_old_git_warning_is_not_shown(old, capfd):
     capfd.readouterr()
     project.update(old, "HEAD")
