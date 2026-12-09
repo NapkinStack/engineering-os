@@ -22,6 +22,56 @@ a patch.
 
 ---
 
+## v0.40.0 — 2026-12-09
+
+D361 to D366: PDR-0029's second stage — a re-read of the same commit keeps every step that reads
+only the tree, the history and the base, so the sheet's re-read after the verifier signed takes
+seconds —; PDR-0031's second stage, a tooling review; the coordinator posture for a project run by
+several agents; heavy checks kept apart by a named machine lock; and an unframed project's
+loading order.
+
+A minor: no rule is added that can turn a project red; a new playbook pair and their skills
+arrive with `nstack update`.
+
+**In the engine**
+
+- **`nstack attest`**: on the same commit, base commit, engine and person, a step that passed in
+  the commit's record and reads only the tree, the history and the base is kept, each naming its
+  run (`kept_from`): the hooks on every file, the secrets in the history, the review budget when
+  the labels are the same, and the fitness functions on the same day only, since some of their
+  rules read the date. The session-link step and the test sheet's check always run. A check all
+  of whose steps are kept says *kept from the record of*; one partly kept names the steps run.
+  `--again` runs everything; a void keeps nothing, and `pr-check` refuses a head whose record
+  keeps a step from a voided run. Measured: a module whose checks take 5 minutes, re-read in
+  0.5 s (D362).
+
+**In your project**
+
+- **The kernel** (`AGENTS.md`), still 250 lines: the loading order loads what exists — a file
+  not written yet is skipped (D363); the *Posture* paragraph names the **coordinator** (D364);
+  the trigger table gains `tooling-review.md` (D361) and `coordination.md` (D364).
+- **`tooling-review.md`**, a new playbook and skill: the tools a product needs, at discovery and
+  adoption, and agent-side tools only against a cost the project measured; live primary sources,
+  "none" a valid answer, the decider's choice written in the tooling profile; an agent never
+  installs. The discovery form gains *Product tools*; the glossary *Tooling review* (D361).
+- **`coordination.md`**, a new playbook and skill: where several agents work, one may name each
+  author its deliverable — which the author claims from its own session —, name each change's
+  verifier (a fresh session, never its author), land in `05-workflow.md` §4's order, one at a
+  time, and be the only voice to the decider, once per milestone. `05-workflow.md` §10 and the
+  glossary carry the posture; PDR-0002 clarified (D364).
+- `04-ai-context.md` §5, the boundary rule: **one writer per module's files at a time** —
+  distinct modules, or distinct held deliverables of one module merged one at a time (D364).
+- `04-ai-context.md` §3: a project fresh from `nstack init` loads nothing at steps 2 to 5; an
+  unframed one loads what is there; discovery or framing is loaded only when the task is one (D363).
+- The tests playbook: heavy checks other than `nstack e2e` — builds, browser-driven tests, whole
+  suites — that collided on a machine run under a **named machine lock**, taken by the command
+  the manifest declares with the machine's own tool, never by precaution; it waits and says for
+  whom, lets go when killed, never waits for itself. A Linux `flock` example, tested; nstack
+  ships none and checks none (D365, D366).
+- `07-governance.md` §7, `05-workflow.md` §4 step 4 and `INSTALL.md` say what a re-read keeps (D362).
+
+---
+
 ## v0.39.0 — 2026-12-09
 
 D348 to D360: three product decisions accepted — PDR-0029 (many pull requests on one slow module
