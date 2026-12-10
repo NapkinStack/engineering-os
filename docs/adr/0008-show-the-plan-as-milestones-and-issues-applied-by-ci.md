@@ -4,7 +4,9 @@
   the pull requests listed rather than searched, milestones keyed on the cycle's number and their
   title collisions said, deliverables keyed on their identifier, the holds read with the job's
   token and the run triggered by a claim, fields compared after normalising, writes paced.
-  **Clarified 2026-11-20 (D253)**: two runs at once duplicate; the next keeps the oldest — decision 11
+  **Clarified 2026-11-20 (D253)**: two runs at once duplicate; the next keeps the oldest — decision 11.
+  **Clarified 2026-12-11 (D367, #709)**: a marker counts only on an issue someone who may write made —
+  decision 5
 - **Date**: 2026-10-21
 - **Decision makers**: NapkinStack maintainers (`@NapkinStack/maintainers`)
 - **Scope**: project — the engine (a new verb), a workflow of the skeleton, the project's
@@ -58,7 +60,7 @@ and undone; what the run costs on a project with many pull requests.
 |---|---|---|---|
 | A store of issue numbers committed in the repository | Exact | The display writes into the truth: a commit per run, conflicts | No |
 | Find own objects by title | Simple | A title edited by hand loses the object; a person's issue with the same title is taken | No |
-| **A marker in the body (an HTML comment), and a label** | Invisible to a reader, survives a title edit, a person's issue never carries it | A marker deleted by hand makes the object a stranger: a new one is made, the old left | **Yes** |
+| **A marker in the body (an HTML comment), and a label** | Invisible to a reader, survives a title edit, a person's issue never carries it — unless they write it: counted only on an issue a writer made (D367) | A marker deleted by hand makes the object a stranger: a new one is made, the old left | **Yes** |
 | A GitHub Project as the board | A timeline | An organisation permission, a project made by hand; PDR-0016 leaves it for later | No, later |
 | The display in the pull request workflows | Faster | A pull request's token must not write to the plan of a change not merged | No: on the default branch only |
 
@@ -95,7 +97,12 @@ and undone; what the run costs on a project with many pull requests.
    too. An identifier used twice across the cycle files is not shown, and said.
 5. **Finding its own objects.** Milestones and issues are listed (all states, paged) and kept
    only if their body carries the marker; the marker is the identity — never the title. An
-   object without the marker is never changed. Where a person's milestone already holds the title
+   object without the marker is never changed. **Clarified 2026-12-11 (D367, #709)**: anyone may open
+   an issue on a public repository and write a marker in it — older than the display's, it was kept
+   and the display's closed as a second. An issue counts only when a writer of the plan made it: an
+   App (`user.type` `Bot` — the workflow's token, or an App installed on the repository) or a person
+   whose `author_association` is `OWNER`, `MEMBER` or `COLLABORATOR` (a run by hand, decision 11).
+   Any other issue is a person's, marker or not: never changed. Milestones need write access already. Where a person's milestone already holds the title
    a cycle needs — GitHub refuses two — the cycle is not shown and the run says which milestone
    stands in the way.
 6. **A hand edit.** Fields are compared after normalising — line endings and trailing space in
@@ -129,7 +136,7 @@ and undone; what the run costs on a project with many pull requests.
     says what was not shown — in its output, in the job's summary and as a warning annotation —
     and exits 0. An unexpected answer is caught as a refusal, never a traceback.
 11. **By hand.** A person may run `nstack board` with a token that may write issues; nobody needs
-    to. The marker, not the creator, is the identity, so a hand run and CI agree *one after the
+    to. The marker, not which writer made it, is the identity, so a hand run and CI agree *one after the
     other* — **clarified 2026-11-20 (D253)**: two runs at once each find no issue and each make one,
     as a run by hand beside the workflow's did downstream. The workflow's runs wait for one another;
     a run by hand does not: it is started from the workflow (*Run workflow*), never as `nstack board`
