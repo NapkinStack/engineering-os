@@ -165,6 +165,46 @@ that carries it. `nstack doctor` says when the pinned commit is on no branch any
 **A private project stays private.** The framework's repository is public: what is reported
 there describes the defect, never the project — no name, no domain, no content.
 
+**Reporting it, when you do not fix it yourself.** One issue per friction, on the framework's
+repository, in its Request form's words. `nstack feedback` builds it, and sends it at once or
+keeps it until a person does, as the project says:
+
+```bash
+nstack feedback draft --title "<what is wrong, one line>" --body-file report.md   # the agent, or you
+nstack feedback list                                                              # what waits
+nstack feedback send                                                              # what waits, sent
+```
+
+`report.md` holds `## Who asks, and what they cannot do today`, `## Evidence` (command, output,
+`file:line`, version), `## What happens if nothing is done`, and optionally `## Proposal`, sent
+labelled as the reporter's. The draft adds the versions and `doctor`'s findings, lists the
+framework's issues that may already say it — a comment there may serve better — and refuses an
+address, a path in a home folder, a secret, or this project's names until they are said
+generically (`nstack feedback check <draft>` after an edit). A person's drafts wait in
+`~/.config/nstack/feedback/drafts` (`%APPDATA%\nstack\feedback` on Windows, `NSTACK_FEEDBACK_HOME`
+to move it), an agent's in its own folder, `~/.config/nstack/agents/<name>/cache/feedback/drafts`;
+`nstack feedback list` shows both. How a draft leaves is the project's `upstream_feedback`, the
+decider's word (`nstack config upstream_feedback <value>`):
+
+- `auto` — at once, as a program sends its own diagnosis: `draft` sends it with the GitHub CLI of
+  whoever drafted it — under `nstack agent run`, the agent's App, so the issue's author is the
+  agent; in your own session, you. Where the forge refuses it, the draft waits; where no GitHub
+  CLI is logged in, an agent's draft waits, and a person at their terminal gets the form
+  pre-filled in their browser, the draft listed until they submit it and delete it. What waits,
+  the agent tells you and `nstack doctor` says (L12); you send it with `nstack feedback send` in
+  your own terminal, which shows each draft and sends it after your yes — without a GitHub CLI,
+  the issue form opens pre-filled for you to submit.
+- `ask`, the default — a person runs `nstack feedback send` in their own terminal: each draft is
+  shown, checked again and sent after a yes, with their GitHub CLI, else the form opens
+  pre-filled in their browser and the draft stays listed until they submit it and delete it.
+  Refused in an agent's session and where there is no terminal — an agent's tool runs commands
+  without one: a guard against a slip, not a wall; `!` in an agent's session runs as the agent.
+- `off` — nothing is drafted or sent.
+
+A draft sent is kept in a `sent` folder beside the drafts.
+The maintainers answer on the issue — taken, reframed or declined — and close it when a version
+publishes the fix; your project confirms it on that version.
+
 {% if forge == "github" %}## To do once on GitHub — otherwise nothing is guaranteed
 
 Workflows **inform**; it is the rulesets that **block**. Without this step the whole

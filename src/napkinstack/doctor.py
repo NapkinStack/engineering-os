@@ -746,7 +746,21 @@ def _workstation(root: Path, answers: dict) -> list[tuple[str, str, str, str]]:
                         if forced else ""))
     results.append(("L9", "The forge answered is the one the files are written for", *l9))
     results.append(("L11", "Each agent tool's way in leads to AGENTS.md", *_agent_tools(root, answers)))
+    results.append(("L12", "No report to nstack waits for a person", *_feedback_waits(root)))
     return results
+
+
+def _feedback_waits(root: Path) -> tuple[str, str]:
+    """Drafts `nstack feedback` could not send — the forge refused an agent's, or no GitHub CLI was
+    there: said, never a gap, so the person learns of them where they look."""
+    from napkinstack import feedback
+
+    waiting = feedback._pending(root, False)
+    if not waiting:
+        return OK, ""
+    return OK, (f"Said: {len(waiting)} report(s) to nstack's maintainers wait for you.\nTo send them: nstack "
+                "feedback send, in your own terminal — you read each and confirm it; without a GitHub CLI "
+                "the issue form opens pre-filled.")
 
 
 def registry() -> str:

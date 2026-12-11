@@ -133,6 +133,18 @@ agent_sockets:
   default: false
   help: Whether an agent's sandbox opens Unix sockets, for audio, display or bus tests — any host socket with them
 
+# Whether the project reports its frictions with nstack upstream (PDR-0032): ask, a person sends each
+# draft after reading it; auto, the drafter sends it at once with its own GitHub CLI, an agent's App
+# included, and a refused draft waits; off, nothing is drafted nor sent. The
+# decider's word, changed in a pull request a human approves (nstack config). Not asked at init.
+upstream_feedback:
+  type: str
+  choices: [ask, auto, "off"]
+  default: ask
+  help: >-
+    How a report on nstack itself leaves: a person sends each from their terminal (ask), the drafter
+    sends it at once, an agent with its own App (auto), or nothing is reported upstream (off)
+
 # The agent tools the team uses (PDR-0028, ADR-0014): a comma-separated list, open — a name the engine
 # does not know is kept. Asked at init; empty, nothing changes. `nstack config agents` changes it.
 agents:
