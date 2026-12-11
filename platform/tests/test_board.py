@@ -706,6 +706,20 @@ def test_an_issue_a_collaborator_made_by_hand_run_is_the_display(forge):
     assert not [call for call in site.calls[before:] if call[0] != "GET"]
 
 
+@pytest.mark.parametrize(("user", "association", "counted"), [
+    ({"type": "Bot"}, "NONE", True), ({"type": "Bot"}, "CONTRIBUTOR", True),
+    ({"type": "User"}, "OWNER", True), ({"type": "User"}, "MEMBER", True),
+    ({"type": "User"}, "COLLABORATOR", True), ({"type": "User"}, "CONTRIBUTOR", False),
+    ({"type": "User"}, "FIRST_TIME_CONTRIBUTOR", False), ({"type": "User"}, "FIRST_TIMER", False),
+    ({"type": "User"}, "MANNEQUIN", False), ({"type": "User"}, "NONE", False),
+    ({"type": "User"}, None, False), (None, "NONE", False), (None, None, False),
+])
+def test_an_issue_counts_only_when_an_app_or_a_writer_made_it(user, association, counted):
+    """Every association the forge returns, and a field missing: only an App or a writer counts (#709)."""
+    issue = {key: value for key, value in (("user", user), ("author_association", association)) if value}
+    assert board._by_a_writer(issue) is counted
+
+
 def test_a_second_milestone_of_one_cycle_is_said_never_touched(forge, capsys):
     root, site = forge
     board.run(root, today=TODAY)

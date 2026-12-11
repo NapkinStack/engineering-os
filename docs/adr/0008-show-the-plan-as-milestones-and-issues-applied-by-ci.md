@@ -102,7 +102,11 @@ and undone; what the run costs on a project with many pull requests.
    and the display's closed as a second. An issue counts only when a writer of the plan made it: an
    App (`user.type` `Bot` — the workflow's token, or an App installed on the repository) or a person
    whose `author_association` is `OWNER`, `MEMBER` or `COLLABORATOR` (a run by hand, decision 11).
-   Any other issue is a person's, marker or not: never changed. Milestones need write access already. Where a person's milestone already holds the title
+   Any other issue is a person's, marker or not: never changed. The association is read at each run,
+   not when the issue was made: a person who has lost write access, or whose membership of the
+   organisation is private (read as `CONTRIBUTOR`), no longer makes their hand run's issues the
+   display's — the next run makes its own and leaves theirs open: one more reason a run by hand goes
+   through the workflow (decision 11). Milestones need write access already. Where a person's milestone already holds the title
    a cycle needs — GitHub refuses two — the cycle is not shown and the run says which milestone
    stands in the way.
 6. **A hand edit.** Fields are compared after normalising — line endings and trailing space in
