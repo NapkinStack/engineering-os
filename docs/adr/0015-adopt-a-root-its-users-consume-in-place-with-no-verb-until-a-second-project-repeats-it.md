@@ -44,8 +44,8 @@ lock — or stay a recorded manual route?
 ## Prior art
 
 **Dominant convention of the field:** a tool that can move code into a workspace folder also
-adopts in place, with the root kept, and its in-place route is light — a setup laid onto the
-repository, the rest left to the user.
+adopts in place, with the root kept, and its in-place route is light: one command lays the
+setup onto the repository, the rest is left to the user.
 
 | Reference | What it does | Applicable here? |
 |---|---|---|
@@ -79,7 +79,8 @@ repository, the rest left to the user.
 - Description: the playbook's route (stage 4, *A root its users consume*) is the method; each
   step is recorded in `adoption.md` section 4; `fitness` and the oracle guard the branch;
   `adopt check` with no lock passes, saying so.
-- Advantages: matches the field's light in-place routes; no code from one data point.
+- Advantages: as light as the field's in-place routes, but for their one command; no code from
+  one data point.
 - Drawbacks: steps retyped by the next adopter in place.
 
 ---
@@ -91,7 +92,7 @@ each pointing into its module (Copier's `_subdirectory`, an `action.yml` that de
 the address is the code itself (a Go module path, a Terraform module at the root), the proposal
 says **stop**. `adopt import` and the lock stay the new-project route's; in place, the
 equivalence is the three runs with their evidence in section 4, and `adopt check`, finding no
-lock, passes and says there is nothing to compare, as `Module checks` needs. The route's steps
+lock, passes — silently for one module, as `Module checks` calls it. The route's steps
 are the playbook's.
 
 Why: one rehearsal, every step run once, its findings all texts. The convention's in-place
@@ -101,7 +102,13 @@ fails one a verb would have taken.
 
 ### Deviation from the convention
 
-None.
+The field's in-place routes start with one command laying the tool's files onto the repository
+(`nx init`, `specify init --here`, `copier copy`); here the pilot renders `nstack init` in a
+scratch folder and copies, because each file both have is the decider's call (D369), which such a
+command would overwrite or have to ask about file by file.
+
+- **Expected user value**: no verb built on one data point; the costly step stays the decider's.
+- **How we will observe it**: the success criterion below.
 
 ---
 
@@ -129,7 +136,7 @@ changed only if a project in place keeps a module there and repeats it.
 **Context files this changes:** none.
 
 **Rule to automate:** none new — `fitness` on the branch (manifests, module map, C7's settled
-assumptions) and the repository's own checks guard the route; the equivalence runs are evidence
+assumptions, D375) and the repository's own checks guard the route; the equivalence runs are evidence
 read by the verifier, not a check.
 
 ---
