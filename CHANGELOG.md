@@ -22,6 +22,49 @@ a patch.
 
 ---
 
+## v0.41.0 — 2026-12-11
+
+D367 to D373: every command says what it is for, when, and an example, and a generated reference
+serves an agent that cannot run nstack; the board no longer takes an outsider's issue for the
+display; adopting a project in place, on a branch of its own repository, gets its criteria from
+the framework adopting itself.
+
+A minor: no rule is added that can turn a project red; a new handbook file,
+`.nstack/handbook/commands.md`, arrives with `nstack update`.
+
+**In the engine**
+
+- **Every command's `--help`** says what it does, "Use it when", and "Not for … (use nstack X)"
+  where a neighbour is taken for it, then examples the parser accepts and the usual next
+  command; command lines are short and carry no rule code, every argument is described (D371).
+  `claim --person`: an agent asks its person's handle once, git's user being a person's own
+  default; `adopt` is not for a project whose root its users consume (D372, D373).
+- **`nstack board`**: a deliverable's marker counts only on an issue an App made or a person the
+  forge reads as `OWNER`, `MEMBER` or `COLLABORATOR`; any other issue is a person's, never
+  rewritten or closed. A hand run by a person whose membership is private is not counted: the
+  workflow's run is the way (D367, D370).
+- An update's warning no longer promises to remove a project's own `.gitignore` line (D369).
+
+**In your project**
+
+- **`.nstack/handbook/commands.md`**, new: every command's help, generated from the parser, for
+  an agent that reads the repository without running nstack; the kernel's *Words* line names it
+  beside `nstack <command> --help`; each `RULES.md` family names the command that runs it;
+  `INSTALL.md` points at it (D371).
+- **The adoption playbook and form**: a *Route* field and section 4 per route; on the route in
+  place, a file both the source and the framework have gets a default for the decider to confirm
+  in one table — a seat keeps the source's, a method file takes the generated one — and the
+  route writes each module's description and the module map, `fitness` green before its pull
+  request; the labels and token at setup (D368, D369, D373).
+- **Adoption's stage 5**: each sentence checked against the files `04-ai-context.md` §7 names; an
+  answer the agent settled is shown at the read-back, never cited as the decider's; what the
+  adoption makes false in the source's own documents is corrected; one criticality per module;
+  the fresh-session test asks only what a future task needs (D373).
+- `project.md` and ADR-0008 say which issues the board counts (D367, D370);
+  `pause-and-resume.md` runs `nstack agent status` only for an agent (D372).
+
+---
+
 ## v0.40.0 — 2026-12-09
 
 D361 to D366: PDR-0029's second stage — a re-read of the same commit keeps every step that reads
