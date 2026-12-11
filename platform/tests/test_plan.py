@@ -1055,3 +1055,23 @@ def test_the_one_commit_subject_counts_on_github_with_merges_counted(tmp_path, m
         run("switch", "-q", "work")
         run("-c", "user.name=t", "-c", "user.email=t@t", "merge", "-q", "--no-ff", "-m", "Merge main", "main")
     assert pull_request._squash_subject(tmp_path, "main", "HEAD") == expected
+
+
+ASSUMPTIONS = ("\n## 1. Study\n\n**Assumptions** — the questions:\n\n| # | Question | Settled by |\n|---|---|---|\n"
+               "| A1 | Who uses it? | R1 |\n| A2 | Is the old API still called? | |\n\n## 2. Interview\n\n"
+               "| # | Question | Answer | Settles |\n|---|---|---|---|\n| R1 | Who? | Shops | A1 |\n")
+
+
+@pytest.mark.parametrize("decision, body, failed", [
+    ("go", ASSUMPTIONS, True),
+    ("clarify", ASSUMPTIONS, False),
+    ("go", ASSUMPTIONS.replace("called? | |", "called? | R1 |"), False),
+    ("go", "\n**Assumptions** — none:\n\n| # | Question | Settled by |\n|---|---|---|\n| A1 | | |\n", False),
+])
+def test_an_adoption_s_go_holds_no_unconfirmed_assumption(tmp_path, capsys, decision, body, failed):
+    """PDR-0027 acceptance criterion 3: a charter accepted with an assumption open fails a check.
+    The adoption's go accepts the cut and its charter; the form's empty row asks nothing."""
+    write(tmp_path, "adoption.md", {"decision": decision, "decider": "@alice", "decided_on": "2026-12-05"}, body)
+    assert plan.run(tmp_path) == (1 if failed else 0)
+    out = capsys.readouterr().out
+    assert ("[C7] docs/project/adoption.md" in out and "A2 unsettled" in out and "A1" not in out.split("unsettled")[0]) == failed, out

@@ -152,7 +152,9 @@ than it says. Each objection cites its line.
 
 The decider decides: **go**, **clarify** (a new round on the open questions), or **stop**.
 Record `decision`, `decided_on`, and `decider`: one person's GitHub handle. `nstack adopt
-import` refuses anything short of a dated go by one named person.
+import` refuses anything short of a dated go by one named person. A go settles every assumption
+of section 1, each by the answer that settled it: `nstack plan` and `adopt import` refuse one left
+open (C7).
 
 ## 4. Import
 

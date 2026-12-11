@@ -16,7 +16,7 @@ Rules:
   C6  a closed or stopped cycle records its outcome and the date it ended, and may record the
       charter's success criteria it moved: each by its number, met or observing since a day
   C7  discovery: a known decision, its decider and date once decided, a challenger for a go;
-      a charter follows a go
+      a charter follows a go; an adoption's go leaves no assumption unsettled (PDR-0027)
   C8  a seat is written when its moment comes: README.md holds its sentence once the
       discovery's decision is go, and none of its form's words once the charter is accepted;
       modules/README.md none of its own once a module holds more than its description
@@ -50,6 +50,9 @@ PROJECT = Path("docs") / "project"
 CHARTER = PROJECT / "charter.md"
 CYCLES = PROJECT / "cycles"
 DISCOVERY = PROJECT / "discovery.md"
+ADOPTION = PROJECT / "adoption.md"
+# An assumption row of the adoption's study: its id, its question, what settled it.
+ASSUMPTION = re.compile(r"^\|\s*(A\d+)\s*\|([^|\n]*)\|([^|\n]*)\|", re.M)
 FRONT_PAGE = Path("README.md")
 # The words the skeleton writes where the project's go (skeleton/README.md.jinja; a test binds
 # the two). Exact lines, never a pattern: a front page may hold any tag or any <argument>.
@@ -683,6 +686,24 @@ def _check_discovery(path: Path, fail) -> str | None:
     return decision if isinstance(decision, str) else None
 
 
+def open_assumptions(text: str) -> list[str]:
+    """The adoption's assumptions asked and not settled: a row of the study's *Assumptions* table
+    with a question and an empty *Settled by*. The form's empty row asks nothing."""
+    study = text.split("**Assumptions**", 1)[1].split("\n## ", 1)[0] if "**Assumptions**" in text else ""
+    return [row[0] for row in ASSUMPTION.findall(study) if row[1].strip() and not row[2].strip()]
+
+
+def _check_adoption(path: Path, fail) -> None:
+    """PDR-0027: an accepted cut, and the charter it carries, hold no unconfirmed assumption."""
+    data, _ = read_front_matter(path)
+    if data is None or data.get("decision") != "go":
+        return
+    if left := open_assumptions(path.read_text(encoding="utf-8")):
+        fail("C7", path, f"the adoption's go leaves {', '.join(left)} unsettled: a go holds no unconfirmed "
+                         "assumption.\n      Action: settle each by an answer of the interview (Settled by: R<n>), "
+                         "or the decision is clarify (.nstack/playbooks/adoption.md, stage 3).")
+
+
 RECORDS = (Path("docs") / "pdr", Path("docs") / "adr")
 CRITERION = re.compile(r"^## Success criterion[^\n]*\n(.*?)(?=^## |\Z)", re.S | re.M)
 READING = re.compile(r"Read at `?(.+?)`?'s closure, (\d{4}-\d{2}-\d{2}): (?:met|missed|superseded)\b", re.I)
@@ -775,6 +796,8 @@ def run(root: Path) -> int:
     discovery = root / DISCOVERY
     cycles = cycle_files(root)
     decision = _check_discovery(discovery, fail) if discovery.is_file() else None
+    if (root / ADOPTION).is_file():
+        _check_adoption(root / ADOPTION, fail)
     accepted_charter = _check_charter(charter, fail) if charter.is_file() else False
     _check_seats(root, decision, accepted_charter, fail)
     if not charter.is_file() and not cycles and not discovery.is_file() and not failures:
