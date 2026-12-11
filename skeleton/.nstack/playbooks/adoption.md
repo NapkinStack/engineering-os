@@ -209,8 +209,9 @@ yet; record each step in section 4, with `adoption.md` copied onto the branch.
    stage requires for more than an argument —, recorded in section 4.
 2. Keep each consumed entry at the root, pointing into its module, and nothing else of the code
    but the folders the cut keeps where they are.
-3. Write what `adopt import` would have: each module's `MANIFEST.yaml`, its `responsibility` the
-   proposal's sentence and its verbs, and the cut drawn in `modules/README.md`. `nstack fitness`
+3. Write what `adopt import` would have: each module's description — `MANIFEST.yaml`, its
+   `responsibility` the proposal's sentence and its verbs, `AGENTS.md`, `README.md`, `tests/` — and
+   the cut drawn in `modules/README.md`. `nstack fitness`
    is green on the branch before its pull request.
 4. Equivalence, with the branch as the source: a user's project at the oldest version the
    decider still supports (named in the proposal; the study says which versions move together,
@@ -224,7 +225,7 @@ yet; record each step in section 4, with `adoption.md` copied onto the branch.
 ## 5. Context
 
 One pull request holds what the code could not say: each module's `AGENTS.md` and README, what
-the responsibility and the module map written at import leave out, the project's rules
+the responsibility and the module map written at stage 4 leave out, the project's rules
 (`docs/project/rules/`), the tooling profile's rows the interview recorded, and the charter or
 the front page's sentence. The method files — the
 kernel `AGENTS.md`, the playbooks, the handbook — stay the template's. A source's own
@@ -244,8 +245,8 @@ for these files on every task, and a generated one tells it nothing it could not
   decider's word makes it one.
 - **Only what nothing else states.** A claim the code proves — a framework, a command a
   manifest declares, a folder's layout — or a sentence another file of the project holds is left
-  out, so the file stays short. Check each sentence against the front page, the product or
-  charter, the module's README and `MANIFEST.yaml`, and the kernel. Every answer that names a
+  out, so the file stays short: check each sentence against the files `04-ai-context.md` §7
+  names. Every answer that names a
   user, an invariant or a cost lands in one. A module has one criticality: a context file may
   explain why a part of it costs less to change, never lower its rigour.
 - **What the adoption makes false.** Re-read the source's own documents the study cites: a

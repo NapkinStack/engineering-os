@@ -411,8 +411,9 @@ def test_rehearsal_2_s_stage_5_names_what_to_check_and_what_the_test_asks() -> N
     sentences the adoption made false; the fresh test asked what only adoption.md answers."""
     route = adoption().split("### A root its users consume", 1)[1].split("\n## ", 1)[0]
     assert "`responsibility`" in route and "`modules/README.md`" in route, "the route in place sets no map"
+    assert "`tests/`" in route and "`nstack fitness`" in route, "the route in place is never checked"
     context = stage(adoption(), "5. Context")
-    for said in ("front page", "settled from another without asking", "one criticality",
+    for said in ("against the files `04-ai-context.md`", "settled from another without asking", "one criticality",
                  "makes false", "a future task needs", "`adoption.md`'s"):
         assert said in context, f"stage 5 does not say: {said}"
     keeping = stage((SKELETON / "handbook/04-ai-context.md").read_text(encoding="utf-8"),
