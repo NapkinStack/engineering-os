@@ -24,18 +24,35 @@ a patch.
 
 ## v0.42.0 — 2026-12-11
 
-D374 to D377: an adoption's go no longer holds an assumption nobody settled; adopting a project
+D374 to D379: an adoption's go no longer holds an assumption nobody settled; adopting a project
 in place is a manual route with a record behind it, ADR-0015; the agent tells its person when a
-restart is due; the board's texts say its boundary is the organisation's membership.
+restart is due; the board's texts say its boundary is the organisation's membership; an agent's
+tokens reach every repository its App is installed on, and a run can narrow them; a project
+reports a friction with nstack upstream through `nstack feedback`.
 
 A minor: one rule can turn a project red — an adoption whose decision is go with an assumption
-still open (C7).
+still open (C7); an agent may reach more repositories than before, where its App is installed on
+more; a new setting, `upstream_feedback`, defaults to `ask`.
 
 **In the engine**
 
 - **`nstack plan`** (and so `fitness`) fails a `docs/project/adoption.md` whose decision is go
   while an assumption row has a question and no *Settled by* (the form's empty row asks
   nothing); **`nstack adopt import`** refuses the same go (D375).
+- **An agent's token** asks for every repository its App's installation reaches — the
+  installation, chosen by the person on the forge, is the boundary; `nstack agent add` still
+  installs on the project's alone. **`nstack agent run --repo <name>`** (repeated, same owner)
+  narrows a run to the agent's repository and those named — a guard against a mistake, not a
+  boundary; the run checks them once before it starts, a name the installation does not hold
+  failing there with the gesture. The run's start lines and `agent status` say the scope (D378).
+- **`nstack feedback draft | check | list | send`** reports a friction with nstack itself upstream:
+  the draft carries the request form's sections, the versions and `doctor`'s findings, lists the
+  upstream issues that may already say it, and refuses an address, a home path, a secret or the
+  project's names. **`upstream_feedback`**: `ask` (default), a person sends each from their
+  terminal after reading it; `auto`, the drafter sends it at once with its GitHub CLI — an agent's
+  App under `nstack agent run` —, what could not go waiting for the person, who reads and confirms
+  it or gets the issue form pre-filled; `off`, nothing. **`nstack doctor`** says a report that
+  waits (L12, never a gap) (D379).
 - `board.py`'s source comment says what it reads: `MEMBER` is the organisation's membership, read
   access included, not write access (D374).
 
@@ -49,6 +66,9 @@ still open (C7).
   writing it, "none" included (D377).
 - `project.md` says the board counts an issue made by an App or by an owner, member or
   collaborator — membership, not write access (D374).
+- **`INSTALL.md`** says an agent's reach and `--repo` (D378), and *When the framework is wrong*:
+  `nstack feedback` and the `upstream_feedback` setting; the kernel's *Commands* line names it;
+  `RULES.md` gains L12; `commands.md` is regenerated (D379).
 
 **In this repository only**
 
@@ -57,9 +77,14 @@ still open (C7).
   a step; `adopt check` with no lock passes, silently for one module (D376).
 - ADR-0008 decision 5 clarified: the board's boundary is the organisation's membership, not
   write access (D374).
+- ADR-0004 amended: the installation is an agent token's boundary (D378). **PDR-0032, accepted**:
+  a project reports a friction with nstack, sent at once or by its person (D379).
 
 **Migration** — only for a project adopted with a go and an assumption row left open: settle it
-(*Settled by*), or record the decider's "not known" as an `R`, before `fitness` runs.
+(*Settled by*), or record the decider's "not known" as an `R`, before `fitness` runs. An agent
+whose App is installed on more repositories than its project's now reaches them: narrow a run
+with `--repo`, or the installation on the forge. A workstation whose installed engine was
+patched by hand finds the patch replaced by the reinstall.
 
 ---
 
