@@ -173,7 +173,7 @@ def test_an_update_says_a_skills_folder_its_commit_left_out(tmp_path):
     said = project._refresh_skills(tmp_path)
     assert said and "not all in the update's commit" in said and ".claude/skills/ is ignored by git" in said, said
     # The line is the project's own here: the update just ran and left it (rehearsal 2, 2026-12-11).
-    assert "update does" not in said, said
+    assert "update does" not in said and "never one of the project's own" in said, said
 
 
 def test_a_folder_the_sandbox_protects_is_said_and_the_other_written(tmp_path, capsys):
