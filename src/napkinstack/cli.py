@@ -203,8 +203,8 @@ def build_parser() -> argparse.ArgumentParser:
               lambda a: pull_request.run(a.root, a.base, a.body_file, a.labels, a.title))
     pc.add_argument("--base", help="the branch the change is measured against (default: origin/main; in a repository with no remote, its own main)")
     pc.add_argument("--body-file", type=Path, help="the description, when PR_BODY is not set")
-    pc.add_argument("--title", help="the pull request's title, when PR_TITLE is not set: K3 checks the squash will name "
-                                    "its deliverable")
+    pc.add_argument("--title", help="the pull request's title, when PR_TITLE is not set: it must name the deliverable "
+                                    "as the squash leaves it")
     pc.add_argument("--labels", help="the pull request's labels, comma-separated (default: PR_LABELS); with a "
                                          "token and one open pull request at the head, its own are read")
     ld = _add(sub, "landed", "records what reached this branch outside a pull request",

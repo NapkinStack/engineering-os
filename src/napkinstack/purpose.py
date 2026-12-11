@@ -22,25 +22,25 @@ PURPOSE: dict[str, tuple[str, tuple[tuple[str, str], ...]]] = {
          (("what needs a person, and where the project stands", "nstack plan"),
           ("is this workstation ready", "nstack doctor"))),
     "manifests": ("Checks every module's manifest: lifecycle, deprecations, what a release assembles, "
-                  "evidence and who approves (rules M). Use it when you changed a module.yaml; "
+                  "evidence and who approves. Use it when you changed a MANIFEST.yaml; "
                   "nstack fitness runs it with the others.",
-                  (("after editing modules/web/module.yaml", "nstack manifests"),)),
+                  (("after editing modules/web/MANIFEST.yaml", "nstack manifests"),)),
     "boundaries": ("Checks the dependencies the code really has against those the manifests declare, "
-                   "release artefacts included (rules B). Use it when a module starts to import or "
+                   "release artefacts included. Use it when a module starts to import or "
                    "assemble another; nstack fitness runs it with the others.",
                    (("after adding an import across modules", "nstack boundaries"),)),
     "plan": ("Says first what needs a person, then the discovery, the charter and the cycles, the "
-             "decisions due at a closure, the project across its cycles and who holds what (rules C). "
+             "decisions due at a closure, the project across its cycles and who holds what. "
              "Use it at the start of a session and before choosing work. Not for the forge's view "
              "(use nstack board).",
              (("what to do next, and who holds what", "nstack plan"),
               ("remove the empty start branches plan names", "nstack plan --prune"))),
     "skills": ("Generates the agents' skills from the playbooks, for the agent tools the project "
-               "declares, or checks they are current (rules S). Use it after nstack update or a change "
-               "of the declared agents; --check in CI.",
+               "declares, or checks they are current. Use it after changing a playbook or the declared "
+               "agent tools — nstack update regenerates them itself; --check in CI.",
                (("regenerate after an update", "nstack skills"),
                 ("fail when a skill is stale, writing nothing", "nstack skills --check"))),
-    "hygiene": ("Checks that no tracked file holds a path from one person's machine (rule H1). Use it "
+    "hygiene": ("Checks that no tracked file holds a path from one person's machine. Use it "
                 "before committing generated files; nstack fitness runs it with the others.",
                 (("before a commit", "nstack hygiene"),)),
     "fitness": ("Runs manifests, boundaries, skills --check, plan and hygiene: the framework's rules "
@@ -48,7 +48,7 @@ PURPOSE: dict[str, tuple[str, tuple[tuple[str, str], ...]]] = {
                 "a module's lint or tests (use nstack check, nstack test).",
                 (("the framework's rules, all at once", "nstack fitness"),)),
     "doctor": ("Diagnoses the workstation and, on GitHub, the repository's settings, read-only; off "
-               "GitHub it says what it cannot verify, and it names a newer published version (rules L, G). "
+               "GitHub it says what it cannot verify, and it names a newer published version. "
                "Use it when setting up, or when a command fails for a reason outside the code. Not for "
                "changing settings (use nstack settings).",
                (("is this machine and this repository ready", "nstack doctor"),)),
@@ -84,7 +84,7 @@ PURPOSE: dict[str, tuple[str, tuple[tuple[str, str], ...]]] = {
               "its folder, for one module or all. Use it when a stale build output misleads a check.",
               (("clean one module", "nstack clean web"),)),
     "compat": ("Refuses a change to a frozen contract version — consumed or stable — unless the project's "
-               "comparator proves it compatible (rule V1). Use it when a change touches a contract.",
+               "comparator proves it compatible. Use it when a change touches a contract.",
                (("against main", "nstack compat contracts --base origin/main"),)),
     "release": ("Builds one module's artefacts, or every module's, each into dist/<module> emptied first, "
                 "each after what it assembles; what follows a named module goes to its command. Use it "
@@ -98,7 +98,7 @@ PURPOSE: dict[str, tuple[str, tuple[tuple[str, str], ...]]] = {
                 "check; --json is for CI.",
                 (("what this branch changed", "nstack modules --changed-since origin/main"),
                  ("as CI reads it", "nstack modules --changed-since origin/main --with-contract-sides --json"))),
-    "pr-scope": ("Checks that a change stays within one module and the review budget (rules P). Use it "
+    "pr-scope": ("Checks that a change stays within one module and the review budget. Use it "
                  "before opening a pull request. Not for the description's sheet and approvals (use "
                  "nstack pr-check).",
                  (("this branch against main", "nstack pr-scope --base origin/main"),)),
@@ -106,15 +106,15 @@ PURPOSE: dict[str, tuple[str, tuple[tuple[str, str], ...]]] = {
                      "all. Use it when two modules start to exchange data through a versioned interface.",
                      (("a new contract", "nstack new-contract orders"),)),
     "pr-check": ("Checks a pull request as CI does: the test sheet, the cycle it belongs to, the attested "
-                 "checks, the approvals and the title (rules T, K, A, R, C). Use it on a description "
+                 "checks, the approvals and the title. Use it on a description "
                  "before pushing it. Not for running the checks themselves (use nstack attest), nor the "
                  "scope (use nstack pr-scope).",
                  (("a description written in a file", "nstack pr-check --base origin/main --body-file pr.md --title 'D12 — web: login'"),)),
-    "landed": ("Records what reached this branch outside a pull request; it never refuses (rule W1). CI "
-               "runs it after a push to the default branch; use it by hand to read a span.",
+    "landed": ("Records what reached this branch outside a pull request; it never refuses. CI "
+               "runs it after a push to the default branch. Use it by hand to read a span.",
                (("the last commit", "nstack landed"), ("a span", "nstack landed --span abc123..HEAD"))),
     "attest": ("Runs the CI's checks here, on a clean head, and records the run on the commit in git, where "
-               "the project's checks are attested (rules A); checks a run passed are kept while what they "
+               "the project's checks are attested; checks a run passed are kept while what they "
                "read is unchanged. Use it before pushing a pull request's head. Not for one module's tests "
                "(use nstack test).",
                (("the head of this branch", "nstack attest --base origin/main --body-file pr.md"),
@@ -133,10 +133,10 @@ PURPOSE: dict[str, tuple[str, tuple[tuple[str, str], ...]]] = {
                 "Use it once the pull requests holding its criteria are merged; --write-states at a "
                 "closure. Not for taking work (use nstack claim).",
                 (("every criterion held by #12", "nstack deliver D12 --held '#12' --session s-42"),
-                 ("criterion 2 held by #14", "nstack deliver D12 --held '#12' --held '2=#14'"))),
+                 ("criterion 1 held by #12, criterion 2 by #14", "nstack deliver D12 --held '1=#12' --held '2=#14'"))),
     "board": ("Shows the cycles and their deliverables on the forge, one way, as milestones and issues; "
-              "CI runs it, a run by hand goes through the workflow. Use --dry-run to see what would change, "
-              "or what accepting a proposed cycle would create. Not for what to do next (use nstack plan).",
+              "CI runs it, a run by hand goes through the workflow. Use it with --dry-run to see what would "
+              "change, or what accepting a proposed cycle would create. Not for what to do next (use nstack plan).",
               (("preview, changing nothing", "nstack board --dry-run"),)),
     "discover": ("Starts a discovery from an idea file: the idea kept, its document created for the team's "
                  "agent to lead. Use it when a person brings a new idea to frame.",
@@ -194,6 +194,27 @@ PURPOSE: dict[str, tuple[str, tuple[tuple[str, str], ...]]] = {
 }
 
 
+# the usual next command, where one follows
+NEXT: dict[str, str] = {
+    "init": "nstack doctor",
+    "doctor": "nstack settings",
+    "new-module": "nstack bootstrap <module>",
+    "new-contract": "nstack compat",
+    "claim": "nstack check <module>, nstack test <module>",
+    "check": "nstack test <module>",
+    "test": "nstack fitness",
+    "fitness": "nstack pr-scope",
+    "pr-scope": "a pull request — nstack attest first where the project's checks are attested",
+    "attest": "git push: the forge's run reads the record",
+    "deliver": "nstack plan",
+    "discover": "nstack plan",
+    "adopt start": "nstack adopt import",
+    "adopt import": "nstack adopt check",
+    "agent add": "nstack agent run <name> -- <command>",
+    "update": "nstack skills --check, then a pull request",
+}
+
+
 def examples(path: str) -> list[str]:
     """The command lines of a command's examples."""
     return [line for _, line in PURPOSE[path][1]]
@@ -203,7 +224,8 @@ def describe(parser: argparse.ArgumentParser, path: str = "") -> None:
     """Lays each command's purpose on its parser, sub-commands included."""
     description, shown = PURPOSE[path]
     parser.description = textwrap.fill(description, 79)
-    parser.epilog = "Examples:\n" + "\n".join(f"  # {comment}\n  {line}" for comment, line in shown)
+    parser.epilog = "Examples:\n" + "\n".join(f"  # {comment}\n  {line}" for comment, line in shown) + (
+        f"\n\nThen, usually: {NEXT[path]}" if path in NEXT else "")
     parser.formatter_class = argparse.RawDescriptionHelpFormatter
     for name, child in children(parser).items():
         describe(child, f"{path} {name}".strip())
@@ -223,15 +245,18 @@ def reference() -> str:
 
     from napkinstack import cli
 
-    width = os.environ.get("COLUMNS")
-    os.environ["COLUMNS"] = "100"  # argparse wraps to the terminal: one width, the same file everywhere
+    saved = {name: os.environ.get(name) for name in ("COLUMNS", "NO_COLOR", "FORCE_COLOR", "PYTHON_COLORS")}
+    os.environ.update(COLUMNS="100", NO_COLOR="1")  # one width, no colour: the same file everywhere
+    for name in ("FORCE_COLOR", "PYTHON_COLORS"):
+        os.environ.pop(name, None)
     try:
         return _reference(cli.build_parser())
     finally:
-        if width is None:
-            os.environ.pop("COLUMNS", None)
-        else:
-            os.environ["COLUMNS"] = width
+        for name, value in saved.items():
+            if value is None:
+                os.environ.pop(name, None)
+            else:
+                os.environ[name] = value
 
 
 def _reference(root: argparse.ArgumentParser) -> str:
@@ -243,9 +268,13 @@ def _reference(root: argparse.ArgumentParser) -> str:
             walk(child, f"{path} {name}".strip())
 
     walk(root, "")
+    import sys
+
     lines = ["# The commands",
              "",
-             "<!-- Generated from the engine's parser by `python -m napkinstack.purpose`; never edit it here. -->",
+             "<!-- Generated from the engine's parser by `python -m napkinstack.purpose`, on Python "
+             f"{sys.version_info[0]}.{sys.version_info[1]} (argparse lays usage lines differently across "
+             "versions); never edit it here. -->",
              "",
              "What each `nstack` command is for, when to use it, and an example: the text of",
              "`nstack <command> --help`, for an agent that reads the project without running nstack. Where",

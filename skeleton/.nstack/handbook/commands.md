@@ -1,6 +1,6 @@
 # The commands
 
-<!-- Generated from the engine's parser by `python -m napkinstack.purpose`; never edit it here. -->
+<!-- Generated from the engine's parser by `python -m napkinstack.purpose`, on Python 3.13 (argparse lays usage lines differently across versions); never edit it here. -->
 
 What each `nstack` command is for, when to use it, and an example: the text of
 `nstack <command> --help`, for an agent that reads the project without running nstack. Where
@@ -117,8 +117,8 @@ Examples:
 usage: nstack manifests [-h] [--root ROOT]
 
 Checks every module's manifest: lifecycle, deprecations, what a release
-assembles, evidence and who approves (rules M). Use it when you changed a
-module.yaml; nstack fitness runs it with the others.
+assembles, evidence and who approves. Use it when you changed a MANIFEST.yaml;
+nstack fitness runs it with the others.
 
 options:
   -h, --help   show this help message and exit
@@ -126,7 +126,7 @@ options:
                above; else the current folder)
 
 Examples:
-  # after editing modules/web/module.yaml
+  # after editing modules/web/MANIFEST.yaml
   nstack manifests
 ```
 
@@ -136,8 +136,8 @@ Examples:
 usage: nstack boundaries [-h] [--root ROOT]
 
 Checks the dependencies the code really has against those the manifests
-declare, release artefacts included (rules B). Use it when a module starts to
-import or assemble another; nstack fitness runs it with the others.
+declare, release artefacts included. Use it when a module starts to import or
+assemble another; nstack fitness runs it with the others.
 
 options:
   -h, --help   show this help message and exit
@@ -156,8 +156,8 @@ usage: nstack plan [-h] [--root ROOT] [--prune]
 
 Says first what needs a person, then the discovery, the charter and the cycles,
 the decisions due at a closure, the project across its cycles and who holds
-what (rules C). Use it at the start of a session and before choosing work. Not
-for the forge's view (use nstack board).
+what. Use it at the start of a session and before choosing work. Not for the
+forge's view (use nstack board).
 
 options:
   -h, --help   show this help message and exit
@@ -179,8 +179,9 @@ Examples:
 usage: nstack skills [-h] [--root ROOT] [--check]
 
 Generates the agents' skills from the playbooks, for the agent tools the
-project declares, or checks they are current (rules S). Use it after nstack
-update or a change of the declared agents; --check in CI.
+project declares, or checks they are current. Use it after changing a playbook
+or the declared agent tools — nstack update regenerates them itself; --check in
+CI.
 
 options:
   -h, --help   show this help message and exit
@@ -200,9 +201,8 @@ Examples:
 ```text
 usage: nstack hygiene [-h] [--root ROOT]
 
-Checks that no tracked file holds a path from one person's machine (rule H1).
-Use it before committing generated files; nstack fitness runs it with the
-others.
+Checks that no tracked file holds a path from one person's machine. Use it
+before committing generated files; nstack fitness runs it with the others.
 
 options:
   -h, --help   show this help message and exit
@@ -231,6 +231,8 @@ options:
 Examples:
   # the framework's rules, all at once
   nstack fitness
+
+Then, usually: nstack pr-scope
 ```
 
 ## `nstack doctor`
@@ -240,8 +242,8 @@ usage: nstack doctor [-h] [--root ROOT]
 
 Diagnoses the workstation and, on GitHub, the repository's settings, read-only;
 off GitHub it says what it cannot verify, and it names a newer published
-version (rules L, G). Use it when setting up, or when a command fails for a
-reason outside the code. Not for changing settings (use nstack settings).
+version. Use it when setting up, or when a command fails for a reason outside
+the code. Not for changing settings (use nstack settings).
 
 options:
   -h, --help   show this help message and exit
@@ -251,6 +253,8 @@ options:
 Examples:
   # is this machine and this repository ready
   nstack doctor
+
+Then, usually: nstack settings
 ```
 
 ## `nstack settings`
@@ -309,6 +313,8 @@ options:
 Examples:
   # a standard module a user sees
   nstack new-module web @acme/web standard --user-facing
+
+Then, usually: nstack bootstrap <module>
 ```
 
 ## `nstack bootstrap`
@@ -377,6 +383,8 @@ options:
 Examples:
   # lint and types of the module you changed
   nstack check web
+
+Then, usually: nstack test <module>
 ```
 
 ## `nstack test`
@@ -401,6 +409,8 @@ Examples:
   nstack test web
   # every module
   nstack test
+
+Then, usually: nstack fitness
 ```
 
 ## `nstack e2e`
@@ -453,8 +463,8 @@ Examples:
 usage: nstack compat [-h] [--root ROOT] [--base BASE] [module]
 
 Refuses a change to a frozen contract version — consumed or stable — unless the
-project's comparator proves it compatible (rule V1). Use it when a change
-touches a contract.
+project's comparator proves it compatible. Use it when a change touches a
+contract.
 
 positional arguments:
   module       module holding the contracts (default: all)
@@ -550,9 +560,9 @@ Examples:
 ```text
 usage: nstack pr-scope [-h] [--root ROOT] [--base BASE]
 
-Checks that a change stays within one module and the review budget (rules P).
-Use it before opening a pull request. Not for the description's sheet and
-approvals (use nstack pr-check).
+Checks that a change stays within one module and the review budget. Use it
+before opening a pull request. Not for the description's sheet and approvals
+(use nstack pr-check).
 
 options:
   -h, --help   show this help message and exit
@@ -564,6 +574,8 @@ options:
 Examples:
   # this branch against main
   nstack pr-scope --base origin/main
+
+Then, usually: a pull request — nstack attest first where the project's checks are attested
 ```
 
 ## `nstack new-contract`
@@ -587,6 +599,8 @@ options:
 Examples:
   # a new contract
   nstack new-contract orders
+
+Then, usually: nstack compat
 ```
 
 ## `nstack pr-check`
@@ -596,9 +610,9 @@ usage: nstack pr-check [-h] [--root ROOT] [--base BASE] [--body-file BODY_FILE] 
                        [--labels LABELS]
 
 Checks a pull request as CI does: the test sheet, the cycle it belongs to, the
-attested checks, the approvals and the title (rules T, K, A, R, C). Use it on a
-description before pushing it. Not for running the checks themselves (use
-nstack attest), nor the scope (use nstack pr-scope).
+attested checks, the approvals and the title. Use it on a description before
+pushing it. Not for running the checks themselves (use nstack attest), nor the
+scope (use nstack pr-scope).
 
 options:
   -h, --help            show this help message and exit
@@ -608,8 +622,8 @@ options:
                         repository with no remote, its own main)
   --body-file BODY_FILE
                         the description, when PR_BODY is not set
-  --title TITLE         the pull request's title, when PR_TITLE is not set: K3 checks the squash
-                        will name its deliverable
+  --title TITLE         the pull request's title, when PR_TITLE is not set: it must name the
+                        deliverable as the squash leaves it
   --labels LABELS       the pull request's labels, comma-separated (default: PR_LABELS); with a
                         token and one open pull request at the head, its own are read
 
@@ -623,9 +637,8 @@ Examples:
 ```text
 usage: nstack landed [-h] [--root ROOT] [--span SPAN]
 
-Records what reached this branch outside a pull request; it never refuses (rule
-W1). CI runs it after a push to the default branch; use it by hand to read a
-span.
+Records what reached this branch outside a pull request; it never refuses. CI
+runs it after a push to the default branch. Use it by hand to read a span.
 
 options:
   -h, --help   show this help message and exit
@@ -647,9 +660,9 @@ usage: nstack attest [-h] [--root ROOT] [--base BASE] [--body-file BODY_FILE] [-
                      [--accept-identity] [--again] [--void COMMIT] [--reason REASON]
 
 Runs the CI's checks here, on a clean head, and records the run on the commit
-in git, where the project's checks are attested (rules A); checks a run passed
-are kept while what they read is unchanged. Use it before pushing a pull
-request's head. Not for one module's tests (use nstack test).
+in git, where the project's checks are attested; checks a run passed are kept
+while what they read is unchanged. Use it before pushing a pull request's head.
+Not for one module's tests (use nstack test).
 
 options:
   -h, --help            show this help message and exit
@@ -678,6 +691,8 @@ Examples:
   nstack attest --base origin/main --body-file pr.md --again
   # a record known unsound
   nstack attest --void abc123 --reason 'ran on a dirty tree'
+
+Then, usually: git push: the forge's run reads the record
 ```
 
 ## `nstack claim`
@@ -710,6 +725,8 @@ Examples:
   nstack claim D12 --session s-42 --person @alice
   # an issue no cycle plans
   nstack claim '#87' --session s-42 --person @alice
+
+Then, usually: nstack check <module>, nstack test <module>
 ```
 
 ## `nstack unclaim`
@@ -768,8 +785,10 @@ options:
 Examples:
   # every criterion held by #12
   nstack deliver D12 --held '#12' --session s-42
-  # criterion 2 held by #14
-  nstack deliver D12 --held '#12' --held '2=#14'
+  # criterion 1 held by #12, criterion 2 by #14
+  nstack deliver D12 --held '1=#12' --held '2=#14'
+
+Then, usually: nstack plan
 ```
 
 ## `nstack board`
@@ -778,9 +797,9 @@ Examples:
 usage: nstack board [-h] [--root ROOT] [--dry-run]
 
 Shows the cycles and their deliverables on the forge, one way, as milestones
-and issues; CI runs it, a run by hand goes through the workflow. Use --dry-run
-to see what would change, or what accepting a proposed cycle would create. Not
-for what to do next (use nstack plan).
+and issues; CI runs it, a run by hand goes through the workflow. Use it with
+--dry-run to see what would change, or what accepting a proposed cycle would
+create. Not for what to do next (use nstack plan).
 
 options:
   -h, --help   show this help message and exit
@@ -813,6 +832,8 @@ options:
 Examples:
   # an idea written in a file
   nstack discover idea.md
+
+Then, usually: nstack plan
 ```
 
 ## `nstack agent`
@@ -867,6 +888,8 @@ Examples:
   nstack agent add scout
   # a second agent with its own clone
   nstack agent add challenger --clone ../project-challenger
+
+Then, usually: nstack agent run <name> -- <command>
 ```
 
 ## `nstack agent run`
@@ -995,6 +1018,8 @@ Examples:
   nstack init shop --project-name Shop --github-repo acme/shop --owner-team acme/core
   # no forge yet
   nstack init shop --forge none
+
+Then, usually: nstack doctor
 ```
 
 ## `nstack adopt`
@@ -1058,6 +1083,8 @@ options:
 Examples:
   # adopt a local folder
   nstack adopt start ../legacy shop --github-repo acme/shop
+
+Then, usually: nstack adopt import
 ```
 
 ## `nstack adopt import`
@@ -1095,6 +1122,8 @@ options:
 Examples:
   # the api folder as a module
   nstack adopt import api --from services/api --owner @acme/api --criticality standard
+
+Then, usually: nstack adopt check
 ```
 
 ## `nstack adopt check`
@@ -1176,4 +1205,6 @@ Examples:
   nstack update --session s-42
   # a given version
   nstack update --ref v0.41.0 --session s-42
+
+Then, usually: nstack skills --check, then a pull request
 ```
