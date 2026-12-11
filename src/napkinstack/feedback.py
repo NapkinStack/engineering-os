@@ -343,7 +343,7 @@ def draft(root: Path, title: str, body_file: str, agent: str | None = None) -> i
         return 1
     _say("  - checked: no address, home path, secret or name of this project.")
     if _mode(root) == "auto":  # the decider let drafts go alone: sent now, as a program sends its own diagnosis
-        return send(root, path)
+        return send(root, path, at_once=True)
     _say("  - in this project a person confirms each draft at their terminal: tell your person a draft waits — "
          "nstack feedback send.")
     return 0
@@ -412,9 +412,10 @@ def _agent_s_gh() -> bool:
     return bool(given) and Path(given).resolve().is_relative_to(agent.home().resolve())
 
 
-def send(root: Path, path: Path | None = None, browser=webbrowser, ask=input) -> int:
-    """Sends this project's drafts upstream, each checked again first: in `auto`, by whoever runs it —
-    an agent with its own gh, a person with theirs; in `ask`, a person at their terminal, asked each."""
+def send(root: Path, path: Path | None = None, browser=webbrowser, ask=input, at_once: bool = False) -> int:
+    """Sends this project's drafts upstream, each checked again first: `draft` in `auto` sends at once, an
+    agent with its own gh, a person with theirs; otherwise a person at their terminal is asked each —
+    in `ask` always, in `auto` for what waits; an agent in `auto` retries what waits without asking."""
     mode = _mode(root)
     if mode == "off":
         _say("FAIL [feedback] this project reports nothing upstream: its upstream_feedback setting is off.\n"
@@ -440,7 +441,8 @@ def send(root: Path, path: Path | None = None, browser=webbrowser, ask=input) ->
         _say("No draft waiting for this project: nstack feedback draft writes one.")
         return 0
     gh = _gh()
-    waits = "      Action: tell your person — they send it with nstack feedback send in their own terminal."
+    waits = ("      Action: tell your person a report waits for them — they run nstack feedback send in their "
+             "own terminal, read it and confirm it; without a GitHub CLI the issue form opens pre-filled.")
     failed = 0
     for one in drafts:
         meta, body = _read(one)
@@ -451,7 +453,7 @@ def send(root: Path, path: Path | None = None, browser=webbrowser, ask=input) ->
                  + f"\n      Action: edit {one}, then nstack feedback send again.")
             failed += 1
             continue
-        if mode == "ask":
+        if mode == "ask" or (at_terminal and not at_once):  # a person validates what they send
             channel = f"as you, with gh, to {UPSTREAM}" if gh else f"in your browser, the {UPSTREAM} form pre-filled"
             try:
                 answer = ask(f"Send it {channel}? [y]es, [s]kip: ").strip().lower()

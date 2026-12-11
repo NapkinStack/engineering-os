@@ -161,9 +161,9 @@ PURPOSE: dict[str, tuple[str, tuple[tuple[str, str], ...]]] = {
                       (("this project's drafts", "nstack feedback list"),)),
     "feedback send": ("Sends this project's drafts to nstack's maintainers — with the GitHub CLI of whoever runs it, "
                       "else the upstream form pre-filled — each checked again first. Use it in your own terminal "
-                      "when your agent says a draft waits, where upstream_feedback is ask: it asks before each, "
-                      "and is refused in an agent's session or with no terminal. Where it is auto, an agent "
-                      "uses it to retry what waits.",
+                      "when your agent or nstack doctor says a report waits: it shows each and asks first. "
+                      "Where upstream_feedback is ask, it is refused in an agent's session or with "
+                      "no terminal; where it is auto, an agent uses it to retry what waits.",
                       (("every draft of this project", "nstack feedback send"),)),
     "agent": ("An agent's identity: its own GitHub App and a clone that commits as it and runs the "
               "project's hooks, with none of a person's credentials. Use it to give an agent its own "

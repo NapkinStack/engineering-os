@@ -190,8 +190,10 @@ decider's word (`nstack config upstream_feedback <value>`):
   whoever drafted it — under `nstack agent run`, the agent's App, so the issue's author is the
   agent; in your own session, you. Where the forge refuses it, the draft waits; where no GitHub
   CLI is logged in, an agent's draft waits, and a person at their terminal gets the form
-  pre-filled in their browser, the draft listed until they submit it and delete it.
-  `nstack feedback send` sends what waits.
+  pre-filled in their browser, the draft listed until they submit it and delete it. What waits,
+  the agent tells you and `nstack doctor` says (L12); you send it with `nstack feedback send` in
+  your own terminal, which shows each draft and sends it after your yes — without a GitHub CLI,
+  the issue form opens pre-filled for you to submit.
 - `ask`, the default — a person runs `nstack feedback send` in their own terminal: each draft is
   shown, checked again and sent after a yes, with their GitHub CLI, else the form opens
   pre-filled in their browser and the draft stays listed until they submit it and delete it.

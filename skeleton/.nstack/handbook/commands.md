@@ -951,10 +951,10 @@ usage: nstack feedback send [-h] [--root ROOT] [path]
 
 Sends this project's drafts to nstack's maintainers — with the GitHub CLI of
 whoever runs it, else the upstream form pre-filled — each checked again first.
-Use it in your own terminal when your agent says a draft waits, where
-upstream_feedback is ask: it asks before each, and is refused in an agent's
-session or with no terminal. Where it is auto, an agent uses it to retry what
-waits.
+Use it in your own terminal when your agent or nstack doctor says a report
+waits: it shows each and asks first. Where upstream_feedback is ask, it is
+refused in an agent's session or with no terminal; where it is auto, an agent
+uses it to retry what waits.
 
 positional arguments:
   path         one draft (default: every draft of this project)

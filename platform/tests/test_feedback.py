@@ -229,13 +229,25 @@ def test_send_asks_then_creates_the_issue_with_the_person_s_gh(shop, tmp_path, m
 
 
 @pytest.mark.skipif(os.name != "posix", reason="a POSIX stand-in for gh")
-def test_a_skipped_draft_stays_and_auto_does_not_ask(shop, tmp_path, monkeypatch):
+def test_a_skipped_draft_stays_and_in_auto_a_person_validates_what_waits(shop, tmp_path, monkeypatch):
+    """The decider, 2026-12-11: what could not go at once is the person's, who validates it — easily."""
     assert _draft(shop) == 0
     _gh(tmp_path, monkeypatch)
     assert feedback.send(shop, ask=lambda prompt: "s") == 0 and len(_drafts()) == 1
-    with (shop / ".copier-answers.yml").open("a") as answers:
-        answers.write("upstream_feedback: auto\n")
-    assert feedback.send(shop, ask=lambda prompt: pytest.fail("auto does not ask")) == 0 and not _drafts()
+    _auto(shop)
+    asked = []
+    assert feedback.send(shop, ask=lambda prompt: asked.append(prompt) or "y") == 0 and not _drafts()
+    assert asked and "as you, with gh" in asked[0]
+
+
+@pytest.mark.skipif(os.name != "posix", reason="a POSIX stand-in for gh")
+def test_in_auto_an_agent_retries_what_waits_without_asking(shop, tmp_path, monkeypatch):
+    _auto(shop)
+    _gh(tmp_path, monkeypatch, refuse=True)
+    monkeypatch.setenv("NSTACK_AGENT", "scout")
+    assert _draft(shop) == 1 and len(_drafts()) == 1
+    _gh(tmp_path, monkeypatch)
+    assert feedback.send(shop, ask=lambda prompt: pytest.fail("an agent is not asked")) == 0 and not _drafts()
 
 
 @pytest.mark.skipif(os.name != "posix", reason="a POSIX stand-in for gh")
@@ -303,7 +315,8 @@ def test_in_auto_a_draft_the_forge_refuses_waits_for_a_person(shop, tmp_path, mo
     monkeypatch.setenv("NSTACK_AGENT", "scout")
     assert _draft(shop) == 1
     said = capsys.readouterr().out
-    assert "the forge refused it: HTTP 403" in said and "tell your person" in said and len(_drafts()) == 1
+    assert "the forge refused it: HTTP 403" in said and "tell your person a report waits" in said
+    assert "read it and confirm it" in said and len(_drafts()) == 1
 
 
 @pytest.mark.skipif(os.name != "posix", reason="a POSIX stand-in for gh")
@@ -427,7 +440,7 @@ def test_a_gh_that_does_not_answer_keeps_the_draft(shop, tmp_path, monkeypatch, 
         return run(args, **kwargs)
 
     monkeypatch.setattr(feedback.subprocess, "run", hung)
-    assert feedback.send(shop) == 1
+    assert feedback.send(shop, ask=lambda prompt: "y") == 1
     assert "no answer from the GitHub CLI" in capsys.readouterr().out and len(_drafts()) == 1
 
 
@@ -435,3 +448,13 @@ def test_off_written_by_hand_unquoted_is_off(shop, capsys):
     with (shop / ".copier-answers.yml").open("a") as answers:
         answers.write("upstream_feedback: off\n")
     assert _draft(shop) == 1 and "upstream_feedback setting is off" in capsys.readouterr().out
+
+
+def test_doctor_says_a_report_that_waits_never_a_gap(shop):
+    """L12: the person learns where they look that a report waits for their validation."""
+    from napkinstack import doctor
+
+    assert doctor._feedback_waits(shop) == (doctor.OK, "")
+    assert _draft(shop) == 0
+    status, said = doctor._feedback_waits(shop)
+    assert status == doctor.OK and "1 report(s)" in said and "nstack feedback send" in said and "confirm" in said

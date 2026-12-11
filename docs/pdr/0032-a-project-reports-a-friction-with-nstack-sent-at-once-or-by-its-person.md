@@ -72,7 +72,10 @@ leaves, or has said once that reports go alone (an opt-in, as for a crash report
      `nstack agent run`, so the issue's author is the agent; the person's own in their session.
      Where the forge refuses it, the draft waits; where no GitHub CLI is logged in, an agent's
      draft waits, and a person at their terminal gets the form pre-filled in their browser.
-     `nstack feedback send` sends what waits.
+     What waits is the person's (the decider, 2026-12-11: an error is said to the user, who
+     validates the pre-filled issue, easily): the agent tells them, `nstack doctor` says it (L12),
+     and `nstack feedback send` in their terminal shows each draft and sends it after a yes, or
+     opens the form pre-filled.
    - `ask` (default): a person runs `nstack feedback send` in their own terminal; each draft is
      shown, checked again and sent after a yes — their GitHub CLI, else the form pre-filled in
      their browser, the draft listed until they delete it; past the link's limit, the title alone
