@@ -6,7 +6,9 @@
   (#623): a project whose root its users consume is cut into modules in its own repository;
   clarified 2026-12-11 by the decider (D368): such a project's code that moving would change for
   its users stays where it is, and the success criterion's "no source file changed" is the two
-  named projects', the in-place route being observed on the framework adopting itself
+  named projects', the in-place route being observed on the framework adopting itself; the
+  framework's labels are created by the decider's `nstack settings --apply` (an acceptance
+  criterion says so), and the verb is `nstack adopt start`
 - **Date**: 2026-12-05
 - **Decision makers**: NapkinStack maintainers (`@NapkinStack/maintainers`)
 - **Modules affected**: `nstack init` and a new verb, the framing and discovery playbooks, the
