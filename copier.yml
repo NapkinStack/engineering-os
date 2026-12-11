@@ -134,7 +134,8 @@ agent_sockets:
   help: Whether an agent's sandbox opens Unix sockets, for audio, display or bus tests — any host socket with them
 
 # Whether the project reports its frictions with nstack upstream (PDR-0032): ask, a person sends each
-# draft after reading it; auto, a person's send does not ask; off, nothing is drafted nor sent. The
+# draft after reading it; auto, the drafter sends it at once with its own GitHub CLI, an agent's App
+# included, and a refused draft waits; off, nothing is drafted nor sent. The
 # decider's word, changed in a pull request a human approves (nstack config). Not asked at init.
 upstream_feedback:
   type: str

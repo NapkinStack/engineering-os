@@ -376,3 +376,62 @@ def test_the_environment_names_neither_home_nor_project(tmp_path, monkeypatch):
     said = ENVIRONMENT(root)
     assert "nstack engine" in said and "project files at v0.41.0" in said and "doctor:" in said
     assert str(root) not in said and str(Path.home()) not in said
+
+
+SECRET = "npm_" + "c" * 36
+
+
+@pytest.mark.skipif(os.name != "posix", reason="a POSIX stand-in for gh")
+def test_in_auto_a_draft_holding_a_secret_never_reaches_the_forge(shop, tmp_path, monkeypatch, capsys):
+    """No person reads an auto draft: the leak check alone stands between it and the forge."""
+    _auto(shop)
+    log = _gh(tmp_path, monkeypatch)
+    monkeypatch.setenv("NSTACK_AGENT", "scout")
+    assert _draft(shop, BODY.replace("by hand.", f"by hand.\n{SECRET}")) == 1
+    assert "what looks like a secret" in capsys.readouterr().out and len(_drafts()) == 1
+    assert not log.exists() or not any('"create"' in line for line in log.read_text().splitlines())
+
+
+@pytest.mark.skipif(os.name != "posix", reason="a POSIX stand-in for gh")
+def test_in_auto_a_draft_edited_to_hold_a_secret_is_not_sent(shop, tmp_path, monkeypatch, capsys):
+    assert _draft(shop) == 0
+    [draft] = _drafts()
+    draft.write_text(draft.read_text().replace("by hand.", f"by hand.\n{SECRET}"))
+    _auto(shop)
+    log = _gh(tmp_path, monkeypatch)
+    assert feedback.send(shop, ask=lambda prompt: pytest.fail("auto does not ask")) == 1
+    assert "not sent" in capsys.readouterr().out and len(_drafts()) == 1
+    assert not any('"create"' in line for line in log.read_text().splitlines())
+
+
+@pytest.mark.skipif(os.name != "posix", reason="a POSIX stand-in for gh")
+def test_in_auto_a_person_without_gh_gets_the_form(shop, tmp_path, monkeypatch, capsys):
+    _auto(shop)
+    _gh(tmp_path, monkeypatch, logged_in=False)
+    opened = []
+    monkeypatch.setattr(feedback.webbrowser, "open", lambda url: opened.append(url) or True)  # send's default
+    assert _draft(shop) == 0
+    assert opened and "Opened, not sent" in capsys.readouterr().out and len(_drafts()) == 1
+
+
+@pytest.mark.skipif(os.name != "posix", reason="a POSIX stand-in for gh")
+def test_a_gh_that_does_not_answer_keeps_the_draft(shop, tmp_path, monkeypatch, capsys):
+    assert _draft(shop) == 0
+    _gh(tmp_path, monkeypatch)
+    _auto(shop)
+    run = feedback.subprocess.run
+
+    def hung(args, **kwargs):
+        if args[1:3] == ["issue", "create"]:
+            raise subprocess.TimeoutExpired(args, feedback.GH_TIMEOUT)
+        return run(args, **kwargs)
+
+    monkeypatch.setattr(feedback.subprocess, "run", hung)
+    assert feedback.send(shop) == 1
+    assert "no answer from the GitHub CLI" in capsys.readouterr().out and len(_drafts()) == 1
+
+
+def test_off_written_by_hand_unquoted_is_off(shop, capsys):
+    with (shop / ".copier-answers.yml").open("a") as answers:
+        answers.write("upstream_feedback: off\n")
+    assert _draft(shop) == 1 and "upstream_feedback setting is off" in capsys.readouterr().out

@@ -188,8 +188,10 @@ decider's word (`nstack config upstream_feedback <value>`):
 
 - `auto` — at once, as a program sends its own diagnosis: `draft` sends it with the GitHub CLI of
   whoever drafted it — under `nstack agent run`, the agent's App, so the issue's author is the
-  agent; in your own session, you. Where the forge refuses it or no GitHub CLI is logged in, the
-  draft waits, and `nstack feedback send` sends what waits.
+  agent; in your own session, you. Where the forge refuses it, the draft waits; where no GitHub
+  CLI is logged in, an agent's draft waits, and a person at their terminal gets the form
+  pre-filled in their browser, the draft listed until they submit it and delete it.
+  `nstack feedback send` sends what waits.
 - `ask`, the default — a person runs `nstack feedback send` in their own terminal: each draft is
   shown, checked again and sent after a yes, with their GitHub CLI, else the form opens
   pre-filled in their browser and the draft stays listed until they submit it and delete it.

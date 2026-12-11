@@ -114,6 +114,8 @@ def _mode(root: Path) -> str:
         said, _ = config.value(root, "upstream_feedback")
     except config.Unreadable:
         return "ask"
+    if said is False:  # `off` written by hand, unquoted: YAML reads a boolean
+        return "off"
     return said if said in ("ask", "auto", "off") else "ask"
 
 
@@ -376,17 +378,25 @@ def listing(root: Path, everywhere: bool = False) -> int:
     for one in drafts:
         meta, _ = _read(one)
         _say(f"  {one.name}: {meta.get('title')} — by {meta.get('by')}, {meta.get('created')}")
-    _say("Send them, in your own terminal: nstack feedback send")
+    _say("Send them: nstack feedback send" + (" — they go with the GitHub CLI of whoever runs it."
+         if _mode(root) == "auto" else ", in your own terminal."))
     return 0
 
 
+GH_TIMEOUT = 120  # seconds: under `nstack agent run` each call mints a token over the network
+
+
 def _gh() -> str | None:
-    """The person's GitHub CLI, logged in: never an agent's shim."""
+    """The GitHub CLI of whoever runs nstack, logged in: a person's own, or an agent's shim under
+    `nstack agent run`, which mints its App's token."""
     real = shutil.which("gh")
     if not real:
         return None
-    done = subprocess.run([real, "auth", "status", "--hostname", urllib.parse.urlsplit(_web()).netloc],
-                          capture_output=True, text=True)
+    try:
+        done = subprocess.run([real, "auth", "status", "--hostname", urllib.parse.urlsplit(_web()).netloc],
+                              capture_output=True, text=True, timeout=GH_TIMEOUT)
+    except (subprocess.TimeoutExpired, OSError):
+        return None
     return real if done.returncode == 0 else None
 
 
@@ -451,8 +461,12 @@ def send(root: Path, path: Path | None = None, browser=webbrowser, ask=input) ->
                 _say(f"Skipped: still in {one}.")
                 continue
         if gh:
-            done = subprocess.run([gh, "issue", "create", "--repo", UPSTREAM, "--title", title, "--body-file", "-"],
-                                  input=_issue_body(body), capture_output=True, text=True)
+            try:
+                done = subprocess.run([gh, "issue", "create", "--repo", UPSTREAM, "--title", title, "--body-file",
+                                       "-"], input=_issue_body(body), capture_output=True, text=True,
+                                      timeout=GH_TIMEOUT)
+            except (subprocess.TimeoutExpired, OSError) as error:
+                done = subprocess.CompletedProcess([], 1, "", f"no answer from the GitHub CLI: {error}")
             if done.returncode:
                 _say(f"FAIL [feedback] the forge refused it: {done.stderr.strip()}\n      The draft is kept in {one}.\n"
                      + (waits if agent else "      Action: check gh auth status, then nstack feedback send again."))

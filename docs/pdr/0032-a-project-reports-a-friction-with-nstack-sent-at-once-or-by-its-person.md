@@ -70,7 +70,8 @@ leaves, or has said once that reports go alone (an opt-in, as for a crash report
 2. **How a draft leaves** — the project's `upstream_feedback`, the decider's word:
    - `auto`: at once, by whoever drafted it, with the GitHub CLI they have — an agent's App under
      `nstack agent run`, so the issue's author is the agent; the person's own in their session.
-     Where the forge refuses it or no GitHub CLI is logged in, the draft waits, and
+     Where the forge refuses it, the draft waits; where no GitHub CLI is logged in, an agent's
+     draft waits, and a person at their terminal gets the form pre-filled in their browser.
      `nstack feedback send` sends what waits.
    - `ask` (default): a person runs `nstack feedback send` in their own terminal; each draft is
      shown, checked again and sent after a yes — their GitHub CLI, else the form pre-filled in
