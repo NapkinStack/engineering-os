@@ -111,7 +111,9 @@ Record each answer as `R1`, `R2`… with the numbers it settles, and write the a
 their *Settled by*. The decider's words are your material, not the record: **rewrite** each
 answer as an expert would, in the project's language, and when you changed its sense, read your
 version back for the decider to **confirm** before it is written. A question the decider cannot
-answer now stays open, and blocks only the claims it settles.
+answer now stays open, and blocks only the claims it settles — until the go: an assumption
+nobody can settle is then answered "not known" by the decider, recorded as an `R`, its risk a
+debt of the proposal.
 
 ## 3. Proposal
 
@@ -154,7 +156,7 @@ The decider decides: **go**, **clarify** (a new round on the open questions), or
 Record `decision`, `decided_on`, and `decider`: one person's GitHub handle. `nstack adopt
 import` refuses anything short of a dated go by one named person. A go settles every assumption
 of section 1, each by the answer that settled it: `nstack plan` and `adopt import` refuse one left
-open (C7).
+open (rule C7, `.nstack/handbook/RULES.md`).
 
 ## 4. Import
 

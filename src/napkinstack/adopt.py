@@ -254,7 +254,8 @@ def import_module(root: Path, name: str, from_: str, owner: str, criticality: st
 
     if left := open_assumptions((root / ADOPTION).read_text(encoding="utf-8")):
         print(f"FAIL [adopt import] the go leaves {', '.join(left)} unsettled: a go holds no unconfirmed assumption."
-              "\n      Action: settle each by an answer of the interview (Settled by: R<n>), or the decision is "
+              "\n      Action: settle each by an answer of the interview, 'not known' "
+              "included, or the intent file cited (Settled by), or the decision is "
               "clarify (.nstack/playbooks/adoption.md, stage 3).")
         return 1
     if not modules.NAME.fullmatch(name):
