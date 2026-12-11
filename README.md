@@ -89,6 +89,10 @@ Each project then pins its version and changes it through `nstack update`.
 
 ## The commands
 
+Each command says what it is for, when to use it, and an example: `nstack <command> --help`;
+in a project, `.nstack/handbook/commands.md` holds the same text, generated from it, for an agent
+that reads the repository without running nstack ([#674](https://github.com/NapkinStack/engineering-os/issues/674)).
+
 | Command | Role |
 |---|---|
 | `nstack init <folder>` | Creates the project: skeleton, git repository, initial commit — said with the identity it is by, warned on GitHub when that address is not its private one —, the next steps for its forge (`--forge`, GitHub by default); each answer given as an option or asked (`--project-name`, `--github-repo` or `--repository`, `--owner-team` — on GitHub, never an organisation's name alone —, `--agents`, the agent tools the team uses) |
@@ -97,7 +101,7 @@ Each project then pins its version and changes it through `nstack update`.
 | `nstack settings [--apply]` | Prints the calls that would bring the GitHub settings to the checklist; with `--apply`, makes them under the person's own credential — `GH_TOKEN`, or else their `gh` login — once they confirm the plan at the keyboard, then reads the result back — never an agent's, never in CI |
 | `nstack new-module <name> <owner> <criticality> [--user-facing]` | Creates a module, with no imposed stack |
 | `nstack new-contract <name> [--owner <owner>]` | Creates a contract and, the first time, the module that holds them all |
-| `nstack check`, `test`, `bootstrap`, `clean` `[module]`; `nstack run <module>` | Run the commands declared in the module's manifest |
+| `nstack check`, `format`, `test`, `bootstrap`, `clean` `[module]`; `nstack run <module>` | Run the commands declared in the module's manifest |
 | `nstack discover <idea-file>` | Starts a discovery for your agent: the idea kept, its document created |
 | `nstack plan` | Opens with what needs a person, or says nothing does; then the discovery, the charter and the cycles: formats, one cycle at a time, closures, and the decisions due at a closure; the project across its cycles, and who holds what; `--prune` removes the empty start branches it names |
 | `nstack claim <deliverable or '#issue'> [--take-over]`; `nstack unclaim …` | Takes a ready deliverable — or an issue no cycle plans — for a session before its first change, on a branch of its own the shared remote refuses to a second taker; gives it back ([ADR-0007](docs/adr/0007-hold-a-deliverable-on-a-branch-of-its-own.md)) |

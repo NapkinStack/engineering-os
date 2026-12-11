@@ -8,7 +8,7 @@ import os
 import sys
 from pathlib import Path
 
-from napkinstack import adopt, agent, assurance, attest, board, hold
+from napkinstack import adopt, agent, assurance, attest, board, hold, purpose
 from napkinstack import (compat, discovery, doctor, landed, modules, provenance, settings,
                          pull_request, skills)
 from napkinstack.fitness import boundaries, hygiene, manifests, plan, pr_scope
@@ -128,27 +128,25 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="nstack", description="NapkinStack engine.")
     parser.add_argument("--version", action=_Version, nargs=0, help="the engine's version, and where it came from")
     sub = parser.add_subparsers(dest="command", required=True, metavar="command")
-    _add(sub, "manifests", "manifests, lifecycles, deprecations, what a release assembles, evidence, who approves (M1-M13)",
+    _add(sub, "manifests", "checks each module's manifest: lifecycle, deprecations, assembly, evidence, approvers",
          lambda a: manifests.run(a.root))
-    _add(sub, "boundaries", "declared graph against real graph, release artefacts included (B1-B9)",
+    _add(sub, "boundaries", "checks the modules' real dependencies against the declared ones, artefacts included",
          lambda a: boundaries.run(a.root))
-    pn = _add(sub, "plan", "the discovery, the charter and the cycles (C1-C8), the decisions due at a closure "
-              "(C10), what needs a person, the project across its cycles, and who holds what",
+    pn = _add(sub, "plan", "says what needs a person, then the discovery, charter, cycles and who holds what",
               lambda a: hold.prune_starts(a.root) if a.prune else
               hold.refresh(a.root) | plan.needs(a.root) | plan.run(a.root) | plan.show(a.root) | hold.show(a.root))
     pn.add_argument("--prune", action="store_true",
                     help="remove the empty start branches it names — one empty commit each — here and on the remote")
-    sk = _add(sub, "skills", "generates or checks the skills (S1-S4)",
+    sk = _add(sub, "skills", "generates the agents' skills from the playbooks, or checks they are current",
               lambda a: skills.run(a.root, check_only=a.check))
     sk.add_argument("--check", action="store_true", help="check without writing")
-    _add(sub, "hygiene", "no path from one person's machine in a tracked file (H1)",
+    _add(sub, "hygiene", "checks no tracked file holds a path from one person's machine",
          lambda a: hygiene.run(a.root))
-    _add(sub, "fitness", "manifests + boundaries + skills + plan + hygiene",
+    _add(sub, "fitness", "runs manifests, boundaries, skills, plan and hygiene: the framework's rules",
          lambda a: _fitness(a.root))
-    _add(sub, "doctor", "diagnoses the workstation and the GitHub settings, read-only",
+    _add(sub, "doctor", "diagnoses the workstation and the forge's settings, read-only",
          lambda a: doctor.run(a.root))
-    st = _add(sub, "settings", "prints the calls that would bring the GitHub settings to the checklist; "
-                               "with --apply, makes them under your own credential",
+    st = _add(sub, "settings", "prints the calls bringing GitHub's settings to the checklist; --apply makes them",
               lambda a: settings.run(a.root, a.apply))
     st.add_argument("--apply", action="store_true",
                     help="make the calls under your own credential — GH_TOKEN when set, else your gh login — "
@@ -168,51 +166,48 @@ def build_parser() -> argparse.ArgumentParser:
     nm.add_argument("--user-facing", action="store_true",
                     help="a user sees this module: from standard up, its pull requests carry a "
                          "test sheet (.nstack/handbook/05-workflow.md §7)")
-    for verb, help_text in (("bootstrap", "prepares one module, or all of them (commands.bootstrap)"),
-                            ("format", "tells whether one module's files, or all modules', are formatted; "
-                                       "writes nothing (commands.format)"),
-                            ("check", "lint, types — and format where commands.format is not declared — of one module, or all (commands.check)"),
-                            ("test", "tests of one module, or of all of them (commands.test)"),
-                            ("e2e", "end-to-end scenarios of one module, or of all (commands.e2e)"),
-                            ("clean", "removes what one module's commands left in its folder, or all "
-                                      "modules' (commands.clean)")):
+    for verb, help_text in (("bootstrap", "prepares one module, or all, with its declared bootstrap command"),
+                            ("format", "says whether one module's files, or all, are formatted; writes nothing"),
+                            ("check", "lints and type-checks one module, or all, with its declared check command"),
+                            ("test", "runs one module's tests, or all, with its declared test command"),
+                            ("e2e", "runs one module's end-to-end scenarios, or all, one run at a time per machine"),
+                            ("clean", "removes what one module's commands left in its folder, or all modules'")):
         vb = _add(sub, verb, help_text, lambda a, v=verb: modules.run_verb(a.root, v, a.module))
         vb.add_argument("module", nargs="?", help="module name (default: all)")
-    cp = _add(sub, "compat", "a frozen contract version changes only with a proof (V1, commands.compat)",
+    cp = _add(sub, "compat", "refuses a change to a frozen contract version without its comparator's proof",
               lambda a: compat.run(a.root, a.module, a.base))
     cp.add_argument("module", nargs="?", help="module holding the contracts (default: all)")
     cp.add_argument("--base", help="the branch the change is measured against (default: origin/main; in a repository with no remote, its own main)")
-    rl = _add(sub, "release", "makes one module's artefacts, or all of them, each into dist/<module>, emptied first "
-                              "(commands.release), with what follows a named module passed to it",
+    rl = _add(sub, "release", "builds one module's artefacts, or all, into dist/<module>",
               lambda a: _release(a))
     rl.add_argument("module", nargs="?", help="module name (default: all, each after what it assembles)")
     rl.add_argument("arguments", nargs=argparse.REMAINDER, help="passed to the named module's command")
-    rn = _add(sub, "run", "starts a module locally (commands.run), with what follows passed to it",
+    rn = _add(sub, "run", "starts a module locally with its declared run command",
               lambda a: _run(a))
-    rn.add_argument("module")
+    rn.add_argument("module", help="the module to start")
     rn.add_argument("arguments", nargs=argparse.REMAINDER, help="passed to the module's command")
-    md = _add(sub, "modules", "the project's modules, or those with a file changed since a base", _modules)
+    md = _add(sub, "modules", "lists the project's modules, or those changed since a base", _modules)
     md.add_argument("--changed-since", metavar="BASE", help="only the modules with a file changed since BASE")
     md.add_argument("--with-contract-sides", action="store_true",
                     help="also the producer and the declared consumers of a contract version "
                          "this change touches (with --changed-since)")
     md.add_argument("--json", action="store_true", help="a JSON list, for CI")
-    ps = _add(sub, "pr-scope", "one PR = one module, review budget (P1-P2)",
+    ps = _add(sub, "pr-scope", "checks a change stays within one module and the review budget",
               lambda a: pr_scope.run(a.root, a.base))
     ps.add_argument("--base", help="the branch the change is measured against (default: origin/main; in a repository with no remote, its own main)")
-    nc = _add(sub, "new-contract", "creates a contract — and, the first time, the module that holds them all",
+    nc = _add(sub, "new-contract", "creates a contract, and the first time the module that holds them",
               lambda a: modules.create_contract(a.root, a.name, a.owner))
     nc.add_argument("name", help="the contract's name, kebab-case")
     nc.add_argument("--owner", help="owner of the contracts module (default: the foundation's owner)")
-    pc = _add(sub, "pr-check", "test sheet, cycle and attested checks, read from the pull request description (T1-T5, K1-K5, A1-A2, C1, C9, R1-R2)",
+    pc = _add(sub, "pr-check", "checks a pull request: test sheet, cycle, attested checks, approvals, title",
               lambda a: pull_request.run(a.root, a.base, a.body_file, a.labels, a.title))
     pc.add_argument("--base", help="the branch the change is measured against (default: origin/main; in a repository with no remote, its own main)")
     pc.add_argument("--body-file", type=Path, help="the description, when PR_BODY is not set")
-    pc.add_argument("--title", help="the pull request's title, when PR_TITLE is not set: K3 checks the squash will name "
-                                    "its deliverable")
+    pc.add_argument("--title", help="the pull request's title, when PR_TITLE is not set: it must name the deliverable "
+                                    "as the squash leaves it")
     pc.add_argument("--labels", help="the pull request's labels, comma-separated (default: PR_LABELS); with a "
                                          "token and one open pull request at the head, its own are read")
-    ld = _add(sub, "landed", "what reached this branch outside a pull request, recorded (W1)",
+    ld = _add(sub, "landed", "records what reached this branch outside a pull request",
               lambda a: landed.run(a.root, a.span, landed.from_environment(a.root)))
     ld.add_argument("--span", default="HEAD~1..HEAD",
                     help="the commits to read, BEFORE..AFTER (default: the last commit)")
@@ -232,8 +227,7 @@ def build_parser() -> argparse.ArgumentParser:
                     help="marks COMMIT's record as known unsound, with --reason: no check is kept from it any more, "
                          "and pr-check reads it unattested until attested again; nothing runs")
     at.add_argument("--reason", help="why the record is unsound, with --void")
-    cl = _add(sub, "claim", "takes a ready deliverable for a session, before its first change; "
-                            "the shared remote refuses a second taker",
+    cl = _add(sub, "claim", "takes a ready deliverable for your session, before its first change",
               lambda a: hold.claim(a.root, a.deliverable, a.session, a.person, a.take_over))
     cl.add_argument("deliverable", help="the deliverable's identifier, D<n>, in the accepted cycle — "
                                         "or an issue no cycle plans: '#<n>' quoted (# starts a shell comment), or <n>")
@@ -241,13 +235,12 @@ def build_parser() -> argparse.ArgumentParser:
     cl.add_argument("--person", help="the person accountable, such as @alice (default: git's user)")
     cl.add_argument("--take-over", action="store_true",
                     help="take a hold nobody has worked on for hold_days, or your own person's from another agent's session or any session outside nstack agent run — recorded, with its previous holder; your own agent restarted needs none: it renews")
-    rs = _add(sub, "unclaim", "gives a held deliverable back: by its holder, the decider, or anyone once stale; a closed cycle's hold has ended",
+    rs = _add(sub, "unclaim", "gives a held deliverable back: its holder, the decider, or anyone once stale",
               lambda a: hold.release(a.root, a.deliverable, a.session, a.person))
     rs.add_argument("deliverable", help="the deliverable's identifier, D<n>, or '#<n>', an issue")
     rs.add_argument("--session", help="the agent's session, written on the release")
     rs.add_argument("--person", help="who releases it, such as @alice (default: the hold's person when --session is one of its sessions, else git's user)")
-    dl = _add(sub, "deliver", "records that a merged deliverable is delivered, criterion by criterion, with no pull request, "
-                              "and removes its empty start branch; refused with no merge of it",
+    dl = _add(sub, "deliver", "records a merged deliverable as delivered, criterion by criterion",
               lambda a: hold.deliver_command(a.root, a.deliverable, a.held or [], a.session, a.person, a.write_states,
                                              a.merged or []))
     dl.add_argument("deliverable", nargs="?", help="the deliverable's identifier, D<n>")
@@ -258,16 +251,15 @@ def build_parser() -> argparse.ArgumentParser:
     dl.add_argument("--session", help="the agent's session, written on the record")
     dl.add_argument("--person", help="who records it, such as @alice (default: git's user)")
     dl.add_argument("--write-states", action="store_true", help="at a closure: writes the records' states in the cycle file, for its one pull request")
-    bd = _add(sub, "board", "shows the cycles and their deliverables on the forge, one way: milestones and issues",
+    bd = _add(sub, "board", "shows the cycles and deliverables on the forge as milestones and issues",
               lambda a: board.run(a.root, a.dry_run))
     bd.add_argument("--dry-run", action="store_true", help="say what would change, change nothing — and preview what a proposed cycle's acceptance would create")
     ds = _add(sub, "discover", "starts a discovery from an idea file, for the team's agent",
               lambda a: discovery.run(a.root, a.idea))
     ds.add_argument("idea", type=Path, help="the idea, a .md or .txt file")
-    ag = sub.add_parser("agent", help="an agent's identity: its own GitHub App, its clone, none of your credentials")
+    ag = sub.add_parser("agent", help="an agent's own identity: its GitHub App and clone, none of your credentials")
     ags = ag.add_subparsers(dest="action", required=True)
-    aa = ags.add_parser("add", help="creates the agent's App (one click), has you install it (one click), "
-                                    "and clones the project to work as it — run by a person")
+    aa = ags.add_parser("add", help="creates the agent's App and its clone — a person's command, two clicks")
     aa.add_argument("name", help="the agent's name on this workstation, such as scout")
     aa.add_argument("--root", type=_root, default=_here(), help="project root (default: found from here)")
     aa.add_argument("--mine", action="store_true",
@@ -276,25 +268,24 @@ def build_parser() -> argparse.ArgumentParser:
     aa.add_argument("--workflows", action="store_true", help="Workflows: write, where agents maintain CI")
     aa.add_argument("--clone", type=Path, help="the agent's clone (default: beside the project, <project>-<name>)")
     aa.set_defaults(func=lambda a: agent.add(a.root, a.name, a.mine, a.workflows, a.clone))
-    ar = ags.add_parser("run", help="starts the agent's command in its clone, with none of your credentials")
-    ar.add_argument("name")
+    ar = ags.add_parser("run", help="starts a command as the agent, in its clone, with none of your credentials")
+    ar.add_argument("name", help="the agent's name, as nstack agent add gave it")
     ar.add_argument("argv", metavar="command", nargs=argparse.REMAINDER, help="-- then the agent's command")
     ar.set_defaults(func=lambda a: agent.run(a.name, a.argv))
     tk = ags.add_parser("token", help="prints a token of the agent's App, for this repository, valid one hour")
-    tk.add_argument("name")
+    tk.add_argument("name", help="the agent's name")
     tk.set_defaults(func=lambda a: agent.token(a.name))
-    st = ags.add_parser("status", help="who this agent is — its App, repository, clone, gh and hooks; "
-                                       "for a person, this project's agents")
+    st = ags.add_parser("status", help="who this agent is — App, repository, clone, gh, hooks — or this project's agents")
     st.add_argument("name", nargs="?", help="an agent's name (default: this session's agent, NSTACK_AGENT)")
     st.add_argument("--root", type=_root, default=_here(), help="project root (default: found from here)")
     st.add_argument("--all", dest="everywhere", action="store_true",
                     help="every project's agents on this workstation, not only this project's")
     st.set_defaults(func=lambda a: agent.status(a.name, a.root, a.everywhere))
     ac = ags.add_parser("credential", help="git's credential helper, set in the agent's clone")
-    ac.add_argument("name")
-    ac.add_argument("operation")
+    ac.add_argument("name", help="the agent's name")
+    ac.add_argument("operation", help="git's operation: get, store or erase")
     ac.set_defaults(func=lambda a: agent.credential(a.name, a.operation))
-    ini = sub.add_parser("init", help="creates a project from the skeleton")
+    ini = sub.add_parser("init", help="creates a new project from the skeleton")
     ini.add_argument("destination", type=Path, help="project folder, missing or empty")
     ini.add_argument("--project-name", help="project name (asked when absent)")
     ini.add_argument("--forge", choices=["github", "gitlab", "forgejo", "gitea", "other", "none"],
@@ -310,10 +301,9 @@ def build_parser() -> argparse.ArgumentParser:
     ini.add_argument("--source", help="template: URL or path (default: the NapkinStack repository)")
     ini.add_argument("--ref", help="skeleton version: a tag vX.Y.Z, or a commit (default: the one of nstack)")
     ini.set_defaults(func=_init)
-    ad = sub.add_parser("adopt", help="an existing project adopted, not rebuilt: started from a read-only source, "
-                                       "its modules imported unchanged with their history, proven equal")
+    ad = sub.add_parser("adopt", help="takes over an existing project: modules imported unchanged, proven equal")
     ads = ad.add_subparsers(dest="action", required=True)
-    st = ads.add_parser("start", help="creates the project as init does, and records the source and what it is read at")
+    st = ads.add_parser("start", help="creates the project as init does, and records the source and its commit")
     st.add_argument("source", help="the existing project: a folder, or a repository's address read anonymously")
     st.add_argument("destination", type=Path, help="project folder, missing or empty, outside the source")
     for flag in ("--project-name", "--github-repo", "--repository", "--owner-team", "--agents", "--source-template",
@@ -322,8 +312,7 @@ def build_parser() -> argparse.ArgumentParser:
     st.add_argument("--forge", choices=["github", "gitlab", "forgejo", "gitea", "other", "none"], help="as nstack init's")
     st.add_argument("--session", help="the agent's session, written as the commit's Agent-Session trailer")
     st.set_defaults(func=_adopt_start)
-    im = ads.add_parser("import", help="imports one module of the decided cut into modules/<name>, unchanged, with its "
-                                       "history, before main's first push, and locks it")
+    im = ads.add_parser("import", help="imports one module of the cut unchanged, with its history, and locks it")
     im.add_argument("name", help="module name, kebab-case")
     im.add_argument("--from", dest="from_", required=True, metavar="FOLDER",
                     help="the module's folder in the source, relative to its root; . for all of it")
@@ -349,7 +338,7 @@ def build_parser() -> argparse.ArgumentParser:
     cf.add_argument("setting", nargs="?", help="a setting's name: nstack config lists them")
     cf.add_argument("value", nargs="?", help="its new value: laid on a branch, for a pull request a human approves")
     cf.add_argument("--session", help="the agent's session, written as the commit's Agent-Session trailer")
-    up = _add(sub, "update", "merges a NapkinStack version onto a branch to review",
+    up = _add(sub, "update", "lays a NapkinStack version, or another forge, on a branch to review",
               _update)
     up.add_argument("--ref", help="target version: a tag vX.Y.Z, or a commit (default: the one of nstack)")
     up.add_argument("--session", help="the agent's session, written as the commit's Agent-Session trailer")
@@ -357,6 +346,7 @@ def build_parser() -> argparse.ArgumentParser:
                     help="moves the project to this forge, at its own version: its files, and the project's lines in them")
     up.add_argument("--github-repo", help="with --forge github: the repository, organisation/name")
     up.add_argument("--repository", help="with --forge at another forge: the repository's path, group/name")
+    purpose.describe(parser)
     return parser
 
 
