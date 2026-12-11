@@ -143,7 +143,7 @@ One session, one working tree: never share a checkout with another session — e
 | logs, metrics, alerts, retries, timeouts, rollback, a deployment, a call to another system | `operations.md` |
 | verifying a change you did not write, filling in a test sheet | `verification.md` |
 | a document a human will read, a pull request's description included: writing or changing one | `documentation.md` |
-| stopping, restarting, handing work over, or resuming a session | `pause-and-resume.md` |
+| a work boundary — a pull request merged or handed over, a wait on a person —, stopping, restarting, handing work over, or resuming a session | `pause-and-resume.md` |
 | a tool the product or its agents need: proposing, reviewing or replacing one | `tooling-review.md` |
 | piloting other agents: assigning deliverables, naming verifiers, ordering merges | `coordination.md` |
 

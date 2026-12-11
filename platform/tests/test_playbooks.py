@@ -419,3 +419,18 @@ def test_rehearsal_2_s_stage_5_names_what_to_check_and_what_the_test_asks() -> N
     keeping = stage((SKELETON / "handbook/04-ai-context.md").read_text(encoding="utf-8"),
                     "7. Writing and keeping a context file")
     assert "front page" in keeping and "a future task needs" in keeping, keeping
+
+
+def test_the_agent_tells_its_person_a_restart_is_due_and_proposes_a_budget() -> None:
+    """#712, 2026-12-11: a session reached a long wait with a large context and never proposed a
+    restart; the playbook loaded only on "restarting", and no project wrote the budget it reads.
+    Prior art (#712): tools show context use; a handoff is proposed by the agent and approved by
+    the person (Cline's new_task); reminders are community hooks, never a cut."""
+    playbook = (SKELETON / "playbooks/pause-and-resume.md").read_text(encoding="utf-8")
+    kernel = (SKELETON.parent / "AGENTS.md").read_text(encoding="utf-8")
+    assert "a work boundary" in playbook.split("---", 1)[0], "the playbook loads only once restarting"
+    assert "| a work boundary" in kernel, "the kernel's trigger misses the boundary"
+    restart = stage(playbook, "When to restart")
+    for said in ("Tell your person", "resume from the note", "their\ncall", "propose its line",
+                 "\"none\" included", "never one that stops a session"):
+        assert said in restart, f"When to restart does not say: {said}"
