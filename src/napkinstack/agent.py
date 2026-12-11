@@ -9,7 +9,8 @@
 
 Then `nstack agent run <name> -- <the agent's command>` starts the agent in that clone, with none
 of the person's credentials in its environment. Git and gh get the App's tokens, minted per call
-for this repository alone and valid one hour, never written to disk.
+for the repositories the App is installed on — the project's alone, as `add` installs it — or for
+those a run names with `--repo`, valid one hour, never written to disk.
 
 What it cannot do: keep an agent that wants them away from the person's files. Removing the
 credentials from its environment is not a sandbox (ADR-0004: a sandbox, a container or a
@@ -54,6 +55,10 @@ PERSONAL = ("GH_TOKEN", "GITHUB_TOKEN", "GH_ENTERPRISE_TOKEN", "GITHUB_ENTERPRIS
             "GIT_AUTHOR_NAME", "GIT_AUTHOR_EMAIL", "GIT_COMMITTER_NAME", "GIT_COMMITTER_EMAIL", "EMAIL")
 REFUSED_AUTH = {"login", "logout", "refresh", "setup-git", "switch"}  # what would keep or change a login
 CI_LOGS = "results-receiver.actions.githubusercontent.com"  # where github.com serves a run's logs
+# The repositories a run narrows its tokens to, beside the agent's own (`nstack agent run --repo`):
+# read by every mint of the run — git's helper and the gh shim inherit it. A guard against a
+# mistake, not a boundary: the installation is the boundary, the person chooses it on the forge.
+REPOS = "NSTACK_AGENT_REPOS"
 
 
 def _api() -> str:
@@ -125,8 +130,16 @@ def _installation(app: dict) -> tuple[int, int | None]:
     return status, (data or {}).get("id") if status == 200 and isinstance(data, dict) else None
 
 
-def mint(name: str, out=None) -> str | None:
-    """A token of the App's installation, for this repository alone, valid one hour."""
+def _narrowed() -> list[str] | None:
+    """The repositories this run narrows its tokens to, beside the agent's own; None: not narrowed."""
+    said = os.environ.get(REPOS)
+    return None if said is None else [one for one in said.split(",") if one]
+
+
+def mint(name: str, out=None, preflight: bool = False) -> str | None:
+    """A token of the App's installation, valid one hour: for every repository the installation
+    reaches, or, in a run that names some (`--repo`), for the agent's and those alone. Checked before
+    a run starts (`preflight`), an unreachable forge is said and gives "", not a failure."""
     app = _load(name)
     if app is None:
         _say(f"FAIL [agent] no agent named {name} on this workstation.\n"
@@ -134,15 +147,19 @@ def mint(name: str, out=None) -> str | None:
         return None
     if not app.get("installation"):
         status, installation = _installation(app)
+        if preflight and status == 0:  # offline: the run starts, as it did before the check existed
+            _say("  - not checked: the forge is unreachable — the agent's tokens are minted when it reaches it.", sys.stderr)
+            return ""
         if not installation:
             _say(f"FAIL [agent] the App {app['slug']} is not installed on {app['repo']} (HTTP {status}).\n"
                  f"      Action: a person runs nstack agent add {name} again, and installs it.", out)
             return None
         app["installation"] = installation
         _save(app)
-    status, token = _scoped(app)
-    if not token and status in (404, 422) and (moved := _renamed(app)):
-        status, token = _scoped({**app, "repo": moved})
+    narrowed = _narrowed()
+    status, token = _scoped(app, narrowed)
+    if not token and narrowed is not None and status in (404, 422) and (moved := _renamed(app)):
+        status, token = _scoped({**app, "repo": moved}, narrowed)
         if token:  # stored only once the forge mints for it: never a name the installation does not hold
             stale = app.get("clone") and _project(Path(app["clone"])) == app["repo"]
             _say(f"  - agent: {app['repo']} is now {moved} on the forge, renamed: followed, and written in "
@@ -152,6 +169,9 @@ def mint(name: str, out=None) -> str | None:
                  out)
             app["repo"] = moved
             _save(app)
+    if not token and preflight and status == 0:
+        _say("  - not checked: the forge is unreachable — the agent's tokens are minted when it reaches it.", sys.stderr)
+        return ""
     if not token:
         origin = ""
         if app.get("clone"):
@@ -164,16 +184,34 @@ def mint(name: str, out=None) -> str | None:
              + (f"      This clone's origin is {origin}: a repository moved to another owner, or renamed where "
                 f"the forge redirects nothing, takes an agent of its own — a person runs nstack agent add "
                 f"{name}-<repository> from it.\n" if origin else "")
+             + (f"      This run narrows its tokens to {', '.join(_owned(app, _others(app, narrowed)))} beside {app['repo']} "
+                f"(--repo): each must be a repository the App is installed on.\n"
+                f"      Action: install the App on it ({_web()}/apps/{app['slug']}/installations/new), "
+                f"or leave it out of --repo.\n" if narrowed and _others(app, narrowed) else "")
              + f"      Action: check the App is still installed on {app['repo']}: nstack agent add {name} says so.",
              out)
         return None
     return token
 
 
-def _scoped(app: dict) -> tuple[int, str | None]:
-    """(status, token) of the installation for the agent's repository alone, named as stored."""
-    status, data = _call("POST", f"/app/installations/{app['installation']}/access_tokens", _app_token(app),
-                         {"repositories": [app["repo"].split("/", 1)[1]]})
+def _others(app: dict, names: list[str]) -> list[str]:
+    """The names a run narrows to, the agent's own repository left out."""
+    own = app["repo"].split("/", 1)[1].lower()
+    return [one for one in names if one.lower() != own]
+
+
+def _owned(app: dict, names: list[str]) -> list[str]:
+    """Each name as owner/name, the agent's owner's."""
+    owner = app["repo"].split("/", 1)[0]
+    return [f"{owner}/{one}" for one in names]
+
+
+def _scoped(app: dict, narrowed: list[str] | None = None) -> tuple[int, str | None]:
+    """(status, token) of the installation: every repository it reaches, or, narrowed, the agent's
+    repository, named as stored, and those named."""
+    own = app["repo"].split("/", 1)[1]
+    body = {} if narrowed is None else {"repositories": [own, *(one for one in narrowed if one.lower() != own.lower())]}
+    status, data = _call("POST", f"/app/installations/{app['installation']}/access_tokens", _app_token(app), body)
     return status, str(data["token"]) if status == 201 and isinstance(data, dict) and data.get("token") else None
 
 
@@ -244,11 +282,13 @@ def _netrc() -> str | None:
     return None
 
 
-def _environment(name: str) -> dict[str, str]:
+def _environment(name: str, repos: list[str] | None = None) -> dict[str, str]:
     """The agent's environment: none of the person's credentials, git without their configuration,
-    gh with a folder of its own and a token minted per call."""
+    gh with a folder of its own and a token minted per call — narrowed to `repos` when named."""
     folder = home() / name
-    env = {key: value for key, value in os.environ.items() if key not in PERSONAL}
+    env = {key: value for key, value in os.environ.items() if key not in PERSONAL and key != REPOS}
+    if repos is not None:
+        env[REPOS] = ",".join(repos)
     env.update({"GIT_CONFIG_GLOBAL": str(folder / "gitconfig"), "GIT_CONFIG_NOSYSTEM": "1",
                 "GH_CONFIG_DIR": str(folder / "gh"), "NSTACK_AGENT": name,
                 "PATH": str(folder / "bin") + os.pathsep + env.get("PATH", "")})
@@ -759,6 +799,9 @@ def status(name: str | None, root: Path | None = None, everywhere: bool = False)
              f"      Action: a person runs nstack agent add {name} again at the project's root: the App is kept.")
         return 1
     clone = Path(app["clone"])
+    own = app["repo"].split("/", 1)[1].lower()
+    scope = _narrowed()
+    narrowed = None if scope is None else [one for one in scope if one.lower() != own]
     hook = clone / ".git" / "hooks" / "pre-commit"
     hooked = hook.is_file() and "generated by pre-commit" in hook.read_text(errors="replace")
     shim = home() / name / "bin" / ("gh.cmd" if os.name == "nt" else "gh")
@@ -767,6 +810,10 @@ def status(name: str | None, root: Path | None = None, everywhere: bool = False)
     print(f"You are agent {name}: {app['slug']}[bot], on {app['repo']}, in {clone}.\n"
           f"  - this session: {this}.\n"
           "  - git: commits as the App and pushes with its token, minted per call — no login to make, none to keep.\n"
+          + ((f"  - tokens: {', '.join([app['repo'], *_owned(app, narrowed)])} alone (--repo).\n" if narrowed is not None else
+              "  - tokens: every repository the App is installed on (its installation settings on the forge); "
+              f"a person narrows a run with nstack agent run {name} --repo <name>.\n")
+             if session == name else "")
           + (f"  - gh: as the App ({shim}); gh auth is refused.\n" if first and Path(first) == shim else
              "  - gh: " + ("the App's shim is not first on PATH: gh here is not the agent." if shim.exists() else
                            "not installed for the agent: a person runs nstack agent add " + name + " again once gh is installed.") + "\n")
@@ -779,8 +826,22 @@ def status(name: str | None, root: Path | None = None, everywhere: bool = False)
     return 0
 
 
-def run(name: str, command: list[str]) -> int:
-    """Starts the agent's command in its clone, with the agent's environment."""
+def _repos_first(command: list[str]) -> tuple[list[str], list[str]]:
+    """The `--repo` options written before `--`, which argparse's remainder takes as the command."""
+    repos: list[str] = []
+    while command:
+        if command[0] == "--repo":  # with no value, or `--` as one: refused by run, never a command
+            repos, command = [*repos, command[1] if len(command) > 1 else ""], command[2:]
+        elif command[0].startswith("--repo="):
+            repos, command = [*repos, command[0].split("=", 1)[1]], command[1:]
+        else:
+            break
+    return repos, command
+
+
+def run(name: str, command: list[str], repos: list[str] | None = None) -> int:
+    """Starts the agent's command in its clone, with the agent's environment: its tokens reach the
+    repositories the App is installed on, or, with `repos`, the agent's and those alone."""
     app = _load(name)
     if app is None or not app.get("clone"):
         _say(f"FAIL [agent] no agent named {name} on this workstation.\n"
@@ -789,10 +850,43 @@ def run(name: str, command: list[str]) -> int:
     if said := _netrc():
         _say(said)
         return 1
+    more, command = _repos_first(command)
+    named = [*(repos or []), *more]
+    owner = app["repo"].split("/", 1)[0]
+    narrowed: list[str] | None = None
+    if named:
+        narrowed = []
+        for one in named:
+            parts = one.strip().split("/")
+            if not all(re.fullmatch(r"[A-Za-z0-9_.][A-Za-z0-9_.-]*", part) for part in parts):
+                _say(f"FAIL [agent] --repo needs a name: {one!r} names no repository.\n"
+                     f"      Action: nstack agent run {name} --repo <name> -- <command>")
+                return 1
+            if len(parts) > 2 or (len(parts) == 2 and parts[0].lower() != owner.lower()):
+                _say(f"FAIL [agent] --repo {one}: a repository of {owner}, by its name or as {owner}/<name>.\n"
+                     f"      A repository of another owner is another installation: its agent is made there, "
+                     f"with nstack agent add.\n      Action: nstack agent run {name} --repo <name> -- <command>")
+                return 1
+            if parts[-1].lower() not in (seen.lower() for seen in narrowed):
+                narrowed.append(parts[-1])
     command = command[1:] if command[:1] == ["--"] else command
     if not command:
         _say(f"FAIL [agent] no command to start.\n      Action: nstack agent run {name} -- claude")
         return 1
+    # Checked once before the agent starts, for its own repository and those named: an App no longer
+    # installed there, a renamed repository (#559) or a name the installation does not hold is said
+    # here, not mid-task. Every later mint of an unnarrowed run asks for the whole installation.
+    before = os.environ.get(REPOS)
+    os.environ[REPOS] = ",".join(narrowed or [])
+    try:
+        if mint(name, preflight=True) is None:
+            return 1
+    finally:
+        if before is None:
+            del os.environ[REPOS]
+        else:
+            os.environ[REPOS] = before
+    app = _load(name) or app  # a followed rename is stored
     # An agent made before #456 has an empty configuration of its own: its clone's identity is
     # written there, so any other repository it works in commits as the App too.
     if not _declared(name):
@@ -814,6 +908,11 @@ def run(name: str, command: list[str]) -> int:
             return 1
     _say(f"Agent {name}: {app['slug']}[bot] on {app['repo']}, in {app['clone']}.\n"
          "  - removed: your tokens, SSH agent and git configuration; git and gh act as the App.\n"
+         + (f"  - tokens: {', '.join([app['repo'], *_owned(app, _others(app, narrowed))])} "
+            "alone (--repo).\n" if narrowed is not None else
+            "  - tokens: every repository the App is installed on — its installation settings on the forge say "
+            f"which; narrow a run with nstack agent run {name} --repo <name> -- <command>.\n")
+         +
          "  - kept: your agent tool's own configuration (its sandbox, hooks and permissions), and your files: "
          "this is not a sandbox.\n"
          "  - git: git switch -c <branch> origin/main tracks nothing, a plain git push names the branch: "
@@ -839,7 +938,7 @@ def run(name: str, command: list[str]) -> int:
                 _say("  - Unix sockets: open (agent_sockets), for audio, display and bus tests: a socket such as "
                      "docker.sock grants the agent the host.", sys.stderr)
     try:
-        return subprocess.run(command, cwd=app["clone"], env=_environment(name)).returncode
+        return subprocess.run(command, cwd=app["clone"], env=_environment(name, narrowed)).returncode
     except FileNotFoundError:
         _say(f"FAIL [agent] {command[0]} not found.\n      Action: install it, or name it by its path.")
         return 1

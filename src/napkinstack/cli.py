@@ -294,9 +294,12 @@ def build_parser() -> argparse.ArgumentParser:
     aa.set_defaults(func=lambda a: agent.add(a.root, a.name, a.mine, a.workflows, a.clone))
     ar = ags.add_parser("run", help="starts a command as the agent, in its clone, with none of your credentials")
     ar.add_argument("name", help="the agent's name, as nstack agent add gave it")
+    ar.add_argument("--repo", action="append", metavar="NAME",
+                    help="narrows the run's tokens to the agent's repository and this one, same owner; repeat it "
+                         "for several (default: every repository the App is installed on)")
     ar.add_argument("argv", metavar="command", nargs=argparse.REMAINDER, help="-- then the agent's command")
-    ar.set_defaults(func=lambda a: agent.run(a.name, a.argv))
-    tk = ags.add_parser("token", help="prints a token of the agent's App, for this repository, valid one hour")
+    ar.set_defaults(func=lambda a: agent.run(a.name, a.argv, a.repo))
+    tk = ags.add_parser("token", help="prints a token of the agent's App, for the repositories it is installed on, valid one hour")
     tk.add_argument("name", help="the agent's name")
     tk.set_defaults(func=lambda a: agent.token(a.name))
     st = ags.add_parser("status", help="who this agent is — App, repository, clone, gh, hooks — or this project's agents")

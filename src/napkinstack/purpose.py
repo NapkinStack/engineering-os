@@ -175,9 +175,13 @@ PURPOSE: dict[str, tuple[str, tuple[tuple[str, str], ...]]] = {
                   (("an agent named scout", "nstack agent add scout"),
                    ("a second agent with its own clone", "nstack agent add challenger --clone ../project-challenger"))),
     "agent run": ("Starts a command as the agent, always in the agent's clone whatever the current folder, "
-                  "with none of the person's credentials. Use it to launch an agent's session.",
-                  (("start Claude Code as scout", "nstack agent run scout -- claude"),)),
-    "agent token": ("Prints a token of the agent's App for this repository, valid one hour. Use it when a "
+                  "with none of the person's credentials. Its tokens reach every repository the App is "
+                  "installed on — the project's alone, as nstack agent add installs it; --repo narrows a run "
+                  "to the agent's repository and those named. Use it to launch an agent's session.",
+                  (("start Claude Code as scout", "nstack agent run scout -- claude"),
+                   ("a run whose tokens name the project and acme/site alone", "nstack agent run scout --repo site -- claude"))),
+    "agent token": ("Prints a token of the agent's App for the repositories it is installed on (in a run "
+                    "narrowed by --repo, the agent's and those alone), valid one hour. Use it when a "
                     "tool outside git and gh needs the agent's forge access.",
                     (("a token for scout", "nstack agent token scout"),)),
     "agent status": ("Says who this agent is — its App, repository, clone, gh and hooks — or, for a person, "

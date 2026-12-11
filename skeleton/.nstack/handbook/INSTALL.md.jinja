@@ -275,12 +275,32 @@ nstack agent run scout -- claude         # then, every time: your agent, in its 
 
 It makes the App from a manifest, keeps its key in a folder of the agent's own
 (`~/.config/nstack/agents/scout/`, readable by you alone; on Windows under `%APPDATA%`, as your account's permissions there allow), and clones the project beside this one,
-`<project>-scout`, configured to commit and push as the App, with tokens minted per call for
-this repository alone and valid one hour. `nstack agent run` starts the agent there without
+`<project>-scout`, configured to commit and push as the App, with tokens minted per call and
+valid one hour. `nstack agent run` starts the agent there without
 your tokens, your SSH agent or your git configuration — and refuses to start it while your
 `~/.netrc` holds a login for the forge, which git would hand over whatever its configuration. It is not a sandbox: an agent that
 looks for your files can still read them — a container or a system user of its own closes that.
 It says so as it starts, in a few lines on the error output — the agent's own output is untouched.
+
+**Which repositories the agent reaches.** Its tokens reach every repository the App is installed
+on: the project's alone, as `nstack agent add` installs it ("Only select repositories"). For an
+agent that must also read or change a sibling repository of the same owner, add that repository
+to the App's installation on the forge (*Configure* beside the App, in the owner's settings,
+under GitHub Apps), then run it as before. To
+hold one run to fewer, name them — the agent's own repository is always kept:
+
+```bash
+nstack agent run scout --repo site -- claude              # a run whose tokens name the project and acme/site alone
+nstack agent run scout --repo site --repo docs -- claude  # repeat it for several
+```
+
+`--repo` guards against a mistake; it is not a boundary an agent that wants to cannot step over:
+the installation is, and the person sets it on the forge. A repository of another owner is
+another installation, so another agent: `nstack agent add` there. `nstack agent status` says
+whether a run is narrowed, and to which repositories. Before the agent starts, a run checks once
+that the forge mints its tokens — the App still installed, each repository named in its
+installation — and otherwise fails with the gesture that fixes it; with the forge unreachable it
+starts, and says it checked nothing.
 
 **The agent commits as the App, in any repository.** Its identity is written in its own git
 configuration, the one `nstack agent run` hands git, with `user.useConfigOnly`: a second clone
