@@ -696,7 +696,7 @@ def test_an_outsider_s_older_issue_given_a_marker_never_closes_the_display_s(for
 
 
 def test_an_issue_a_collaborator_made_by_hand_run_is_the_display(forge):
-    """A person who may write runs `nstack board` with their own token: its issues are the display's."""
+    """A member or collaborator runs `nstack board` with their own token: its issues are the display's."""
     root, site = forge
     board.run(root, today=TODAY)
     for issue in site.issues.values():

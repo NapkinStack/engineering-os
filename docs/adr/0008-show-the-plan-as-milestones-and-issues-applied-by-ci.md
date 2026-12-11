@@ -5,8 +5,9 @@
   title collisions said, deliverables keyed on their identifier, the holds read with the job's
   token and the run triggered by a claim, fields compared after normalising, writes paced.
   **Clarified 2026-11-20 (D253)**: two runs at once duplicate; the next keeps the oldest — decision 11.
-  **Clarified 2026-12-11 (D367, #709)**: a marker counts only on an issue someone who may write made —
-  decision 5
+  **Clarified 2026-12-11 (D367, #709)**: a marker counts only on an issue an App, the repository's
+  owner, a member of its organisation or a collaborator made — decision 5 (D374: membership, not
+  write access, is the boundary)
 - **Date**: 2026-10-21
 - **Decision makers**: NapkinStack maintainers (`@NapkinStack/maintainers`)
 - **Scope**: project — the engine (a new verb), a workflow of the skeleton, the project's
@@ -102,12 +103,18 @@ and undone; what the run costs on a project with many pull requests.
    and the display's closed as a second. An issue counts only when a writer of the plan made it: an
    App (`user.type` `Bot` — the workflow's token, or an App installed on the repository) or a person
    whose `author_association` is `OWNER`, `MEMBER` or `COLLABORATOR` (a run by hand, decision 11).
+   The boundary is the organisation's membership, which its owners grant, not write access, which
+   the association does not say (D374): GitHub reads `MEMBER` for every member of the owning
+   organisation, one with read access only included, and one who writes through a team;
+   `COLLABORATOR` is a person invited to the repository itself. Leaving `MEMBER` out would
+   disown a team member's run by hand; reading each author's permission would cost a call per issue
+   to close a gap only the organisation's owners can open.
    Any other issue is a person's, marker or not: never changed. The association is read at each run,
-   not when the issue was made: a person who has lost write access, or whose membership of the
+   not when the issue was made: a person who has left the organisation or the repository's collaborators, or whose membership of the
    organisation is private (read as `CONTRIBUTOR` or `NONE`), no longer makes their hand run's issues
    the display's — the next run makes its own and leaves theirs open: one more reason a run by hand
    goes through the workflow (decision 11). The other way, an outsider's issue carrying a marker
-   counts once its author gains write access and, older, is kept as the display. Milestones need write access already. Where a person's milestone already holds the title
+   counts once its author becomes a member or a collaborator and, older, is kept as the display. Milestones need write access already. Where a person's milestone already holds the title
    a cycle needs — GitHub refuses two — the cycle is not shown and the run says which milestone
    stands in the way.
 6. **A hand edit.** Fields are compared after normalising — line endings and trailing space in
