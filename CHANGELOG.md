@@ -43,8 +43,9 @@ more; a new setting, `upstream_feedback`, defaults to `ask`.
   installation, chosen by the person on the forge, is the boundary; `nstack agent add` still
   installs on the project's alone. **`nstack agent run --repo <name>`** (repeated, same owner)
   narrows a run to the agent's repository and those named — a guard against a mistake, not a
-  boundary; the run checks them once before it starts, a name the installation does not hold
-  failing there with the gesture. The run's start lines and `agent status` say the scope (D378).
+  boundary; the run checks its repository and those named once before it starts — the App
+  still installed, a name the installation does not hold, or another owner's, failing there with
+  the gesture; with the forge unreachable it starts and says it checked nothing. The run's start lines and `agent status` say the scope (D378).
 - **`nstack feedback draft | check | list | send`** reports a friction with nstack itself upstream:
   the draft carries the request form's sections, the versions and `doctor`'s findings, lists the
   upstream issues that may already say it, and refuses an address, a home path, a secret or the
@@ -68,7 +69,8 @@ more; a new setting, `upstream_feedback`, defaults to `ask`.
   collaborator — membership, not write access (D374).
 - **`INSTALL.md`** says an agent's reach and `--repo` (D378), and *When the framework is wrong*:
   `nstack feedback` and the `upstream_feedback` setting; the kernel's *Commands* line names it;
-  `RULES.md` gains L12; `commands.md` is regenerated (D379).
+  `RULES.md` gains L12; `commands.md` is regenerated; the answers file gains
+  `upstream_feedback: ask`, not asked at init (D379).
 
 **In this repository only**
 
@@ -83,8 +85,7 @@ more; a new setting, `upstream_feedback`, defaults to `ask`.
 **Migration** — only for a project adopted with a go and an assumption row left open: settle it
 (*Settled by*), or record the decider's "not known" as an `R`, before `fitness` runs. An agent
 whose App is installed on more repositories than its project's now reaches them: narrow a run
-with `--repo`, or the installation on the forge. A workstation whose installed engine was
-patched by hand finds the patch replaced by the reinstall.
+with `--repo`, or the installation on the forge.
 
 ---
 
