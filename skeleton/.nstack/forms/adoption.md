@@ -65,7 +65,8 @@ the decider still supports:
 ## 4. Import
 
 <Per module: its import commit and lock — or, in its own repository, the branch's pull request
-and the three equivalence runs — and each scenario's result on the source and on the import.>
+and the three equivalence runs, with the table of the files both have as the decider settled it —
+and each scenario's result on the source and on the import.>
 
 ## 5. Decision
 

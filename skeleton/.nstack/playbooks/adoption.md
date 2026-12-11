@@ -197,8 +197,16 @@ yet; record each step in section 4, with `adoption.md` copied onto the branch.
 1. On the branch, unless the cut keeps a folder where it is (stage 3), move the code
    into `modules/<name>/` with `git mv`, so its history follows
    and every tag stays on its commit, its content unchanged. Lay the framework's files beside
-   it, rendered by `nstack init` in a scratch folder and copied; a file both have is the
-   decider's call, never overwritten.
+   it, rendered by `nstack init` in a scratch folder and copied. A file both have is the
+   decider's call, never overwritten blind: propose each in one table — the file, its kind, what
+   of the source's it keeps and where — for the decider to confirm or correct line by line. By
+   default, a **seat** keeps the source's (`.nstack/handbook/00-overview.md` §5, *Method and
+   seat*); a **method** file takes the generated one and keeps of the source's only the lines it
+   needs to work — a CI step, an ignore, an owner, a dependency ecosystem — and drops one that
+   contradicts the method; what else it said is study material for the context pull request
+   (stage 5), through the interview, cited. A check of the source that guards such a file follows
+   the decision, its content changed as the table says — the decider's word is the asking this
+   stage requires for more than an argument —, recorded in section 4.
 2. Keep each consumed entry at the root, pointing into its module, and nothing else of the code
    but the folders the cut keeps where they are.
 3. Equivalence, with the branch as the source: a user's project at the oldest version the

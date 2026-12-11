@@ -228,7 +228,8 @@ def run(root: Path, check_only: bool = False) -> int:
     for folder in _ignored(root, wanted):
         print(f"WARNING: {folder}/ is ignored by git: an agent starting from a fresh clone would not have the "
               "skills.\n"
-              f"      Action: remove the {folder}/ line from .gitignore — nstack update does — then commit the folder.")
+              f"      Action: remove the {folder}/ line from .gitignore, then commit the folder — an update removes "
+              "only the line the framework wrote, never one of the project's own.")
     print("\nThey trigger on their own from their description; an agent can also")
     print("invoke them by name. The kernel stays in AGENTS.md.")
     return 0
