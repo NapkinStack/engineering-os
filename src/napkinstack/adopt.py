@@ -250,6 +250,14 @@ def import_module(root: Path, name: str, from_: str, owner: str, criticality: st
         print(f"FAIL [adopt import] {why}\n      Action: the decider decides the cut at stage 3 of "
               f".nstack/playbooks/adoption.md; record decision, decider and decided_on in {ADOPTION.as_posix()}.")
         return 1
+    from napkinstack.fitness.plan import open_assumptions
+
+    if left := open_assumptions((root / ADOPTION).read_text(encoding="utf-8")):
+        print(f"FAIL [adopt import] the go leaves {', '.join(left)} unsettled: a go holds no unconfirmed assumption."
+              "\n      Action: settle each by an answer of the interview, 'not known' "
+              "included, or the intent file cited (Settled by), or the decision is "
+              "clarify (.nstack/playbooks/adoption.md, stage 3).")
+        return 1
     if not modules.NAME.fullmatch(name):
         print(f"FAIL [adopt import] invalid name '{name}': kebab-case expected, for example billing.")
         return 1

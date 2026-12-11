@@ -382,3 +382,18 @@ def test_a_commit_git_refuses_leaves_no_half_made_project_and_a_rerun_starts_it(
         monkeypatch.setenv(name, value)
     assert adopt.start(str(folder), root, answers, str(template), "HEAD", None) == 0
     assert (root / "docs" / "project" / "adoption.md").is_file()
+
+
+def test_nothing_is_imported_while_the_go_leaves_an_assumption_open(tmp_path, template, capsys):
+    """PDR-0027 acceptance criterion 3: a go holds no unconfirmed assumption."""
+    root = _start(tmp_path, template, str(_site(tmp_path / "site")), decide=False)
+    form = root / "docs/project/adoption.md"
+    form.write_text(form.read_text(encoding="utf-8").replace("| A1 | | |", "| A1 | Is it still deployed? | |"),
+                    encoding="utf-8")
+    _decide(root)
+    args = (root, "page", "modules/page", "acme/platform", "standard", False, None, None, None)
+    assert adopt.import_module(*args) == 1
+    assert "A1 unsettled" in capsys.readouterr().out
+    form.write_text(form.read_text(encoding="utf-8").replace("deployed? | |", "deployed? | R1 |"), encoding="utf-8")
+    _git(root, "commit", "-qam", "A1 settled by R1")
+    assert adopt.import_module(*args) == 0
