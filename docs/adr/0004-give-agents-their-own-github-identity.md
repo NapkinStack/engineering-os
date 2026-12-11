@@ -3,7 +3,9 @@
 - **Status**: Accepted (2026-09-16, by the maintainer; the success criterion is observed in
   the pilot project); clarified on 2026-09-19 (who verified, D32; an approval covers what it
   read, D31), on 2026-09-20 (two powers, never in the same hand, PDR-0008) and on 2026-11-02
-  (the identity in one command, D196). **Clarified
+  (the identity in one command, D196). **Amended 2026-12-11 (D378, #726)**, the decider: a
+  token reaches every repository the App's installation reaches — the installation, chosen by the
+  person on the forge, is the boundary; `nstack agent run --repo` narrows a run. **Clarified
   2026-10-28 (D175)**: the deferred decision is taken by PDR-0021, within its bound — on a project
   answering `approval: agent`, another agent approves `prototype` and `standard`
   modules; elsewhere this record stands as written
@@ -154,7 +156,7 @@ accepted result · red: the refusal · dotted cross: what the agent's session ne
 |---|---|---|
 | Identity | One GitHub App per organisation, installed only on the repositories where agents work | An App consumes no seat |
 | Permissions | Contents, Pull requests, Issues: read and write; Actions, Checks: read; Commit statuses: write, the record's own status (D221). Workflows: write only where agents maintain CI, as in this repository. Never Administration | The App's permissions bound every token |
-| Credentials | The private key in the workstation's secret store or the CI's secrets, never in a repository; tokens limited to the repository | Tokens expire after 1 hour and can be narrowed |
+| Credentials | The private key in the workstation's secret store or the CI's secrets, never in a repository; tokens limited to the repositories the App is installed on, which the person chooses (D378; `--repo` narrows a run) | Tokens expire after 1 hour and can be narrowed |
 | The agent's session | Reaches no human credential: no SSH key, token or GitHub CLI login of a human (a sandbox, a container or a dedicated system user) | Otherwise the agent approves under a human's name |
 | Merge | Ruleset on the main branch: pull request, at least 1 approval, code owner review, required checks, **empty bypass list** | Administrators bypass only when listed: with an empty list, this repository's ruleset answers `current_user_can_bypass: never` to the organisation owner |
 | Code owners | A default owner — `*` followed by the foundation team, first line of `CODEOWNERS` — so the code owner review covers every path | A dedicated App's approval can count toward the approval count — the `renovate-approve` App exists for that — but an App is never a code owner |

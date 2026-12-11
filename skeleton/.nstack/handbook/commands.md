@@ -40,7 +40,7 @@ nstack runs, `--help` says the same for the version this project pins.
 | [`nstack agent`](#nstack-agent) | an agent's own identity: its GitHub App and clone, none of your credentials |
 | [`nstack agent add`](#nstack-agent-add) | creates the agent's App and its clone — a person's command, two clicks |
 | [`nstack agent run`](#nstack-agent-run) | starts a command as the agent, in its clone, with none of your credentials |
-| [`nstack agent token`](#nstack-agent-token) | prints a token of the agent's App, for this repository, valid one hour |
+| [`nstack agent token`](#nstack-agent-token) | prints a token of the agent's App, for the repositories it is installed on, valid one hour |
 | [`nstack agent status`](#nstack-agent-status) | who this agent is — App, repository, clone, gh, hooks — or this project's agents |
 | [`nstack agent credential`](#nstack-agent-credential) | git's credential helper, set in the agent's clone |
 | [`nstack init`](#nstack-init) | creates a new project from the skeleton |
@@ -852,7 +852,8 @@ positional arguments:
   {add,run,token,status,credential}
     add                 creates the agent's App and its clone — a person's command, two clicks
     run                 starts a command as the agent, in its clone, with none of your credentials
-    token               prints a token of the agent's App, for this repository, valid one hour
+    token               prints a token of the agent's App, for the repositories it is installed
+                        on, valid one hour
     status              who this agent is — App, repository, clone, gh, hooks — or this project's
                         agents
     credential          git's credential helper, set in the agent's clone
@@ -897,22 +898,28 @@ Then, usually: nstack agent run <name> -- <command>
 ## `nstack agent run`
 
 ```text
-usage: nstack agent run [-h] name ...
+usage: nstack agent run [-h] [--repo NAME] name ...
 
 Starts a command as the agent, always in the agent's clone whatever the current
-folder, with none of the person's credentials. Use it to launch an agent's
-session.
+folder, with none of the person's credentials. Its tokens reach every
+repository the App is installed on — the project's alone, as nstack agent add
+installs it; --repo narrows a run to the agent's repository and those named.
+Use it to launch an agent's session.
 
 positional arguments:
-  name        the agent's name, as nstack agent add gave it
-  command     -- then the agent's command
+  name         the agent's name, as nstack agent add gave it
+  command      -- then the agent's command
 
 options:
-  -h, --help  show this help message and exit
+  -h, --help   show this help message and exit
+  --repo NAME  narrows the run's tokens to the agent's repository and this one, same owner; repeat
+               it for several (default: every repository the App is installed on)
 
 Examples:
   # start Claude Code as scout
   nstack agent run scout -- claude
+  # a run whose tokens name the project and acme/site alone
+  nstack agent run scout --repo site -- claude
 ```
 
 ## `nstack agent token`
@@ -920,7 +927,8 @@ Examples:
 ```text
 usage: nstack agent token [-h] name
 
-Prints a token of the agent's App for this repository, valid one hour. Use it
+Prints a token of the agent's App for the repositories it is installed on (in a
+run narrowed by --repo, the agent's and those alone), valid one hour. Use it
 when a tool outside git and gh needs the agent's forge access.
 
 positional arguments:
