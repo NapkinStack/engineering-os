@@ -37,6 +37,7 @@ class Forge(http.server.BaseHTTPRequestHandler):
     owner_type = "Organization"
     calls: list = []
     token_bodies: list = []
+    reachable = {"demo"}  # the repositories the App's installation holds
     git_auth: list = []
 
     def log_message(self, *args):
@@ -106,7 +107,7 @@ class Forge(http.server.BaseHTTPRequestHandler):
             if not self._app_jwt():
                 return self._send(401, {"message": "Bad credentials"})
             Forge.token_bodies.append(body)
-            if body.get("repositories") not in (None, ["demo"]):  # a name the installation does not hold
+            if not set(body.get("repositories") or ()) <= Forge.reachable:  # a name the installation does not hold
                 return self._send(422, {"message": "There is at least one repository that does not exist"})
             return self._send(201, {"token": "ghs_installation-token", "expires_at": "2099-01-01T00:00:00Z"})
         self._send(404, {"message": "Not Found"})
@@ -115,6 +116,7 @@ class Forge(http.server.BaseHTTPRequestHandler):
 @pytest.fixture
 def forge(monkeypatch, tmp_path):
     Forge.installed, Forge.owner_type, Forge.calls, Forge.token_bodies, Forge.git_auth = True, "Organization", [], [], []
+    Forge.reachable = {"demo"}
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Forge)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     url = f"http://127.0.0.1:{server.server_address[1]}"
@@ -210,10 +212,12 @@ def test_one_command_makes_the_app_installs_it_and_configures_an_isolated_clone(
     assert "the person's: dispatching a workflow run, and a change under .github/workflows/" in out
 
 
-def test_the_minted_token_reaches_only_this_repository_and_serves_git(forge, project, tmp_path):
+def test_the_minted_token_reaches_the_installation_and_serves_git(forge, project, tmp_path):
+    """#726: unnarrowed, the token asks for the installation's repositories — the project's alone, as
+    add installs it; the person widens it on the forge."""
     assert agent.add(project, "scout", browser=Browser()) == 0
     assert agent.mint("scout") == "ghs_installation-token"
-    assert Forge.token_bodies[-1] == {"repositories": ["demo"]}
+    assert Forge.token_bodies[-1] == {}
     host = urllib.parse.urlsplit(forge).netloc
     answer = subprocess.run([sys.executable, "-m", "napkinstack", "agent", "credential", "scout", "get"],
                             input=f"protocol=https\nhost={host}\n\n", capture_output=True, text=True,
@@ -525,6 +529,50 @@ def test_run_says_what_the_agent_gets_and_what_it_keeps_of_the_person(forge, pro
     assert "kept: your agent tool's own configuration" in said and "nstack agent status" in said
 
 
+_SCOPE = "import os; print(os.environ.get('NSTACK_AGENT_REPOS'))"
+
+
+def test_a_run_reaches_the_installation_and_checks_its_own_repository_first(forge, project, monkeypatch):
+    """#726: unnarrowed, the run checks its own repository once, then every mint asks for the whole
+    installation; a scope left in the person's shell does not narrow it."""
+    assert agent.add(project, "scout", browser=Browser()) == 0
+    monkeypatch.setenv("NSTACK_AGENT_REPOS", "left-over")
+    Forge.token_bodies.clear()
+    done = _run("run", "scout", "--", sys.executable, "-c", _SCOPE)
+    assert done.returncode == 0 and done.stdout == "None\n", done.stderr
+    assert Forge.token_bodies == [{"repositories": ["demo"]}], "one check of its own repository, before it starts"
+    assert "tokens: every repository the App is installed on" in done.stderr
+    assert "--repo <name>" in done.stderr
+
+
+def test_repo_narrows_the_run_to_its_own_repository_and_those_named(forge, project):
+    """#726: --repo, before or after the name, by name or owner/name, repeated, kept in the run's
+    environment for git's helper and the gh shim; the agent's own repository is always kept."""
+    assert agent.add(project, "scout", browser=Browser()) == 0
+    Forge.reachable = {"demo", "site", "docs"}
+    Forge.token_bodies.clear()
+    done = _run("run", "--repo", "acme/site", "scout", "--repo", "docs", "--repo=Site", "--", sys.executable, "-c", _SCOPE)
+    assert done.returncode == 0 and done.stdout == "site,docs\n", done.stderr
+    assert Forge.token_bodies == [{"repositories": ["demo", "site", "docs"]}]
+    assert "tokens: acme/demo, acme/site, acme/docs alone (--repo)" in done.stderr
+    done = _run("status", env={**agent._environment("scout", ["site"])})
+    assert "tokens: acme/demo, acme/site alone (--repo)" in done.stdout, done.stdout
+
+
+def test_repo_refuses_another_owner_and_a_repository_the_app_is_not_installed_on(forge, project):
+    """#726: another owner is another installation; a name the installation does not hold fails
+    before the agent starts, with the gesture that installs the App there."""
+    assert agent.add(project, "scout", browser=Browser()) == 0
+    started = "print('started')"
+    done = _run("run", "scout", "--repo", "other/site", "--", sys.executable, "-c", started)
+    assert done.returncode == 1 and "started" not in done.stdout
+    assert "--repo other/site: a repository of acme" in done.stdout and "nstack agent add" in done.stdout
+    done = _run("run", "scout", "--repo", "site", "--", sys.executable, "-c", started)
+    assert done.returncode == 1 and "started" not in done.stdout
+    assert "narrows its tokens to acme/site beside acme/demo" in done.stdout
+    assert "/apps/demo-scout/installations/new" in done.stdout, done.stdout
+
+
 @pytest.mark.skipif(os.name != "posix", reason="a POSIX stand-in for claude")
 def test_claude_gets_settings_of_the_agent_s_own_that_keep_the_sandbox(forge, project, tmp_path, monkeypatch):
     _claude_stand_in(tmp_path, monkeypatch)
@@ -717,9 +765,10 @@ def test_the_person_s_keys_in_the_agent_s_settings_survive_a_run(forge, project,
             assert "claude-settings.json.bak" in capsys.readouterr().err
 
 
-def test_an_agent_made_before_a_rename_follows_it(forge, project, capsys):
+def test_an_agent_made_before_a_rename_follows_it(forge, project, capsys, monkeypatch):
     """#559: the stored name is refused once the repository is renamed; the forge redirects it, so
     the agent follows, says so, stores the new name, and its token is still for that repository alone."""
+    monkeypatch.setenv(agent.REPOS, "")  # as a run checks its own repository before it starts (#726)
     assert agent.add(project, "scout", browser=Browser()) == 0
     path = Path(os.environ["NSTACK_AGENTS_HOME"]) / "scout" / "app.json"
     app = json.loads(path.read_text())
@@ -736,8 +785,9 @@ def test_an_agent_made_before_a_rename_follows_it(forge, project, capsys):
     assert agent.mint("scout") == "ghs_installation-token" and Forge.token_bodies == [{"repositories": ["demo"]}]
 
 
-def test_a_followed_rename_says_the_project_s_answers_still_name_the_old_one(forge, project, capsys):
+def test_a_followed_rename_says_the_project_s_answers_still_name_the_old_one(forge, project, capsys, monkeypatch):
     """#559: status lists the agents of the answers' repository: until they are renamed, this one is not."""
+    monkeypatch.setenv(agent.REPOS, "")  # as a run checks its own repository before it starts (#726)
     assert agent.add(project, "scout", browser=Browser()) == 0
     path = Path(os.environ["NSTACK_AGENTS_HOME"]) / "scout" / "app.json"
     app = json.loads(path.read_text())
@@ -748,8 +798,9 @@ def test_a_followed_rename_says_the_project_s_answers_still_name_the_old_one(for
     assert "The project's answers still name acme/formerly" in capsys.readouterr().out
 
 
-def test_a_name_the_forge_does_not_know_names_the_clone_s_origin(forge, project, capsys):
+def test_a_name_the_forge_does_not_know_names_the_clone_s_origin(forge, project, capsys, monkeypatch):
     """#559: nothing redirects: the message says the stored name and the clone's origin, not only the App."""
+    monkeypatch.setenv(agent.REPOS, "")  # as a run checks its own repository before it starts (#726)
     assert agent.add(project, "scout", browser=Browser()) == 0
     path = Path(os.environ["NSTACK_AGENTS_HOME"]) / "scout" / "app.json"
     app = json.loads(path.read_text())
@@ -762,8 +813,9 @@ def test_a_name_the_forge_does_not_know_names_the_clone_s_origin(forge, project,
     assert json.loads(path.read_text())["repo"] == "acme/gone"
 
 
-def test_a_repository_given_to_another_owner_is_not_followed(forge, project, capsys):
+def test_a_repository_given_to_another_owner_is_not_followed(forge, project, capsys, monkeypatch):
     """#559: another owner is another installation: nothing stored, the person remakes the agent."""
+    monkeypatch.setenv(agent.REPOS, "")  # as a run checks its own repository before it starts (#726)
     assert agent.add(project, "scout", browser=Browser()) == 0
     path = Path(os.environ["NSTACK_AGENTS_HOME"]) / "scout" / "app.json"
     app = json.loads(path.read_text())
