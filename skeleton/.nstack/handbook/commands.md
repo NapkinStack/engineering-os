@@ -715,7 +715,9 @@ options:
   --root ROOT        project root (default: the nearest folder holding .copier-answers.yml, this
                      one or above; else the current folder)
   --session SESSION  the agent's session, written on the hold
-  --person PERSON    the person accountable, such as @alice (default: git's user)
+  --person PERSON    the person you work for, by their forge handle such as @alice — an agent asks
+                     it once and never takes git's user (default: git's user, a person claiming
+                     for themself)
   --take-over        take a hold nobody has worked on for hold_days, or your own person's from
                      another agent's session or any session outside nstack agent run — recorded,
                      with its previous holder; your own agent restarted needs none: it renews

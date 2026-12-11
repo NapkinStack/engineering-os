@@ -232,7 +232,8 @@ def build_parser() -> argparse.ArgumentParser:
     cl.add_argument("deliverable", help="the deliverable's identifier, D<n>, in the accepted cycle — "
                                         "or an issue no cycle plans: '#<n>' quoted (# starts a shell comment), or <n>")
     cl.add_argument("--session", help="the agent's session, written on the hold")
-    cl.add_argument("--person", help="the person accountable, such as @alice (default: git's user)")
+    cl.add_argument("--person", help="the person you work for, by their forge handle such as @alice — an agent asks it "
+                                    "once and never takes git's user (default: git's user, a person claiming for themself)")
     cl.add_argument("--take-over", action="store_true",
                     help="take a hold nobody has worked on for hold_days, or your own person's from another agent's session or any session outside nstack agent run — recorded, with its previous holder; your own agent restarted needs none: it renews")
     rs = _add(sub, "unclaim", "gives a held deliverable back: its holder, the decider, or anyone once stale",
