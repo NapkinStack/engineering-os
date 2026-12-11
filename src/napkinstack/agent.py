@@ -54,6 +54,7 @@ PERSONAL = ("GH_TOKEN", "GITHUB_TOKEN", "GH_ENTERPRISE_TOKEN", "GITHUB_ENTERPRIS
             # who the person commits as: they override every configuration (#456)
             "GIT_AUTHOR_NAME", "GIT_AUTHOR_EMAIL", "GIT_COMMITTER_NAME", "GIT_COMMITTER_EMAIL", "EMAIL")
 REFUSED_AUTH = {"login", "logout", "refresh", "setup-git", "switch"}  # what would keep or change a login
+PERSON_GESTURES = ("merge", "review")  # `gh pr <verb>`: a person's by the method, said when made as the App (#724)
 CI_LOGS = "results-receiver.actions.githubusercontent.com"  # where github.com serves a run's logs
 # The repositories a run narrows its tokens to, beside the agent's own (`nstack agent run --repo`):
 # read by every mint of the run — git's helper and the gh shim inherit it. A guard against a
@@ -304,9 +305,15 @@ def _shim(name: str) -> bool:
         return False
     (folder / "bin").mkdir(exist_ok=True)
     engine = _engine()
+    # #724: a person's `!` in the agent's session runs here too — a gesture the method gives a person
+    # says whose App the forge records it as; never refused, an agent may merge where the project says so.
+    said = (f"gh: this {{}} is recorded at the forge as agent {name}'s App, not a person's; "
+            "a person's own gesture is made in their own terminal, outside the agent's session")
     if os.name == "nt":
         refuse = "".join(f'if "%1"=="auth" if "%2"=="{verb}" (echo gh: auth {verb} refused, this agent\'s token '
                          "is minted per call 1>&2 & exit /b 2)\r\n" for verb in sorted(REFUSED_AUTH))
+        refuse += "".join(f'if "%1"=="pr" if "%2"=="{verb}" echo {said.format(verb)} 1>&2\r\n'
+                          for verb in PERSON_GESTURES)
         (folder / "bin" / "gh.cmd").write_text(
             "@echo off\r\nsetlocal\r\n" + refuse
             + f"for /f \"delims=\" %%t in ('{engine} agent token {name}') do set GH_TOKEN=%%t\r\n"
@@ -320,6 +327,8 @@ def _shim(name: str) -> bool:
         f"# gh as the App of agent {name}: a token minted per call, never kept (nstack agent).\n"
         f'if [ "$1" = auth ]; then case "$2" in {"|".join(sorted(REFUSED_AUTH))})\n'
         '  echo "gh: auth $2 refused - this agent\'s token is minted per call" >&2; exit 2;; esac; fi\n'
+        f'if [ "$1" = pr ]; then case "$2" in {"|".join(PERSON_GESTURES)})\n'
+        f'  echo "{said.format("$2")}" >&2;; esac; fi\n'
         f"GH_TOKEN=\"$({engine} agent token {name})\" || exit 1\n"
         "unset GITHUB_TOKEN GH_ENTERPRISE_TOKEN GITHUB_ENTERPRISE_TOKEN GH_HOST\n"
         f"GH_CONFIG_DIR={shlex.quote(str(folder / 'gh'))}\nexport GH_TOKEN GH_CONFIG_DIR\n"
@@ -576,7 +585,8 @@ def add(root: Path, name: str, mine: bool = False, workflows: bool = False, clon
          "and helpers are not read.\n"
          + ("  - hooks: the project's, run on every commit, installed by this engine's pre-commit.\n" if hooked else
             "  - hooks: none, the project has no .pre-commit-config.yaml.\n")
-         + ("  - gh: as the App, from the agent's own folder; gh auth refused.\n" if shim else
+         + ("  - gh: as the App, from the agent's own folder; gh auth refused; pr merge and pr review say the "
+            "forge records the agent — a person's gesture is made in their own terminal.\n" if shim else
             "  - gh: not found on this workstation; once installed, run this command again.\n")
          + "  - a push to the repository, tried without writing: accepted.\n"
          + "  - the person's: dispatching a workflow run" + ("" if workflows else ", and a change under .github/workflows/")
@@ -814,7 +824,9 @@ def status(name: str | None, root: Path | None = None, everywhere: bool = False)
               "  - tokens: every repository the App is installed on (its installation settings on the forge); "
               f"a person narrows a run with nstack agent run {name} --repo <name>.\n")
              if session == name else "")
-          + (f"  - gh: as the App ({shim}); gh auth is refused.\n" if first and Path(first) == shim else
+          + (f"  - gh: as the App ({shim}); gh auth is refused; pr merge and pr review say the forge records "
+             "the agent — a command your person types through your tool runs here too.\n"
+             if first and Path(first) == shim else
              "  - gh: " + ("the App's shim is not first on PATH: gh here is not the agent." if shim.exists() else
                            "not installed for the agent: a person runs nstack agent add " + name + " again once gh is installed.") + "\n")
           + ("  - hooks: the project's, run on every commit.\n" if hooked else
