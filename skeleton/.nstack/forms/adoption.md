@@ -51,6 +51,11 @@ round: 1
 |---|---|---|
 | S1 | | |
 
+**Route** *(stage 1: does any user consume the root?)*: new project · in its own repository · stop.
+For the in-place route, each consumed entry — its file, the address users reach, the refs they
+record (tag scheme) —, the folders the cut keeps where they are and why, and the oldest version
+the decider still supports:
+
 **Not imported, and why:**
 
 **Debt:**
@@ -59,7 +64,8 @@ round: 1
 
 ## 4. Import
 
-<Per module: the pull request, and each scenario's result on the source and on the import.>
+<Per module: its import commit and lock — or, in its own repository, the branch's pull request
+and the three equivalence runs — and each scenario's result on the source and on the import.>
 
 ## 5. Decision
 

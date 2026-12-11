@@ -3,7 +3,10 @@
 - **Status**: Accepted (2026-12-05, on the decider's word), from #601; proposed in #602;
   clarified 2026-12-05 by the decider (ADR-0012): the import lands before the first push, not in a
   pull request, whose squash (G15) would flatten its history; amended 2026-12-06 by the decider
-  (#623): a project whose root its users consume is cut into modules in its own repository
+  (#623): a project whose root its users consume is cut into modules in its own repository;
+  clarified 2026-12-11 by the decider (D368): such a project's code that moving would change for
+  its users stays where it is, and the success criterion's "no source file changed" is the two
+  named projects', the in-place route being observed on the framework adopting itself
 - **Date**: 2026-12-05
 - **Decision makers**: NapkinStack maintainers (`@NapkinStack/maintainers`)
 - **Modules affected**: `nstack init` and a new verb, the framing and discovery playbooks, the
@@ -89,7 +92,8 @@ documents the existing project; here, it is verified.
 
 ## Decision
 
-`nstack adopt <source>` creates a new project. It records the source as read-only: a path or a
+`nstack adopt start <source> <folder>` creates a new project (then `adopt import` per module and
+`adopt check` for the equivalence). It records the source as read-only: a path or a
 URL, and the commit it is read at. A piloting agent then runs five stages. The human answers
 questions and decides; everything else is the agents' work.
 
@@ -121,7 +125,9 @@ the address and the refs its users recorded. A new project would lose both: the 
 history and brings no tag, so a user's next update finds neither its source nor its version. For
 it, stages 1 to 3 run as above, and the cut is carried out **in its own repository**, on a branch
 the decider merges: the code moves into `modules/<name>/` with its history — or stays, when it
-is already laid out in the engine's module folders —, its tags stay on
+is already laid out in the engine's module folders, or when moving it would change what its users
+receive or break what reads its path (a hook, the forge's dependency updates, a test fixture): the
+proposal names each folder that stays and why —, its tags stay on
 their commits, and the root keeps only the entries users consume, each pointing into its module.
 Where the address is the code itself (a Go module path, a Terraform module sourced at the root),
 nothing can move: the proposal says so and adoption stops.
@@ -144,7 +150,7 @@ flowchart LR
 Legend: cylinder = the existing project, never written; box = a stage run by agents; circle =
 the person; dotted arrow = the person's part.
 
-**Nominal journey:** a decider runs `nstack adopt ../site`, answers a handful of questions,
+**Nominal journey:** a decider runs `nstack adopt start ../site site`, answers a handful of questions,
 accepts the proposed cut, sees the import pushed with its equivalence proof green, and approves
 one pull request, the context. Their next pull request changes the product.
 
@@ -194,6 +200,10 @@ approves the context pull request. Agents study, propose, import and write.
 > public repository with history read anonymously — are adopted in one command, a proven first push
 > and one pull request each, with under 30 minutes of the decider's time for the small one, no source file
 > changed, and their next pull request being product work** before **2027-02-28**.
+
+"No source file changed" is the two named projects': neither is a root its users consume. That
+route changes its source by the branch the decider merges, and is observed on the framework
+adopting itself (rehearsal 2), against the acceptance criterion it has above.
 
 How it is observed: the two adoptions' first pushes and pull requests, their `adoption.md`, and the decider's
 time as they report it.

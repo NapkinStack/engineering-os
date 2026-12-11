@@ -26,7 +26,12 @@ URL read anonymously — and what it is read at: the commit, or with no history 
 tree's hash (`sha256sum` of each file, sorted, hashed). It refuses a git source with
 uncommitted changes. A later change to the source is read again before stage 4, never mixed in.
 The study finds whether users consume the source's root; when they do, the project made here
-only holds stages 1 to 3, and its `adoption.md` moves to the source's branch at stage 4.
+only holds stages 1 to 3, and its `adoption.md` is copied onto the source's branch at stage 4.
+
+**Labels and token.** On GitHub, the framework's labels (G11) are created by the decider's
+`nstack settings --apply`, under their own login to the forge's CLI or a token in `GH_TOKEN`;
+`nstack doctor` reads the repository with a token in `GH_TOKEN` (or `GITHUB_TOKEN`) that may read
+its settings. Tell the decider both gestures when setup ends; with no forge, neither applies.
 
 **Scratch copy.** A command of the source runs only in a copy outside this repository, deleted
 once its result is recorded; whoever runs it, the pilot or a verifier, makes their own.
@@ -116,7 +121,9 @@ Write section 3:
   covers; it goes into the module's `MANIFEST.yaml` at import. Keep a source already laid out
   in the engine's module folders (`modules`, `services`, `apps`, `packages`, `contracts`,
   `platform`, stage 1): it moves nothing, and the engine may give such a folder a role a move
-  would change. A file outside the folder that the build reads stays
+  would change. On the route below, code that moving would change for its users, or whose path
+  something reads — a hook, the forge's dependency updates, a test fixture — stays too: the cut
+  names each such folder and why. A file outside the folder that the build reads stays
   where the build expects it, and the cut says so; so does an entry users consume at the root
   (*The route*, below).
 - **The characterization scenarios.** Today's behaviour as *given, when, then*, each with
@@ -185,7 +192,7 @@ own repository, which the decider merges by pull request. Stage 4's `adopt impor
 are `main`'s own ancestors, and git follows an unchanged moved file as a rename. No verb does it
 yet; record each step in section 4, with `adoption.md` copied onto the branch.
 
-1. On the branch, unless the cut keeps the source's layout (then nothing moves), move the code
+1. On the branch, unless the cut keeps a folder where it is (stage 3), move the code
    into `modules/<name>/` with `git mv`, so its history follows
    and every tag stays on its commit, its content unchanged. Lay the framework's files beside
    it, rendered by `nstack init` in a scratch folder and copied; a file both have is the
