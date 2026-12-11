@@ -141,8 +141,8 @@ upstream_feedback:
   choices: [ask, auto, "off"]
   default: ask
   help: >-
-    Whether nstack feedback send asks before each draft (ask), does not (auto), or the project reports
-    nothing upstream (off)
+    How a report on nstack itself leaves: a person sends each from their terminal (ask), the drafter
+    sends it at once, an agent with its own App (auto), or nothing is reported upstream (off)
 
 # The agent tools the team uses (PDR-0028, ADR-0014): a comma-separated list, open — a name the engine
 # does not know is kept. Asked at init; empty, nothing changes. `nstack config agents` changes it.

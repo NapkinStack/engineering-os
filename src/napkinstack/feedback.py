@@ -6,14 +6,13 @@ findings, searches the open and closed issues for one that already says it, and 
 what must not leave the workstation — addresses, local paths, the project's names, secrets. The
 draft is written to an outbox of this workstation, kept per project, never in a repository.
 
-`nstack feedback send`, a person's gesture in their own terminal, shows each draft of this project,
-checks it again and sends it under the person's identity: their GitHub CLI, else the upstream form
-pre-filled in their browser. Sending needs a terminal, in every mode: an agent's tool runs commands
-without one, so an agent working in the person's own session, whose gh is the person's, does not
-send by slip — a guard, not a wall, as for `nstack settings --apply`. Under `nstack agent run` it is
-refused outright: gh is the App, and the App never writes upstream (ADR-0004). The project's
-`upstream_feedback` setting says whether the person is asked before each draft (`ask`, the default),
-not asked (`auto`), or whether the project reports nothing (`off`).
+The project's `upstream_feedback` setting says how a draft leaves. `auto`: at once, by whoever drafted
+it — an agent with its own gh (its App under `nstack agent run`, as a program sends its own
+diagnosis), a person with theirs; where the forge refuses or no gh is logged in, the draft waits
+for a person. `ask`, the default: a person runs `nstack feedback send` at their terminal and is
+asked before each — an agent's session, or no terminal, is refused (a guard against a slip, not a
+wall, as for `nstack settings --apply`); without a GitHub CLI the upstream form opens pre-filled
+in their browser. `off`: nothing is drafted or sent.
 
 With no forge, no GitHub CLI and no browser, the draft is a file, and the link says where it goes.
 """
@@ -340,9 +339,11 @@ def draft(root: Path, title: str, body_file: str, agent: str | None = None) -> i
              + "\n      ".join(found)
              + f"\n      Action: edit {path} — say it generically — then nstack feedback check {path}")
         return 1
-    _say("  - checked: no address, home path, secret or name of this project.\n"
-         "  - sending is the person's gesture, at their own terminal: nstack feedback send — tell your person "
-         "a draft waits.")
+    _say("  - checked: no address, home path, secret or name of this project.")
+    if _mode(root) == "auto":  # the decider let drafts go alone: sent now, as a program sends its own diagnosis
+        return send(root, path)
+    _say("  - in this project a person confirms each draft at their terminal: tell your person a draft waits — "
+         "nstack feedback send.")
     return 0
 
 
@@ -402,21 +403,20 @@ def _agent_s_gh() -> bool:
 
 
 def send(root: Path, path: Path | None = None, browser=webbrowser, ask=input) -> int:
-    """Sends this project's drafts under the person's identity, each shown and checked first."""
-    if os.environ.get("NSTACK_AGENT") or _agent_s_gh():
-        _say("FAIL [feedback] sending is a person's gesture: in an agent's session, gh is its App, and the App "
-             "never writes upstream — ! in an agent's session runs as the agent too.\n"
-             "      Action: the person runs nstack feedback send in their own terminal, at the project's root.")
-        return 1
+    """Sends this project's drafts upstream, each checked again first: in `auto`, by whoever runs it —
+    an agent with its own gh, a person with theirs; in `ask`, a person at their terminal, asked each."""
     mode = _mode(root)
     if mode == "off":
         _say("FAIL [feedback] this project reports nothing upstream: its upstream_feedback setting is off.\n"
              "      Action: the decider changes it — nstack config upstream_feedback ask")
         return 1
-    if not _terminal():
-        _say("FAIL [feedback] sending is confirmed at a terminal, and there is none here — an agent's tool runs "
-             "commands without one: nothing was sent.\n"
-             "      Action: the person runs nstack feedback send in their own terminal, at the project's root.")
+    agent = bool(os.environ.get("NSTACK_AGENT")) or _agent_s_gh()
+    at_terminal = _terminal() and not agent
+    if mode == "ask" and not at_terminal:
+        _say("FAIL [feedback] in this project a person confirms each draft at their terminal (upstream_feedback "
+             "ask), and this is " + ("an agent's session" if agent else "no terminal") + ": nothing was sent.\n"
+             "      Action: tell your person a draft waits — they run nstack feedback send in their own terminal; "
+             "or the decider lets drafts go alone: nstack config upstream_feedback auto")
         return 1
     if path and not path.is_file():
         _say(f"FAIL [feedback] no draft at {path}.\n      Action: nstack feedback list")
@@ -427,9 +427,10 @@ def send(root: Path, path: Path | None = None, browser=webbrowser, ask=input) ->
         return 1
     drafts = [path] if path else _pending(root, False)
     if not drafts:
-        _say("No draft waiting for this project: an agent writes one with nstack feedback draft.")
+        _say("No draft waiting for this project: nstack feedback draft writes one.")
         return 0
     gh = _gh()
+    waits = "      Action: tell your person — they send it with nstack feedback send in their own terminal."
     failed = 0
     for one in drafts:
         meta, body = _read(one)
@@ -453,10 +454,16 @@ def send(root: Path, path: Path | None = None, browser=webbrowser, ask=input) ->
             done = subprocess.run([gh, "issue", "create", "--repo", UPSTREAM, "--title", title, "--body-file", "-"],
                                   input=_issue_body(body), capture_output=True, text=True)
             if done.returncode:
-                _say(f"FAIL [feedback] gh refused it: {done.stderr.strip()}\n      Action: the draft is kept in {one}.")
+                _say(f"FAIL [feedback] the forge refused it: {done.stderr.strip()}\n      The draft is kept in {one}.\n"
+                     + (waits if agent else "      Action: check gh auth status, then nstack feedback send again."))
                 failed += 1
                 continue
             sent = done.stdout.strip().splitlines()[-1] if done.stdout.strip() else "sent"
+        elif not at_terminal:
+            _say(f"Not sent: no GitHub CLI logged in here, and no person at a terminal to submit the form. The draft "
+                 f"is kept in {one}.\n" + waits)
+            failed += 1
+            continue
         else:
             url, whole = link(title, body)
             if not browser.open(url):
@@ -466,7 +473,8 @@ def send(root: Path, path: Path | None = None, browser=webbrowser, ask=input) ->
             _say(f"Opened, not sent: the form is pre-filled in your browser, and submitting it is yours. Once it is "
                  f"submitted, delete {one}; until then nstack feedback list shows it.")
             continue
-        _write(outbox() / "sent" / one.name, {**meta, "sent": sent, "on": time.strftime("%Y-%m-%d %H:%M")}, body)
+        _write(one.parent.parent / "sent" / one.name, {**meta, "sent": sent, "on": time.strftime("%Y-%m-%d %H:%M")},
+               body)  # beside the drafts: an agent's sandbox writes its own folder alone
         one.unlink()
         _say(f"Sent: {sent}\n  - the maintainers answer on the issue: taken, reframed or declined; "
              "it is closed when a version publishes the fix, and your project confirms on that version.")

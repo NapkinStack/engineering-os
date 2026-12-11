@@ -142,14 +142,15 @@ PURPOSE: dict[str, tuple[str, tuple[tuple[str, str], ...]]] = {
                  "agent to lead. Use it when a person brings a new idea to frame.",
                  (("an idea written in a file", "nstack discover idea.md"),)),
     "feedback": ("Reports a friction with the framework itself — not with your project — to its maintainers: an agent "
-                 "or a person drafts it, a person sends it under their own identity. Use it when nstack's method, "
+                 "or a person drafts it; it goes at once where the project says auto, else a person sends it. Use it "
+                 "when nstack's method, "
                  "commands or texts block or mislead you; not for your project's own bugs.",
                  (("the drafts waiting", "nstack feedback list"),)),
     "feedback draft": ("Builds an upstream report from your sections, adds the versions and doctor's findings, lists "
                        "upstream issues that may already say it, and refuses what must not leave the workstation: "
                        "addresses, home paths, secrets, this project's names. Use it when you meet a friction with "
-                       "the framework itself; a comment on a related issue may serve better. The draft stays on "
-                       "this workstation until a person sends it.",
+                       "the framework itself; a comment on a related issue may serve better. Sent at once where "
+                       "upstream_feedback is auto, else kept for a person.",
                        (("a report written in a file", 'nstack feedback draft --title "agent run cannot reach a '
                          'sibling repository" --body-file report.md'),)),
     "feedback check": ("Checks a draft again for addresses, home paths, secrets and this project's names. Use it "
@@ -158,11 +159,11 @@ PURPOSE: dict[str, tuple[str, tuple[tuple[str, str], ...]]] = {
     "feedback list": ("Lists the drafts waiting to be sent: this project's, or with --all every project's on this "
                       "workstation. Use it to see what an agent drafted before you send it.",
                       (("this project's drafts", "nstack feedback list"),)),
-    "feedback send": ("Sends this project's drafts to nstack's maintainers under your identity — your GitHub CLI, "
-                      "else the upstream form pre-filled — each shown and checked first; asks "
-                      "before each unless upstream_feedback is auto. Use it in your own terminal when "
-                      "your agent says a draft waits; it needs a terminal, and is refused in an agent's session, "
-                      "where the GitHub CLI is the agent's App.",
+    "feedback send": ("Sends this project's drafts to nstack's maintainers — with the GitHub CLI of whoever runs it, "
+                      "else the upstream form pre-filled — each checked again first. Use it in your own terminal "
+                      "when your agent says a draft waits, where upstream_feedback is ask: it asks before each, "
+                      "and is refused in an agent's session or with no terminal. Where it is auto, an agent "
+                      "uses it to retry what waits.",
                       (("every draft of this project", "nstack feedback send"),)),
     "agent": ("An agent's identity: its own GitHub App and a clone that commits as it and runs the "
               "project's hooks, with none of a person's credentials. Use it to give an agent its own "

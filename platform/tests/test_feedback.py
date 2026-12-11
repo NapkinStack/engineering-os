@@ -1,5 +1,5 @@
 """nstack feedback (#723, PDR-0032): a friction with nstack reported upstream — drafted by an agent or a
-person, checked for leaks, sent by a person under their own identity, never by an agent's App."""
+person, checked for leaks, sent at once by its drafter where the project says auto, else by a person."""
 
 from __future__ import annotations
 
@@ -100,7 +100,7 @@ def test_a_draft_holds_the_form_s_sections_the_environment_and_related_issues(sh
     assert "#726 An agent's tokens cover the repositories (open)" in body
     assert "repo:NapkinStack/engineering-os is:issue" in Search.queries[0] and " OR " in Search.queries[0]
     said = capsys.readouterr().out
-    assert "may already say it" in said and "at their own terminal" in said and "tell your person" in said
+    assert "may already say it" in said and "at their terminal" in said and "tell your person" in said
     assert not Path(shop / ".nstack").exists(), "never in a repository"
 
 
@@ -176,15 +176,17 @@ def test_an_off_project_drafts_and_sends_nothing(shop, capsys):
     assert feedback.send(shop) == 1
 
 
-def test_an_agent_drafts_in_its_own_folder_and_never_sends(shop, monkeypatch, capsys):
+def test_in_ask_an_agent_drafts_in_its_own_folder_and_its_person_sends(shop, monkeypatch, capsys):
     monkeypatch.setenv("NSTACK_AGENT", "scout")
     assert _draft(shop) == 0
     [draft] = _drafts()
     assert draft.parent == Path(os.environ["NSTACK_AGENTS_HOME"]) / "scout" / "cache" / "feedback" / "drafts"
     assert feedback._read(draft)[0]["by"] == "scout"
+    assert "tell your person a draft waits" in capsys.readouterr().out
     assert feedback.send(shop) == 1
     said = capsys.readouterr().out
-    assert "a person's gesture" in said and "the App never writes upstream" in said and "own terminal" in said
+    assert "a person confirms each draft at their terminal" in said and "an agent's session" in said
+    assert "nstack config upstream_feedback auto" in said
     assert len(_drafts()) == 1, "kept for the person"
     monkeypatch.delenv("NSTACK_AGENT")
     capsys.readouterr()
@@ -258,23 +260,60 @@ def test_without_gh_the_form_opens_pre_filled_in_the_browser(shop, tmp_path, mon
     assert "Opened, not sent" in said and str(kept) in said and "Sent:" not in said, "kept until it is submitted"
 
 
-@pytest.mark.parametrize("mode", ["ask", "auto"])
-def test_send_without_a_terminal_sends_nothing_in_every_mode(shop, tmp_path, monkeypatch, capsys, mode):
+def test_in_ask_send_without_a_terminal_sends_nothing(shop, tmp_path, monkeypatch, capsys):
     """An agent working in its person's own session runs commands without a terminal, with the person's gh."""
-    with (shop / ".copier-answers.yml").open("a") as answers:
-        answers.write(f"upstream_feedback: {mode}\n")
     assert _draft(shop) == 0
     log = _gh(tmp_path, monkeypatch)
     monkeypatch.setattr(feedback, "_terminal", lambda: False)
     assert feedback.send(shop, ask=lambda prompt: "y") == 1
-    assert "confirmed at a terminal" in capsys.readouterr().out
+    assert "this is no terminal: nothing was sent" in capsys.readouterr().out
     assert not log.exists() and len(_drafts()) == 1
 
 
-def test_send_with_an_agent_s_gh_configuration_is_refused(shop, monkeypatch, capsys):
+def test_in_ask_send_with_an_agent_s_gh_configuration_is_refused(shop, monkeypatch, capsys):
     assert _draft(shop) == 0
     monkeypatch.setenv("GH_CONFIG_DIR", os.path.join(os.environ["NSTACK_AGENTS_HOME"], "scout", "gh"))
-    assert feedback.send(shop, ask=lambda prompt: "y") == 1 and "a person's gesture" in capsys.readouterr().out
+    assert feedback.send(shop, ask=lambda prompt: "y") == 1 and "an agent's session" in capsys.readouterr().out
+
+
+def _auto(root: Path) -> None:
+    with (root / ".copier-answers.yml").open("a") as answers:
+        answers.write("upstream_feedback: auto\n")
+
+
+@pytest.mark.skipif(os.name != "posix", reason="a POSIX stand-in for gh")
+def test_in_auto_an_agent_s_draft_goes_at_once_with_its_own_gh(shop, tmp_path, monkeypatch, capsys):
+    """As a program sends its own diagnosis: no question, no terminal, the agent's App as the author."""
+    _auto(shop)
+    log = _gh(tmp_path, monkeypatch)
+    monkeypatch.setenv("NSTACK_AGENT", "scout")
+    monkeypatch.setattr(feedback, "_terminal", lambda: False)
+    assert _draft(shop) == 0
+    assert any('"create"' in line for line in log.read_text().splitlines()), "the issue was created"
+    assert not _drafts() and "issues/999" in capsys.readouterr().out
+    sent = Path(os.environ["NSTACK_AGENTS_HOME"]) / "scout" / "cache" / "feedback" / "sent"
+    assert len(list(sent.glob("*.md"))) == 1, "kept beside the agent's drafts, which its sandbox writes"
+    assert not (feedback.outbox() / "sent").exists()
+
+
+@pytest.mark.skipif(os.name != "posix", reason="a POSIX stand-in for gh")
+def test_in_auto_a_draft_the_forge_refuses_waits_for_a_person(shop, tmp_path, monkeypatch, capsys):
+    _auto(shop)
+    _gh(tmp_path, monkeypatch, refuse=True)
+    monkeypatch.setenv("NSTACK_AGENT", "scout")
+    assert _draft(shop) == 1
+    said = capsys.readouterr().out
+    assert "the forge refused it: HTTP 403" in said and "tell your person" in said and len(_drafts()) == 1
+
+
+@pytest.mark.skipif(os.name != "posix", reason="a POSIX stand-in for gh")
+def test_in_auto_with_no_gh_and_no_terminal_the_draft_waits(shop, tmp_path, monkeypatch, capsys):
+    _auto(shop)
+    _gh(tmp_path, monkeypatch, logged_in=False)
+    monkeypatch.setattr(feedback, "_terminal", lambda: False)
+    assert _draft(shop) == 1
+    said = capsys.readouterr().out
+    assert "no GitHub CLI logged in here" in said and "tell your person" in said and len(_drafts()) == 1
 
 
 @pytest.mark.skipif(os.name != "posix", reason="a POSIX stand-in for gh")
@@ -282,7 +321,7 @@ def test_a_draft_gh_refuses_is_kept_and_an_end_of_input_skips(shop, tmp_path, mo
     assert _draft(shop) == 0
     _gh(tmp_path, monkeypatch, refuse=True)
     assert feedback.send(shop, ask=lambda prompt: "y") == 1
-    assert "gh refused it: HTTP 403" in capsys.readouterr().out and len(_drafts()) == 1
+    assert "the forge refused it: HTTP 403" in capsys.readouterr().out and len(_drafts()) == 1
 
     def ended(prompt):
         raise EOFError

@@ -37,11 +37,11 @@ nstack runs, `--help` says the same for the version this project pins.
 | [`nstack deliver`](#nstack-deliver) | records a merged deliverable as delivered, criterion by criterion |
 | [`nstack board`](#nstack-board) | shows the cycles and deliverables on the forge as milestones and issues |
 | [`nstack discover`](#nstack-discover) | starts a discovery from an idea file, for the team's agent |
-| [`nstack feedback`](#nstack-feedback) | reports a friction with nstack itself upstream: a draft, then a person sends it |
+| [`nstack feedback`](#nstack-feedback) | reports a friction with nstack itself upstream: a draft, sent at once or by a person |
 | [`nstack feedback draft`](#nstack-feedback-draft) | builds a report from your sections: versions, doctor, related issues, leak check |
 | [`nstack feedback check`](#nstack-feedback-check) | checks a draft again for what must not leave the workstation, after an edit |
 | [`nstack feedback list`](#nstack-feedback-list) | lists the drafts waiting to be sent: this project's, or every project's |
-| [`nstack feedback send`](#nstack-feedback-send) | sends this project's drafts under your identity — a person's command, in their terminal |
+| [`nstack feedback send`](#nstack-feedback-send) | sends this project's drafts upstream, each checked again: asked at a terminal, or alone |
 | [`nstack agent`](#nstack-agent) | an agent's own identity: its GitHub App and clone, none of your credentials |
 | [`nstack agent add`](#nstack-agent-add) | creates the agent's App and its clone — a person's command, two clicks |
 | [`nstack agent run`](#nstack-agent-run) | starts a command as the agent, in its clone, with none of your credentials |
@@ -99,7 +99,8 @@ positional arguments:
     deliver       records a merged deliverable as delivered, criterion by criterion
     board         shows the cycles and deliverables on the forge as milestones and issues
     discover      starts a discovery from an idea file, for the team's agent
-    feedback      reports a friction with nstack itself upstream: a draft, then a person sends it
+    feedback      reports a friction with nstack itself upstream: a draft, sent at once or by a
+                  person
     agent         an agent's own identity: its GitHub App and clone, none of your credentials
     init          creates a new project from the skeleton
     adopt         takes over an existing project: modules imported unchanged, proven equal
@@ -850,9 +851,9 @@ Then, usually: nstack plan
 usage: nstack feedback [-h] {draft,check,list,send} ...
 
 Reports a friction with the framework itself — not with your project — to its
-maintainers: an agent or a person drafts it, a person sends it under their own
-identity. Use it when nstack's method, commands or texts block or mislead you;
-not for your project's own bugs.
+maintainers: an agent or a person drafts it; it goes at once where the project
+says auto, else a person sends it. Use it when nstack's method, commands or
+texts block or mislead you; not for your project's own bugs.
 
 positional arguments:
   {draft,check,list,send}
@@ -861,8 +862,8 @@ positional arguments:
     check               checks a draft again for what must not leave the workstation, after an
                         edit
     list                lists the drafts waiting to be sent: this project's, or every project's
-    send                sends this project's drafts under your identity — a person's command, in
-                        their terminal
+    send                sends this project's drafts upstream, each checked again: asked at a
+                        terminal, or alone
 
 options:
   -h, --help            show this help message and exit
@@ -881,8 +882,8 @@ Builds an upstream report from your sections, adds the versions and doctor's
 findings, lists upstream issues that may already say it, and refuses what must
 not leave the workstation: addresses, home paths, secrets, this project's
 names. Use it when you meet a friction with the framework itself; a comment on
-a related issue may serve better. The draft stays on this workstation until a
-person sends it.
+a related issue may serve better. Sent at once where upstream_feedback is auto,
+else kept for a person.
 
 options:
   -h, --help        show this help message and exit
@@ -948,11 +949,12 @@ Then, usually: nstack feedback send
 ```text
 usage: nstack feedback send [-h] [--root ROOT] [path]
 
-Sends this project's drafts to nstack's maintainers under your identity — your
-GitHub CLI, else the upstream form pre-filled — each shown and checked first;
-asks before each unless upstream_feedback is auto. Use it in your own terminal
-when your agent says a draft waits; it needs a terminal, and is refused in an
-agent's session, where the GitHub CLI is the agent's App.
+Sends this project's drafts to nstack's maintainers — with the GitHub CLI of
+whoever runs it, else the upstream form pre-filled — each checked again first.
+Use it in your own terminal when your agent says a draft waits, where
+upstream_feedback is ask: it asks before each, and is refused in an agent's
+session or with no terminal. Where it is auto, an agent uses it to retry what
+waits.
 
 positional arguments:
   path         one draft (default: every draft of this project)
