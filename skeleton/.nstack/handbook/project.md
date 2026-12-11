@@ -128,9 +128,9 @@ dropped, deferred, or left unfinished by a closed cycle.
 Nothing is maintained by hand and nothing on the forge is the plan: an issue or a milestone edited
 there is put back at the next run, and the run says it updated it — it cannot tell an edit by
 hand from the plan moving: the plan is edited in the cycle files, in a pull request. The display
-finds its own objects by a marker in their body, counted only on an issue an App or a person who may write the
-repository made, as the forge reads it at each run (a run by hand from a person whose membership is private
-is not counted: start it from the workflow; an outsider's marked issue counts once its author may write) — anyone may write a marker in an issue of their own. Any other issue, and a milestone a person
+finds its own objects by a marker in their body, counted only on an issue an App or a person the forge reads as the
+repository's owner, a member of its organisation — read access only included — or a collaborator made, as the forge reads it at each run (a run by hand from a person whose membership is private
+is not counted: start it from the workflow; an outsider's marked issue counts once its author becomes a member or a collaborator) — anyone may write a marker in an issue of their own. Any other issue, and a milestone a person
 made, is never touched, and a person's milestone already holding a cycle's title is said, not overwritten. What cannot be shown — no token, a refusal, holds unreadable — is said in the
 run's summary, never a failed merge. The first run on a project creates an issue per deliverable,
 and the repository's watchers get a notification for each.

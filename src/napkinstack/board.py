@@ -44,7 +44,9 @@ def marker(kind: str, key: str) -> str:
 MARKER = re.compile(r"<!-- nstack:(cycle|deliverable) (\S+) -->")
 # Who may make the display's issues: whoever may write the plan (#709). Anyone may open an issue on a
 # public repository and write a marker in it; only an App installed on the repository — the workflow's
-# token among them — or a person the repository lets write makes one of these.
+# token among them —, its owner, a member of its organisation or a collaborator makes one of these.
+# MEMBER is every member, read access only included: membership is the boundary, and a team's writer
+# reads MEMBER (ADR-0008 decision 5, D374).
 WRITERS = {"OWNER", "MEMBER", "COLLABORATOR"}
 
 
