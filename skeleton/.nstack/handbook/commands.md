@@ -918,7 +918,7 @@ options:
 Examples:
   # start Claude Code as scout
   nstack agent run scout -- claude
-  # a run that may touch the project and acme/site alone
+  # a run whose tokens name the project and acme/site alone
   nstack agent run scout --repo site -- claude
 ```
 
@@ -928,8 +928,8 @@ Examples:
 usage: nstack agent token [-h] name
 
 Prints a token of the agent's App for the repositories it is installed on (in a
-run narrowed by --repo, those alone), valid one hour. Use it when a tool
-outside git and gh needs the agent's forge access.
+run narrowed by --repo, the agent's and those alone), valid one hour. Use it
+when a tool outside git and gh needs the agent's forge access.
 
 positional arguments:
   name        the agent's name

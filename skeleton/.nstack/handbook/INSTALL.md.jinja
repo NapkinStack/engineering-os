@@ -254,14 +254,17 @@ under GitHub Apps), then run it as before. To
 hold one run to fewer, name them — the agent's own repository is always kept:
 
 ```bash
-nstack agent run scout --repo site -- claude              # the project and acme/site alone
+nstack agent run scout --repo site -- claude              # a run whose tokens name the project and acme/site alone
 nstack agent run scout --repo site --repo docs -- claude  # repeat it for several
 ```
 
 `--repo` guards against a mistake; it is not a boundary an agent that wants to cannot step over:
 the installation is, and the person sets it on the forge. A repository of another owner is
 another installation, so another agent: `nstack agent add` there. `nstack agent status` says
-which repositories the session's tokens reach.
+whether a run is narrowed, and to which repositories. Before the agent starts, a run checks once
+that the forge mints its tokens — the App still installed, each repository named in its
+installation — and otherwise fails with the gesture that fixes it; with the forge unreachable it
+starts, and says it checked nothing.
 
 **The agent commits as the App, in any repository.** Its identity is written in its own git
 configuration, the one `nstack agent run` hands git, with `user.useConfigOnly`: a second clone

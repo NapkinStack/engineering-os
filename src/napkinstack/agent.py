@@ -136,9 +136,10 @@ def _narrowed() -> list[str] | None:
     return None if said is None else [one for one in said.split(",") if one]
 
 
-def mint(name: str, out=None) -> str | None:
+def mint(name: str, out=None, preflight: bool = False) -> str | None:
     """A token of the App's installation, valid one hour: for every repository the installation
-    reaches, or, in a run that names some (`--repo`), for the agent's and those alone."""
+    reaches, or, in a run that names some (`--repo`), for the agent's and those alone. Checked before
+    a run starts (`preflight`), an unreachable forge is said and gives "", not a failure."""
     app = _load(name)
     if app is None:
         _say(f"FAIL [agent] no agent named {name} on this workstation.\n"
@@ -146,6 +147,9 @@ def mint(name: str, out=None) -> str | None:
         return None
     if not app.get("installation"):
         status, installation = _installation(app)
+        if preflight and status == 0:  # offline: the run starts, as it did before the check existed
+            _say("  - not checked: the forge is unreachable — the agent's tokens are minted when it reaches it.", sys.stderr)
+            return ""
         if not installation:
             _say(f"FAIL [agent] the App {app['slug']} is not installed on {app['repo']} (HTTP {status}).\n"
                  f"      Action: a person runs nstack agent add {name} again, and installs it.", out)
@@ -165,6 +169,9 @@ def mint(name: str, out=None) -> str | None:
                  out)
             app["repo"] = moved
             _save(app)
+    if not token and preflight and status == 0:
+        _say("  - not checked: the forge is unreachable — the agent's tokens are minted when it reaches it.", sys.stderr)
+        return ""
     if not token:
         origin = ""
         if app.get("clone"):
@@ -177,14 +184,20 @@ def mint(name: str, out=None) -> str | None:
              + (f"      This clone's origin is {origin}: a repository moved to another owner, or renamed where "
                 f"the forge redirects nothing, takes an agent of its own — a person runs nstack agent add "
                 f"{name}-<repository> from it.\n" if origin else "")
-             + (f"      This run narrows its tokens to {', '.join(_owned(app, narrowed))} beside {app['repo']} "
+             + (f"      This run narrows its tokens to {', '.join(_owned(app, _others(app, narrowed)))} beside {app['repo']} "
                 f"(--repo): each must be a repository the App is installed on.\n"
                 f"      Action: install the App on it ({_web()}/apps/{app['slug']}/installations/new), "
-                f"or leave it out of --repo.\n" if narrowed else "")
+                f"or leave it out of --repo.\n" if narrowed and _others(app, narrowed) else "")
              + f"      Action: check the App is still installed on {app['repo']}: nstack agent add {name} says so.",
              out)
         return None
     return token
+
+
+def _others(app: dict, names: list[str]) -> list[str]:
+    """The names a run narrows to, the agent's own repository left out."""
+    own = app["repo"].split("/", 1)[1].lower()
+    return [one for one in names if one.lower() != own]
 
 
 def _owned(app: dict, names: list[str]) -> list[str]:
@@ -817,8 +830,8 @@ def _repos_first(command: list[str]) -> tuple[list[str], list[str]]:
     """The `--repo` options written before `--`, which argparse's remainder takes as the command."""
     repos: list[str] = []
     while command:
-        if command[0] == "--repo" and len(command) > 1:
-            repos, command = [*repos, command[1]], command[2:]
+        if command[0] == "--repo":  # with no value, or `--` as one: refused by run, never a command
+            repos, command = [*repos, command[1] if len(command) > 1 else ""], command[2:]
         elif command[0].startswith("--repo="):
             repos, command = [*repos, command[0].split("=", 1)[1]], command[1:]
         else:
@@ -844,8 +857,12 @@ def run(name: str, command: list[str], repos: list[str] | None = None) -> int:
     if named:
         narrowed = []
         for one in named:
-            parts = one.strip().strip("/").split("/")
-            if len(parts) > 2 or not parts[-1] or (len(parts) == 2 and parts[0].lower() != owner.lower()):
+            parts = one.strip().split("/")
+            if not all(re.fullmatch(r"[A-Za-z0-9_.][A-Za-z0-9_.-]*", part) for part in parts):
+                _say(f"FAIL [agent] --repo needs a name: {one!r} names no repository.\n"
+                     f"      Action: nstack agent run {name} --repo <name> -- <command>")
+                return 1
+            if len(parts) > 2 or (len(parts) == 2 and parts[0].lower() != owner.lower()):
                 _say(f"FAIL [agent] --repo {one}: a repository of {owner}, by its name or as {owner}/<name>.\n"
                      f"      A repository of another owner is another installation: its agent is made there, "
                      f"with nstack agent add.\n      Action: nstack agent run {name} --repo <name> -- <command>")
@@ -862,7 +879,7 @@ def run(name: str, command: list[str], repos: list[str] | None = None) -> int:
     before = os.environ.get(REPOS)
     os.environ[REPOS] = ",".join(narrowed or [])
     try:
-        if mint(name) is None:
+        if mint(name, preflight=True) is None:
             return 1
     finally:
         if before is None:
@@ -891,7 +908,7 @@ def run(name: str, command: list[str], repos: list[str] | None = None) -> int:
             return 1
     _say(f"Agent {name}: {app['slug']}[bot] on {app['repo']}, in {app['clone']}.\n"
          "  - removed: your tokens, SSH agent and git configuration; git and gh act as the App.\n"
-         + (f"  - tokens: {', '.join([app['repo'], *_owned(app, [one for one in narrowed if one.lower() != app['repo'].split('/', 1)[1].lower()])])} "
+         + (f"  - tokens: {', '.join([app['repo'], *_owned(app, _others(app, narrowed))])} "
             "alone (--repo).\n" if narrowed is not None else
             "  - tokens: every repository the App is installed on — its installation settings on the forge say "
             f"which; narrow a run with nstack agent run {name} --repo <name> -- <command>.\n")

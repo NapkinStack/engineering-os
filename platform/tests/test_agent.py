@@ -11,6 +11,7 @@ import http.server
 import json
 import os
 import re
+import socket
 import subprocess
 import sys
 import threading
@@ -107,6 +108,8 @@ class Forge(http.server.BaseHTTPRequestHandler):
             if not self._app_jwt():
                 return self._send(401, {"message": "Bad credentials"})
             Forge.token_bodies.append(body)
+            if not Forge.installed:  # the App uninstalled: its installation is gone
+                return self._send(404, {"message": "Not Found"})
             if not set(body.get("repositories") or ()) <= Forge.reachable:  # a name the installation does not hold
                 return self._send(422, {"message": "There is at least one repository that does not exist"})
             return self._send(201, {"token": "ghs_installation-token", "expires_at": "2099-01-01T00:00:00Z"})
@@ -571,6 +574,73 @@ def test_repo_refuses_another_owner_and_a_repository_the_app_is_not_installed_on
     assert done.returncode == 1 and "started" not in done.stdout
     assert "narrows its tokens to acme/site beside acme/demo" in done.stdout
     assert "/apps/demo-scout/installations/new" in done.stdout, done.stdout
+
+
+@pytest.mark.parametrize("args", [["--repo"], ["--repo", "acme/"], ["--repo", "/"], ["--repo=", "--"],
+                                  ["--repo", "--", "--", "x"]])
+def test_repo_with_no_name_is_refused_never_started_as_a_command(forge, project, args):
+    """A trailing --repo, an empty one, `--` given as one, or an owner with no name: refused, before
+    anything starts — never a run narrowed to its own repository by accident, never `--repo` run."""
+    assert agent.add(project, "scout", browser=Browser()) == 0
+    done = _run("run", "scout", *args, sys.executable, "-c", "print('started')")
+    assert done.returncode != 0 and "started" not in done.stdout, (args, done.stdout, done.stderr)
+    said = done.stdout + done.stderr
+    assert "--repo needs a name" in said or "expected one argument" in said, (args, said)
+
+
+def test_repo_naming_its_own_repository_narrows_to_it_alone(forge, project):
+    assert agent.add(project, "scout", browser=Browser()) == 0
+    Forge.token_bodies.clear()
+    done = _run("run", "scout", "--repo", "demo", "--", sys.executable, "-c", _SCOPE)
+    assert done.returncode == 0 and done.stdout == "demo\n", done.stderr
+    assert Forge.token_bodies == [{"repositories": ["demo"]}]
+    assert "tokens: acme/demo alone (--repo)" in done.stderr, done.stderr
+
+
+def test_a_run_against_an_unreachable_forge_starts_and_says_it_checked_nothing(forge, project, monkeypatch):
+    """Offline, the check before a run cannot be made: the run starts, as it did before the check."""
+    assert agent.add(project, "scout", browser=Browser()) == 0
+    with socket.socket() as closed:
+        closed.bind(("127.0.0.1", 0))
+        port = closed.getsockname()[1]
+    monkeypatch.setenv("GITHUB_API_URL", f"http://127.0.0.1:{port}")
+    done = _run("run", "scout", "--", sys.executable, "-c", "print('started')")
+    assert done.returncode == 0 and done.stdout == "started\n", done.stdout + done.stderr
+    assert "not checked: the forge is unreachable" in done.stdout + done.stderr
+
+
+def test_an_unnarrowed_run_whose_app_was_uninstalled_fails_before_it_starts(forge, project):
+    assert agent.add(project, "scout", browser=Browser()) == 0
+    Forge.installed = False
+    done = _run("run", "scout", "--", sys.executable, "-c", "print('started')")
+    assert done.returncode == 1 and "started" not in done.stdout
+    assert "minted no token for demo-scout on acme/demo (HTTP 404)" in done.stdout, done.stdout
+    assert "--repo" not in done.stdout.split("Action:")[0], "an unnarrowed run names no --repo"
+
+
+def test_the_credential_helper_in_a_narrowed_run_asks_for_the_narrowed_repositories(forge, project):
+    assert agent.add(project, "scout", browser=Browser()) == 0
+    Forge.reachable = {"demo", "site"}
+    Forge.token_bodies.clear()
+    host = urllib.parse.urlsplit(forge).netloc
+    helper = (f"import subprocess, sys; print(subprocess.run([sys.executable, '-m', 'napkinstack', 'agent', "
+              f"'credential', 'scout', 'get'], input='protocol=https\\nhost={host}\\n\\n', capture_output=True, "
+              f"text=True).stdout, end='')")
+    done = _run("run", "scout", "--repo", "site", "--", sys.executable, "-c", helper)
+    assert done.returncode == 0 and "password=ghs_installation-token" in done.stdout, done.stdout + done.stderr
+    assert Forge.token_bodies == [{"repositories": ["demo", "site"]}] * 2, "the check, then the helper: narrowed"
+
+
+def test_a_run_follows_a_rename_and_starts_on_the_new_name(forge, project):
+    """#559 through a run: the check before it starts follows the rename; the start line names the new one."""
+    assert agent.add(project, "scout", browser=Browser()) == 0
+    path = Path(os.environ["NSTACK_AGENTS_HOME"]) / "scout" / "app.json"
+    path.write_text(json.dumps({**json.loads(path.read_text()), "repo": "acme/formerly"}))
+    done = _run("run", "scout", "--", sys.executable, "-c", "print('started')")
+    assert done.returncode == 0 and done.stdout.endswith("started\n"), done.stdout + done.stderr
+    assert "acme/formerly is now acme/demo" in done.stdout + done.stderr
+    assert "demo-scout[bot] on acme/demo" in done.stderr, done.stderr
+    assert json.loads(path.read_text())["repo"] == "acme/demo"
 
 
 @pytest.mark.skipif(os.name != "posix", reason="a POSIX stand-in for claude")
