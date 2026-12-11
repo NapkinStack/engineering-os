@@ -29,9 +29,11 @@ The study finds whether users consume the source's root; when they do, the proje
 only holds stages 1 to 3, and its `adoption.md` is copied onto the source's branch at stage 4.
 
 **Labels and token.** On GitHub, the framework's labels (G11) are created by the decider's
-`nstack settings --apply`, under their own login to the forge's CLI or a token in `GH_TOKEN`;
-`nstack doctor` reads the repository with a token in `GH_TOKEN` (or `GITHUB_TOKEN`) that may read
-its settings. Tell the decider both gestures when setup ends; with no forge, neither applies.
+`nstack settings --apply`, under their own login to the forge's CLI or a token in `GH_TOKEN` (or
+`GITHUB_TOKEN`); `nstack adopt start` does not create them. `nstack doctor` reads the repository
+with a token in `GH_TOKEN` (or `GITHUB_TOKEN`) that may read its settings. Tell the decider both
+gestures, for the repository that will hold the project: the new one, once it has its remote — or,
+for a root its users consume, the source's own, at stage 4. With no forge, neither applies.
 
 **Scratch copy.** A command of the source runs only in a copy outside this repository, deleted
 once its result is recorded; whoever runs it, the pilot or a verifier, makes their own.
@@ -197,7 +199,8 @@ yet; record each step in section 4, with `adoption.md` copied onto the branch.
    and every tag stays on its commit, its content unchanged. Lay the framework's files beside
    it, rendered by `nstack init` in a scratch folder and copied; a file both have is the
    decider's call, never overwritten.
-2. Keep each consumed entry at the root, pointing into its module, and nothing else of the code.
+2. Keep each consumed entry at the root, pointing into its module, and nothing else of the code
+   but the folders the cut keeps where they are.
 3. Equivalence, with the branch as the source: a user's project at the oldest version the
    decider still supports (named in the proposal; the study says which versions move together,
    such as an engine and its template)

@@ -116,8 +116,9 @@ questions and decides; everything else is the agents' work.
 
 Depth follows criticality and size: a small site is minutes of questions, a critical system
 more, and a large project is imported in waves in the order of its dependency graph. The
-framework's labels are created at adoption, and the adoption says which token lets `doctor`
-read the forge.
+framework's labels are created at adoption — by the decider's `nstack settings --apply`, on the
+repository that will hold the project —, and the adoption says which token lets `doctor` read the
+forge.
 
 **A project whose root its users consume** — a template rendered from the repository at a tag,
 an action referenced as `owner/repo@ref`, a package installed from `git+<address>@<ref>` — keeps
@@ -128,7 +129,8 @@ the decider merges: the code moves into `modules/<name>/` with its history — o
 is already laid out in the engine's module folders, or when moving it would change what its users
 receive or break what reads its path (a hook, the forge's dependency updates, a test fixture): the
 proposal names each folder that stays and why —, its tags stay on
-their commits, and the root keeps only the entries users consume, each pointing into its module.
+their commits, and the root keeps only the entries users consume, each pointing into its module,
+and the folders the proposal keeps.
 Where the address is the code itself (a Go module path, a Terraform module sourced at the root),
 nothing can move: the proposal says so and adoption stops.
 
@@ -178,7 +180,7 @@ approves the context pull request. Agents study, propose, import and write.
 
 **Acceptance criteria:**
 
-- [ ] Given a folder with no git history, when `nstack adopt` runs, then a new project holds its
+- [ ] Given a folder with no git history, when `nstack adopt start` and `adopt import` run, then a new project holds its
       code unchanged, the source is untouched, and the equivalence oracle is green.
 - [ ] Given a repository with history, when it is adopted, then every imported file keeps its
       history (`git log --follow`).
@@ -189,8 +191,8 @@ approves the context pull request. Agents study, propose, import and write.
 - [ ] Given a repository whose root its users consume, when it is adopted, then a user's project
       at the oldest supported version updates across the adoption, a project created after it
       equals the updated one, and what users install from the address still installs.
-- [ ] Given a new project on GitHub, when it is created or adopted, then the framework's labels
-      exist.
+- [ ] Given a new project on GitHub, when it is created or adopted and the decider has run
+      `nstack settings --apply`, then the framework's labels exist.
 
 ---
 
