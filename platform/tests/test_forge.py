@@ -162,7 +162,8 @@ def test_a_github_project_s_update_writes_forge_github_and_changes_nothing_else(
                    ".nstack/playbooks/tooling-review.md", ".claude/skills/tooling-review/SKILL.md",
                    ".agents/skills/tooling-review/SKILL.md",  # D361 (PDR-0031)
                    ".nstack/playbooks/coordination.md", ".claude/skills/coordination/SKILL.md",
-                   ".agents/skills/coordination/SKILL.md"}  # D364 (#626)
+                   ".agents/skills/coordination/SKILL.md",  # D364 (#626)
+                   ".nstack/handbook/commands.md"}  # D371 (#674)
     assert before <= after and after - before == added_since, f"files added or removed: {sorted(after ^ before)}"
 
 

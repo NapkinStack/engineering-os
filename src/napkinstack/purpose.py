@@ -1,0 +1,279 @@
+"""What each command is for, when to use it, and an example (#674, D371).
+
+The parser's own text: `cli.build_parser` lays each entry on its command as the `description` and
+the `epilog` of `nstack <command> --help`. `.nstack/handbook/commands.md` is generated from that
+help — `uv run python -m napkinstack.purpose > skeleton/.nstack/handbook/commands.md` — for an
+agent that reads the repository without running nstack; a test fails when it is stale.
+
+Shape: what it does, then "Use it when …"; "Not for … (use nstack X)" only where a neighbour is
+easily taken for it. Examples are command lines a test parses, each under a comment.
+"""
+
+from __future__ import annotations
+
+import argparse
+import textwrap
+
+# key: the command's path ("" for nstack itself); value: (description, ((comment, command line), ...))
+PURPOSE: dict[str, tuple[str, tuple[tuple[str, str], ...]]] = {
+    "": ("The NapkinStack engine: it creates or adopts a project, judges it against the framework's rules, "
+         "and carries its plan, its holds and its agents. Use nstack <command> --help to learn what a "
+         "command is for and when; a rule's code is explained in .nstack/handbook/RULES.md.",
+         (("what needs a person, and where the project stands", "nstack plan"),
+          ("is this workstation ready", "nstack doctor"))),
+    "manifests": ("Checks every module's manifest: lifecycle, deprecations, what a release assembles, "
+                  "evidence and who approves (rules M). Use it when you changed a module.yaml; "
+                  "nstack fitness runs it with the others.",
+                  (("after editing modules/web/module.yaml", "nstack manifests"),)),
+    "boundaries": ("Checks the dependencies the code really has against those the manifests declare, "
+                   "release artefacts included (rules B). Use it when a module starts to import or "
+                   "assemble another; nstack fitness runs it with the others.",
+                   (("after adding an import across modules", "nstack boundaries"),)),
+    "plan": ("Says first what needs a person, then the discovery, the charter and the cycles, the "
+             "decisions due at a closure, the project across its cycles and who holds what (rules C). "
+             "Use it at the start of a session and before choosing work. Not for the forge's view "
+             "(use nstack board).",
+             (("what to do next, and who holds what", "nstack plan"),
+              ("remove the empty start branches plan names", "nstack plan --prune"))),
+    "skills": ("Generates the agents' skills from the playbooks, for the agent tools the project "
+               "declares, or checks they are current (rules S). Use it after nstack update or a change "
+               "of the declared agents; --check in CI.",
+               (("regenerate after an update", "nstack skills"),
+                ("fail when a skill is stale, writing nothing", "nstack skills --check"))),
+    "hygiene": ("Checks that no tracked file holds a path from one person's machine (rule H1). Use it "
+                "before committing generated files; nstack fitness runs it with the others.",
+                (("before a commit", "nstack hygiene"),)),
+    "fitness": ("Runs manifests, boundaries, skills --check, plan and hygiene: the framework's rules "
+                "on the whole project, no module's own tests. Use it before a pull request. Not for "
+                "a module's lint or tests (use nstack check, nstack test).",
+                (("the framework's rules, all at once", "nstack fitness"),)),
+    "doctor": ("Diagnoses the workstation and, on GitHub, the repository's settings, read-only; off "
+               "GitHub it says what it cannot verify, and it names a newer published version (rules L, G). "
+               "Use it when setting up, or when a command fails for a reason outside the code. Not for "
+               "changing settings (use nstack settings).",
+               (("is this machine and this repository ready", "nstack doctor"),)),
+    "settings": ("Prints the calls that would bring the GitHub settings to the checklist; with --apply, "
+                 "makes them under the person's own credential, once they confirm. Use it when nstack "
+                 "doctor reports a setting gap. A person's command: refused in CI, in an agent's session "
+                 "and under an App's token.",
+                 (("see what would change", "nstack settings"),
+                  ("a person applies them, at the keyboard", "nstack settings --apply"))),
+    "new-module": ("Creates a module folder, its manifest and its guardrails, with no imposed stack. Use "
+                   "it when the decider has settled a new module and its criticality. Not for bringing in "
+                   "an existing project's code (use nstack adopt import).",
+                   (("a standard module a user sees", "nstack new-module web @acme/web standard --user-facing"),)),
+    "bootstrap": ("Runs the commands.bootstrap a module's manifest declares, for one module or all. Use it "
+                  "after a fresh clone or a change of dependencies.",
+                  (("prepare every module", "nstack bootstrap"), ("prepare one", "nstack bootstrap web"))),
+    "format": ("Runs the commands.format a module's manifest declares, to say whether its files are "
+               "formatted; writes nothing. Use it before committing. Not for lint and types (use nstack "
+               "check).",
+               (("are web's files formatted", "nstack format web"),)),
+    "check": ("Runs the commands.check a module's manifest declares — lint, types, and format where "
+              "commands.format is not declared — for one module or all. Use it after changing a module's "
+              "code. Not for the framework's rules (use nstack fitness) nor the tests (use nstack test).",
+              (("lint and types of the module you changed", "nstack check web"),)),
+    "test": ("Runs the commands.test a module's manifest declares, for one module or all. Use it after "
+             "changing a module's code. Not for end-to-end scenarios (use nstack e2e).",
+             (("the module you changed", "nstack test web"), ("every module", "nstack test"))),
+    "e2e": ("Runs the end-to-end scenarios a module declares (commands.e2e), one run at a time on a "
+            "machine unless the module declares them sealed. Use it before a pull request on a module a "
+            "user sees.",
+            (("web's scenarios", "nstack e2e web"),)),
+    "clean": ("Runs the commands.clean a module's manifest declares, removing what its commands left in "
+              "its folder, for one module or all. Use it when a stale build output misleads a check.",
+              (("clean one module", "nstack clean web"),)),
+    "compat": ("Refuses a change to a frozen contract version — consumed or stable — unless the project's "
+               "comparator proves it compatible (rule V1). Use it when a change touches a contract.",
+               (("against main", "nstack compat contracts --base origin/main"),)),
+    "release": ("Builds one module's artefacts, or every module's, each into dist/<module> emptied first, "
+                "each after what it assembles; what follows a named module goes to its command. Use it "
+                "to produce what is shipped.",
+                (("every module", "nstack release"), ("one module, with its own arguments", "nstack release web --minify"))),
+    "run": ("Starts a module locally with the commands.run its manifest declares; what follows the module "
+            "goes to its command. Use it to try a change by hand. Not for scenarios (use nstack e2e).",
+            (("start web on a port", "nstack run web --port 3000"),)),
+    "modules": ("Lists the project's modules, or only those with a file changed since a base, optionally "
+                "with both sides of a contract the change touches. Use it to choose which modules to "
+                "check; --json is for CI.",
+                (("what this branch changed", "nstack modules --changed-since origin/main"),
+                 ("as CI reads it", "nstack modules --changed-since origin/main --with-contract-sides --json"))),
+    "pr-scope": ("Checks that a change stays within one module and the review budget (rules P). Use it "
+                 "before opening a pull request. Not for the description's sheet and approvals (use "
+                 "nstack pr-check).",
+                 (("this branch against main", "nstack pr-scope --base origin/main"),)),
+    "new-contract": ("Creates a contract between modules and, the first time, the module that holds them "
+                     "all. Use it when two modules start to exchange data through a versioned interface.",
+                     (("a new contract", "nstack new-contract orders"),)),
+    "pr-check": ("Checks a pull request as CI does: the test sheet, the cycle it belongs to, the attested "
+                 "checks, the approvals and the title (rules T, K, A, R, C). Use it on a description "
+                 "before pushing it. Not for running the checks themselves (use nstack attest), nor the "
+                 "scope (use nstack pr-scope).",
+                 (("a description written in a file", "nstack pr-check --base origin/main --body-file pr.md --title 'D12 — web: login'"),)),
+    "landed": ("Records what reached this branch outside a pull request; it never refuses (rule W1). CI "
+               "runs it after a push to the default branch; use it by hand to read a span.",
+               (("the last commit", "nstack landed"), ("a span", "nstack landed --span abc123..HEAD"))),
+    "attest": ("Runs the CI's checks here, on a clean head, and records the run on the commit in git, where "
+               "the project's checks are attested (rules A); checks a run passed are kept while what they "
+               "read is unchanged. Use it before pushing a pull request's head. Not for one module's tests "
+               "(use nstack test).",
+               (("the head of this branch", "nstack attest --base origin/main --body-file pr.md"),
+                ("something outside the tree changed: run everything", "nstack attest --base origin/main --body-file pr.md --again"),
+                ("a record known unsound", "nstack attest --void abc123 --reason 'ran on a dirty tree'"))),
+    "claim": ("Takes a ready deliverable of the accepted cycle — or an issue no cycle plans — for your "
+              "session, on a branch of its own the shared remote refuses to a second taker. Use it before "
+              "your first change to it. Held by someone else: stop and say who.",
+              (("take D12 for this session", "nstack claim D12 --session s-42 --person @alice"),
+               ("an issue no cycle plans", "nstack claim '#87' --session s-42 --person @alice"))),
+    "unclaim": ("Gives a held deliverable back: by its holder, the decider, or anyone once the hold is "
+                "stale; a closed cycle's hold has already ended. Use it when you stop working on it without delivering it.",
+                (("give D12 back", "nstack unclaim D12 --session s-42"),)),
+    "deliver": ("Records that a merged deliverable is delivered, criterion by criterion, when no pull "
+                "request's merge says it, and removes its empty start branch; refused with no merge of it. "
+                "Use it once the pull requests holding its criteria are merged; --write-states at a "
+                "closure. Not for taking work (use nstack claim).",
+                (("every criterion held by #12", "nstack deliver D12 --held '#12' --session s-42"),
+                 ("criterion 2 held by #14", "nstack deliver D12 --held '#12' --held '2=#14'"))),
+    "board": ("Shows the cycles and their deliverables on the forge, one way, as milestones and issues; "
+              "CI runs it, a run by hand goes through the workflow. Use --dry-run to see what would change, "
+              "or what accepting a proposed cycle would create. Not for what to do next (use nstack plan).",
+              (("preview, changing nothing", "nstack board --dry-run"),)),
+    "discover": ("Starts a discovery from an idea file: the idea kept, its document created for the team's "
+                 "agent to lead. Use it when a person brings a new idea to frame.",
+                 (("an idea written in a file", "nstack discover idea.md"),)),
+    "agent": ("An agent's identity: its own GitHub App and a clone that commits as it and runs the "
+              "project's hooks, with none of a person's credentials. Use it to give an agent its own "
+              "forge identity: a person adds it once, then it runs through nstack agent run.",
+              (("who am I, as an agent", "nstack agent status"),)),
+    "agent add": ("Creates the agent's GitHub App (one click), has the person install it (one click), and "
+                  "clones the project for the agent to work as it. Use it once per agent; a person's command, "
+                  "never an agent's.",
+                  (("an agent named scout", "nstack agent add scout"),
+                   ("a second agent with its own clone", "nstack agent add challenger --clone ../project-challenger"))),
+    "agent run": ("Starts a command as the agent, always in the agent's clone whatever the current folder, "
+                  "with none of the person's credentials. Use it to launch an agent's session.",
+                  (("start Claude Code as scout", "nstack agent run scout -- claude"),)),
+    "agent token": ("Prints a token of the agent's App for this repository, valid one hour. Use it when a "
+                    "tool outside git and gh needs the agent's forge access.",
+                    (("a token for scout", "nstack agent token scout"),)),
+    "agent status": ("Says who this agent is — its App, repository, clone, gh and hooks — or, for a person, "
+                     "this project's agents. Use it at the start of an agent's session, or to see which agents "
+                     "exist.",
+                     (("this session's agent", "nstack agent status"), ("every project's agents here", "nstack agent status --all"))),
+    "agent credential": ("Git's credential helper, set in the agent's clone. Never use it by hand: git calls it, "
+                         "not a person or an agent.",
+                         (("as git calls it", "nstack agent credential scout get"),)),
+    "init": ("Creates a new project from the skeleton: files, git repository, initial commit, and the next "
+             "steps for its forge; each answer given as an option or asked. Use it to start from nothing. "
+             "Not for a project that already exists (use nstack adopt start).",
+             (("a GitHub project", "nstack init shop --project-name Shop --github-repo acme/shop --owner-team acme/core"),
+              ("no forge yet", "nstack init shop --forge none"))),
+    "adopt": ("Takes over an existing project, read and never written: start creates the project, import "
+              "brings each module of the decided cut unchanged with its history, check proves them equal. "
+              "Use it to bring a project that exists under the framework, following .nstack/playbooks/adoption.md.",
+              (("compare every imported module with its lock", "nstack adopt check"),)),
+    "adopt start": ("Creates the project as nstack init does, and records the source and the commit it is "
+                    "read at. Use it once, at the start of an adoption.",
+                    (("adopt a local folder", "nstack adopt start ../legacy shop --github-repo acme/shop"),)),
+    "adopt import": ("Imports one module of the decided cut into modules/<name>, unchanged with its "
+                     "history, before main's first push, and locks its files and its build's output. Use it "
+                     "once per module, in the order the cut says.",
+                     (("the api folder as a module", "nstack adopt import api --from services/api --owner @acme/api --criticality standard"),)),
+    "adopt check": ("Compares each imported module with its lock, its build's output included. Use it "
+                    "after an import, and before the adoption's pull request.",
+                    (("every lock", "nstack adopt check"), ("one module", "nstack adopt check api"))),
+    "config": ("Lists the project's settings with their values and whether each is the default, reads "
+               "one, or lays a new value on a branch for a pull request a person approves. Use it to read "
+               "or propose a project setting.",
+               (("every setting", "nstack config"), ("propose a value", "nstack config hold_days 5 --session s-42"))),
+    "update": ("Lays a NapkinStack version on a branch to review, or with --forge moves the project to "
+               "another forge at its own version; ends with what each workstation and the forge do once it "
+               "is merged. Use it when a newer version is published or the forge changes.",
+               (("the engine's version", "nstack update --session s-42"),
+                ("a given version", "nstack update --ref v0.41.0 --session s-42"))),
+}
+
+
+def examples(path: str) -> list[str]:
+    """The command lines of a command's examples."""
+    return [line for _, line in PURPOSE[path][1]]
+
+
+def describe(parser: argparse.ArgumentParser, path: str = "") -> None:
+    """Lays each command's purpose on its parser, sub-commands included."""
+    description, shown = PURPOSE[path]
+    parser.description = textwrap.fill(description, 79)
+    parser.epilog = "Examples:\n" + "\n".join(f"  # {comment}\n  {line}" for comment, line in shown)
+    parser.formatter_class = argparse.RawDescriptionHelpFormatter
+    for name, child in children(parser).items():
+        describe(child, f"{path} {name}".strip())
+
+
+def children(parser: argparse.ArgumentParser) -> dict[str, argparse.ArgumentParser]:
+    """A parser's sub-commands, by name, aliases left out."""
+    for action in parser._actions:
+        if isinstance(action, argparse._SubParsersAction):
+            return dict(action.choices)
+    return {}
+
+
+def reference() -> str:
+    """`.nstack/handbook/commands.md`: an index, then each command's --help, as the engine says it."""
+    import os
+
+    from napkinstack import cli
+
+    width = os.environ.get("COLUMNS")
+    os.environ["COLUMNS"] = "100"  # argparse wraps to the terminal: one width, the same file everywhere
+    try:
+        return _reference(cli.build_parser())
+    finally:
+        if width is None:
+            os.environ.pop("COLUMNS", None)
+        else:
+            os.environ["COLUMNS"] = width
+
+
+def _reference(root: argparse.ArgumentParser) -> str:
+    parsers: list[tuple[str, argparse.ArgumentParser]] = []
+
+    def walk(parser: argparse.ArgumentParser, path: str) -> None:
+        parsers.append((path, parser))
+        for name, child in children(parser).items():
+            walk(child, f"{path} {name}".strip())
+
+    walk(root, "")
+    lines = ["# The commands",
+             "",
+             "<!-- Generated from the engine's parser by `python -m napkinstack.purpose`; never edit it here. -->",
+             "",
+             "What each `nstack` command is for, when to use it, and an example: the text of",
+             "`nstack <command> --help`, for an agent that reads the project without running nstack. Where",
+             "nstack runs, `--help` says the same for the version this project pins.",
+             "",
+             "| Command | For |", "|---|---|"]
+    lines += [f"| [`nstack {path}`](#{_anchor(path)}) | {_summary(root, path)} |" for path, _ in parsers if path]
+    for path, parser in parsers:
+        lines += ["", f"## `nstack{' ' + path if path else ''}`", "", "```text", parser.format_help().rstrip(), "```"]
+    return "\n".join(lines) + "\n"
+
+
+def _anchor(path: str) -> str:
+    return "nstack-" + path.replace(" ", "-")
+
+
+def _summary(root: argparse.ArgumentParser, path: str) -> str:
+    parent = root
+    *heads, name = path.split()
+    for head in heads:
+        parent = children(parent)[head]
+    for action in parent._actions:
+        if isinstance(action, argparse._SubParsersAction):
+            for choice in action._choices_actions:
+                if choice.dest == name:
+                    return choice.help.replace("|", "\\|")
+    return ""
+
+
+if __name__ == "__main__":
+    print(reference(), end="")

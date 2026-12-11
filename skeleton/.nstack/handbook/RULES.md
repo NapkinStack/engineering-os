@@ -24,6 +24,8 @@ a family, a number a rule; a retired rule's number is never reused.
 
 ## M — a module's manifest
 
+Run by `nstack manifests`, and `nstack fitness` with the others.
+
 | Code | Refuses | Why |
 |---|---|---|
 | `M1` | A module without its manifest | `02-modules.md` §5 |
@@ -42,6 +44,8 @@ a family, a number a rule; a retired rule's number is never reused.
 
 ## B — the boundaries between modules
 
+Run by `nstack boundaries`, and `nstack fitness` with the others.
+
 | Code | Refuses | Why |
 |---|---|---|
 | `B1` | A contract read without being declared | `03-contracts.md` §1 |
@@ -56,6 +60,8 @@ a family, a number a rule; a retired rule's number is never reused.
 
 ## S — the playbooks and their skills
 
+Run by `nstack skills --check`, and `nstack fitness` with the others.
+
 | Code | Refuses | Why |
 |---|---|---|
 | `S1` | A playbook with no entry in the skills configuration | `INSTALL.md`, "Agent skills" |
@@ -64,6 +70,8 @@ a family, a number a rule; a retired rule's number is never reused.
 | `S4` | A skill whose name or description breaks the skills specification | `INSTALL.md`, "Agent skills" |
 
 ## C — the discovery, the charter and the cycles
+
+Run by `nstack plan` and `nstack fitness`; `C1` and `C9` on a pull request by `nstack pr-check`.
 
 | Code | Refuses | Why |
 |---|---|---|
@@ -81,6 +89,8 @@ a family, a number a rule; a retired rule's number is never reused.
 
 ## H — hygiene
 
+Run by `nstack hygiene`, and `nstack fitness` with the others.
+
 | Code | Refuses | Why |
 |---|---|---|
 | `H1` | A path rooted in one person's home directory, in any tracked file | `07-governance.md` §3 |
@@ -89,12 +99,16 @@ a family, a number a rule; a retired rule's number is never reused.
 
 ## P — the scope of a pull request
 
+Run by `nstack pr-scope`.
+
 | Code | Refuses | Why |
 |---|---|---|
 | `P1` | A pull request that changes two modules | `02-modules.md` §7 |
 | `P2` | *(warning)* A pull request beyond the review budget | `05-workflow.md` §4 |
 
 ## T — the test sheet
+
+Run by `nstack pr-check`, which `nstack attest` runs too.
 
 | Code | Refuses | Why |
 |---|---|---|
@@ -105,6 +119,8 @@ a family, a number a rule; a retired rule's number is never reused.
 | `T5` | A scenario failed, or left not verified with no `human only — <reason>` | `05-workflow.md` §7, *The test sheet* |
 
 ## A — checks attested on a workstation
+
+Run by `nstack pr-check`, from the records `nstack attest` writes.
 
 Where the project's answer `checks` is `attested` (`.copier-answers.yml`), the checks of a
 pull request run on a workstation through `nstack attest`, which records the run on the commit
@@ -117,6 +133,8 @@ in git; elsewhere a record is shown, and the forge's CI judges.
 
 ## R — the approvals a pull request carries
 
+Run by `nstack pr-check`.
+
 On GitHub, read from the pull request by `nstack pr-check` on the forge's run. Where the forge
 dismisses stale approvals on push, R1 never has one to say; R2 reads any repository.
 
@@ -126,6 +144,8 @@ dismisses stale approvals on push, R1 never has one to say; R2 reads any reposit
 | `R2` | *(warning)* Every approval is Copilot's code review: GitHub counts it toward the required approvals where the repository allows it — a setting its API does not show —, yet it ran no test sheet and names no session. Said, never failed | `07-governance.md` §7 |
 
 ## K — the cycle a change belongs to
+
+Run by `nstack pr-check`.
 
 These rules bound work inside a cycle. A project with no accepted charter is **unframed**:
 it has no cycle, K1 to K3 and K5 say nothing there, and every other rule applies.
@@ -140,17 +160,23 @@ it has no cycle, K1 to K3 and K5 say nothing there, and every other rule applies
 
 ## V — a contract version someone relies on
 
+Run by `nstack compat`; `nstack manifests` warns of it early.
+
 | Code | Refuses | Why |
 |---|---|---|
 | `V1` | A frozen contract version changed without the compatibility proof — and, as a *(warning)*, contracts consumed while the contracts module declares no comparator | `03-contracts.md` §4 |
 
 ## W — what reached the default branch
 
+Run by `nstack landed`, after a push to the default branch.
+
 | Code | Records, never refuses | Why |
 |---|---|---|
 | `W1` | A commit that arrived outside a pull request — read from the last commit the record recorded, so that a run that never started is caught up; a merge whose link to its pull request the forge lost is read from the pull request its subject names, when that one merged it | `07-governance.md` §7 |
 
 ## L — the workstation
+
+Run by `nstack doctor`.
 
 | Code | Reports as a gap | Why |
 |---|---|---|
@@ -165,6 +191,8 @@ it has no cycle, K1 to K3 and K5 say nothing there, and every other rule applies
 | `L11` | An agent tool's way in that does not lead to `AGENTS.md`: the adapter of a declared tool that needs one — `.gemini/settings.json` for `gemini-cli`, `.aider.conf.yml` for `aider` — missing or not naming it; a `CLAUDE.md`, `.claude/CLAUDE.md` or `CLAUDE.local.md` at the root or in a module without an `@AGENTS.md` line, whatever the `agents` answer. An `agents` answer written as no comma-separated list — `null`, a YAML list — is a gap, the engine reading it as no tool declared. An unknown tool, or an adapter left for a tool no longer declared, is said, never a gap | `04-ai-context.md` §3 |
 
 ## G — the forge's settings
+
+Run by `nstack doctor`, read-only; `nstack settings` prints the calls that close a gap; `nstack pr-check` warns of some.
 
 The twenty-two lines of GitHub's checklist (`INSTALL.md`, on GitHub). Read on
 GitHub only: off it, `doctor` lists what the forge should refuse, reads none of it, and says the
