@@ -22,6 +22,47 @@ a patch.
 
 ---
 
+## v0.42.0 — 2026-12-11
+
+D374 to D377: an adoption's go no longer holds an assumption nobody settled; adopting a project
+in place is a manual route with a record behind it, ADR-0015; the agent tells its person when a
+restart is due; the board's texts say its boundary is the organisation's membership.
+
+A minor: one rule can turn a project red — an adoption whose decision is go with an assumption
+still open (C7).
+
+**In the engine**
+
+- **`nstack plan`** (and so `fitness`) fails a `docs/project/adoption.md` whose decision is go
+  while an assumption row has a question and no *Settled by* (the form's empty row asks
+  nothing); **`nstack adopt import`** refuses the same go (D375).
+- `board.py`'s source comment says what it reads: `MEMBER` is the organisation's membership, read
+  access included, not write access (D374).
+
+**In your project**
+
+- **The adoption playbook's stages 2 and 3 and `RULES.md`**: every assumption of a go is
+  settled; one nobody can settle is answered "not known", an `R`, its risk a debt (D375).
+- **The kernel and `pause-and-resume.md`**: the playbook loads at a work boundary; *When to
+  restart* says the agent tells its person — the boundary, what a restart buys, the gesture — and
+  goes on if they do; with no budget written it proposes one once a session, the decider's word
+  writing it, "none" included (D377).
+- `project.md` says the board counts an issue made by an App or by an owner, member or
+  collaborator — membership, not write access (D374).
+
+**In this repository only**
+
+- **ADR-0015, accepted**: a module is always a folder, the root holds only consumed entries
+  pointing into it; no in-place verb or lock; a verb only once a second project in place repeats
+  a step; `adopt check` with no lock passes, silently for one module (D376).
+- ADR-0008 decision 5 clarified: the board's boundary is the organisation's membership, not
+  write access (D374).
+
+**Migration** — only for a project adopted with a go and an assumption row left open: settle it
+(*Settled by*), or record the decider's "not known" as an `R`, before `fitness` runs.
+
+---
+
 ## v0.41.0 — 2026-12-11
 
 D367 to D373: every command says what it is for, when, and an example, and a generated reference
