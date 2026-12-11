@@ -107,7 +107,7 @@ give the hold back (`nstack unclaim`) for them to claim. Never hand over a clone
    (`.nstack/handbook/project.md`, *Who holds a deliverable*).
 3. **`nstack plan`, once**: what changed while you were away — merges, holds, what turned stale.
    Where it disagrees with the note, the repository is right; the note was the past.
-4. **Check the session before the first gesture.** `nstack agent status` says who it runs as;
+4. **Check the session before the first gesture.** Where `NSTACK_AGENT` is set, `nstack agent status` says who it runs as (unset, you run as your person: skip it);
    your tool's own status command says the model and effort it runs with —
    and they are the ones the person set — for an agent, in its own settings file
    (`.nstack/handbook/INSTALL.md`); `nstack plan` shows your holds under this session.
