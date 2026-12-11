@@ -2,7 +2,7 @@
 
 > The framework's words: `.nstack/handbook/glossary.md`.
 
-- **Status**: Proposed (2026-12-11), the how of PDR-0027's amendment of 2026-12-06 (#623)
+- **Status**: Accepted (2026-12-11), the how of PDR-0027's amendment of 2026-12-06 (#623)
 - **Date**: 2026-12-11
 - **Decision makers**: NapkinStack maintainers (`@NapkinStack/maintainers`)
 - **Scope**: project — the engine (`nstack adopt`), the adoption playbook
