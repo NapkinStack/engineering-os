@@ -138,9 +138,11 @@ agent_sockets:
 # decider's word, changed in a pull request a human approves (nstack config). Not asked at init.
 upstream_feedback:
   type: str
-  choices: [ask, auto, off]
+  choices: [ask, auto, "off"]
   default: ask
-  help: Whether nstack feedback send asks before each draft (ask), does not (auto), or the project reports nothing upstream (off)
+  help: >-
+    Whether nstack feedback send asks before each draft (ask), does not (auto), or the project reports
+    nothing upstream (off)
 
 # The agent tools the team uses (PDR-0028, ADR-0014): a comma-separated list, open — a name the engine
 # does not know is kept. Asked at init; empty, nothing changes. `nstack config agents` changes it.

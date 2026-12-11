@@ -371,7 +371,7 @@ def send(root: Path, path: Path | None = None, browser=webbrowser, ask=input) ->
     """Sends this project's drafts under the person's identity, each shown and checked first."""
     if os.environ.get("NSTACK_AGENT"):
         _say(f"FAIL [feedback] sending is a person's gesture: in agent {os.environ['NSTACK_AGENT']}'s session, gh is "
-             "its App, and the App never writes upstream (ADR-0004) — ! in an agent's session runs as the agent too.\n"
+             "its App, and the App never writes upstream — ! in an agent's session runs as the agent too.\n"
              "      Action: the person runs nstack feedback send in their own terminal, at the project's root.")
         return 1
     mode = _mode(root)

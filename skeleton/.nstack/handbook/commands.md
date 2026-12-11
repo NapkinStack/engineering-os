@@ -41,7 +41,7 @@ nstack runs, `--help` says the same for the version this project pins.
 | [`nstack feedback draft`](#nstack-feedback-draft) | builds a report from your sections: versions, doctor, related issues, leak check |
 | [`nstack feedback check`](#nstack-feedback-check) | checks a draft again for what must not leave the workstation, after an edit |
 | [`nstack feedback list`](#nstack-feedback-list) | lists the drafts waiting to be sent: this project's, or every project's |
-| [`nstack feedback send`](#nstack-feedback-send) | sends this project's drafts under your identity — a person's command, in their own terminal |
+| [`nstack feedback send`](#nstack-feedback-send) | sends this project's drafts under your identity — a person's command, in their terminal |
 | [`nstack agent`](#nstack-agent) | an agent's own identity: its GitHub App and clone, none of your credentials |
 | [`nstack agent add`](#nstack-agent-add) | creates the agent's App and its clone — a person's command, two clicks |
 | [`nstack agent run`](#nstack-agent-run) | starts a command as the agent, in its clone, with none of your credentials |
@@ -849,7 +849,7 @@ Then, usually: nstack plan
 ```text
 usage: nstack feedback [-h] {draft,check,list,send} ...
 
-Reports a friction with nstack itself — not with your project — to its
+Reports a friction with the framework itself — not with your project — to its
 maintainers: an agent or a person drafts it, a person sends it under their own
 identity. Use it when nstack's method, commands or texts block or mislead you;
 not for your project's own bugs.
@@ -862,7 +862,7 @@ positional arguments:
                         edit
     list                lists the drafts waiting to be sent: this project's, or every project's
     send                sends this project's drafts under your identity — a person's command, in
-                        their own terminal
+                        their terminal
 
 options:
   -h, --help            show this help message and exit
@@ -877,13 +877,12 @@ Examples:
 ```text
 usage: nstack feedback draft [-h] [--root ROOT] --title TITLE --body-file FILE
 
-Builds an upstream report from your sections — who is blocked and on what,
-evidence, what happens if nothing is done, a proposal — adds the versions and
-doctor's findings, lists upstream issues that may already say it, and refuses
-what must not leave the workstation: addresses, home paths, secrets, this
-project's names. Use it when you meet a friction with nstack itself; read the
-related issues first, a comment there may serve better. The draft stays on this
-workstation until a person sends it.
+Builds an upstream report from your sections, adds the versions and doctor's
+findings, lists upstream issues that may already say it, and refuses what must
+not leave the workstation: addresses, home paths, secrets, this project's
+names. Use it when you meet a friction with the framework itself; a comment on
+a related issue may serve better. The draft stays on this workstation until a
+person sends it.
 
 options:
   -h, --help        show this help message and exit
@@ -950,11 +949,11 @@ Then, usually: nstack feedback send
 usage: nstack feedback send [-h] [--root ROOT] [path]
 
 Sends this project's drafts to nstack's maintainers under your identity — your
-GitHub CLI, else the upstream form pre-filled in your browser — each shown and
-checked first; asks before each unless the project's upstream_feedback is auto.
-A person's command, in their own terminal: refused in an agent's session, where
-gh is the agent's App. The maintainers answer on the issue: taken, reframed or
-declined.
+GitHub CLI, else the upstream form pre-filled — each shown and checked first;
+asks before each unless upstream_feedback is auto. Use it in your own terminal
+when your agent says a draft waits; never in an agent's session, where the
+GitHub CLI is the agent's App. The maintainers answer on the issue: taken,
+reframed or declined.
 
 positional arguments:
   path         one draft (default: every draft of this project)

@@ -278,7 +278,7 @@ def build_parser() -> argparse.ArgumentParser:
     fl = _add(fbs, "list", "lists the drafts waiting to be sent: this project's, or every project's",
               lambda a: _feedback().listing(a.root, a.everywhere))
     fl.add_argument("--all", dest="everywhere", action="store_true", help="every project's drafts on this workstation")
-    fs = _add(fbs, "send", "sends this project's drafts under your identity — a person's command, in their own terminal",
+    fs = _add(fbs, "send", "sends this project's drafts under your identity — a person's command, in their terminal",
               lambda a: _feedback().send(a.root, a.path))
     fs.add_argument("path", type=Path, nargs="?", help="one draft (default: every draft of this project)")
     ag = sub.add_parser("agent", help="an agent's own identity: its GitHub App and clone, none of your credentials")

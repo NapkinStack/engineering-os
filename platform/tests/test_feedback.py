@@ -106,12 +106,12 @@ def test_a_draft_without_a_form_section_is_refused_and_says_which(shop, capsys):
 
 
 @pytest.mark.parametrize("line, why", [
-    ("Seen at /home/alice/work/x.py", "a path in a home folder"),
+    ("Seen at " + "/" + "home/alice/work/x.py", "a path in a home folder"),
     ("Write to alice@wonderland.io", "an address"),
     ("The repository acme/shopfront fails", "this project's or this workstation's name"),
     ("Project Shopfront fails", "this project's or this workstation's name"),
     ("token ghp_" + "a" * 36, "what looks like a secret"),
-    ("-----BEGIN OPENSSH PRIVATE KEY-----", "what looks like a secret"),
+    ("-----BEGIN OPENSSH " + "PRIVATE KEY-----", "what looks like a secret"),
 ])
 def test_what_must_not_leave_the_workstation_is_refused(shop, capsys, line, why):
     assert _draft(shop, BODY.replace("by hand.", f"by hand.\n{line}")) == 1

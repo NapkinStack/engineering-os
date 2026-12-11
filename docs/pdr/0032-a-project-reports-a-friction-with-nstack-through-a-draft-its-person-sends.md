@@ -38,14 +38,16 @@ own identity, having seen it.
 
 ## Prior art
 
-Posted on #723 (2026-12-11): VS Code's *Report Issue* (versions and environment pre-filled, a
-search of similar issues, the person submits); Claude Code's `/bug` (a consent screen listing what
-is sent, then a pre-filled public issue offered); Homebrew (`brew config` and `brew doctor` output
-required in the form, `gist-logs`); `npm bugs` (opens the tracker); GitHub's pre-filled issue links
-(`template` and form field ids as query parameters; HTTP 414 past the server's limit); opt-in
-telemetry policies (Homebrew, Next.js, VS Code): what is sent is listed, and can be turned off.
+Posted on #723 (2026-12-11), each with its source: Claude Code's `/bug` (the person chooses how
+much session history to include and confirms on a consent screen before anything is sent; the
+report goes to its maintainers, not to a public tracker); Homebrew's troubleshooting guide (a
+report includes the command, the complete error, `brew config` and `brew doctor` output);
+`npm bugs` (opens the package's tracker in the browser); GitHub's pre-filled issue links (`title`,
+`body`, `labels`, `template` and issue-form field ids as query parameters; `414 URI Too Long` past
+the server's limit); telemetry policies (Homebrew, Next.js, VS Code): what is sent is listed, and
+can be turned off.
 Common ground: the environment is gathered by the tool, the person sees the whole before it
-leaves, duplicates are searched first. No tool found sends a report without a person's gesture
+leaves. No tool found sends a report without a person's gesture
 from a session that holds no credential of theirs.
 
 ## Options considered
