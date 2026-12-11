@@ -209,7 +209,10 @@ yet; record each step in section 4, with `adoption.md` copied onto the branch.
    stage requires for more than an argument —, recorded in section 4.
 2. Keep each consumed entry at the root, pointing into its module, and nothing else of the code
    but the folders the cut keeps where they are.
-3. Equivalence, with the branch as the source: a user's project at the oldest version the
+3. Write what `adopt import` would have: each module's `MANIFEST.yaml`, its `responsibility` the
+   proposal's sentence and its verbs, and the cut drawn in `modules/README.md`. `nstack fitness`
+   is green on the branch before its pull request.
+4. Equivalence, with the branch as the source: a user's project at the oldest version the
    decider still supports (named in the proposal; the study says which versions move together,
    such as an engine and its template)
    updates across it; a project created from it equals that updated one; what users install from
@@ -236,16 +239,25 @@ for these files on every task, and a generated one tells it nothing it could not
 
 - **Every sentence cites its source** at its end: an answer or a claim of `adoption.md`, `(R2)`,
   `(C7)`, or `(R2, C7)`. A sentence with no source is not written. `adoption.md` stays as the
-  record these ids point to. A rule's source goes in its *Why* column, not in brackets.
+  record these ids point to. A rule's source goes in its *Why* column, not in brackets. An answer
+  you settled from another without asking is not an `R`: show it at the read-back, where the
+  decider's word makes it one.
 - **Only what nothing else states.** A claim the code proves — a framework, a command a
   manifest declares, a folder's layout — or a sentence another file of the project holds is left
-  out, so the file stays short. Every answer that names a user, an invariant or a cost lands in one.
+  out, so the file stays short. Check each sentence against the front page, the product or
+  charter, the module's README and `MANIFEST.yaml`, and the kernel. Every answer that names a
+  user, an invariant or a cost lands in one. A module has one criticality: a context file may
+  explain why a part of it costs less to change, never lower its rigour.
+- **What the adoption makes false.** Re-read the source's own documents the study cites: a
+  statement the adoption contradicts — no `modules/` folder, no project rules — is corrected in
+  this pull request, cited.
 - **Read-back.** Before the pull request, show the decider the files' text, not the diff: a few
   minutes. The decider corrects in their own words; you rewrite each correction as in stage 2,
   read it back, and record it as a new answer it then cites (`R6`).
 - **Test.** The verifier, in a fresh session given only these files, answers each interview
-  question; an answer that differs from the decider's names a missing sentence. The result is in
-  the test sheet.
+  question a future task needs; an answer that differs from the decider's names a missing
+  sentence. A question about the adoption itself — what was imported, what was left — is
+  `adoption.md`'s, not theirs. The result is in the test sheet.
 
 From its merge, the kernel's rule holds (§9): **a person's correction of an agent, on what a
 context file should have said, becomes a sentence of that file in the task's own pull
