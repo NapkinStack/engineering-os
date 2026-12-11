@@ -38,7 +38,7 @@ force-push a branch `nstack/hold/…` (`.nstack/handbook/project.md`, *Who holds
 cycle plans is held the same way, `nstack claim '#<n>'`, and unclaimed once its work is merged.
 
 **Words.** Facing a person, use the framework's words as `.nstack/handbook/glossary.md` defines
-them, and explain a term or a rule's code (`.nstack/handbook/RULES.md`) the first time you use it. **Commands.** `nstack <command> --help` says what a command is for, when to use it, and an example — `.nstack/handbook/commands.md` the same where nstack cannot run: read it before a command you have not used.
+them, and explain a term or a rule's code (`.nstack/handbook/RULES.md`) the first time you use it. **Commands.** `nstack <command> --help` says what a command is for, when to use it, and an example — `.nstack/handbook/commands.md` the same where nstack cannot run: read it before a command you have not used. A friction with nstack itself, not with this project: `nstack feedback draft`, then your person sends it.
 
 ---
 

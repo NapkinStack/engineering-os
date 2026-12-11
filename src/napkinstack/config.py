@@ -48,6 +48,9 @@ SETTINGS: dict[str, Setting] = {
     "review_budget_lines": Setting(int, lambda answers: 400,
                                    "lines a pull request changes before P2 warns, generated files left out"),
     "review_budget_files": Setting(int, lambda answers: 15, "files a pull request changes before P2 warns"),
+    "upstream_feedback": Setting(str, lambda answers: "ask",
+                                 "whether nstack feedback send asks before each draft, does not, or the project "
+                                 "reports nothing upstream", ("ask", "auto", "off")),
     "agents": Setting(str, lambda answers: "",
                       "the agent tools the team uses, comma-separated: their adapters and skills "
                       "folders follow; empty, all skills folders and no adapter"),

@@ -141,6 +141,30 @@ PURPOSE: dict[str, tuple[str, tuple[tuple[str, str], ...]]] = {
     "discover": ("Starts a discovery from an idea file: the idea kept, its document created for the team's "
                  "agent to lead. Use it when a person brings a new idea to frame.",
                  (("an idea written in a file", "nstack discover idea.md"),)),
+    "feedback": ("Reports a friction with nstack itself — not with your project — to its maintainers: an agent "
+                 "or a person drafts it, a person sends it under their own identity. Use it when nstack's method, "
+                 "commands or texts block or mislead you; not for your project's own bugs.",
+                 (("the drafts waiting", "nstack feedback list"),)),
+    "feedback draft": ("Builds an upstream report from your sections — who is blocked and on what, evidence, what "
+                       "happens if nothing is done, a proposal — adds the versions and doctor's findings, lists "
+                       "upstream issues that may already say it, and refuses what must not leave the workstation: "
+                       "addresses, home paths, secrets, this project's names. Use it when you meet a friction with "
+                       "nstack itself; read the related issues first, a comment there may serve better. The draft "
+                       "stays on this workstation until a person sends it.",
+                       (("a report written in a file", 'nstack feedback draft --title "agent run cannot reach a '
+                         'sibling repository" --body-file report.md'),)),
+    "feedback check": ("Checks a draft again for addresses, home paths, secrets and this project's names. Use it "
+                       "after editing a draft that nstack feedback draft refused.",
+                       (("after an edit", "nstack feedback check ~/.config/nstack/feedback/drafts/<draft>.md"),)),
+    "feedback list": ("Lists the drafts waiting to be sent: this project's, or with --all every project's on this "
+                      "workstation. Use it to see what an agent drafted before you send it.",
+                      (("this project's drafts", "nstack feedback list"),)),
+    "feedback send": ("Sends this project's drafts to nstack's maintainers under your identity — your GitHub CLI, "
+                      "else the upstream form pre-filled in your browser — each shown and checked first; asks "
+                      "before each unless the project's upstream_feedback is auto. A person's command, in their own "
+                      "terminal: refused in an agent's session, where gh is the agent's App. The maintainers answer "
+                      "on the issue: taken, reframed or declined.",
+                      (("every draft of this project", "nstack feedback send"),)),
     "agent": ("An agent's identity: its own GitHub App and a clone that commits as it and runs the "
               "project's hooks, with none of a person's credentials. Use it to give an agent its own "
               "forge identity: a person adds it once, then it runs through nstack agent run.",
@@ -198,6 +222,8 @@ PURPOSE: dict[str, tuple[str, tuple[tuple[str, str], ...]]] = {
 
 # the usual next command, where one follows
 NEXT: dict[str, str] = {
+    "feedback draft": "nstack feedback send",
+    "feedback list": "nstack feedback send",
     "init": "nstack doctor",
     "doctor": "nstack settings",
     "new-module": "nstack bootstrap <module>",

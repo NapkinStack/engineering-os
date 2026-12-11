@@ -165,6 +165,31 @@ that carries it. `nstack doctor` says when the pinned commit is on no branch any
 **A private project stays private.** The framework's repository is public: what is reported
 there describes the defect, never the project — no name, no domain, no content.
 
+**Reporting it, when you do not fix it yourself.** One issue per friction, on the framework's
+repository, in its Request form's words. `nstack feedback` builds it, and keeps the draft on
+this workstation until a person sends it:
+
+```bash
+nstack feedback draft --title "<what is wrong, one line>" --body-file report.md   # the agent, or you
+nstack feedback list                                                              # what waits
+nstack feedback send                                                              # you, in your own terminal
+```
+
+`report.md` holds `## Who asks, and what they cannot do today`, `## Evidence` (command, output,
+`file:line`, version), `## What happens if nothing is done`, and optionally `## Proposal`, sent
+labelled as the reporter's. The draft adds the versions and `doctor`'s findings, lists the
+framework's issues that may already say it — a comment there may serve better — and refuses an
+address, a path in a home folder, a secret, or this project's names until they are said
+generically (`nstack feedback check <draft>` after an edit). An agent writes its drafts in its own
+folder and never sends one: under `nstack agent run` its gh is its App, which never writes to the
+framework's repository. `send` shows each draft, checks it again, and sends it as you — with your
+GitHub CLI, else the form pre-filled in your browser, which you submit. Type it in your own
+terminal: `!` in an agent's session runs as the agent. The project's `upstream_feedback` says
+whether `send` asks before each draft (`ask`, the default), does not (`auto`), or whether the
+project reports nothing (`off`) — the decider's word, `nstack config upstream_feedback <value>`.
+The maintainers answer on the issue — taken, reframed or declined — and close it when a version
+publishes the fix; your project confirms it on that version.
+
 {% if forge == "github" %}## To do once on GitHub — otherwise nothing is guaranteed
 
 Workflows **inform**; it is the rulesets that **block**. Without this step the whole

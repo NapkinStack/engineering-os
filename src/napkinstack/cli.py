@@ -55,6 +55,12 @@ def _add(sub, name: str, help_: str, func) -> argparse.ArgumentParser:
     return parser
 
 
+def _feedback():
+    from napkinstack import feedback  # reads the project's answers: loaded only for its own commands
+
+    return feedback
+
+
 def _init(args: argparse.Namespace) -> int:
     from napkinstack import project  # Copier is only loaded for init and update
 
@@ -258,6 +264,23 @@ def build_parser() -> argparse.ArgumentParser:
     ds = _add(sub, "discover", "starts a discovery from an idea file, for the team's agent",
               lambda a: discovery.run(a.root, a.idea))
     ds.add_argument("idea", type=Path, help="the idea, a .md or .txt file")
+    fb = sub.add_parser("feedback", help="reports a friction with nstack itself upstream: a draft, then a person sends it")
+    fbs = fb.add_subparsers(dest="action", required=True)
+    fd = _add(fbs, "draft", "builds a report from your sections: versions, doctor, related issues, leak check",
+              lambda a: _feedback().draft(a.root, a.title, a.body_file))
+    fd.add_argument("--title", required=True, help="what is wrong or missing with nstack, in one line")
+    fd.add_argument("--body-file", required=True, metavar="FILE",
+                    help="the sections, '## Who asks, and what they cannot do today', '## Evidence', "
+                         "'## What happens if nothing is done', optionally '## Proposal'; - for standard input")
+    fc = _add(fbs, "check", "checks a draft again for what must not leave the workstation, after an edit",
+              lambda a: _feedback().check(a.root, a.path))
+    fc.add_argument("path", type=Path, help="the draft, as nstack feedback draft or list named it")
+    fl = _add(fbs, "list", "lists the drafts waiting to be sent: this project's, or every project's",
+              lambda a: _feedback().listing(a.root, a.everywhere))
+    fl.add_argument("--all", dest="everywhere", action="store_true", help="every project's drafts on this workstation")
+    fs = _add(fbs, "send", "sends this project's drafts under your identity — a person's command, in their own terminal",
+              lambda a: _feedback().send(a.root, a.path))
+    fs.add_argument("path", type=Path, nargs="?", help="one draft (default: every draft of this project)")
     ag = sub.add_parser("agent", help="an agent's own identity: its GitHub App and clone, none of your credentials")
     ags = ag.add_subparsers(dest="action", required=True)
     aa = ags.add_parser("add", help="creates the agent's App and its clone — a person's command, two clicks")

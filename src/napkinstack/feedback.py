@@ -1,0 +1,422 @@
+"""A friction with nstack itself, reported upstream (#723, PDR-0032).
+
+`nstack feedback draft`, run by the project's agent or a person, builds the report: the sections of
+the upstream Request form, filled by the reporter; the engine adds the versions and `doctor`'s
+findings, searches the open and closed issues for one that already says it, and checks the whole for
+what must not leave the workstation — addresses, local paths, the project's names, secrets. The
+draft is written to an outbox of this workstation, kept per project, never in a repository.
+
+`nstack feedback send`, a person's gesture in their own terminal, shows each draft of this project,
+checks it again and sends it under the person's identity: their GitHub CLI, else the upstream form
+pre-filled in their browser. An agent never sends: under `nstack agent run` its gh is the App, and
+the App never writes upstream (ADR-0004). The project's `upstream_feedback` setting says whether
+the person is asked before each draft (`ask`, the default), not asked (`auto`), or whether the
+project reports nothing (`off`).
+
+With no forge, no GitHub CLI and no browser, the draft is a file, and the link says where it goes.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import platform
+import re
+import shutil
+import socket
+import subprocess
+import sys
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+import webbrowser
+from pathlib import Path
+
+import yaml
+
+from napkinstack import __version__, config, project
+
+UPSTREAM = "NapkinStack/engineering-os"
+FORM = "01-request.yml"
+# The upstream Request form's fields, by id, and the headings a draft writes them under.
+FIELDS = (("need", "Who asks, and what they cannot do today"),
+          ("evidence", "Evidence"),
+          ("cost-of-nothing", "What happens if nothing is done"))
+PROPOSAL = "Proposal"  # the reporter's, labelled as such; sent inside the evidence field
+ADDED = ("Environment", "Possibly related")  # written by the engine, sent inside the evidence field
+URL_LIMIT = 7000  # characters a pre-filled link may carry before the forge refuses it (HTTP 414)
+SECRETS = re.compile(r"(gh[opsur]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|sk-(?:ant-)?[A-Za-z0-9_-]{20,}"
+                     r"|AKIA[0-9A-Z]{16}|xox[abprs]-[A-Za-z0-9-]{10,}|-----BEGIN [A-Z ]*PRIVATE KEY-----)")
+EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
+PUBLIC_EMAIL = re.compile(r"^(no-?reply@.+|.+@users\.noreply\.github\.com|.+@example\.(com|org|net))$", re.I)
+HOME_PATH = re.compile(r"(/home/[^/\s]+|/Users/[^/\s]+|[A-Za-z]:\\Users\\[^\\\s]+)")
+STOP = {"the", "and", "for", "with", "that", "this", "from", "when", "what", "nstack", "does", "not",
+        "into", "its", "are", "can", "cannot", "has", "have", "was", "one", "only", "every", "after"}
+
+
+def _api() -> str:
+    return (os.environ.get("GITHUB_API_URL") or "https://api.github.com").rstrip("/")
+
+
+def _web() -> str:
+    return (os.environ.get("GITHUB_SERVER_URL") or "https://github.com").rstrip("/")
+
+
+def outbox() -> Path:
+    """The workstation's outbox — a person's drafts, and every draft once sent: the user's
+    configuration, beside the agents' folders, never a repository."""
+    if given := os.environ.get("NSTACK_FEEDBACK_HOME"):
+        return Path(given)
+    if os.name == "nt" and os.environ.get("APPDATA"):
+        return Path(os.environ["APPDATA"]) / "nstack" / "feedback"
+    return Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "nstack" / "feedback"
+
+
+def _drafts_here() -> Path:
+    """Where this session writes a draft: an agent's in its own cache folder, which its sandbox
+    lets it write and no other project's agent shares; a person's in the workstation's outbox."""
+    from napkinstack import agent
+
+    name = os.environ.get("NSTACK_AGENT")
+    return agent.home() / name / "cache" / "feedback" / "drafts" if name else outbox() / "drafts"
+
+
+def _all_drafts() -> list[Path]:
+    """Every draft on this workstation: the person's outbox and each agent's."""
+    from napkinstack import agent
+
+    found = list((outbox() / "drafts").glob("*.md"))
+    if agent.home().is_dir():
+        found += agent.home().glob("*/cache/feedback/drafts/*.md")
+    return sorted(found, key=lambda one: one.name)
+
+
+def _say(message: str, out=None) -> None:
+    print(message, file=out or sys.stdout, flush=True)
+
+
+def _project_key(root: Path) -> str:
+    """Which project a draft belongs to, on this workstation alone: its repository, else its folder."""
+    return str(project.answer(root, "github_repo") or project.answer(root, "repository") or root.resolve())
+
+
+def _mode(root: Path) -> str:
+    try:
+        said, _ = config.value(root, "upstream_feedback")
+    except config.Unreadable:
+        return "ask"
+    return said if said in ("ask", "auto", "off") else "ask"
+
+
+def _sections(text: str) -> dict[str, str]:
+    """The `## ` sections of a body, by heading."""
+    found: dict[str, str] = {}
+    heading = None
+    for line in text.splitlines():
+        if line.startswith("## "):
+            heading = line[3:].strip()
+            found[heading] = ""
+        elif heading is not None:
+            found[heading] += line + "\n"
+    return {key: value.strip() for key, value in found.items()}
+
+
+def _heading(sections: dict[str, str], wanted: str) -> str | None:
+    """The section whose heading starts as wanted, case ignored: 'Proposal (mine)' is the proposal."""
+    for key, value in sections.items():
+        if key.lower().startswith(wanted.lower()):
+            return value
+    return None
+
+
+def _private_names(root: Path) -> list[str]:
+    """What names this project, this workstation or its person: never sent upstream."""
+    names: list[str] = []
+    for key in ("github_repo", "repository", "project_name", "owner_team"):
+        said = project.answer(root, key)
+        if isinstance(said, str) and said.strip():
+            names.append(said.strip())
+            names.extend(part for part in re.split(r"[/:]", said.strip()) if len(part) > 2)
+    for key in ("user.name", "user.email"):
+        done = subprocess.run(["git", "config", key], cwd=root, capture_output=True, text=True)
+        if done.returncode == 0 and done.stdout.strip():
+            names.append(done.stdout.strip())
+    origin = subprocess.run(["git", "remote", "get-url", "origin"], cwd=root, capture_output=True, text=True)
+    if origin.returncode == 0 and origin.stdout.strip():
+        names.append(origin.stdout.strip())
+    host = socket.gethostname()
+    if len(host) > 2:
+        names.append(host)
+    names.append(root.resolve().name)
+    upstream = {part.lower() for part in ("napkinstack", "engineering-os", "nstack")}
+    return sorted({name for name in names if len(name) > 2 and name.lower() not in upstream}, key=len, reverse=True)
+
+
+def leaks(text: str, root: Path) -> list[str]:
+    """Each line that must not leave the workstation, and why."""
+    found: list[str] = []
+    names = _private_names(root)
+    for number, line in enumerate(text.splitlines(), 1):
+        if SECRETS.search(line):
+            found.append(f"line {number}: what looks like a secret")
+        for address in EMAIL.findall(line):
+            if not PUBLIC_EMAIL.search(address):
+                found.append(f"line {number}: an address, {address}")
+        if HOME_PATH.search(line):
+            found.append(f"line {number}: a path in a home folder — write it relative to the project")
+        for name in names:
+            if re.search(rf"(?<![\w-]){re.escape(name)}(?![\w-])", line, re.I):
+                found.append(f"line {number}: this project's or this workstation's name, {name}")
+                break
+    if shutil.which("gitleaks"):  # the established scanner, where the workstation has it
+        scratch = outbox() / ".scan"
+        scratch.mkdir(parents=True, exist_ok=True)
+        (scratch / "draft.md").write_text(text, encoding="utf-8")
+        done = subprocess.run(["gitleaks", "detect", "--no-git", "--no-banner", "--redact", "--source", str(scratch)],
+                              capture_output=True, text=True)
+        shutil.rmtree(scratch, ignore_errors=True)
+        if done.returncode == 1:
+            found.append("gitleaks: a secret, by its rules (gitleaks detect --no-git --source <the draft> says where)")
+    return found
+
+
+def _environment(root: Path) -> str:
+    """The versions and doctor's findings, with the home folder and the project's folder said generically."""
+    template = project.answer(root, "_commit") or "unknown"
+    lines = [f"- nstack engine {__version__}; project files at {template}; forge "
+             f"{project.answer(root, 'forge') or 'github'}",
+             f"- Python {platform.python_version()} on {platform.system()} {platform.release()}"]
+    done = subprocess.run([sys.executable, "-m", "napkinstack", "doctor", "--root", str(root)],
+                          capture_output=True, text=True, timeout=120)
+    findings = [line.strip() for line in (done.stdout + done.stderr).splitlines()
+                if line.strip().startswith(("FAIL", "WARN"))]
+    lines.append("- doctor: " + ("nothing failed or warned" if not findings else f"{len(findings)} finding(s)"))
+    lines += [f"  - {line}" for line in findings[:12]]
+    text = "\n".join(lines).replace(str(root.resolve()), "<project>").replace(str(Path.home()), "~")
+    for name in _private_names(root):  # doctor names the project's repository: said generically
+        text = re.sub(rf"(?<![\w-]){re.escape(name)}(?![\w-])", "<project>", text, flags=re.I)
+    return text
+
+
+def _related(title: str) -> tuple[list[str], str | None]:
+    """Upstream issues that may already say it: the forge's search, anonymous, five at most."""
+    words = [word for word in re.findall(r"[A-Za-z][A-Za-z0-9-]{2,}", title) if word.lower() not in STOP]
+    words = sorted(set(words), key=len, reverse=True)[:5]
+    if not words:
+        return [], "no word to search on in the title"
+    query = f"repo:{UPSTREAM} is:issue " + " OR ".join(words)
+    url = f"{_api()}/search/issues?per_page=5&q={urllib.parse.quote(query)}"
+    request = urllib.request.Request(url, headers={"Accept": "application/vnd.github+json",
+                                                   "User-Agent": f"nstack/{__version__}"})
+    try:
+        with urllib.request.urlopen(request, timeout=15) as answer:
+            items = json.loads(answer.read().decode()).get("items") or []
+    except (OSError, ValueError, urllib.error.URLError) as error:
+        return [], f"the forge's search did not answer ({error}): search by hand before sending"
+    return [f"- #{item['number']} {item['title']} ({item['state']})" for item in items
+            if isinstance(item, dict) and "number" in item], None
+
+
+def _slug(title: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-")[:48] or "report"
+
+
+def _read(path: Path) -> tuple[dict, str]:
+    text = path.read_text(encoding="utf-8")
+    if text.startswith("---\n") and "\n---\n" in text[4:]:
+        head, body = text[4:].split("\n---\n", 1)
+        return yaml.safe_load(head) or {}, body.lstrip("\n")
+    return {}, text
+
+
+def _write(path: Path, meta: dict, body: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("---\n" + yaml.safe_dump(meta, sort_keys=False, allow_unicode=True) + "---\n\n" + body,
+                    encoding="utf-8")
+
+
+def _fields(body: str) -> dict[str, str]:
+    """The upstream form's fields from a draft: the proposal, the environment and the related issues
+    go in the evidence field, under their own headings."""
+    sections = _sections(body)
+    fields = {key: _heading(sections, heading) or "" for key, heading in FIELDS}
+    extra = []
+    proposal = _heading(sections, PROPOSAL)
+    if proposal:
+        extra.append(f"**Proposal (the reporter's, to be judged)**\n\n{proposal}")
+    for heading in ADDED:
+        if said := _heading(sections, heading):
+            extra.append(f"**{heading}**\n\n{said}")
+    fields["evidence"] = "\n\n".join([fields["evidence"], *extra]).strip()
+    return fields
+
+
+def _issue_body(body: str) -> str:
+    """The body as the upstream form renders its fields."""
+    fields = _fields(body)
+    return "\n\n".join(f"### {heading}\n\n{fields[key]}" for key, heading in FIELDS) + "\n"
+
+
+def link(title: str, body: str) -> tuple[str, bool]:
+    """The upstream form, pre-filled, and whether the whole draft fits in it: the person reads it in
+    their browser before submitting; past the forge's limit the link carries the title alone."""
+    fields = _fields(body)
+    url = f"{_web()}/{UPSTREAM}/issues/new?" + urllib.parse.urlencode({"template": FORM, "title": title, **fields})
+    if len(url) <= URL_LIMIT:
+        return url, True
+    return f"{_web()}/{UPSTREAM}/issues/new?" + urllib.parse.urlencode({"template": FORM, "title": title}), False
+
+
+def draft(root: Path, title: str, body_file: str, agent: str | None = None) -> int:
+    """Builds a report from the reporter's sections and writes it to the outbox."""
+    if _mode(root) == "off":
+        _say("FAIL [feedback] this project reports nothing upstream: its upstream_feedback setting is off.\n"
+             "      Action: the decider changes it — nstack config upstream_feedback ask")
+        return 1
+    if not title.strip():
+        _say("FAIL [feedback] a report needs a title: what is wrong or missing, in one line.\n"
+             '      Action: nstack feedback draft --title "<one line>" --body-file <file>')
+        return 1
+    try:
+        text = sys.stdin.read() if body_file == "-" else Path(body_file).read_text(encoding="utf-8")
+    except OSError as error:
+        _say(f"FAIL [feedback] the body could not be read: {error}.\n"
+             "      Action: write it in a file, or pass it on standard input with --body-file -")
+        return 1
+    sections = _sections(text)
+    missing = [heading for _, heading in FIELDS if not _heading(sections, heading)]
+    if missing:
+        _say("FAIL [feedback] the body lacks " + ", ".join(f"'## {one}'" for one in missing) + ".\n"
+             "      Each is a field of the upstream Request form: who is blocked and on what; evidence — "
+             "command, output, file:line, version; what happens if nothing is done. '## Proposal' is optional, "
+             "and sent labelled as the reporter's.\n"
+             "      Action: add them to the body, then run the command again.")
+        return 1
+    related, unsearched = _related(title)
+    body = "\n\n".join(
+        [f"## {heading}\n\n{_heading(sections, heading)}" for _, heading in FIELDS]
+        + ([f"## {PROPOSAL}\n\n{_heading(sections, PROPOSAL)}"] if _heading(sections, PROPOSAL) else [])
+        + [f"## Environment\n\n{_environment(root)}",
+           "## Possibly related\n\n" + ("\n".join(related) if related else f"- none found{f': {unsearched}' if unsearched else ''}")]
+    ) + "\n"
+    stamp = time.strftime("%Y%m%d-%H%M%S")
+    path = _drafts_here() / f"{stamp}-{_slug(title)}.md"
+    meta = {"title": title.strip(), "project": _project_key(root), "created": time.strftime("%Y-%m-%d %H:%M"),
+            "by": agent or os.environ.get("NSTACK_AGENT") or "a person"}
+    _write(path, meta, body)
+    found = leaks(f"{title}\n{body}", root)
+    _say(f"Draft written: {path}\n"
+         f"  - for {UPSTREAM}, the Request form; kept on this workstation, never in a repository.")
+    if related:
+        _say("  - upstream issues that may already say it — read them; a comment there may serve better:\n    "
+             + "\n    ".join(related))
+    elif unsearched:
+        _say(f"  - not searched: {unsearched}")
+    if found:
+        _say("FAIL [feedback] the draft holds what must not leave this workstation:\n      "
+             + "\n      ".join(found)
+             + f"\n      Action: edit {path} — say it generically — then nstack feedback check {path}")
+        return 1
+    _say("  - checked: no address, home path, secret or name of this project.\n"
+         "  - sending is the person's gesture, in their own terminal — not with ! in an agent's session, "
+         "which runs as the agent: nstack feedback send")
+    return 0
+
+
+def check(root: Path, path: Path) -> int:
+    """The leak check again, after an edit."""
+    if not path.is_file():
+        _say(f"FAIL [feedback] no draft at {path}.\n      Action: nstack feedback list")
+        return 1
+    meta, body = _read(path)
+    found = leaks(f"{meta.get('title', '')}\n{body}", root)
+    if found:
+        _say("FAIL [feedback] the draft holds what must not leave this workstation:\n      " + "\n      ".join(found)
+             + f"\n      Action: edit {path}, then check it again.")
+        return 1
+    _say(f"{path}: checked — no address, home path, secret or name of this project.")
+    return 0
+
+
+def _pending(root: Path, everywhere: bool) -> list[Path]:
+    key = _project_key(root)
+    return [one for one in _all_drafts() if everywhere or _read(one)[0].get("project") == key]
+
+
+def listing(root: Path, everywhere: bool = False) -> int:
+    """The drafts waiting to be sent: this project's, or every project's with --all."""
+    drafts = _pending(root, everywhere)
+    if not drafts:
+        _say("No draft waiting" + ("" if everywhere else " for this project") + ".")
+        return 0
+    for one in drafts:
+        meta, _ = _read(one)
+        _say(f"  {one.name}: {meta.get('title')} — by {meta.get('by')}, {meta.get('created')}")
+    _say("Send them, in your own terminal: nstack feedback send")
+    return 0
+
+
+def _gh() -> str | None:
+    """The person's GitHub CLI, logged in: never an agent's shim."""
+    real = shutil.which("gh")
+    if not real:
+        return None
+    done = subprocess.run([real, "auth", "status", "--hostname", urllib.parse.urlsplit(_web()).netloc],
+                          capture_output=True, text=True)
+    return real if done.returncode == 0 else None
+
+
+def send(root: Path, path: Path | None = None, browser=webbrowser, ask=input) -> int:
+    """Sends this project's drafts under the person's identity, each shown and checked first."""
+    if os.environ.get("NSTACK_AGENT"):
+        _say(f"FAIL [feedback] sending is a person's gesture: in agent {os.environ['NSTACK_AGENT']}'s session, gh is "
+             "its App, and the App never writes upstream (ADR-0004) — ! in an agent's session runs as the agent too.\n"
+             "      Action: the person runs nstack feedback send in their own terminal, at the project's root.")
+        return 1
+    mode = _mode(root)
+    if mode == "off":
+        _say("FAIL [feedback] this project reports nothing upstream: its upstream_feedback setting is off.\n"
+             "      Action: the decider changes it — nstack config upstream_feedback ask")
+        return 1
+    drafts = [path] if path else _pending(root, False)
+    if not drafts:
+        _say("No draft waiting for this project: an agent writes one with nstack feedback draft.")
+        return 0
+    gh = _gh()
+    failed = 0
+    for one in drafts:
+        meta, body = _read(one)
+        title = str(meta.get("title") or "")
+        _say(f"\n=== {title}\n{body}")
+        if found := leaks(f"{title}\n{body}", root):
+            _say("FAIL [feedback] not sent — it holds what must not leave this workstation:\n      " + "\n      ".join(found)
+                 + f"\n      Action: edit {one}, then nstack feedback send again.")
+            failed += 1
+            continue
+        if mode == "ask":
+            channel = f"as you, with gh, to {UPSTREAM}" if gh else f"in your browser, the {UPSTREAM} form pre-filled"
+            answer = ask(f"Send it {channel}? [y]es, [s]kip: ").strip().lower()
+            if answer not in ("y", "yes"):
+                _say(f"Skipped: still in {one}.")
+                continue
+        if gh:
+            done = subprocess.run([gh, "issue", "create", "--repo", UPSTREAM, "--title", title,
+                                   "--body", _issue_body(body)], capture_output=True, text=True)
+            if done.returncode:
+                _say(f"FAIL [feedback] gh refused it: {done.stderr.strip()}\n      Action: the draft is kept in {one}.")
+                failed += 1
+                continue
+            sent = done.stdout.strip().splitlines()[-1] if done.stdout.strip() else "sent"
+        else:
+            url, whole = link(title, body)
+            if not browser.open(url):
+                _say(f"No browser here: open this link, read the form, then submit it —\n{url}")
+            if not whole:
+                _say(f"The draft is too long for a link: paste its sections from {one} into the form.")
+            sent = "opened in the browser, the form pre-filled: submitting it is yours"
+        _write(outbox() / "sent" / one.name, {**meta, "sent": sent, "on": time.strftime("%Y-%m-%d %H:%M")}, body)
+        one.unlink()
+        _say(f"Sent: {sent}\n  - the maintainers answer on the issue: taken, reframed or declined; "
+             "it is closed when a version publishes the fix, and your project confirms on that version.")
+    return 1 if failed else 0

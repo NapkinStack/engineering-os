@@ -37,6 +37,11 @@ nstack runs, `--help` says the same for the version this project pins.
 | [`nstack deliver`](#nstack-deliver) | records a merged deliverable as delivered, criterion by criterion |
 | [`nstack board`](#nstack-board) | shows the cycles and deliverables on the forge as milestones and issues |
 | [`nstack discover`](#nstack-discover) | starts a discovery from an idea file, for the team's agent |
+| [`nstack feedback`](#nstack-feedback) | reports a friction with nstack itself upstream: a draft, then a person sends it |
+| [`nstack feedback draft`](#nstack-feedback-draft) | builds a report from your sections: versions, doctor, related issues, leak check |
+| [`nstack feedback check`](#nstack-feedback-check) | checks a draft again for what must not leave the workstation, after an edit |
+| [`nstack feedback list`](#nstack-feedback-list) | lists the drafts waiting to be sent: this project's, or every project's |
+| [`nstack feedback send`](#nstack-feedback-send) | sends this project's drafts under your identity — a person's command, in their own terminal |
 | [`nstack agent`](#nstack-agent) | an agent's own identity: its GitHub App and clone, none of your credentials |
 | [`nstack agent add`](#nstack-agent-add) | creates the agent's App and its clone — a person's command, two clicks |
 | [`nstack agent run`](#nstack-agent-run) | starts a command as the agent, in its clone, with none of your credentials |
@@ -94,6 +99,7 @@ positional arguments:
     deliver       records a merged deliverable as delivered, criterion by criterion
     board         shows the cycles and deliverables on the forge as milestones and issues
     discover      starts a discovery from an idea file, for the team's agent
+    feedback      reports a friction with nstack itself upstream: a draft, then a person sends it
     agent         an agent's own identity: its GitHub App and clone, none of your credentials
     init          creates a new project from the skeleton
     adopt         takes over an existing project: modules imported unchanged, proven equal
@@ -836,6 +842,131 @@ Examples:
   nstack discover idea.md
 
 Then, usually: nstack plan
+```
+
+## `nstack feedback`
+
+```text
+usage: nstack feedback [-h] {draft,check,list,send} ...
+
+Reports a friction with nstack itself — not with your project — to its
+maintainers: an agent or a person drafts it, a person sends it under their own
+identity. Use it when nstack's method, commands or texts block or mislead you;
+not for your project's own bugs.
+
+positional arguments:
+  {draft,check,list,send}
+    draft               builds a report from your sections: versions, doctor, related issues, leak
+                        check
+    check               checks a draft again for what must not leave the workstation, after an
+                        edit
+    list                lists the drafts waiting to be sent: this project's, or every project's
+    send                sends this project's drafts under your identity — a person's command, in
+                        their own terminal
+
+options:
+  -h, --help            show this help message and exit
+
+Examples:
+  # the drafts waiting
+  nstack feedback list
+```
+
+## `nstack feedback draft`
+
+```text
+usage: nstack feedback draft [-h] [--root ROOT] --title TITLE --body-file FILE
+
+Builds an upstream report from your sections — who is blocked and on what,
+evidence, what happens if nothing is done, a proposal — adds the versions and
+doctor's findings, lists upstream issues that may already say it, and refuses
+what must not leave the workstation: addresses, home paths, secrets, this
+project's names. Use it when you meet a friction with nstack itself; read the
+related issues first, a comment there may serve better. The draft stays on this
+workstation until a person sends it.
+
+options:
+  -h, --help        show this help message and exit
+  --root ROOT       project root (default: the nearest folder holding .copier-answers.yml, this
+                    one or above; else the current folder)
+  --title TITLE     what is wrong or missing with nstack, in one line
+  --body-file FILE  the sections, '## Who asks, and what they cannot do today', '## Evidence', '##
+                    What happens if nothing is done', optionally '## Proposal'; - for standard
+                    input
+
+Examples:
+  # a report written in a file
+  nstack feedback draft --title "agent run cannot reach a sibling repository" --body-file report.md
+
+Then, usually: nstack feedback send
+```
+
+## `nstack feedback check`
+
+```text
+usage: nstack feedback check [-h] [--root ROOT] path
+
+Checks a draft again for addresses, home paths, secrets and this project's
+names. Use it after editing a draft that nstack feedback draft refused.
+
+positional arguments:
+  path         the draft, as nstack feedback draft or list named it
+
+options:
+  -h, --help   show this help message and exit
+  --root ROOT  project root (default: the nearest folder holding .copier-answers.yml, this one or
+               above; else the current folder)
+
+Examples:
+  # after an edit
+  nstack feedback check ~/.config/nstack/feedback/drafts/<draft>.md
+```
+
+## `nstack feedback list`
+
+```text
+usage: nstack feedback list [-h] [--root ROOT] [--all]
+
+Lists the drafts waiting to be sent: this project's, or with --all every
+project's on this workstation. Use it to see what an agent drafted before you
+send it.
+
+options:
+  -h, --help   show this help message and exit
+  --root ROOT  project root (default: the nearest folder holding .copier-answers.yml, this one or
+               above; else the current folder)
+  --all        every project's drafts on this workstation
+
+Examples:
+  # this project's drafts
+  nstack feedback list
+
+Then, usually: nstack feedback send
+```
+
+## `nstack feedback send`
+
+```text
+usage: nstack feedback send [-h] [--root ROOT] [path]
+
+Sends this project's drafts to nstack's maintainers under your identity — your
+GitHub CLI, else the upstream form pre-filled in your browser — each shown and
+checked first; asks before each unless the project's upstream_feedback is auto.
+A person's command, in their own terminal: refused in an agent's session, where
+gh is the agent's App. The maintainers answer on the issue: taken, reframed or
+declined.
+
+positional arguments:
+  path         one draft (default: every draft of this project)
+
+options:
+  -h, --help   show this help message and exit
+  --root ROOT  project root (default: the nearest folder holding .copier-answers.yml, this one or
+               above; else the current folder)
+
+Examples:
+  # every draft of this project
+  nstack feedback send
 ```
 
 ## `nstack agent`
