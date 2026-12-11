@@ -307,8 +307,8 @@ def _shim(name: str) -> bool:
     engine = _engine()
     # #724: a person's `!` in the agent's session runs here too — a gesture the method gives a person
     # says whose App the forge records it as; never refused, an agent may merge where the project says so.
-    said = (f"gh: this {{}} is made as the App of agent {name} - the forge records the agent; "
-            "a person's own gesture is made in your own terminal, outside the agent's session")
+    said = (f"gh: this {{}} is recorded at the forge as agent {name}'s App, not a person's; "
+            "a person's own gesture is made in their own terminal, outside the agent's session")
     if os.name == "nt":
         refuse = "".join(f'if "%1"=="auth" if "%2"=="{verb}" (echo gh: auth {verb} refused, this agent\'s token '
                          "is minted per call 1>&2 & exit /b 2)\r\n" for verb in sorted(REFUSED_AUTH))
@@ -585,7 +585,8 @@ def add(root: Path, name: str, mine: bool = False, workflows: bool = False, clon
          "and helpers are not read.\n"
          + ("  - hooks: the project's, run on every commit, installed by this engine's pre-commit.\n" if hooked else
             "  - hooks: none, the project has no .pre-commit-config.yaml.\n")
-         + ("  - gh: as the App, from the agent's own folder; gh auth refused.\n" if shim else
+         + ("  - gh: as the App, from the agent's own folder; gh auth refused; pr merge and pr review say the "
+            "forge records the agent — a person's gesture is made in their own terminal.\n" if shim else
             "  - gh: not found on this workstation; once installed, run this command again.\n")
          + "  - a push to the repository, tried without writing: accepted.\n"
          + "  - the person's: dispatching a workflow run" + ("" if workflows else ", and a change under .github/workflows/")
@@ -823,7 +824,9 @@ def status(name: str | None, root: Path | None = None, everywhere: bool = False)
               "  - tokens: every repository the App is installed on (its installation settings on the forge); "
               f"a person narrows a run with nstack agent run {name} --repo <name>.\n")
              if session == name else "")
-          + (f"  - gh: as the App ({shim}); gh auth is refused.\n" if first and Path(first) == shim else
+          + (f"  - gh: as the App ({shim}); gh auth is refused; pr merge and pr review say the forge records "
+             "the agent — a command your person types through your tool runs here too.\n"
+             if first and Path(first) == shim else
              "  - gh: " + ("the App's shim is not first on PATH: gh here is not the agent." if shim.exists() else
                            "not installed for the agent: a person runs nstack agent add " + name + " again once gh is installed.") + "\n")
           + ("  - hooks: the project's, run on every commit.\n" if hooked else
