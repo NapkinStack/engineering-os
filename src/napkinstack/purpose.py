@@ -170,7 +170,9 @@ PURPOSE: dict[str, tuple[str, tuple[tuple[str, str], ...]]] = {
               ("no forge yet", "nstack init shop --forge none"))),
     "adopt": ("Takes over an existing project, read and never written: start creates the project, import "
               "brings each module of the decided cut unchanged with its history, check proves them equal. "
-              "Use it to bring a project that exists under the framework, following .nstack/playbooks/adoption.md.",
+              "Use it to bring a project that exists under the framework, following .nstack/playbooks/adoption.md. "
+              "Not for a project whose root its users consume: adopted in place, on a branch of its "
+              "own repository, with no verb (the playbook's route).",
               (("compare every imported module with its lock", "nstack adopt check"),)),
     "adopt start": ("Creates the project as nstack init does, and records the source and the commit it is "
                     "read at. Use it once, at the start of an adoption.",

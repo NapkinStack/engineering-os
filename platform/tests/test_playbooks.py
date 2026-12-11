@@ -402,3 +402,20 @@ def test_a_heavy_check_runs_under_the_project_s_named_lock(tmp_path):
     finally:
         release.touch()
         holder.wait(timeout=10)
+
+
+def test_rehearsal_2_s_stage_5_names_what_to_check_and_what_the_test_asks() -> None:
+    """D373, rehearsal 2 in place, 2026-12-11: the route in place set no responsibility and no
+    module map; "only what nothing else states" named no file, and the draft repeated the product's
+    invariants; an answer the agent settled was cited as the decider's; the source's own docs kept
+    sentences the adoption made false; the fresh test asked what only adoption.md answers."""
+    route = adoption().split("### A root its users consume", 1)[1].split("\n## ", 1)[0]
+    assert "`responsibility`" in route and "`modules/README.md`" in route, "the route in place sets no map"
+    assert "`tests/`" in route and "`nstack fitness`" in route, "the route in place is never checked"
+    context = stage(adoption(), "5. Context")
+    for said in ("against the files `04-ai-context.md`", "settled from another without asking", "one criticality",
+                 "makes false", "a future task needs", "`adoption.md`'s"):
+        assert said in context, f"stage 5 does not say: {said}"
+    keeping = stage((SKELETON / "handbook/04-ai-context.md").read_text(encoding="utf-8"),
+                    "7. Writing and keeping a context file")
+    assert "front page" in keeping and "a future task needs" in keeping, keeping

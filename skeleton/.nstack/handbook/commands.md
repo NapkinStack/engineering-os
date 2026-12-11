@@ -1032,7 +1032,9 @@ usage: nstack adopt [-h] {start,import,check} ...
 Takes over an existing project, read and never written: start creates the
 project, import brings each module of the decided cut unchanged with its
 history, check proves them equal. Use it to bring a project that exists under
-the framework, following .nstack/playbooks/adoption.md.
+the framework, following .nstack/playbooks/adoption.md. Not for a project whose
+root its users consume: adopted in place, on a branch of its own repository,
+with no verb (the playbook's route).
 
 positional arguments:
   {start,import,check}

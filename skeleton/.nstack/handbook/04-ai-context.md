@@ -216,11 +216,13 @@ from the decider's words, and kept current by the project's events, never regene
 - **Every sentence cites its source**: an answer of the decider, a decision, an incident,
   with its date. A sentence with no source is not written. A rule's source goes in its *Why*.
 - **Only what nothing else states**: what the code, a manifest or another file proves is
-  left out, so the file stays short.
+  left out, so the file stays short. Check it against the front page, the product or charter,
+  the module's README and `MANIFEST.yaml`, and the kernel.
 - **Read back**: before the pull request, the decider reads the text, not the diff, and
   corrects it in their own words.
 - **Tested** when the file is first written: a fresh session given only the file answers
-  the questions it was written from; a different answer names a missing sentence.
+  the questions it was written from that a future task needs; a different answer names a
+  missing sentence.
 
 | Event | What changes, in that event's own pull request |
 |---|---|
