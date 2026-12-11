@@ -142,7 +142,9 @@ class GitHub:
         if path == "/issues":
             if method == "POST":
                 number, self.next = self.next, self.next + 1
-                self.issues[number] = self.shape({"number": number, "state": "open"}, body)
+                # Made by the workflow's token: an App, which GitHub does not count as a collaborator.
+                self.issues[number] = self.shape({"number": number, "state": "open", "author_association": "NONE",
+                                                  "user": {"login": "github-actions[bot]", "type": "Bot"}}, body)
                 return self.issues[number]
             wanted = query.get("labels", [""])[0]
             return self.page([issue for issue in self.issues.values()
@@ -657,6 +659,65 @@ def test_a_second_issue_of_one_deliverable_is_closed_the_oldest_kept(forge, caps
     before = len(site.calls)
     board.run(root, today=TODAY)
     assert not [call for call in site.calls[before:] if call[0] != "GET"], "closing them once is enough"
+
+
+def test_an_outsider_s_issue_carrying_a_marker_is_never_the_display(forge, capsys):
+    """Anyone may open an issue on a public repository and write the marker of a deliverable the
+    plan will name: older than the display's, it would be kept, and the display's closed as a second."""
+    root, site = forge
+    number, site.next = site.next, site.next + 1
+    site.issues[number] = {"number": number, "state": "open", "title": "Export", "labels": [], "milestone": None,
+                           "assignees": [], "body": "spoofed\n\n" + board.marker("deliverable", "D2"),
+                           "author_association": "NONE", "user": {"login": "outsider", "type": "User"}}
+    board.run(root, today=TODAY)
+    assert site.issues[number]["body"].startswith("spoofed") and site.issues[number]["state"] == "open"
+    assert not [call for call in site.calls if call[1].endswith(f"/issues/{number}")], "never touched"
+    shown = [issue for n, issue in site.issues.items() if n != number and issue["title"] == "D2 — Export"]
+    assert len(shown) == 1 and shown[0]["state"] == "open", shown
+    before = len(site.calls)
+    board.run(root, today=TODAY)
+    assert not [call for call in site.calls[before:] if call[0] != "GET"], "the display's own stays the display"
+
+
+def test_an_outsider_s_older_issue_given_a_marker_never_closes_the_display_s(forge):
+    """The marker written later into an outsider's older issue: theirs would be the oldest, and the
+    display's own closed as a second issue of the deliverable (D253's path)."""
+    root, site = forge
+    number, site.next = site.next, site.next + 1
+    site.issues[number] = {"number": number, "state": "open", "title": "A question", "labels": [], "milestone": None,
+                           "assignees": [], "body": "a question", "author_association": "CONTRIBUTOR",
+                           "user": {"login": "outsider", "type": "User"}}
+    board.run(root, today=TODAY)
+    site.issues[number]["body"] += "\n\n" + board.marker("deliverable", "D2")
+    board.run(root, today=TODAY)
+    shown = [issue for n, issue in site.issues.items() if n != number and issue["title"] == "D2 — Export"]
+    assert len(shown) == 1 and shown[0]["state"] == "open", shown
+    assert not [call for call in site.calls if call[1].endswith(f"/issues/{number}")]
+
+
+def test_an_issue_a_collaborator_made_by_hand_run_is_the_display(forge):
+    """A person who may write runs `nstack board` with their own token: its issues are the display's."""
+    root, site = forge
+    board.run(root, today=TODAY)
+    for issue in site.issues.values():
+        issue.update(author_association="OWNER", user={"login": "alice", "type": "User"})
+    before = len(site.calls)
+    board.run(root, today=TODAY)
+    assert not [call for call in site.calls[before:] if call[0] != "GET"]
+
+
+@pytest.mark.parametrize(("user", "association", "counted"), [
+    ({"type": "Bot"}, "NONE", True), ({"type": "Bot"}, "CONTRIBUTOR", True),
+    ({"type": "User"}, "OWNER", True), ({"type": "User"}, "MEMBER", True),
+    ({"type": "User"}, "COLLABORATOR", True), ({"type": "User"}, "CONTRIBUTOR", False),
+    ({"type": "User"}, "FIRST_TIME_CONTRIBUTOR", False), ({"type": "User"}, "FIRST_TIMER", False),
+    ({"type": "User"}, "MANNEQUIN", False), ({"type": "User"}, "NONE", False),
+    ({"type": "User"}, None, False), (None, "NONE", False), (None, None, False),
+])
+def test_an_issue_counts_only_when_an_app_or_a_writer_made_it(user, association, counted):
+    """Every association the forge returns, and a field missing: only an App or a writer counts (#709)."""
+    issue = {key: value for key, value in (("user", user), ("author_association", association)) if value}
+    assert board._by_a_writer(issue) is counted
 
 
 def test_a_second_milestone_of_one_cycle_is_said_never_touched(forge, capsys):

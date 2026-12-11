@@ -42,6 +42,14 @@ def marker(kind: str, key: str) -> str:
 
 
 MARKER = re.compile(r"<!-- nstack:(cycle|deliverable) (\S+) -->")
+# Who may make the display's issues: whoever may write the plan (#709). Anyone may open an issue on a
+# public repository and write a marker in it; only an App installed on the repository — the workflow's
+# token among them — or a person the repository lets write makes one of these.
+WRITERS = {"OWNER", "MEMBER", "COLLABORATOR"}
+
+
+def _by_a_writer(issue: dict) -> bool:
+    return (issue.get("user") or {}).get("type") == "Bot" or issue.get("author_association") in WRITERS
 
 
 @dataclass
@@ -240,8 +248,10 @@ def run(root: Path, dry_run: bool = False, today: datetime.date | None = None) -
         done = plan.delivered_in(root, *cycle) if cycle and holders is not None else set()
         shown, _ = desired(root, holders or {}, _pulls(forge, min(starts) if starts else None), today, done)
         milestones = _pages(forge, "/milestones?state=all")
-        # Every issue, not those carrying the label: a label removed by hand leaves the marker.
-        issues = [item for item in _pages(forge, "/issues?state=all") if "pull_request" not in item]
+        # Every issue, not those carrying the label: a label removed by hand leaves the marker. An
+        # issue a writer did not make is a person's, marker or not: never the display (#709).
+        issues = [item for item in _pages(forge, "/issues?state=all")
+                  if "pull_request" not in item and _by_a_writer(item)]
         if holders is None:  # the records unread too: one failed fetch reopens nothing they closed
             # Closed only where every issue of the deliverable is: a second, open one made by two runs
             # at once is not a record the holds closed (D253).
