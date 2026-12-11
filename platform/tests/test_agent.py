@@ -416,6 +416,29 @@ def test_gh_in_the_agent_s_environment_is_the_app_and_refuses_a_login(forge, pro
     assert "args=auth status" in status, "reading the login is not keeping one"
 
 
+def test_a_merge_or_a_review_through_the_agent_s_gh_names_the_app_it_is_recorded_as(
+        forge, project, tmp_path, monkeypatch):
+    """#724: a person's `!` in the agent's session runs as the agent — the gesture says so, never refused."""
+    tools = tmp_path / "tools"
+    tools.mkdir()
+    fake = tools / "gh"
+    fake.write_text('#!/bin/sh\necho "args=$*"\n')
+    fake.chmod(0o755)
+    monkeypatch.setenv("PATH", f"{tools}{os.pathsep}{os.environ['PATH']}")
+    assert agent.add(project, "scout", browser=Browser()) == 0
+
+    def gh(*args):
+        return subprocess.run([sys.executable, "-m", "napkinstack", "agent", "run", "scout", "--", "gh", *args],
+                              capture_output=True, text=True, check=True)
+
+    for gesture in (["pr", "merge", "5", "--squash"], ["pr", "review", "5", "--approve"]):
+        done = gh(*gesture)
+        assert done.stdout.strip() == f"args={' '.join(gesture)}", "said, never refused"
+        assert "as the App of agent scout" in done.stderr and "your own terminal" in done.stderr, done.stderr
+    quiet = gh("pr", "list")
+    assert quiet.stdout.strip() == "args=pr list" and "the forge records the agent" not in quiet.stderr
+
+
 def _person(tmp_path, monkeypatch, netrc: str) -> None:
     person = tmp_path / "person"
     person.mkdir()

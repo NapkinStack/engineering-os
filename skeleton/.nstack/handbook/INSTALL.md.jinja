@@ -286,6 +286,13 @@ your tokens, your SSH agent or your git configuration — and refuses to start i
 looks for your files can still read them — a container or a system user of its own closes that.
 It says so as it starts, in a few lines on the error output — the agent's own output is untouched.
 
+**Your gestures stay in your terminal.** Everything in the agent's session runs as the agent — a
+command you type through its tool too (Claude Code's `!`, any tool's shell escape): `gh` there is
+the agent's, and the forge records the agent. A gesture the method gives you — an approval, a merge
+where the project says so, a forge setting — is made in your own terminal, outside the agent's
+session. The agent's `gh` says so on `pr merge` and `pr review`, in one line on the error output,
+and refuses neither: an agent may merge or review where the project lets it.
+
 **Which repositories the agent reaches.** Its tokens reach every repository the App is installed
 on: the project's alone, as `nstack agent add` installs it ("Only select repositories"). For an
 agent that must also read or change a sibling repository of the same owner, add that repository
