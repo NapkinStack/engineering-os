@@ -34,16 +34,15 @@ still open (C7).
 **In the engine**
 
 - **`nstack plan`** (and so `fitness`) fails a `docs/project/adoption.md` whose decision is go
-  while an assumption row has a question and no *Settled by*; **`nstack adopt import`** refuses
-  the same go (D375).
-- `nstack board`'s comment says what it reads: `MEMBER` is the organisation's membership, read
+  while an assumption row has a question and no *Settled by* (the form's empty row asks
+  nothing); **`nstack adopt import`** refuses the same go (D375).
+- `board.py`'s source comment says what it reads: `MEMBER` is the organisation's membership, read
   access included, not write access (D374).
 
 **In your project**
 
-- **The adoption playbook's stage 3 and `RULES.md`**: every assumption of a go is settled; one
-  nobody can settle is answered "not known", an `R`, its risk a debt; the form's empty row asks
-  nothing (D375).
+- **The adoption playbook's stages 2 and 3 and `RULES.md`**: every assumption of a go is
+  settled; one nobody can settle is answered "not known", an `R`, its risk a debt (D375).
 - **The kernel and `pause-and-resume.md`**: the playbook loads at a work boundary; *When to
   restart* says the agent tells its person — the boundary, what a restart buys, the gesture — and
   goes on if they do; with no budget written it proposes one once a session, the decider's word
@@ -54,8 +53,10 @@ still open (C7).
 **In this repository only**
 
 - **ADR-0015, accepted**: a module is always a folder, the root holds only consumed entries
-  pointing into it; no in-place verb or lock until a second project in place repeats a step;
-  `adopt check` with no lock passes (D376).
+  pointing into it; no in-place verb or lock; a verb only once a second project in place repeats
+  a step; `adopt check` with no lock passes, silently for one module (D376).
+- ADR-0008 decision 5 clarified: the board's boundary is the organisation's membership, not
+  write access (D374).
 
 **Migration** — only for a project adopted with a go and an assumption row left open: settle it
 (*Settled by*), or record the decider's "not known" as an `R`, before `fitness` runs.
