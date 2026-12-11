@@ -951,9 +951,8 @@ usage: nstack feedback send [-h] [--root ROOT] [path]
 Sends this project's drafts to nstack's maintainers under your identity — your
 GitHub CLI, else the upstream form pre-filled — each shown and checked first;
 asks before each unless upstream_feedback is auto. Use it in your own terminal
-when your agent says a draft waits; never in an agent's session, where the
-GitHub CLI is the agent's App. The maintainers answer on the issue: taken,
-reframed or declined.
+when your agent says a draft waits; it needs a terminal, and is refused in an
+agent's session, where the GitHub CLI is the agent's App.
 
 positional arguments:
   path         one draft (default: every draft of this project)

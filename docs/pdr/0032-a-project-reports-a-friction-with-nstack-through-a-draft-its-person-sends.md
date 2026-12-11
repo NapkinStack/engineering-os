@@ -69,12 +69,15 @@ from a session that holds no credential of theirs.
    or the project's and workstation's names. The draft stays on the workstation: an agent's in its
    own folder, a person's in an outbox; never in a repository.
 2. **`nstack feedback send`** — a person's gesture, in their own terminal: refused in an agent's
-   session (`!` there runs as the agent, #724). Each draft of this project is shown, checked again,
-   then sent under the person's identity: their GitHub CLI, else the form pre-filled in their
-   browser, which they submit; past the link's limit, the title alone and the draft's path.
+   session (`!` there runs as the agent, #724), and wherever there is no terminal, in every mode —
+   an agent working in its person's own session runs commands without one, with the person's gh;
+   a guard against a slip, not a wall, as for `nstack settings --apply`. Each draft of this project
+   is shown, checked again, then sent under the person's identity: their GitHub CLI (the draft then
+   kept as sent), else the form pre-filled in their browser, which they submit — the draft stays
+   listed until they delete it; past the link's limit, the title alone and the draft's path.
 3. **The decider's reading of "coexisting"** — the project's `upstream_feedback` setting: `ask`
    (default) asks before each draft; `auto` sends every draft of the project without asking, the
-   person's single gesture being the command; `off` drafts and sends nothing.
+   person's single gesture being the command, at a terminal; `off` drafts and sends nothing.
 4. **The protocol in the method**: the kernel's *Commands* line names the command for a friction
    with nstack itself; `INSTALL.md` says the path and what the maintainers do — a verdict on the
    issue (taken, reframed, declined), closed when a version publishes the fix, confirmed by the
@@ -92,7 +95,11 @@ protocol stays as text.
 
 ## Risks and mitigations
 
-- **A leak the patterns miss** (a client's product name in prose): the person sees the whole draft
-  before it leaves; `gitleaks` runs where installed.
+- **A leak the patterns miss** (a client's product name in prose, a path outside a home folder):
+  the person sees the whole draft before it leaves; `gitleaks` reads it on standard input where
+  installed, and the title is checked before the search sends it to the forge.
+- **An agent sending as its person** where it runs unwrapped, with their gh: no terminal, no send;
+  an agent that fakes one already holds the person's credential, which no command of the framework
+  can withdraw.
 - **Duplicates**: the search is by the title's words; a comment on the listed issue is suggested.
 - **A shared workstation**: drafts are listed per project, every project's only with `--all`.

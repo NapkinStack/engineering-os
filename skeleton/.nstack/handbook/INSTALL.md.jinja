@@ -180,13 +180,18 @@ nstack feedback send                                                            
 labelled as the reporter's. The draft adds the versions and `doctor`'s findings, lists the
 framework's issues that may already say it — a comment there may serve better — and refuses an
 address, a path in a home folder, a secret, or this project's names until they are said
-generically (`nstack feedback check <draft>` after an edit). An agent writes its drafts in its own
-folder and never sends one: under `nstack agent run` its gh is its App, which never writes to the
-framework's repository. `send` shows each draft, checks it again, and sends it as you — with your
-GitHub CLI, else the form pre-filled in your browser, which you submit. Type it in your own
-terminal: `!` in an agent's session runs as the agent. The project's `upstream_feedback` says
-whether `send` asks before each draft (`ask`, the default), does not (`auto`), or whether the
-project reports nothing (`off`) — the decider's word, `nstack config upstream_feedback <value>`.
+generically (`nstack feedback check <draft>` after an edit). A person's drafts wait in
+`~/.config/nstack/feedback/drafts` (`%APPDATA%\nstack\feedback` on Windows, `NSTACK_FEEDBACK_HOME`
+to move it), an agent's in its own folder, `~/.config/nstack/agents/<name>/cache/feedback/drafts`;
+`nstack feedback list` shows both. An agent never sends: under `nstack agent run` its gh is its
+App, which never writes to the framework's repository. `send` shows each draft, checks it again,
+and sends it as you — with your GitHub CLI, the draft then kept in the outbox's `sent` folder;
+else the form opens pre-filled in your browser, and the draft stays listed until you submit it
+and delete it. Type it in your own terminal: `send` refuses where there is none — an agent's tool
+runs commands without one, a guard against a slip rather than a wall — and `!` in an agent's
+session runs as the agent. The project's `upstream_feedback` says whether `send` asks before each
+draft (`ask`, the default), does not (`auto`, still at a terminal), or whether the project reports
+nothing (`off`) — the decider's word, `nstack config upstream_feedback <value>`.
 The maintainers answer on the issue — taken, reframed or declined — and close it when a version
 publishes the fix; your project confirms it on that version.
 

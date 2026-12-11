@@ -16,6 +16,8 @@ import pytest
 
 from napkinstack import feedback
 
+ENVIRONMENT = feedback._environment  # the fixture replaces it: doctor takes seconds
+
 BODY = """## Who asks, and what they cannot do today
 
 An agent under nstack agent run cannot read a sibling repository of the same owner.
@@ -69,6 +71,8 @@ def shop(tmp_path, monkeypatch):
     subprocess.run(["git", "config", "user.name", "Alice Liddell"], cwd=root, check=True)
     subprocess.run(["git", "config", "user.email", "alice@wonderland.io"], cwd=root, check=True)
     monkeypatch.setattr(feedback, "_environment", lambda root: "- nstack engine 0.42.0")
+    monkeypatch.setattr(feedback, "_terminal", lambda: True)  # the person, at their terminal
+    monkeypatch.delenv("GH_CONFIG_DIR", raising=False)
     (tmp_path / "report.md").write_text(BODY, encoding="utf-8")
     yield root
     server.shutdown()
@@ -96,7 +100,7 @@ def test_a_draft_holds_the_form_s_sections_the_environment_and_related_issues(sh
     assert "#726 An agent's tokens cover the repositories (open)" in body
     assert "repo:NapkinStack/engineering-os is:issue" in Search.queries[0] and " OR " in Search.queries[0]
     said = capsys.readouterr().out
-    assert "may already say it" in said and "not with ! in an agent's session" in said
+    assert "may already say it" in said and "at their own terminal" in said and "tell your person" in said
     assert not Path(shop / ".nstack").exists(), "never in a repository"
 
 
@@ -112,6 +116,11 @@ def test_a_draft_without_a_form_section_is_refused_and_says_which(shop, capsys):
     ("Project Shopfront fails", "this project's or this workstation's name"),
     ("token ghp_" + "a" * 36, "what looks like a secret"),
     ("-----BEGIN OPENSSH " + "PRIVATE KEY-----", "what looks like a secret"),
+    ("token glpat-" + "a" * 20, "what looks like a secret"),
+    ("key AIza" + "b" * 35, "what looks like a secret"),
+    ("Bearer eyJ" + "a" * 10 + ".eyJ" + "b" * 10 + "." + "c" * 10, "what looks like a secret"),
+    ("npm_" + "c" * 36, "what looks like a secret"),
+    ("password: " + "hunter2" * 2, "what looks like a secret"),
 ])
 def test_what_must_not_leave_the_workstation_is_refused(shop, capsys, line, why):
     assert _draft(shop, BODY.replace("by hand.", f"by hand.\n{line}")) == 1
@@ -120,6 +129,39 @@ def test_what_must_not_leave_the_workstation_is_refused(shop, capsys, line, why)
     [draft] = _drafts()
     draft.write_text(draft.read_text().replace(line, "said generically"))
     assert feedback.check(shop, draft) == 0
+
+
+def test_a_team_or_folder_named_by_a_common_word_does_not_refuse_that_word(shop):
+    with (shop / ".copier-answers.yml").open("a") as answers:
+        answers.write("owner_team: acme/maintainers\n")
+    assert _draft(shop, BODY.replace("by hand.", "by hand. The maintainers answer on the issue.")) == 0
+
+
+def test_a_title_the_check_refuses_is_never_searched_upstream(shop, capsys):
+    assert _draft(shop, title="Shopfront cannot reach a sibling repository") == 1
+    assert Search.queries == [], "the title never left for the forge's search"
+    assert "not searched: the title holds what must not leave" in capsys.readouterr().out
+
+
+@pytest.mark.skipif(os.name != "posix", reason="a POSIX stand-in for gitleaks")
+@pytest.mark.parametrize("code, said", [(3, "gitleaks: a secret"), (1, "gitleaks could not scan it")])
+def test_gitleaks_reads_the_draft_on_standard_input_in_an_agent_s_sandbox(shop, tmp_path, monkeypatch, capsys,
+                                                                          code, said):
+    """No copy written anywhere: an agent's sandbox writes its own folders alone, and the outbox is not one."""
+    bin_ = tmp_path / "bin"
+    bin_.mkdir()
+    (bin_ / "gitleaks").write_text(f"#!{sys.executable}\nimport sys\nsys.stdin.read()\nsys.exit({code})\n")
+    (bin_ / "gitleaks").chmod(0o755)
+    monkeypatch.setenv("PATH", str(bin_) + os.pathsep + os.environ["PATH"])
+    monkeypatch.setenv("NSTACK_AGENT", "scout")
+    feedback.outbox().mkdir(parents=True)
+    feedback.outbox().chmod(0o500)
+    try:
+        assert _draft(shop) == 1
+    finally:
+        feedback.outbox().chmod(0o700)
+    assert said in capsys.readouterr().out
+    assert not list(feedback.outbox().iterdir()), "nothing written in the outbox"
 
 
 def test_public_addresses_and_upstream_names_pass(shop):
@@ -149,15 +191,18 @@ def test_an_agent_drafts_in_its_own_folder_and_never_sends(shop, monkeypatch, ca
     assert feedback.listing(shop) == 0 and "agent run cannot reach" in capsys.readouterr().out, "the person sees it"
 
 
-def _gh(tmp_path: Path, monkeypatch, logged_in: bool = True) -> Path:
+def _gh(tmp_path: Path, monkeypatch, logged_in: bool = True, refuse: bool = False) -> Path:
     """The person's GitHub CLI: records what it is asked."""
     bin_ = tmp_path / "bin"
     bin_.mkdir(exist_ok=True)
     log = tmp_path / "gh.log"
     script = bin_ / "gh"
     script.write_text(f"#!{sys.executable}\nimport json, sys\n"
-                      f"open({str(log)!r}, 'a').write(json.dumps(sys.argv[1:]) + '\\n')\n"
+                      "stdin = sys.stdin.read() if '-' in sys.argv else ''\n"
+                      f"open({str(log)!r}, 'a').write(json.dumps(sys.argv[1:] + [stdin]) + '\\n')\n"
                       f"if sys.argv[1:3] == ['auth', 'status']: sys.exit({0 if logged_in else 1})\n"
+                      f"if sys.argv[1:3] == ['issue', 'create'] and {refuse!r}: "
+                      "print('HTTP 403', file=sys.stderr); sys.exit(1)\n"
                       "print('https://github.com/NapkinStack/engineering-os/issues/999')\n")
     script.chmod(0o755)
     monkeypatch.setenv("PATH", str(bin_) + os.pathsep + os.environ["PATH"])
@@ -173,7 +218,8 @@ def test_send_asks_then_creates_the_issue_with_the_person_s_gh(shop, tmp_path, m
     assert asked and "as you, with gh" in asked[0]
     created = [json.loads(line) for line in log.read_text().splitlines() if '"issue"' in line][0]
     assert created[:4] == ["issue", "create", "--repo", "NapkinStack/engineering-os"]
-    body = created[created.index("--body") + 1]
+    assert created[created.index("--body-file") + 1] == "-", "the body on standard input, not on the command line"
+    body = created[-1]
     assert body.startswith("### Who asks, and what they cannot do today")
     assert "**Proposal (the reporter's, to be judged)**" in body and "**Environment**" in body
     assert not _drafts() and len(list((feedback.outbox() / "sent").glob("*.md"))) == 1
@@ -191,7 +237,7 @@ def test_a_skipped_draft_stays_and_auto_does_not_ask(shop, tmp_path, monkeypatch
 
 
 @pytest.mark.skipif(os.name != "posix", reason="a POSIX stand-in for gh")
-def test_without_gh_the_form_opens_pre_filled_in_the_browser(shop, tmp_path, monkeypatch):
+def test_without_gh_the_form_opens_pre_filled_in_the_browser(shop, tmp_path, monkeypatch, capsys):
     assert _draft(shop) == 0
     _gh(tmp_path, monkeypatch, logged_in=False)
     opened = []
@@ -207,6 +253,65 @@ def test_without_gh_the_form_opens_pre_filled_in_the_browser(shop, tmp_path, mon
     assert opened[0].startswith("https://github.com/NapkinStack/engineering-os/issues/new?")
     assert query["template"] == ["01-request.yml"] and query["title"] == ["agent run cannot reach a sibling repository"]
     assert "sibling repository" in query["need"][0] and "Proposal" in query["evidence"][0]
+    [kept] = _drafts()
+    said = capsys.readouterr().out
+    assert "Opened, not sent" in said and str(kept) in said and "Sent:" not in said, "kept until it is submitted"
+
+
+@pytest.mark.parametrize("mode", ["ask", "auto"])
+def test_send_without_a_terminal_sends_nothing_in_every_mode(shop, tmp_path, monkeypatch, capsys, mode):
+    """An agent working in its person's own session runs commands without a terminal, with the person's gh."""
+    with (shop / ".copier-answers.yml").open("a") as answers:
+        answers.write(f"upstream_feedback: {mode}\n")
+    assert _draft(shop) == 0
+    log = _gh(tmp_path, monkeypatch)
+    monkeypatch.setattr(feedback, "_terminal", lambda: False)
+    assert feedback.send(shop, ask=lambda prompt: "y") == 1
+    assert "confirmed at a terminal" in capsys.readouterr().out
+    assert not log.exists() and len(_drafts()) == 1
+
+
+def test_send_with_an_agent_s_gh_configuration_is_refused(shop, monkeypatch, capsys):
+    assert _draft(shop) == 0
+    monkeypatch.setenv("GH_CONFIG_DIR", os.path.join(os.environ["NSTACK_AGENTS_HOME"], "scout", "gh"))
+    assert feedback.send(shop, ask=lambda prompt: "y") == 1 and "a person's gesture" in capsys.readouterr().out
+
+
+@pytest.mark.skipif(os.name != "posix", reason="a POSIX stand-in for gh")
+def test_a_draft_gh_refuses_is_kept_and_an_end_of_input_skips(shop, tmp_path, monkeypatch, capsys):
+    assert _draft(shop) == 0
+    _gh(tmp_path, monkeypatch, refuse=True)
+    assert feedback.send(shop, ask=lambda prompt: "y") == 1
+    assert "gh refused it: HTTP 403" in capsys.readouterr().out and len(_drafts()) == 1
+
+    def ended(prompt):
+        raise EOFError
+
+    assert feedback.send(shop, ask=ended) == 0 and len(_drafts()) == 1
+
+
+def test_send_names_a_missing_draft_and_refuses_another_project_s(shop, tmp_path, capsys):
+    assert feedback.send(shop, tmp_path / "nope.md") == 1 and "no draft at" in capsys.readouterr().out
+    other = tmp_path / "other"
+    other.mkdir()
+    (other / ".copier-answers.yml").write_text("github_repo: beta/other\n", encoding="utf-8")
+    assert _draft(shop) == 0
+    [draft] = _drafts()
+    capsys.readouterr()
+    assert feedback.send(other, draft) == 1 and "another project's draft" in capsys.readouterr().out
+
+
+def test_a_doctor_that_does_not_finish_is_said(tmp_path, monkeypatch):
+    root = tmp_path / "acme-shop"
+    root.mkdir()
+
+    def slow(args, **kwargs):
+        if "doctor" in args:
+            raise subprocess.TimeoutExpired(args, 120)
+        return subprocess.CompletedProcess(args, 1, "", "")
+
+    monkeypatch.setattr(feedback.subprocess, "run", slow)
+    assert "doctor: did not finish in two minutes" in ENVIRONMENT(root)
 
 
 def test_a_draft_too_long_for_a_link_carries_the_title_alone():
@@ -229,6 +334,6 @@ def test_the_environment_names_neither_home_nor_project(tmp_path, monkeypatch):
     root.mkdir()
     (root / ".copier-answers.yml").write_text("_commit: v0.41.0\nforge: none\n", encoding="utf-8")
     subprocess.run(["git", "init", "-q"], cwd=root, check=True)
-    said = feedback._environment(root)
+    said = ENVIRONMENT(root)
     assert "nstack engine" in said and "project files at v0.41.0" in said and "doctor:" in said
     assert str(root) not in said and str(Path.home()) not in said

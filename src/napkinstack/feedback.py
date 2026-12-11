@@ -8,10 +8,12 @@ draft is written to an outbox of this workstation, kept per project, never in a 
 
 `nstack feedback send`, a person's gesture in their own terminal, shows each draft of this project,
 checks it again and sends it under the person's identity: their GitHub CLI, else the upstream form
-pre-filled in their browser. An agent never sends: under `nstack agent run` its gh is the App, and
-the App never writes upstream (ADR-0004). The project's `upstream_feedback` setting says whether
-the person is asked before each draft (`ask`, the default), not asked (`auto`), or whether the
-project reports nothing (`off`).
+pre-filled in their browser. Sending needs a terminal, in every mode: an agent's tool runs commands
+without one, so an agent working in the person's own session, whose gh is the person's, does not
+send by slip — a guard, not a wall, as for `nstack settings --apply`. Under `nstack agent run` it is
+refused outright: gh is the App, and the App never writes upstream (ADR-0004). The project's
+`upstream_feedback` setting says whether the person is asked before each draft (`ask`, the default),
+not asked (`auto`), or whether the project reports nothing (`off`).
 
 With no forge, no GitHub CLI and no browser, the draft is a file, and the link says where it goes.
 """
@@ -47,12 +49,19 @@ PROPOSAL = "Proposal"  # the reporter's, labelled as such; sent inside the evide
 ADDED = ("Environment", "Possibly related")  # written by the engine, sent inside the evidence field
 URL_LIMIT = 7000  # characters a pre-filled link may carry before the forge refuses it (HTTP 414)
 SECRETS = re.compile(r"(gh[opsur]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|sk-(?:ant-)?[A-Za-z0-9_-]{20,}"
-                     r"|AKIA[0-9A-Z]{16}|xox[abprs]-[A-Za-z0-9-]{10,}|-----BEGIN [A-Z ]*PRIVATE KEY-----)")
+                     r"|AKIA[0-9A-Z]{16}|xox[abprs]-[A-Za-z0-9-]{10,}|-----BEGIN [A-Z ]*PRIVATE KEY-----"
+                     r"|glpat-[\w-]{20,}|AIza[\w-]{35}|eyJ[\w-]+\.eyJ[\w-]+\.[\w-]+|npm_[A-Za-z0-9]{36}"
+                     r"|(?i:(?:password|passwd|secret|token|api[_-]?key)\s*[:=]\s*\S{8,}))")
 EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
 PUBLIC_EMAIL = re.compile(r"^(no-?reply@.+|.+@users\.noreply\.github\.com|.+@example\.(com|org|net))$", re.I)
 HOME_PATH = re.compile(r"(/home/[^/\s]+|/Users/[^/\s]+|[A-Za-z]:\\Users\\[^\\\s]+)")
 STOP = {"the", "and", "for", "with", "that", "this", "from", "when", "what", "nstack", "does", "not",
         "into", "its", "are", "can", "cannot", "has", "have", "was", "one", "only", "every", "after"}
+# Words a team, a folder or a machine is often named that any report also uses: never a project's
+# name on their own (a team acme/maintainers would refuse "the maintainers answer").
+COMMON = {"app", "api", "web", "core", "dev", "docs", "doc", "main", "team", "teams", "maintainers", "project",
+          "projects", "site", "home", "work", "workspace", "localhost", "server", "client", "admin", "platform",
+          "src", "code", "repo", "repos", "frontend", "backend", "infra", "ops", "devops", "engineering"}
 
 
 def _api() -> str:
@@ -137,20 +146,23 @@ def _private_names(root: Path) -> list[str]:
         said = project.answer(root, key)
         if isinstance(said, str) and said.strip():
             names.append(said.strip())
-            names.extend(part for part in re.split(r"[/:]", said.strip()) if len(part) > 2)
+            if key in ("github_repo", "repository"):  # the owner and the repository's name; a team's slug alone is no name
+                names.extend(re.split(r"[/:]", said.strip().removesuffix(".git"))[-2:])
     for key in ("user.name", "user.email"):
-        done = subprocess.run(["git", "config", key], cwd=root, capture_output=True, text=True)
-        if done.returncode == 0 and done.stdout.strip():
-            names.append(done.stdout.strip())
-    origin = subprocess.run(["git", "remote", "get-url", "origin"], cwd=root, capture_output=True, text=True)
-    if origin.returncode == 0 and origin.stdout.strip():
-        names.append(origin.stdout.strip())
-    host = socket.gethostname()
-    if len(host) > 2:
-        names.append(host)
-    names.append(root.resolve().name)
+        names.append(_git(root, "config", key))
+    names.append(_git(root, "remote", "get-url", "origin"))
+    names += [socket.gethostname(), root.resolve().name]
     upstream = {part.lower() for part in ("napkinstack", "engineering-os", "nstack")}
-    return sorted({name for name in names if len(name) > 2 and name.lower() not in upstream}, key=len, reverse=True)
+    return sorted({name for name in names if len(name) > 2 and name.lower() not in upstream | COMMON | STOP},
+                  key=len, reverse=True)
+
+
+def _git(root: Path, *args: str) -> str:
+    try:
+        done = subprocess.run(["git", *args], cwd=root, capture_output=True, text=True)
+    except OSError:  # no git on this workstation: nothing it would name
+        return ""
+    return done.stdout.strip() if done.returncode == 0 else ""
 
 
 def leaks(text: str, root: Path) -> list[str]:
@@ -169,15 +181,18 @@ def leaks(text: str, root: Path) -> list[str]:
             if re.search(rf"(?<![\w-]){re.escape(name)}(?![\w-])", line, re.I):
                 found.append(f"line {number}: this project's or this workstation's name, {name}")
                 break
-    if shutil.which("gitleaks"):  # the established scanner, where the workstation has it
-        scratch = outbox() / ".scan"
-        scratch.mkdir(parents=True, exist_ok=True)
-        (scratch / "draft.md").write_text(text, encoding="utf-8")
-        done = subprocess.run(["gitleaks", "detect", "--no-git", "--no-banner", "--redact", "--source", str(scratch)],
-                              capture_output=True, text=True)
-        shutil.rmtree(scratch, ignore_errors=True)
-        if done.returncode == 1:
-            found.append("gitleaks: a secret, by its rules (gitleaks detect --no-git --source <the draft> says where)")
+    if gitleaks := shutil.which("gitleaks"):  # the established scanner, where the workstation has it
+        # On standard input: no copy of the draft written anywhere, nothing an agent's sandbox refuses.
+        try:
+            done = subprocess.run([gitleaks, "stdin", "--no-banner", "--redact", "--exit-code", "3"], input=text,
+                                  capture_output=True, text=True, timeout=60)
+            code, said = done.returncode, (done.stderr.strip().splitlines() or [""])[-1]
+        except (OSError, subprocess.TimeoutExpired) as error:
+            code, said = -1, str(error)
+        if code == 3:
+            found.append("gitleaks: a secret, by its rules (gitleaks stdin < <the draft> says where)")
+        elif code:
+            found.append(f"gitleaks could not scan it ({said}): fix gitleaks, or take it off the PATH")
     return found
 
 
@@ -187,11 +202,15 @@ def _environment(root: Path) -> str:
     lines = [f"- nstack engine {__version__}; project files at {template}; forge "
              f"{project.answer(root, 'forge') or 'github'}",
              f"- Python {platform.python_version()} on {platform.system()} {platform.release()}"]
-    done = subprocess.run([sys.executable, "-m", "napkinstack", "doctor", "--root", str(root)],
-                          capture_output=True, text=True, timeout=120)
-    findings = [line.strip() for line in (done.stdout + done.stderr).splitlines()
-                if line.strip().startswith(("FAIL", "WARN"))]
-    lines.append("- doctor: " + ("nothing failed or warned" if not findings else f"{len(findings)} finding(s)"))
+    try:
+        done = subprocess.run([sys.executable, "-m", "napkinstack", "doctor", "--root", str(root)],
+                              capture_output=True, text=True, timeout=120)
+        output = done.stdout + done.stderr
+    except subprocess.TimeoutExpired:
+        output = None
+    findings = [line.strip() for line in (output or "").splitlines() if line.strip().startswith(("FAIL", "WARN"))]
+    lines.append("- doctor: " + ("did not finish in two minutes" if output is None else
+                                 "nothing failed or warned" if not findings else f"{len(findings)} finding(s)"))
     lines += [f"  - {line}" for line in findings[:12]]
     text = "\n".join(lines).replace(str(root.resolve()), "<project>").replace(str(Path.home()), "~")
     for name in _private_names(root):  # doctor names the project's repository: said generically
@@ -293,7 +312,10 @@ def draft(root: Path, title: str, body_file: str, agent: str | None = None) -> i
              "and sent labelled as the reporter's.\n"
              "      Action: add them to the body, then run the command again.")
         return 1
-    related, unsearched = _related(title)
+    if leaks(title, root):  # the search sends the title to the forge: never what the check refuses
+        related, unsearched = [], "the title holds what must not leave this workstation"
+    else:
+        related, unsearched = _related(title)
     body = "\n\n".join(
         [f"## {heading}\n\n{_heading(sections, heading)}" for _, heading in FIELDS]
         + ([f"## {PROPOSAL}\n\n{_heading(sections, PROPOSAL)}"] if _heading(sections, PROPOSAL) else [])
@@ -319,8 +341,8 @@ def draft(root: Path, title: str, body_file: str, agent: str | None = None) -> i
              + f"\n      Action: edit {path} — say it generically — then nstack feedback check {path}")
         return 1
     _say("  - checked: no address, home path, secret or name of this project.\n"
-         "  - sending is the person's gesture, in their own terminal — not with ! in an agent's session, "
-         "which runs as the agent: nstack feedback send")
+         "  - sending is the person's gesture, at their own terminal: nstack feedback send — tell your person "
+         "a draft waits.")
     return 0
 
 
@@ -367,17 +389,41 @@ def _gh() -> str | None:
     return real if done.returncode == 0 else None
 
 
+def _terminal() -> bool:
+    return sys.stdin.isatty()
+
+
+def _agent_s_gh() -> bool:
+    """gh configured from an agent's folder: the agent's shim, whatever the environment says."""
+    from napkinstack import agent
+
+    given = os.environ.get("GH_CONFIG_DIR")
+    return bool(given) and Path(given).resolve().is_relative_to(agent.home().resolve())
+
+
 def send(root: Path, path: Path | None = None, browser=webbrowser, ask=input) -> int:
     """Sends this project's drafts under the person's identity, each shown and checked first."""
-    if os.environ.get("NSTACK_AGENT"):
-        _say(f"FAIL [feedback] sending is a person's gesture: in agent {os.environ['NSTACK_AGENT']}'s session, gh is "
-             "its App, and the App never writes upstream — ! in an agent's session runs as the agent too.\n"
+    if os.environ.get("NSTACK_AGENT") or _agent_s_gh():
+        _say("FAIL [feedback] sending is a person's gesture: in an agent's session, gh is its App, and the App "
+             "never writes upstream — ! in an agent's session runs as the agent too.\n"
              "      Action: the person runs nstack feedback send in their own terminal, at the project's root.")
         return 1
     mode = _mode(root)
     if mode == "off":
         _say("FAIL [feedback] this project reports nothing upstream: its upstream_feedback setting is off.\n"
              "      Action: the decider changes it — nstack config upstream_feedback ask")
+        return 1
+    if not _terminal():
+        _say("FAIL [feedback] sending is confirmed at a terminal, and there is none here — an agent's tool runs "
+             "commands without one: nothing was sent.\n"
+             "      Action: the person runs nstack feedback send in their own terminal, at the project's root.")
+        return 1
+    if path and not path.is_file():
+        _say(f"FAIL [feedback] no draft at {path}.\n      Action: nstack feedback list")
+        return 1
+    if path and _read(path)[0].get("project") != _project_key(root):
+        _say(f"FAIL [feedback] {path} is another project's draft: it is checked against that project's names.\n"
+             "      Action: run nstack feedback send at that project's root.")
         return 1
     drafts = [path] if path else _pending(root, False)
     if not drafts:
@@ -396,13 +442,16 @@ def send(root: Path, path: Path | None = None, browser=webbrowser, ask=input) ->
             continue
         if mode == "ask":
             channel = f"as you, with gh, to {UPSTREAM}" if gh else f"in your browser, the {UPSTREAM} form pre-filled"
-            answer = ask(f"Send it {channel}? [y]es, [s]kip: ").strip().lower()
+            try:
+                answer = ask(f"Send it {channel}? [y]es, [s]kip: ").strip().lower()
+            except EOFError:
+                answer = ""
             if answer not in ("y", "yes"):
                 _say(f"Skipped: still in {one}.")
                 continue
         if gh:
-            done = subprocess.run([gh, "issue", "create", "--repo", UPSTREAM, "--title", title,
-                                   "--body", _issue_body(body)], capture_output=True, text=True)
+            done = subprocess.run([gh, "issue", "create", "--repo", UPSTREAM, "--title", title, "--body-file", "-"],
+                                  input=_issue_body(body), capture_output=True, text=True)
             if done.returncode:
                 _say(f"FAIL [feedback] gh refused it: {done.stderr.strip()}\n      Action: the draft is kept in {one}.")
                 failed += 1
@@ -414,7 +463,9 @@ def send(root: Path, path: Path | None = None, browser=webbrowser, ask=input) ->
                 _say(f"No browser here: open this link, read the form, then submit it —\n{url}")
             if not whole:
                 _say(f"The draft is too long for a link: paste its sections from {one} into the form.")
-            sent = "opened in the browser, the form pre-filled: submitting it is yours"
+            _say(f"Opened, not sent: the form is pre-filled in your browser, and submitting it is yours. Once it is "
+                 f"submitted, delete {one}; until then nstack feedback list shows it.")
+            continue
         _write(outbox() / "sent" / one.name, {**meta, "sent": sent, "on": time.strftime("%Y-%m-%d %H:%M")}, body)
         one.unlink()
         _say(f"Sent: {sent}\n  - the maintainers answer on the issue: taken, reframed or declined; "
