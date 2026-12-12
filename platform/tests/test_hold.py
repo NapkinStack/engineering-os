@@ -189,6 +189,47 @@ def test_an_agent_restarted_renews_its_own_hold_under_a_new_session(shared, caps
     assert "Hold-Previous: @alice (marc-before)" in git(shared, "log", "-1", "--format=%B", REF)
 
 
+def test_a_hold_renewed_at_every_restart_says_its_current_session_and_counts_the_rest(shared, capsys, monkeypatch):
+    """#746 (D387): an agent restarted at every merge renews its hold each time. What is said names the
+    session of the latest event and counts the earlier ones; the hold keeps them all, for K5 and renewal.
+    A renewal from an earlier session makes it the current one again."""
+    as_agent(monkeypatch, MARC)
+    hold.claim(clone(shared, "marc-1"), "D1", session="marc-1", person="@alice")
+    hold.claim(clone(shared, "marc-2"), "D1", session="marc-2", person="@alice")
+    capsys.readouterr()
+    last = clone(shared, "marc-3")
+    assert hold.claim(last, "D1", session="marc-3", person="@alice") == 0
+    out = capsys.readouterr().out
+    assert f"the same agent identity {MARC} as session marc-2 (+1 earlier)" in out, out
+    found = hold.read(last, "03-the-window", "D1")
+    assert found.sessions == ["marc-1", "marc-2", "marc-3"], "the hold keeps every session"
+    assert hold.said(found).startswith("held by @alice, session marc-3 (+2 earlier), since "), hold.said(found)
+    assert "Hold-Previous: @alice (marc-1, marc-2)" in git(shared, "log", "-1", "--format=%B", REF), "the record keeps all"
+    hold.show(last)
+    shown = capsys.readouterr().out
+    assert "D1  held by @alice, session marc-3 (+2 earlier)" in shown and "marc-1" not in shown, shown
+    earlier = clone(shared, "marc-1b")
+    assert hold.claim(earlier, "D1", session="marc-1", person="@alice") == 0
+    again = hold.read(earlier, "03-the-window", "D1")
+    assert again.sessions[-1] == "marc-1" and set(again.sessions) == {"marc-1", "marc-2", "marc-3"}, again.sessions
+    assert "session marc-1 (+2 earlier)" in hold.said(again)
+    assert "session marc-1, since" in hold.said(hold.Hold(person="@alice", sessions=["marc-1"])), "one session, no count"
+    cased = clone(shared, "marc-1c")
+    assert hold.claim(cased, "D1", session="MARC-1", person="@alice") == 0
+    assert hold.read(cased, "03-the-window", "D1").sessions == ["marc-2", "marc-3", "MARC-1"], "one session, any case"
+    from napkinstack import pull_request
+    failed = []
+    pull_request.check_hold(clone(shared, "bob"), "Deliverable: D1", set(), AUTHORED,
+                            lambda rule, message: failed.append((rule, message)), lambda _: None)
+    assert [rule for rule, _ in failed] == ["K5"], failed
+    assert "none of its sessions (marc-2, marc-3, MARC-1)" in failed[0][1], "K5 lists what it accepts"
+    capsys.readouterr()
+    monkeypatch.setenv("NSTACK_AGENT", "")
+    as_agent(monkeypatch, "alice@example.org", None)
+    assert hold.claim(clone(shared, "alice"), "D1", session="alice-1", person="@alice", take_over=True) == 0
+    assert "taken over from @alice, session MARC-1 (+2 earlier)" in capsys.readouterr().out
+
+
 def test_a_clone_s_own_identity_is_not_the_agent_s(shared, capsys, monkeypatch, tmp_path):
     """D271's verifier: a clone whose local user.email is the hold's identity commits under it, but the
     agent's own (global) configuration names another: no renewal by identity."""

@@ -948,6 +948,7 @@ def check_hold(root: Path, body: str, labels: set[str], authorship: tuple[set[st
         return
     person = shlex.quote(found.person)
     fail("K5", f"{ident} is {hold.said(found)}: this pull request comes from none of its sessions "
+               + (f"({', '.join(found.sessions)}) " if found.sessions else "") +
                f"and not from its person.\n      Action: the holder gives it back (nstack unclaim {ident}), "
                f"or once stale nstack claim {ident} --take-over. The holder's person moves it to another "
                f"session on their word: nstack claim {ident} --take-over --person {person} --session <it>; "
