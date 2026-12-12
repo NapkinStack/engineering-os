@@ -613,7 +613,7 @@ never verifies its own work, and never approves it.
 | Posture | Held by | Mission | Never | Produces |
 |---|---|---|---|---|
 | **Framer** | An agent | Interview the decider; propose the charter, the cycle, the deliverables and their criteria, the modules | Decide; propose more than the need; split on day one without a reason | Proposals (`.nstack/playbooks/framing.md`) |
-| **Author** | An agent | Deliver one deliverable — or a lot, up to `lot_size` of one module in one pull request — in one module, within its criteria | Widen the scope; verify or approve its own work | The pull request and its oracle |
+| **Author** | An agent | Deliver one deliverable — or a lot, up to `lot_size` of one module in one pull request —, within its criteria | Widen the scope; verify or approve its own work | The pull request and its oracle |
 | **Challenger** | An agent session other than the framer's, or a human | Attack a discovery: pre-mortem, the four risks, counter-evidence | Rewrite the document; soften an objection | Objections with their evidence (`.nstack/playbooks/discovery.md`) |
 | **Coordinator** | One agent, where several work on a project | Name each author its deliverable, which the author holds; name each change's verifier, order the merges, address the decider alone | Verify or approve a change it wrote; work around a hold; decide for the decider | The merge order, one message per milestone (`.nstack/playbooks/coordination.md`) |
 | **Verifier** | An agent session other than the author's, or a human | Run the test sheet against the change, before reading the diff | Fix the code; report a preference as a gap | Results and evidence (`.nstack/playbooks/verification.md`) |

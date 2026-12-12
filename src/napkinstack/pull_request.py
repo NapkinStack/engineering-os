@@ -852,7 +852,8 @@ def check_cycle(root: Path, body: str, labels: set[str], today: datetime.date, f
     items = [item for item in (data.get("deliverables") if isinstance(data.get("deliverables"), list) else [])
              if isinstance(item, dict)]
     states = {str(item.get("id")): item.get("state") for item in items}
-    homes = {str(item.get("id")): item.get("module") for item in items if isinstance(item.get("module"), str)}
+    # a deliverable of no module (a spike, a record) is its own home: no part of a module's lot
+    homes = {str(item.get("id")): item.get("module") if isinstance(item.get("module"), str) else None for item in items}
     if not idents:
         fail("K3", f"no deliverable named.\n      Action: \"Deliverable: D<n>\" in the description, "
                    f"a deliverable of {path.name}."
@@ -861,30 +862,37 @@ def check_cycle(root: Path, body: str, labels: set[str], today: datetime.date, f
                       f"with a token, or is given it with --labels {LABEL} (or PR_LABELS)."))
         return
     size, where = lot_size(root, base)
+    if where.startswith("default: ") and len(idents) <= size:  # said on every pull request, as P2 says its budget
+        warn(f"[K3] lot_size is read as {size}, the {where}.\n      Action: nstack config lot_size <n>, a whole "
+             "number above 0.")
     if len(idents) > size:
         fail("K3", f"this pull request delivers {len(idents)} deliverables ({', '.join(idents)}): a lot is at most "
                    f"{size} (lot_size, {where}).\n      Action: move {', '.join(idents[size:])} to a pull request of "
                    f"its own, or the decider raises it: nstack config lot_size <n> (.nstack/playbooks/coordination.md, *Group a lot*).")
     if len({homes[ident] for ident in idents if ident in homes}) > 1:
         fail("K3", "a lot is of one module, and this one spans "
-                   + ", ".join(f"{ident} in {homes[ident]}" for ident in idents if ident in homes)
+                   + ", ".join(f"{ident} in {homes[ident] or 'no module'}" for ident in idents if ident in homes)
                    + ".\n      Action: one pull request per module, each naming its own deliverables.")
-    unread = [ident for ident in idents if ident in states and _titles_unread(ident, titles)]
-    if unread:
-        named = ", ".join(idents)
-        fail("K3", f"{_titles_unread(unread[0], titles)} does not name {', '.join(unread)} as nstack deliver reads a "
-                   f"merge: the squash leaves it on the default branch, and the description may not follow it "
-                   f"there.\n      Action: "
+    missed = _titles_unread([ident for ident in idents if ident in states], titles)
+    named = ", ".join(idents)
+    if missed:
+        fail("K3", "; ".join(f"{title} does not name {', '.join(ids)}" for title, ids in missed)
+                   + " as nstack deliver reads a merge: the squash leaves it on the default branch, and the "
+                   f"description may not follow it there.\n      Action: "
                    + (f"\"{named} — <what it does>\" or " if len(idents) == 1 else "")
                    + f"\"<what it does> ({named})\"" + (
                        ", the pull request's title and its one commit's subject (git commit --amend)"
                        if titles and len(titles) > 1 else ", as the pull request's title") + ".")
+    extra = sorted(_titled(titles) - set(idents), key=lambda ident: int(ident[1:]))
+    if extra:  # deliver would record what the title names: each is judged, so each has its line
+        fail("K3", f"the title names {', '.join(extra)}, and no Deliverable: line does: nstack deliver would record "
+                   f"{'it' if len(extra) == 1 else 'them'} from the squash unjudged.\n      Action: "
+                   + " and ".join(f'"Deliverable: {ident}"' for ident in extra)
+                   + f" in the description, or a title naming only {named}.")
     for ident in idents:
         if ident not in states:
             fail("K3", f"deliverable {ident} is not in {path.name}.\n      Action: name one of "
                        f"{', '.join(states) or 'its deliverables'}, or re-frame the cycle with the decider.")
-        elif ident in unread:
-            continue
         elif not plan.one_of(states[ident], {"ready", "in-progress"}):
             fail("K3", f"deliverable {ident} is '{states[ident]}': work starts on a ready "
                        "deliverable (definition of ready).")
@@ -917,17 +925,27 @@ def _squash_subject(root: Path, base: str, head: str) -> list[str]:
     return [_git(root, "log", "-1", "--format=%s", commits[0]).stdout.strip()] if len(commits) == 1 else []
 
 
-def _titles_unread(ident: str, titles: list[str] | None) -> str:
-    """The first of what a squash may leave as the subject from which `deliver` would not read the
-    deliverable — read by its own reader, as the forge appends the pull request's number (#666)."""
+def _titles_unread(idents: list[str], titles: list[str] | None) -> list[tuple[str, list[str]]]:
+    """What a squash may leave as the subject, each with the deliverables `deliver` would not read from
+    it — read by its own reader, as the forge appends the pull request's number (#666)."""
     from napkinstack import hold
 
+    missed = []
     for number, title in enumerate(titles or []):
         if title.strip().startswith(('Revert "', 'Reapply "')):
             continue  # a revert is read through what it reverts, never as a merge of its own
-        if ident not in hold._delivers(f"{title.strip()} (#0)", ""):
-            return f"{'The title' if number == 0 else 'Its one commit'} '{title.strip()}'"
-    return ""
+        read = hold._delivers(f"{title.strip()} (#0)", "")
+        if ids := [ident for ident in idents if ident not in read]:
+            missed.append((f"{'The title' if number == 0 else 'Its one commit'} '{title.strip()}'", ids))
+    return missed
+
+
+def _titled(titles: list[str] | None) -> set[str]:
+    """Every deliverable `deliver` would read from what a squash may leave as the subject."""
+    from napkinstack import hold
+
+    return {ident for title in titles or [] if not title.strip().startswith(('Revert "', 'Reapply "'))
+            for ident in hold._delivers(f"{title.strip()} (#0)", "")}
 
 
 def _on_record(root: Path, path: Path, data: dict, ident: str) -> bool:
@@ -969,8 +987,6 @@ def check_hold(root: Path, body: str, labels: set[str], authorship: tuple[set[st
                fail: Fail, warn: Callable[[str], None], people: set[str] = frozenset()) -> None:
     """K5: the deliverable a pull request delivers is not held by someone else. Nobody holds it:
     nothing is asked — claiming protects, it is no toll. The holds cannot be read: said."""
-    from napkinstack import hold
-
     idents = delivered(body)
     if LABEL in labels or not idents or plan.stage(root) != plan.FRAMED:
         return

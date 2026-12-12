@@ -74,7 +74,8 @@ Group intelligently:
   lot.
 - **Within the budget** — if the lot's diff goes past it, split the lot rather than raise the budget.
 
-The title names each, as `deliver` reads a squash: `<what it does> (D<n>, D<m>)`. Each
+The title names each, as `deliver` reads a squash: `<what it does> (D<n>, D<m>)` — and none
+without its `Deliverable:` line, since `deliver` would record it. Each
 deliverable's hold stays its author's; an author working a lot works on one branch, and the other
 deliverables' branches stay empty.
 

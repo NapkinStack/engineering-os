@@ -1107,17 +1107,17 @@ def test_k3_names_a_second_deliverable_missing_from_the_cycle(tmp_path):
     assert len(failed) == 1 and "deliverable D9 is not in 01-first.md" in failed[0], failed
 
 
-@pytest.mark.parametrize(("title", "refused"), [
-    ("the work (D1, D2)", False),
-    ("D1, D2 — the work", True),  # deliver reads one id at the head, a list at the end
-    ("D1 — the work", True),
+@pytest.mark.parametrize(("title", "missed"), [
+    ("the work (D1, D2)", ""),
+    ("D1, D2 — the work", "D1, D2"),  # deliver reads one id at the head, a list at the end
+    ("D1 — the work", "D2"),
 ])
-def test_k3_wants_the_title_to_name_every_deliverable_of_the_lot(tmp_path, title, refused):
+def test_k3_wants_the_title_to_name_every_deliverable_of_the_lot(tmp_path, title, missed):
     framed(tmp_path, cycles=lot({}, {}))
     failed, _ = k3(tmp_path, LOT, titles=[title])
-    assert bool(failed) is refused, failed
-    if refused:
-        assert "does not name" in failed[0] and '"<what it does> (D1, D2)"' in failed[0], failed
+    assert bool(failed) is bool(missed), failed
+    if missed:
+        assert f"does not name {missed} as" in failed[0] and '"<what it does> (D1, D2)"' in failed[0], failed
 
 
 def test_k3_refuses_a_lot_of_two_modules(tmp_path):
@@ -1155,3 +1155,42 @@ def test_k3_reads_lot_size_at_the_base_a_pull_request_never_raises_its_own(tmp_p
     failed = []
     pull_request.check_cycle(tmp_path, body, set(), TODAY, lambda rule, message: failed.append(message), base="HEAD")
     assert len(failed) == 1 and "at most 4 (lot_size, default)" in failed[0], failed
+
+
+def test_k3_refuses_a_title_naming_a_deliverable_no_line_names(tmp_path):
+    """#756 verifier: deliver reads every id of the squash's title; pr-check judges each it would record."""
+    framed(tmp_path, cycles=lot({}, {"state": "proposed"}))
+    failed, _ = k3(tmp_path, "Deliverable: D1\n", titles=["the work (D1, D2)"])
+    assert len(failed) == 1 and "names D2" in failed[0] and "Deliverable: D2" in failed[0], failed
+
+
+def test_k3_refuses_a_lot_mixing_a_module_with_none(tmp_path):
+    """#756 verifier: a deliverable of no module (a spike, a record) is no part of a module's lot."""
+    framed(tmp_path, cycles=lot({}, {"module": None}))
+    failed, _ = k3(tmp_path, LOT)
+    assert len(failed) == 1 and "D1 in login, D2 in no module" in failed[0], failed
+
+
+def test_k3_names_each_title_with_the_ids_it_misses(tmp_path):
+    """#756 verifier: the title and its one commit's subject miss different ids; each is named with its own."""
+    framed(tmp_path, cycles=lot({}, {}))
+    failed, _ = k3(tmp_path, LOT, titles=["work (D1)", "work (D2)"])
+    assert len(failed) == 1, failed
+    assert "The title 'work (D1)' does not name D2" in failed[0] and "Its one commit 'work (D2)' does not name D1" in failed[0], failed
+
+
+def test_k3_judges_the_state_of_a_deliverable_the_title_misses(tmp_path):
+    """#756 verifier: one round tells the author both."""
+    framed(tmp_path, cycles=lot({}, {"state": "proposed"}))
+    failed, _ = k3(tmp_path, LOT, titles=["the work (D1)"])
+    assert len(failed) == 2 and any("does not name D2" in one for one in failed) \
+        and any("deliverable D2 is 'proposed'" in one for one in failed), failed
+
+
+@pytest.mark.parametrize("answer", ["0", "-1", "2.5", "abc", "'0'"])
+def test_k3_says_a_lot_size_it_cannot_read_on_any_pull_request(tmp_path, answer):
+    """#756 verifier: a bad lot_size is said whenever it is read, not only when it refuses a lot."""
+    framed(tmp_path, cycles=lot({}, {}))
+    (tmp_path / ".copier-answers.yml").write_text(f"_commit: v0.46.0\nlot_size: {answer}\n", encoding="utf-8")
+    failed, said = k3(tmp_path, LOT)
+    assert failed == [] and any("lot_size" in one and "default" in one and "4" in one for one in said), said
