@@ -33,12 +33,14 @@ CRITICALITIES = ("prototype", "standard", "high", "critical")
 #   runbook          a runbook declared in the manifest and present (M8)
 #   rerun_at_head    every scenario re-run at the head; no confirmation stands in for a
 #                    re-run, which is what the top value costs (T4)
+#   flaky_refused    a test the runner passed only on its retry fails the run (`nstack e2e`,
+#                    PDR-0029 §3.4)
 # `"user_facing"` means: required only when the module declares a user-visible surface (M10).
 MATRIX: dict[str, dict[str, bool | str]] = {
-    "prototype": {"sheet": False, "runbook": False, "rerun_at_head": False},
-    "standard": {"sheet": "user_facing", "runbook": False, "rerun_at_head": False},
-    "high": {"sheet": True, "runbook": True, "rerun_at_head": False},
-    "critical": {"sheet": True, "runbook": True, "rerun_at_head": True},
+    "prototype": {"sheet": False, "runbook": False, "rerun_at_head": False, "flaky_refused": False},
+    "standard": {"sheet": "user_facing", "runbook": False, "rerun_at_head": False, "flaky_refused": False},
+    "high": {"sheet": True, "runbook": True, "rerun_at_head": False, "flaky_refused": False},
+    "critical": {"sheet": True, "runbook": True, "rerun_at_head": True, "flaky_refused": True},
 }
 
 

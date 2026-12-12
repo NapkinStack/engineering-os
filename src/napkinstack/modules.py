@@ -233,7 +233,8 @@ def price(criticality: str, user_facing: bool) -> list[str]:
     rows = [("a test sheet on every pull request that changes its behaviour, run by a verifier "
              "who is not its author", "sheet"),
             ("a runbook", "runbook"),
-            ("every scenario of the sheet re-run at the head commit after a fix", "rerun_at_head")]
+            ("every scenario of the sheet re-run at the head commit after a fix", "rerun_at_head"),
+            ("a test passed only on its retry fails the end-to-end run", "flaky_refused")]
     required = [what for what, row in rows if assurance.requires(criticality, row, user_facing)]
     said = [f"At criticality {criticality} it needs: " + "; ".join(required) + "."
             if required else f"At criticality {criticality} it needs none of the sheet, the "

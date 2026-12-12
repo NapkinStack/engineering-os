@@ -77,8 +77,9 @@ PURPOSE: dict[str, tuple[str, tuple[tuple[str, str], ...]]] = {
              "changing a module's code. Not for end-to-end scenarios (use nstack e2e).",
              (("the module you changed", "nstack test web"), ("every module", "nstack test"))),
     "e2e": ("Runs the end-to-end scenarios a module declares (commands.e2e), one run at a time on a "
-            "machine unless the module declares them sealed. Use it before a pull request on a module a "
-            "user sees.",
+            "machine unless the module declares them sealed; it names the tests the runner passed only on their "
+            "retry ($NSTACK_EVIDENCE/flaky.txt) and fails a critical module on one. Use it before a pull "
+            "request on a module a user sees.",
             (("web's scenarios", "nstack e2e web"),)),
     "clean": ("Runs the commands.clean a module's manifest declares, removing what its commands left in "
               "its folder, for one module or all. Use it when a stale build output misleads a check.",

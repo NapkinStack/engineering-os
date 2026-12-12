@@ -60,7 +60,8 @@ ignore a CI failure. A single tolerated flaky test degrades the value of the **w
 suite.
 
 Handling: isolate, diagnose, fix or delete. Never "re-run until it passes": the test runner may
-retry a failed test once, bounded and named in the pull request, never at `critical`
+retry a failed test once, bounded and named — in `flaky.txt`, which `nstack e2e` prints
+and the attested record keeps — never at `critical`, where the end-to-end run fails
 (`.nstack/playbooks/tests.md` §5). A test disabled "temporarily" carries an issue and a date.
 
 Tests must be as deterministic as possible: no dependency on the real clock, on execution

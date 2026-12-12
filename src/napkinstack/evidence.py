@@ -24,6 +24,8 @@ from pathlib import Path
 
 import yaml
 
+from napkinstack.assurance import CRITICALITIES, requires
+
 FIRST = (0, 14)  # the first version carrying the audit: a project recording it reports, the next minor judges
 SILENT = (0, 15)  # the first carrying the judgement of a run read nothing of (D144): reported there, judged next
 FOLDER = Path(".evidence") / "e2e"
@@ -34,6 +36,9 @@ DRAIN = 2.0  # seconds a pipe is drained after the command exits
 STRICT = {"high", "critical"}  # where an undeclared warning fails
 NOT_RUN = 77  # the run's own "not run here", as Automake and Meson read a test's exit code
 SHOWN = 10
+FLAKY = "flaky.txt"  # one test name per line: those the module's runner passed only on their retry (PDR-0029 §3)
+FLAKY_KEPT = 50  # names a record pushed with the notes carries, at most
+NAME_WIDTH = 200  # characters of each
 
 WORDS = {"warn": "warning", "warning": "warning",
          "error": "error", "err": "error", "fatal": "error", "critical": "error", "panic": "error",
@@ -402,6 +407,25 @@ def declarations(manifest: Path) -> tuple[list[dict], str | None, str | None]:
     return provoked, levels, criticality
 
 
+def flaky(folder: Path) -> tuple[list[str], str | None]:
+    """The names the module's runner wrote to flaky.txt, one per line, cut to NAME_WIDTH, once each,
+    in its order: a test that failed, was retried once and passed. Green, never silent (PDR-0029
+    §3.2). A link or anything but a plain file is not read, and said: a link would carry another
+    file's lines into notes pushed to a remote, as `_files` never follows one."""
+    path = folder / FLAKY
+    if not path.exists() and not path.is_symlink():
+        return [], None
+    if path.is_symlink() or not path.is_file():
+        return [], f"{FLAKY} not read: a link or not a plain file — write the names into it, one per line"
+    try:
+        with path.open("rb") as handle:
+            text = handle.read(WIDTH * 16).decode("utf-8", errors="replace")
+    except OSError as error:
+        return [], f"{FLAKY} not read ({error.strerror})"
+    names = (line.strip()[:NAME_WIDTH] for line in text.split("\n"))
+    return list(dict.fromkeys(name for name in names if name)), None
+
+
 def say(root: Path, name: str, folder: Path, found: dict) -> list[str]:
     """The audit in a few lines."""
     where = folder.relative_to(root).as_posix()
@@ -446,10 +470,28 @@ def finish(root: Path, name: str, module: Path, folder: Path, code: int, held: s
                                                            "verdict": "unread", "error": str(error)}), encoding="utf-8")
             print(f"FAIL [e2e] module '{name}': a declaration cannot be read ({error}).\n      Action: nstack manifests.")
             return False
-        record = {"commit": commit, "module": name, "exit": code, **found}
+        names, unread = flaky(folder)
+        # a pass on retry fails the run where the matrix says so; a run that cannot run here judges nothing
+        refused = bool(names) and code != NOT_RUN and requires(criticality, "flaky_refused")
+        record = {"commit": commit, "module": name, "exit": code, **found,
+                  "flaky": names[:FLAKY_KEPT], "flaky_count": len(names)}
+        if refused:
+            record.update(verdict="failed", flaky_refused=True)
         (folder / "audit.json").write_text(json.dumps(record, indent=1, ensure_ascii=False), encoding="utf-8")
-        for line in say(root, name, folder, found) + ([f"  {held}"] if held else []):
+        for line in say(root, name, folder, found) + ([f"  {held}"] if held else []) + ([f"  {unread}"] if unread else []):
             print(line, flush=True)
+        if names:
+            more = f" … and {len(names) - SHOWN} more, in {folder.relative_to(root).as_posix()}/{FLAKY}" \
+                if len(names) > SHOWN else ""
+            print(f"FLAKY [e2e] {name}: {', '.join(names[:SHOWN])}{more}", flush=True)
+        if refused:
+            known = criticality in CRITICALITIES
+            print(f"FAIL [e2e] module '{name}': a test passed only on its retry, and at criticality "
+                  f"{criticality if known else repr(criticality) + ', unknown, read as critical,'} a pass on "
+                  "retry fails the run (.nstack/handbook/05-workflow.md §7).\n"
+                  "      Action: fix the flaky test, then run again; the module's runner keeps retries off "
+                  "at critical (.nstack/playbooks/tests.md §5).", flush=True)
+            return False
         if found["verdict"] == "failed" and not found["undeclared"]:
             if code:
                 return False  # the command failed: its exit code is the cause, said after

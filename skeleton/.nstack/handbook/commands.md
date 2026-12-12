@@ -427,8 +427,9 @@ Then, usually: nstack fitness
 usage: nstack e2e [-h] [--root ROOT] [module]
 
 Runs the end-to-end scenarios a module declares (commands.e2e), one run at a
-time on a machine unless the module declares them sealed. Use it before a pull
-request on a module a user sees.
+time on a machine unless the module declares them sealed; it names the tests
+the runner passed only on their retry ($NSTACK_EVIDENCE/flaky.txt) and fails a
+critical module on one. Use it before a pull request on a module a user sees.
 
 positional arguments:
   module       module name (default: all)

@@ -218,10 +218,17 @@ flowchart TD
 **One retry, bounded and named; never "re-run until it passes".** The module's test runner
 may retry a failed test **once**, and only the failed tests (Playwright `retries: 1`, pytest
 `--reruns 1`, nextest `--retries 1`, Gradle's test-retry plugin with `maxRetries = 1`). A test
-that passes on its retry is green and **named**: its name goes in the pull request's description,
-where the reviewer reads it. Two failures stay red. What stays forbidden: a retry without a bound,
+that passes on its retry is green and **named**: the module's `e2e` command writes its name, one per
+line, to `$NSTACK_EVIDENCE/flaky.txt` — converting the runner's report is one line of that command
+(Playwright's JSON report gives such a test the status `flaky`). `nstack e2e` prints
+`FLAKY [e2e] <module>: <names>`, keeps them in the run's `audit.json`, and `nstack attest`'s record
+carries them; name them in the pull request's description too, where the reviewer reads them.
+Two failures stay red. What stays forbidden: a retry without a bound,
 one nobody names, a whole run started again until it passes — nstack never re-runs a check
-— and any retry at criticality `critical`, whose runner keeps retries off. A test named twice
+— and any retry at criticality `critical`, whose runner keeps retries off: there `nstack e2e`
+fails a run that names one. nstack sees only what the `e2e` command writes: a retry in the unit
+suite (`nstack test`), or a runner that retries and writes no `flaky.txt`, is the reviewer's to
+catch. A test named twice
 in a month is quarantined by the team: an issue, an owner and a date. A disabled test carries an
 issue and a date to pick it back up; without that, it never comes back.
 
