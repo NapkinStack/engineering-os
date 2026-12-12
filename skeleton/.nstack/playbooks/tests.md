@@ -228,9 +228,29 @@ one nobody names, a whole run started again until it passes — nstack never re-
 — and any retry at criticality `critical`, whose runner keeps retries off: there `nstack e2e`
 fails a run that names one. nstack sees only what the `e2e` command writes: a retry in the unit
 suite (`nstack test`), or a runner that retries and writes no `flaky.txt`, is the reviewer's to
-catch. A test named twice
-in a month is quarantined by the team: an issue, an owner and a date. A disabled test carries an
-issue and a date to pick it back up; without that, it never comes back.
+catch.
+
+**The second flake: quarantine, owned and dated.** A test named flaky on two commits within 30
+days is said by `nstack attest`: `quarantine due: <module>: <name> (flaky at <c1>, <c2>)`. The
+team then fixes it, or quarantines it in the module's manifest, where the reviewer reads it:
+
+```yaml
+evidence:
+  quarantined:
+    - test: "sign-in › keeps the email typed"   # the name the runner writes
+      issue: "#214"                              # where its fix is tracked
+      owner: "@alice"                            # who brings it back
+      until: 2027-01-15                          # at most 30 days after the commit that sets it
+```
+
+`nstack manifests` (M14) fails an entry without one of the four, or with an `until` more than 30
+days after the commit that sets it. Past its `until`, the entry is said with its owner by
+`nstack fitness` on every pull request and in `nstack plan`'s *Needs you*, and the cycle cannot
+close (C12) until it is renewed — a new `until`, within 30 days of that change — or removed. A
+delivery is never red by the date alone. The module's runner skips a quarantined test, by its own
+means (Playwright's `test.fixme`, pytest's `skip` marker, a filter in the `e2e` command): nstack
+cannot see that it does, and the reviewer checks it. Without its entry, a disabled test never comes
+back.
 
 Fixed waits (`sleep`) are the most widespread cause of flakiness: wait for an
 **observable state**, never for a duration.

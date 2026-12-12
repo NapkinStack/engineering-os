@@ -62,7 +62,9 @@ suite.
 Handling: isolate, diagnose, fix or delete. Never "re-run until it passes": the test runner may
 retry a failed test once, bounded and named — in `flaky.txt`, which `nstack e2e` prints
 and the attested record keeps — never at `critical`, where the end-to-end run fails
-(`.nstack/playbooks/tests.md` §5). A test disabled "temporarily" carries an issue and a date.
+(`.nstack/playbooks/tests.md` §5). A test flaky twice in a month is quarantined in its module's
+manifest with an issue, an owner and a date at most 30 days away (M14); past it, the cycle cannot
+close (C12).
 
 Tests must be as deterministic as possible: no dependency on the real clock, on execution
 order, on the network, or on shared state that is not reset.

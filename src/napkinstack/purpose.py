@@ -22,7 +22,7 @@ PURPOSE: dict[str, tuple[str, tuple[tuple[str, str], ...]]] = {
          (("what needs a person, and where the project stands", "nstack plan"),
           ("is this workstation ready", "nstack doctor"))),
     "manifests": ("Checks every module's manifest: lifecycle, deprecations, what a release assembles, "
-                  "evidence and who approves. Use it when you changed a MANIFEST.yaml; "
+                  "evidence, its quarantines and who approves. Use it when you changed a MANIFEST.yaml; "
                   "nstack fitness runs it with the others.",
                   (("after editing modules/web/MANIFEST.yaml", "nstack manifests"),)),
     "boundaries": ("Checks the dependencies the code really has against those the manifests declare, "
@@ -116,7 +116,7 @@ PURPOSE: dict[str, tuple[str, tuple[tuple[str, str], ...]]] = {
                (("the last commit", "nstack landed"), ("a span", "nstack landed --span abc123..HEAD"))),
     "attest": ("Runs the CI's checks here, on a clean head, and records the run on the commit in git, where "
                "the project's checks are attested; checks a run passed are kept while what they "
-               "read is unchanged. Use it before pushing a pull request's head. Not for one module's tests "
+               "read is unchanged, and a test flaky on two commits in a month is said due for quarantine. Use it before pushing a pull request's head. Not for one module's tests "
                "(use nstack test).",
                (("the head of this branch", "nstack attest --base origin/main --body-file pr.md"),
                 ("something outside the tree changed: run everything", "nstack attest --base origin/main --body-file pr.md --again"),
