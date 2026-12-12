@@ -22,6 +22,75 @@ a patch.
 
 ---
 
+## v0.47.0 — 2026-12-12
+
+D389: a test flaky twice is said due for quarantine, and a quarantine is owned, dated and keeps the
+cycle open past its date (PDR-0029 stage 3, second part). D390: pr-check judges every
+`Deliverable:` line, and a lot is at most `lot_size` deliverables of one module. D391: `plan` and
+`deliver --merged` read every id of a lot's merge. D392: a lot's test sheet ties each row to its
+deliverable. D390 to D392 put PDR-0033 (a lot delivers several deliverables of one module in one
+review) to its trial.
+
+A minor. Three things can turn red that were green: a pull request whose second `Deliverable:` line
+names a deliverable K3 refuses (out of the cycle, done, held by someone else), or whose lot exceeds
+`lot_size` or spans two modules; a lot's sheet with a deliverable that has no row, or a row naming
+none of the lot's; and the closure of a cycle that ends after a module's quarantine is due. In the
+hour of a release, uv's index cache may not see it yet: add `--refresh` to `uv tool install`, or
+`--no-cache` to `uvx`.
+
+**In the engine**
+
+- **`nstack attest`**, after writing its record, reads the records of the last 30 days and prints
+  `quarantine due: <module>: <name> (flaky at <c1>, <c2>, within 30 days)` for a test flaky at two
+  commits that the module does not quarantine; said, never a failure. A module's manifest declares
+  `evidence.quarantined: [{test, issue, owner, until}]`: **M14** fails an entry missing one of the
+  four, holding another key, or with an `until` before the day its line was written or more than
+  30 days after it; past its `until`, a warning naming owner and issue on every `nstack manifests`
+  and `nstack fitness` run. **`nstack plan`**'s *Needs you* lists it, and **C12** fails the latest
+  closed cycle whose `ended_on` is after that `until`; a delivery pull request is never red by the
+  date alone (D389).
+- **K3** judges every `Deliverable:` line, not the first one only, and the title must name each as
+  `deliver` reads a squash: `"<what it does> (D<n>, D<m>)"` (a list at the head, `D1, D2 — …`, is
+  refused). It refuses a lot of more than `lot_size` deliverables — a new setting, 4 by default,
+  read at the base, `nstack config lot_size <n>` — and a lot spread over several modules. **K5**
+  judges each deliverable's hold (D390).
+- **`nstack plan`** names the empty start branch of every deliverable a lot's merge landed, for
+  `--prune`; **`nstack deliver --merged`** takes a merge naming this deliverable among others, and
+  still refuses one that names others and not it (D391).
+- **T2**, where the description names several deliverables, reads each sheet row's deliverable —
+  its `Given · when · then` opening `D<n> —`, or an optional `Deliverable` column — and fails a row
+  naming none of the lot's, one naming another, and a deliverable of the lot with no row
+  (`D2 has no scenario in the sheet`). A single deliverable's sheet is unchanged (D392).
+
+**In your project**
+
+- **`tests.md`** §5, **`08-quality.md`**, **`commands.md`** and **`RULES.md`** (M14, C12) say
+  how a test is quarantined and what nstack reads of it; skipping stays the runner's (D389).
+- **The coordination playbook** gains *Group a lot*; the Author posture (`AGENTS.md`,
+  `05-workflow.md`, `glossary.md`), `05-workflow.md` §4 and §7, `verification.md`, `project.md`'s
+  *What CI checks*, `RULES.md` (K3, K5), `INSTALL.md`'s settings and the pull request template say
+  what a lot is and how it is reviewed (D390).
+- **`project.md`** says how `--merged` and the empty start branches read a lot's merge, and the
+  coordination playbook how they are removed (D391).
+- **`05-workflow.md`** §7, `RULES.md` (T2), the coordination and verification playbooks and the
+  pull request template's sheet comment say a lot's rows open with their deliverable (D392).
+
+**In this repository only**
+
+- **PDR-0033**, accepted on 2026-12-12: a lot as a trial — one module, one review within the
+  unchanged budget, one verifier, rows per deliverable, one squash, a red deliverable taken out;
+  its measures and its criterion dated 2027-02-28.
+
+**Migration**
+
+- A pull request that carries several `Deliverable:` lines: name every id at the end of the title,
+  `"<what it does> (D<n>, D<m>)"`, keep them within `lot_size` and one module, and open each sheet
+  row with its deliverable, `D<n> — Given …`.
+- A larger lot ceiling: `nstack config lot_size <n>`, committed before the pull request (it is read
+  at the base).
+
+---
+
 ## v0.46.0 — 2026-12-12
 
 D384: `nstack agent add` refuses an engine that will be deleted, and an agent whose engine is
