@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import datetime
 import os
+import re
 import subprocess
 from pathlib import Path
 
@@ -1525,3 +1526,33 @@ def test_a_newer_run_left_running_or_passed_is_not_re_run(tmp_path):
     alone.mkdir()
     posts, _ = run_sheet_signed(alone, [{"id": 1, **RUN_PASSED}], {})
     assert posts == ["POST repos/o/r/actions/runs/1/rerun"], posts
+
+
+def test_no_delivered_template_mentions_an_account():
+    """#742: `<@handle, …>` left in a description, as the template asks of the Verifier line, mentioned
+    the real account `handle` on every pull request. No text a description, an issue or a form is
+    made from holds a bare `@name` outside a code span; GitHub notifies no mention inside one."""
+    skeleton = Path(__file__).resolve().parents[2] / "skeleton"
+    sources = [skeleton / ".github" / "pull_request_template.md",
+               *sorted((skeleton / ".github" / "ISSUE_TEMPLATE").iterdir()),
+               *sorted((skeleton / ".nstack" / "forms").iterdir())]
+    mention = re.compile(r"(?<![\w@`/.])@[A-Za-z0-9][A-Za-z0-9-]*")
+    found = []
+    for source in sources:
+        text = re.sub(r"```.*?```", "", source.read_text(encoding="utf-8"), flags=re.S)
+        for number, line in enumerate(text.splitlines(), 1):
+            for name in mention.findall(re.sub(r"`[^`]*`", "", line)):
+                found.append(f"{source.relative_to(skeleton)}:{number}: {name}")
+    assert not found, "\n".join(found)
+
+
+def test_the_template_s_verifier_line_left_as_is_names_no_one():
+    """#742: the Verifier line the template asks to leave as it is reads as no verifier — T2 says so,
+    and no handle is read from it: before, `@handle` was taken for a person."""
+    template = (Path(__file__).resolve().parents[2] / "skeleton" / ".github" / "pull_request_template.md")
+    line = next(text for text in template.read_text(encoding="utf-8").splitlines() if text.startswith("Verifier:"))
+    assert not list(pull_request.HANDLES.finditer(line)), line
+    fails: list[tuple[str, str]] = []
+    pull_request.check_verifier(line.removeprefix("Verifier:").strip(), (set(), set(), []),
+                                lambda rule, message: fails.append((rule, message)))
+    assert [rule for rule, _ in fails] == ["T2"] and "not named as a person or a session" in fails[0][1], fails
