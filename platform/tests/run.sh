@@ -19,6 +19,11 @@ grep_text() { local text=$1; shift; grep "$@" <<<"$text"; }
 # whatever that failure turns out to have been.
 export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=gc.auto GIT_CONFIG_VALUE_0=0
 
+# Started inside an agent's session (`nstack agent run`), the suite would run as that agent: its
+# NSTACK_AGENT makes update refuse an unsigned commit, its gh shim mints real tokens (#741). The
+# oracle runs as it would anywhere else; a check that wants a session sets one.
+eval "$(uv run python -c 'import os; from napkinstack.agent import outside_session_shell as s; print(s(os.environ))')"
+
 echo "-> nstack: the command responds and prints its version"
 uv run nstack --version | grep -qE '^nstack [0-9]+\.[0-9]+' \
   || { echo "FAIL: nstack --version does not respond."; exit 1; }
