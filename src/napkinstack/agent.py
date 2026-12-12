@@ -276,19 +276,39 @@ def _disposable(executable: str | None = None) -> str | None:
     """Why the interpreter running this engine will not outlive the command, or None (#739). uvx
     keeps its environment in uv's cache, which `uv cache clean` or `prune` removes, and `--no-cache`
     removes at exit; pipx run keeps its own for 14 days."""
-    parts = Path(executable or sys.executable).parts
+    path = Path(executable or sys.executable)
+    parts = path.parts
     if any(re.fullmatch(r"(archive|builds)-v\d+", part) for part in parts):
         return "uvx (uv's cache)"
-    if any((one, two) in (("pipx", ".cache"), (".cache", "pipx")) for one, two in zip(parts, parts[1:])):
+    caches = {".cache", "cache", "caches"}  # Linux, Windows' pipx\Cache, macOS' Library/Caches/pipx
+    pairs = {frozenset((one.casefold(), two.casefold())) for one, two in zip(parts, parts[1:])}
+    # pipx writes pipx_expiry at the root of every environment it runs, wherever PIPX_HOME puts it
+    if any(pair <= {"pipx", *caches} and "pipx" in pair and len(pair) == 2 for pair in pairs) \
+            or (path.parent.parent / "pipx_expiry").is_file():
         return "pipx run (pipx's cache)"
     return None
+
+
+REPAIR = (f'uv tool install "napkinstack=={__version__}" --with-executables-from pre-commit, '
+          "then nstack agent add {name}")  # the hooks fall back to the pre-commit installed beside the engine
+
+
+def _runs(python: str) -> bool:
+    """The interpreter a shim, a helper or a hook calls exists and may run: what the shim tests."""
+    return Path(python).is_file() and os.access(python, os.X_OK)
+
+
+def _cmd_echo(text: str) -> str:
+    """Text an `echo` inside a .cmd block prints as it is: cmd ends a block at `)` and a command at `&`."""
+    text = text.replace("^", "^^").replace("%", "%%")
+    return re.sub(r"([&|<>()])", r"^\1", text)
 
 
 def _gone(name: str, python: str) -> str:
     """What the shim and the helper say when the interpreter they call is gone: one line, no parentheses
     (a Windows .cmd block would end at one)."""
-    return (f"nstack: agent {name}'s engine is gone, {python} no longer exists. Action: a person runs "
-            f"nstack agent add {name} again from an installed engine - uv tool install napkinstack - the App is kept.")
+    return (f"nstack: agent {name}'s engine is gone, {python} no longer exists or cannot run. Action: a person "
+            f"runs {REPAIR.format(name=name)} - the App is kept.")
 
 
 def _helper(name: str) -> str:
@@ -383,7 +403,7 @@ def _shim(name: str) -> bool:
                           for verb in PERSON_GESTURES)
         (folder / "bin" / "gh.cmd").write_text(
             "@echo off\r\nsetlocal\r\n"
-            + f'if not exist "{sys.executable}" (echo {_gone(name, sys.executable)} 1>&2 & exit /b 1)\r\n' + refuse
+            + f'if not exist "{sys.executable}" (echo {_cmd_echo(_gone(name, sys.executable))} 1>&2 & exit /b 1)\r\n' + refuse
             + f"for /f \"delims=\" %%t in ('{engine} agent token {name}') do set GH_TOKEN=%%t\r\n"
             f'set GITHUB_TOKEN=\r\nset GH_CONFIG_DIR={folder / "gh"}\r\n"{real}" %*\r\n', encoding="utf-8")
         return True
@@ -551,8 +571,7 @@ def add(root: Path, name: str, mine: bool = False, workflows: bool = False, clon
     if why := _disposable():
         _say(f"FAIL [agent] this engine runs from {why}: {Path(sys.executable).as_posix()} may be removed once the "
              f"command ends, and the agent's gh, its git credential helper and its hooks call the engine back by it (#739).\n"
-             f"      Action: install the engine, then run it again: uv tool install \"napkinstack=={__version__}\" "
-             f"--with-executables-from pre-commit, then nstack agent add {name} — or uv run nstack agent add {name} "
+             f"      Action: install the engine, then run it again: {REPAIR.format(name=name)} — or uv run nstack agent add {name} "
              "in a synced checkout of the engine's sources.")
         return 1
     if said := _netrc():
@@ -955,9 +974,8 @@ def status(name: str | None, root: Path | None = None, everywhere: bool = False)
              f"git makes up from this machine: nstack agent run {name} writes it.\n")
           + "  - a pull request you open is yours to deliver; another agent's or a person's approval merges it, as the project says.")
     for python, users in _gone_engines(name, clone).items():
-        print(f"  - engine gone: {', '.join(users)} call {python}, which no longer exists.\n"
-              f"      Action: a person runs nstack agent add {name} again from an installed engine "
-              "(uv tool install napkinstack): the App is kept, those files are rewritten.")
+        print(f"  - engine gone: {', '.join(users)} call {python}, which no longer exists or cannot run.\n"
+              f"      Action: a person runs {REPAIR.format(name=name)}: the App is kept, those files are rewritten.")
     return 0
 
 
@@ -967,7 +985,8 @@ def _gone_engines(name: str, clone: Path) -> dict[str, list[str]]:
     shim = home() / name / "bin" / ("gh.cmd" if os.name == "nt" else "gh")
     sources = [("the gh shim", shim.read_text(errors="replace") if shim.is_file() else ""),
                ("the git credential helper",
-                "\n".join(_git("config", "--local", "--get-all", "credential.helper", cwd=clone).stdout.splitlines()))]
+                "\n".join(_git("config", "--local", "--get-all", "credential.helper", cwd=clone).stdout.splitlines())
+                if clone.is_dir() else "")]
     for which in ("pre-commit", "pre-push"):
         hook = clone / ".git" / "hooks" / which
         text = hook.read_text(errors="replace") if hook.is_file() else ""
@@ -975,7 +994,7 @@ def _gone_engines(name: str, clone: Path) -> dict[str, list[str]]:
                                              for found in re.findall(r"(?m)^INSTALL_PYTHON=(.+)$", text))))
     for who, text in sources:
         for python in re.findall(r'"([^"]+)" -m napkinstack', text):
-            if not Path(python).exists() and who not in called.setdefault(python, []):
+            if not _runs(python) and who not in called.setdefault(python, []):
                 called[python].append(who)
     return {python: users for python, users in called.items() if users}
 

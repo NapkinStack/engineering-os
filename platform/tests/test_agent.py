@@ -12,6 +12,7 @@ import json
 import os
 import re
 import socket
+import shutil
 import subprocess
 import sys
 import threading
@@ -1318,13 +1319,43 @@ def test_the_suite_started_in_a_session_runs_outside_it(tmp_path):
     ("/srv/u/.cache/uv/builds-v0/.tmp1/bin/python", "uvx"),
     ("/srv/u/.local/share/pipx/.cache/0a1b/bin/python", "pipx run"),
     ("/srv/u/.cache/pipx/0a1b/bin/python", "pipx run"),
+    ("/srv/u/Library/Caches/pipx/0a1b/bin/python", "pipx run"),  # macOS
+    ("D:/srv/u/AppData/Local/pipx/pipx/Cache/0a1b/Scripts/python.exe", "pipx run"),  # Windows
+    ("/var/cache/pipx/0a1b/bin/python", "pipx run"),  # XDG_CACHE_HOME elsewhere
     ("/srv/u/.local/share/uv/tools/napkinstack/bin/python", None),
+    ("/srv/u/.local/share/pipx/venvs/napkinstack/bin/python", None),  # pipx install: kept
     ("/work/project/.venv/bin/python", None),
 ])
 def test_an_engine_that_will_not_outlive_its_command_is_told(executable, why):
     """#739: uvx and pipx run keep their environment in a cache they may remove — `--no-cache` at exit."""
     said = agent._disposable(executable)
     assert (said is None) if why is None else (why in said), said
+
+
+def test_a_pipx_run_environment_is_told_by_its_expiry_file_wherever_pipx_keeps_it(tmp_path):
+    """#747's verifier: PIPX_HOME chosen by a person puts pipx run's cache anywhere; pipx writes
+    `pipx_expiry` at the root of every environment it runs, never in one it installs."""
+    python = tmp_path / "opt" / "tools" / ".cache" / "0a1b" / "bin" / "python"
+    python.parent.mkdir(parents=True)
+    python.touch()
+    assert agent._disposable(str(python)) is None
+    (python.parent.parent / "pipx_expiry").touch()
+    assert "pipx run" in agent._disposable(str(python))
+
+
+def test_the_repair_is_said_alike_everywhere_with_the_hooks_own_pre_commit():
+    """#747's verifier: the shim, the helper and status named another install than add's FAIL; without
+    pre-commit installed beside the engine, the hooks' fallback to the PATH finds none."""
+    said = agent._gone("scout", "/x/bin/python")
+    assert agent.REPAIR.format(name="scout") in said
+    assert "--with-executables-from pre-commit" in agent.REPAIR and "napkinstack==" in agent.REPAIR
+    assert "(" not in said and ")" not in said, "a Windows .cmd block would end at one"
+
+
+def test_a_cmd_echo_keeps_a_path_with_parentheses_or_an_ampersand_inside_its_block():
+    """#747's verifier: `C:\\Program Files (x86)\\…` ended the .cmd shim's block at its `)`."""
+    escaped = agent._cmd_echo("C:/Program Files (x86)/a&b/python.exe | <x> ^ %PATH%")
+    assert escaped == "C:/Program Files ^(x86^)/a^&b/python.exe ^| ^<x^> ^^ %%PATH%%", escaped
 
 
 def test_add_refuses_to_write_a_disposable_engine_into_files_that_outlive_it(forge, project, monkeypatch, capsys):
@@ -1387,3 +1418,26 @@ def test_status_warns_of_an_engine_gone_from_the_shim_the_helper_or_a_hook(forge
     assert len(gone) == 2 and "nstack agent add scout" in said, said
     assert _dead(tmp_path) in gone[0] and "the gh shim" in gone[0] and "the git credential helper" in gone[0], gone
     assert str(tmp_path / "hooks-gone") in gone[1] and "the hooks" in gone[1], gone
+
+
+def test_status_of_an_agent_whose_clone_is_gone_says_so_and_does_not_crash(forge, project, tmp_path, monkeypatch):
+    """#747's verifier: status read the clone's git configuration with no clone left — a traceback."""
+    tools = tmp_path / "tools"
+    tools.mkdir()
+    (tools / "gh").write_text('#!/bin/sh\necho "args=$*"\n')
+    (tools / "gh").chmod(0o755)
+    monkeypatch.setenv("PATH", f"{tools}{os.pathsep}{os.environ['PATH']}")
+    assert agent.add(project, "scout", browser=Browser()) == 0
+    shutil.rmtree(agent._load("scout")["clone"])
+    done = _run("status", env=dict(agent._environment("scout")))
+    assert "Traceback" not in done.stderr, done.stderr
+
+
+def test_an_interpreter_that_exists_but_cannot_run_is_said_alike_by_the_shim_and_status(tmp_path):
+    """#747's verifier: the shim tested -x, status tested existence; both now say gone or not runnable."""
+    python = tmp_path / "python"
+    python.write_text("")
+    python.chmod(0o644)
+    assert not agent._runs(str(python)) and not agent._runs(str(tmp_path / "none"))
+    python.chmod(0o755)
+    assert agent._runs(str(python))

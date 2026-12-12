@@ -1,6 +1,6 @@
 # The commands
 
-<!-- Generated from the engine's parser by `python -m napkinstack.purpose`, on Python 3.14 (argparse lays usage lines differently across versions); never edit it here. -->
+<!-- Generated from the engine's parser by `python -m napkinstack.purpose`, on Python 3.13 (argparse lays usage lines differently across versions); never edit it here. -->
 
 What each `nstack` command is for, when to use it, and an example: the text of
 `nstack <command> --help`, for an agent that reads the project without running nstack. Where

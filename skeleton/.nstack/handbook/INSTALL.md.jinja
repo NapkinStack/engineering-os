@@ -300,10 +300,13 @@ Run `nstack agent add` from an installed engine (`uv tool install`, above, or `u
 synced checkout of its sources). The agent's `gh`, its git credential helper and its hooks call the
 engine back by the interpreter that ran `add`. `uvx` keeps that interpreter in uv's cache, which
 `uv cache clean` removes and `--no-cache` removes at exit, and `pipx run` keeps it in pipx's cache:
-`add` refuses both and says how to install. If an interpreter they call is gone anyway, `gh` and
-`git push` print one line naming the repair, and `nstack agent status` lists them under *engine
-gone*. The repair: `nstack agent add <name>` again from the installed engine. The App and the
-clone are kept, and those files are rewritten.
+`add` refuses both, wherever pipx keeps its cache, and says how to install. If an interpreter they
+call is gone anyway, or cannot run, `gh` and `git push` print one line naming the repair, and
+`nstack agent status` lists them under *engine gone*. A commit's hooks fall back to the
+`pre-commit` on `PATH`; with none there, pre-commit's own "not found" is what a commit prints, and
+`agent status` names the repair. The repair: `uv tool install "napkinstack==<version>"
+--with-executables-from pre-commit`, then `nstack agent add <name>` again. The App and the clone
+are kept, and those files are rewritten.
 
 **Your gestures stay in your terminal.** Everything in the agent's session runs as the agent — a
 command you type through its tool too (Claude Code's `!`, any tool's shell escape): `gh` there is
