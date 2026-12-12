@@ -187,7 +187,8 @@ def same(one: str, other: str) -> bool:
 
 
 def read(root: Path, cycle: str, ident: str) -> Hold:
-    """The hold as its events say, oldest first; its last work from the deliverable's branches."""
+    """The hold as its events say, oldest first — its sessions ordered by their latest event; its last
+    work from the deliverable's branches."""
     found = Hold()
     ref = _hold_ref(root, cycle, ident)
     log = _git(root, "log", "--reverse", "--format=%H%x1f%ct%x1f%ce%x1f"
@@ -205,9 +206,8 @@ def read(root: Path, cycle: str, ident: str) -> Hold:
             found.person, found.sessions, found.identities, found.since = person, [], set(), int(at)
         if event in ("claim", "take-over", "renew", "deliver") and session:
             found.identities.add(committer.casefold())
-            if session in found.sessions:  # the latest event's session is the current one (#746)
-                found.sessions.remove(session)
-            found.sessions.append(session)
+            # the latest event's session is the current one (#746); sessions compare casefolded, as K5 does
+            found.sessions = [one for one in found.sessions if one.casefold() != session.casefold()] + [session]
         found.criteria = [one.strip() for one in criteria.split("\x1d") if one.strip()] if event == "deliver" else []
         # "<full sha> #<n>": the commit, then the pull request its subject names, when it names one (#666)
         found.merged = [one.split()[0] for one in merged.split("\x1d") if one.strip()] if event == "deliver" else []

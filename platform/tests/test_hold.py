@@ -214,6 +214,20 @@ def test_a_hold_renewed_at_every_restart_says_its_current_session_and_counts_the
     assert again.sessions[-1] == "marc-1" and set(again.sessions) == {"marc-1", "marc-2", "marc-3"}, again.sessions
     assert "session marc-1 (+2 earlier)" in hold.said(again)
     assert "session marc-1, since" in hold.said(hold.Hold(person="@alice", sessions=["marc-1"])), "one session, no count"
+    cased = clone(shared, "marc-1c")
+    assert hold.claim(cased, "D1", session="MARC-1", person="@alice") == 0
+    assert hold.read(cased, "03-the-window", "D1").sessions == ["marc-2", "marc-3", "MARC-1"], "one session, any case"
+    from napkinstack import pull_request
+    failed = []
+    pull_request.check_hold(clone(shared, "bob"), "Deliverable: D1", set(), AUTHORED,
+                            lambda rule, message: failed.append((rule, message)), lambda _: None)
+    assert [rule for rule, _ in failed] == ["K5"], failed
+    assert "none of its sessions (marc-2, marc-3, MARC-1)" in failed[0][1], "K5 lists what it accepts"
+    capsys.readouterr()
+    monkeypatch.setenv("NSTACK_AGENT", "")
+    as_agent(monkeypatch, "alice@example.org", None)
+    assert hold.claim(clone(shared, "alice"), "D1", session="alice-1", person="@alice", take_over=True) == 0
+    assert "taken over from @alice, session MARC-1 (+2 earlier)" in capsys.readouterr().out
 
 
 def test_a_clone_s_own_identity_is_not_the_agent_s(shared, capsys, monkeypatch, tmp_path):
