@@ -109,5 +109,6 @@ protocol stays as text.
   no terminal, no send; in `auto`, the decider has said reports go alone.
 - **Noise upstream** from agents filing freely: the related issues are listed first, and the
   maintainers decline what a comment would have served.
-- **Duplicates**: the search is by the title's words; a comment on the listed issue is suggested.
+- **Duplicates**: the search is by the title's words; a comment on the listed issue is suggested,
+  drafted with `feedback draft --on <issue>` and checked like a report (D381).
 - **A shared workstation**: drafts are listed per project, every project's only with `--all`.
