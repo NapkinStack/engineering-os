@@ -1258,6 +1258,8 @@ def test_outside_the_session_takes_back_what_the_session_set(tmp_path, monkeypat
     assert str(tmp_path / "scout" / "bin") not in outside["PATH"].split(os.pathsep)
     assert outside["PATH"] == before["PATH"]
     assert agent.outside_session(before) == before, "outside any session, nothing changes"
+    monkeypatch.setenv("NSTACK_AGENTS_HOME", str(tmp_path / "elsewhere"))  # the session's folders, not ours
+    assert str(tmp_path / "scout" / "bin") not in agent.outside_session(inside)["PATH"].split(os.pathsep)
 
 
 def test_the_oracle_leaves_the_session_before_its_first_check(tmp_path, monkeypatch):
@@ -1271,9 +1273,40 @@ def test_the_oracle_leaves_the_session_before_its_first_check(tmp_path, monkeypa
     assert str(tmp_path / "scout" / "bin") not in seen["PATH"].split(os.pathsep)
     assert agent.outside_session_shell({"PATH": "/usr/bin"}) == ""
     run_sh = (Path(__file__).parent / "run.sh").read_text(encoding="utf-8")
-    assert "outside_session_shell" in run_sh.split("pytest -q")[0], "run.sh leaves the session before any check"
+    prologue = run_sh.split("pytest -q")[0]
+    assert "outside_session_shell" in prologue, "run.sh leaves the session before any check"
+    assert re.search(r"^leave=\$\(uv run python .*\n(?:#.*\n)*eval \"\$leave\"$", prologue, re.M), \
+        "assigned before eval: a failure inside eval \"$(...)\" would not stop run.sh under set -e"
 
 
-def test_no_test_sees_the_agent_session_it_runs_in():
-    """#741: the conftest's autouse fixture — this test runs as any other, and sees no session."""
+@pytest.fixture(scope="module")
+def _seen_by_a_module_fixture():
+    return {key: os.environ.get(key) for key in agent.SESSION}, os.environ.get("PATH", "")
+
+
+def test_no_test_sees_the_agent_session_it_runs_in(_seen_by_a_module_fixture):
+    """#741: the conftest leaves the session before any fixture, a module's included — this test runs
+    as any other, and sees no session. Started under one by the next test."""
+    seen, path = _seen_by_a_module_fixture
     assert not set(agent.SESSION) & set(os.environ)
+    assert not any(seen.values()), seen
+    assert not any(Path(entry).name == "bin" and Path(entry).parent.parent == agent.home()
+                   for entry in path.split(os.pathsep) if entry), path
+
+
+def test_the_suite_started_in_a_session_runs_outside_it(tmp_path):
+    """#741: the previous test, run by pytest in a simulated agent session — red without the conftest."""
+    env = {**os.environ, "NSTACK_AGENTS_HOME": str(tmp_path)}
+    (tmp_path / "scout" / "bin").mkdir(parents=True)
+    saved = dict(os.environ)
+    try:
+        os.environ.update(env)
+        inside = agent._environment("scout")
+    finally:
+        os.environ.clear()
+        os.environ.update(saved)
+    assert inside["NSTACK_AGENT"] == "scout" and str(tmp_path / "scout" / "bin") in inside["PATH"]
+    done = subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider",
+                           f"{__file__}::test_no_test_sees_the_agent_session_it_runs_in"],
+                          env=inside, capture_output=True, text=True)
+    assert done.returncode == 0, done.stdout + done.stderr

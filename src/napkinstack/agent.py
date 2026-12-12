@@ -315,7 +315,8 @@ def outside_session(environ: dict[str, str] | os._Environ) -> dict[str, str]:
     name = environ.get("NSTACK_AGENT")
     if not name:
         return dict(environ)
-    shim = home() / name / "bin"
+    given = environ.get("NSTACK_AGENTS_HOME")  # the session's own folders, whatever this process reads
+    shim = (Path(given) if given else home()) / name / "bin"
     env = {key: value for key, value in environ.items() if key not in SESSION}
     env["PATH"] = os.pathsep.join(entry for entry in environ.get("PATH", "").split(os.pathsep)
                                   if entry and Path(entry) != shim)
@@ -323,7 +324,8 @@ def outside_session(environ: dict[str, str] | os._Environ) -> dict[str, str]:
 
 
 def outside_session_shell(environ: dict[str, str] | os._Environ) -> str:
-    """outside_session() as a POSIX shell's lines, for a script to eval; empty outside a session."""
+    """outside_session() as a POSIX shell's lines, for a script to eval; empty outside a session.
+    POSIX only: under Git Bash on Windows, Python's PATH is in Windows form."""
     if not environ.get("NSTACK_AGENT"):
         return ""
     import shlex

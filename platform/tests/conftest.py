@@ -53,11 +53,19 @@ def _run_day(monkeypatch):
         monkeypatch.setattr(module, "datetime", HELD)
 
 
+def pytest_configure(config):
+    """Once, before any fixture — a module's or a session's set up before a test's own (#741)."""
+    from napkinstack import agent
+    outside = agent.outside_session(os.environ)
+    os.environ.clear()
+    os.environ.update(outside)
+
+
 @pytest.fixture(autouse=True)
 def _outside_agent_session(monkeypatch):
     """Inside `nstack agent run`, the session's NSTACK_AGENT made update and config refuse an
-    unsigned commit, and its gh folder and shim reached the settings tests (#741). A test that wants
-    a session sets one."""
+    unsigned commit, and its gh folder and shim reached the settings tests (#741). Again before each
+    test: some write os.environ directly. A test that wants a session sets one."""
     from napkinstack import agent
     outside = agent.outside_session(os.environ)
     for key in set(os.environ) - set(outside):
