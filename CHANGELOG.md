@@ -22,6 +22,42 @@ a patch.
 
 ---
 
+## v0.45.0 — 2026-12-12
+
+D382: `nstack agent add` works in a repository `nstack init` did not make. D383: in an agent's
+sparse clone, nstack's commits carry the skills they regenerate or withdraw.
+
+A minor: no rule changes, nothing turns red. In the hour of a release, uv's index cache may not
+see it yet: add `--refresh` to `uv tool install`, or `--no-cache` to `uvx`.
+
+**In the engine**
+
+- **`nstack agent add` and `nstack agent status`** read the repository from `origin` on the
+  forge's host (https, ssh or scp-like) where there is no `.copier-answers.yml`, the framework's
+  own clone among them; answers still win. A feedback draft made in the framework's own clone
+  may name the framework (D382).
+- **In a sparse clone**, `nstack update`, `nstack update --forge` and `nstack config` stage with
+  `git add --all --sparse`, commit, then `git sparse-checkout reapply`: the skills they
+  regenerate are in the commit and `.claude/skills/` leaves the working tree again; a failed
+  reapply is a WARNING with its command; a git without `add --sparse` is told to upgrade
+  (2.37 or later stated) (D383).
+- **`nstack skills`** in a sparse clone reads the generated skills the checkout hides from the
+  index, stages the removal of one whose playbook is gone or that no declared tool reads, and
+  says the commit and the reapply (D383).
+
+**In your project**
+
+- **`INSTALL.md`** says that `agent add` reads `origin` without answers (D382), and what nstack
+  commits in an agent's sparse clone and how a person finishes it by hand (D383).
+
+**Migration**
+
+An agent set up with `nstack agent add` from a temporary interpreter (`uvx --no-cache`) has a
+`gh` and a git credential helper calling a path that is gone (#739): run `nstack agent add <name>`
+again from the installed engine — the App and the clone are kept, nothing is clicked.
+
+---
+
 ## v0.44.0 — 2026-12-12
 
 D381: a friction already filed upstream goes there as a comment, and a draft can be withdrawn.
