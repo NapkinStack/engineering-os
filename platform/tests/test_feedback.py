@@ -39,11 +39,26 @@ Let the installation be the boundary.
 class Search(http.server.BaseHTTPRequestHandler):
     queries: list = []
     items: list = [{"number": 726, "title": "An agent's tokens cover the repositories", "state": "open"}]
+    reads: list = []
+    issues: dict = {627: {"number": 627, "title": "Verify once at the merge head", "state": "open"},
+                    600: {"number": 600, "title": "Shipped long ago", "state": "closed"},
+                    601: {"number": 601, "title": "A pull request", "state": "open", "pull_request": {}}}
 
     def log_message(self, *args):
         pass
 
     def do_GET(self):
+        if self.path.startswith("/repos/"):  # one upstream issue, read before a comment is drafted on it
+            Search.reads.append(self.path)
+            number = int(self.path.rsplit("/", 1)[-1])
+            found = Search.issues.get(number)
+            body = json.dumps(found or {"message": "Not Found"}).encode()
+            self.send_response(200 if found else 404)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
         Search.queries.append(urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query).get("q", [""])[0])
         body = json.dumps({"items": Search.items}).encode()
         self.send_response(200)
@@ -58,6 +73,7 @@ def shop(tmp_path, monkeypatch):
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Search)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     Search.queries = []
+    Search.reads = []
     monkeypatch.setenv("GITHUB_API_URL", f"http://127.0.0.1:{server.server_address[1]}")
     monkeypatch.setenv("GITHUB_SERVER_URL", "https://github.com")
     monkeypatch.setenv("NSTACK_FEEDBACK_HOME", str(tmp_path / "outbox"))
@@ -458,3 +474,134 @@ def test_doctor_says_a_report_that_waits_never_a_gap(shop):
     assert _draft(shop) == 0
     status, said = doctor._feedback_waits(shop)
     assert status == doctor.OK and "1 report(s)" in said and "nstack feedback send" in said and "confirm" in said
+
+
+COMMENT = """## What is new
+
+Measured on a second module: the same queue, the same cost.
+
+## Evidence
+
+Twenty attempts, four failures, each an intermittent end-to-end scenario.
+"""
+
+
+def _comment(root: Path, on: int = 627, body: str = COMMENT, title: str = "") -> int:
+    path = root.parent / "comment.md"
+    path.write_text(body, encoding="utf-8")
+    return feedback.draft(root, title, str(path), on=on)
+
+
+def test_a_comment_on_an_open_issue_is_drafted_checked_and_never_searched(shop, capsys):
+    """#732: the related issue found, the friction goes there as a comment, with the draft's checks."""
+    assert _comment(shop) == 0
+    [one] = _drafts()
+    meta, body = feedback._read(one)
+    assert meta["on"] == 627 and meta["title"] == "Comment on #627"
+    assert body.startswith("## What is new") and "## Evidence" in body and "## Environment" in body
+    assert "## Possibly related" not in body and not Search.queries, "the target is known: no search"
+    assert Search.reads == ["/repos/NapkinStack/engineering-os/issues/627"]
+    said = capsys.readouterr().out
+    assert "a comment on #627" in said and "checked: no address" in said
+
+
+@pytest.mark.parametrize("number, why", [(600, "is closed"), (601, "is a pull request"), (999, "no issue #999")])
+def test_a_comment_on_a_closed_missing_or_pull_request_target_is_refused(shop, capsys, number, why):
+    assert _comment(shop, on=number) == 1 and not _drafts()
+    said = capsys.readouterr().out
+    assert why in said and "Action:" in said
+
+
+def test_a_comment_without_its_sections_is_refused(shop, capsys):
+    assert _comment(shop, body="## Evidence\n\nonly this\n") == 1 and not _drafts()
+    assert "'## What is new'" in capsys.readouterr().out
+
+
+def test_a_comment_holding_a_leak_is_refused_like_a_report(shop, capsys):
+    assert _comment(shop, body=COMMENT + "\nwritten by alice@wonderland.io\n") == 1
+    assert "an address, alice@wonderland.io" in capsys.readouterr().out
+
+
+@pytest.mark.skipif(os.name != "posix", reason="a POSIX stand-in for the GitHub CLI")
+def test_send_posts_a_comment_on_its_issue_with_the_cli(shop, tmp_path, monkeypatch, capsys):
+    assert _comment(shop) == 0
+    log = _gh(tmp_path, monkeypatch)
+    asked = []
+    assert feedback.send(shop, ask=lambda prompt: asked.append(prompt) or "y") == 0
+    assert asked and "comment on #627" in asked[0]
+    posted = [json.loads(line) for line in log.read_text().splitlines() if '"comment"' in line][0]
+    assert posted[:5] == ["issue", "comment", "627", "--repo", "NapkinStack/engineering-os"]
+    assert posted[posted.index("--body-file") + 1] == "-"
+    assert posted[-1].startswith("### What is new") and "**Environment**" in posted[-1]
+    [record] = (feedback.outbox() / "sent").glob("*.md")
+    meta, _ = feedback._read(record)
+    assert not _drafts() and meta["on"] == 627 and meta["sent_at"], "the record keeps the issue it went to"
+
+
+def test_a_comment_whose_issue_the_forge_does_not_answer_is_written_with_a_note(shop, monkeypatch, capsys):
+    import socket
+    closed = socket.socket()
+    closed.bind(("127.0.0.1", 0))
+    monkeypatch.setenv("GITHUB_API_URL", f"http://127.0.0.1:{closed.getsockname()[1]}")
+    closed.close()  # nothing listens there: the read is unanswered, never a refusal
+    assert _comment(shop) == 0
+    [one] = _drafts()
+    assert feedback._read(one)[0]["on"] == 627
+    assert "#627 not read: the forge did not answer" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("number", [0, -3])
+def test_a_comment_on_no_issue_number_is_refused(shop, capsys, number):
+    assert _comment(shop, on=number) == 1 and not _drafts()
+    assert not Search.reads, "no issue to read: refused before the forge is asked"
+    assert "Action:" in capsys.readouterr().out
+
+
+@pytest.mark.skipif(os.name != "posix", reason="a POSIX stand-in for the GitHub CLI")
+def test_without_the_cli_a_comment_opens_its_issue_and_stays_listed(shop, tmp_path, monkeypatch, capsys):
+    assert _comment(shop) == 0
+    _gh(tmp_path, monkeypatch, logged_in=False)
+    opened = []
+
+    class Browser:
+        @staticmethod
+        def open(url):
+            opened.append(url)
+            return True
+
+    assert feedback.send(shop, browser=Browser, ask=lambda prompt: "y") == 0
+    assert opened == ["https://github.com/NapkinStack/engineering-os/issues/627"]
+    [kept] = _drafts()
+    said = capsys.readouterr().out
+    assert "paste" in said and str(kept) in said and "Sent:" not in said
+
+
+def test_list_names_a_comment_s_target(shop, capsys):
+    assert _comment(shop) == 0
+    capsys.readouterr()
+    assert feedback.listing(shop) == 0 and "comment on #627" in capsys.readouterr().out
+
+
+def test_drop_withdraws_a_draft_and_keeps_it_aside(shop, capsys):
+    """#732: a draft that turned out to repeat an open issue is withdrawn by the tool, not by hand."""
+    assert _draft(shop) == 0
+    [one] = _drafts()
+    assert feedback.drop(shop, one) == 0 and not _drafts()
+    assert (feedback.outbox() / "dropped" / one.name).is_file()
+    assert "Dropped" in capsys.readouterr().out
+    assert feedback.drop(shop, one) == 1 and "no draft at" in capsys.readouterr().out
+
+
+def test_drop_refuses_a_file_that_is_no_draft(shop, tmp_path, capsys):
+    stray = tmp_path / "notes.md"
+    stray.write_text("mine\n", encoding="utf-8")
+    assert feedback.drop(shop, stray) == 1 and stray.is_file()
+    assert "not a draft" in capsys.readouterr().out
+
+
+def test_in_ask_the_refusal_says_where_the_person_sends_it(shop, monkeypatch, capsys):
+    """#732: `!` in an agent's tool has no terminal — the Action says where to go instead."""
+    assert _draft(shop) == 0
+    monkeypatch.setattr(feedback, "_terminal", lambda: False)
+    assert feedback.send(shop, ask=lambda prompt: "y") == 1
+    assert "a terminal of their own, outside any agent's session" in capsys.readouterr().out

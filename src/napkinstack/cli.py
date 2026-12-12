@@ -267,8 +267,11 @@ def build_parser() -> argparse.ArgumentParser:
     fb = sub.add_parser("feedback", help="reports a friction with nstack itself upstream: a draft, sent at once or by a person")
     fbs = fb.add_subparsers(dest="action", required=True)
     fd = _add(fbs, "draft", "builds a report from your sections: versions, doctor, related issues, leak check",
-              lambda a: _feedback().draft(a.root, a.title, a.body_file))
-    fd.add_argument("--title", required=True, help="what is wrong or missing with nstack, in one line")
+              lambda a: _feedback().draft(a.root, a.title or "", a.body_file, on=a.on))
+    fd.add_argument("--title", help="what is wrong or missing with nstack, in one line (a comment's is optional)")
+    fd.add_argument("--on", type=int, metavar="ISSUE",
+                    help="an open upstream issue to comment on instead of opening one — the body's sections are "
+                         "then '## What is new' and '## Evidence'")
     fd.add_argument("--body-file", required=True, metavar="FILE",
                     help="the sections, '## Who asks, and what they cannot do today', '## Evidence', "
                          "'## What happens if nothing is done', optionally '## Proposal'; - for standard input")
@@ -281,6 +284,9 @@ def build_parser() -> argparse.ArgumentParser:
     fs = _add(fbs, "send", "sends this project's drafts upstream, each checked again: asked at a terminal, or alone",
               lambda a: _feedback().send(a.root, a.path))
     fs.add_argument("path", type=Path, nargs="?", help="one draft (default: every draft of this project)")
+    fx = _add(fbs, "drop", "withdraws a draft, kept aside and never sent: one that repeats an open issue",
+              lambda a: _feedback().drop(a.root, a.path))
+    fx.add_argument("path", type=Path, help="the draft, as nstack feedback draft or list named it")
     ag = sub.add_parser("agent", help="an agent's own identity: its GitHub App and clone, none of your credentials")
     ags = ag.add_subparsers(dest="action", required=True)
     aa = ags.add_parser("add", help="creates the agent's App and its clone — a person's command, two clicks")

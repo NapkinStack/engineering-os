@@ -45,6 +45,8 @@ FIELDS = (("need", "Who asks, and what they cannot do today"),
           ("evidence", "Evidence"),
           ("cost-of-nothing", "What happens if nothing is done"))
 PROPOSAL = "Proposal"  # the reporter's, labelled as such; sent inside the evidence field
+# A comment on an open upstream issue (#732): what it adds, and its evidence; the environment is added.
+COMMENT_FIELDS = ("What is new", "Evidence")
 ADDED = ("Environment", "Possibly related")  # written by the engine, sent inside the evidence field
 URL_LIMIT = 7000  # characters a pre-filled link may carry before the forge refuses it (HTTP 414)
 SECRETS = re.compile(r"(gh[opsur]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|sk-(?:ant-)?[A-Za-z0-9_-]{20,}"
@@ -238,6 +240,26 @@ def _related(title: str) -> tuple[list[str], str | None]:
             if isinstance(item, dict) and "number" in item], None
 
 
+def _target(number: int) -> str | None:
+    """Why an upstream issue cannot take a comment, "" when it is open, None when the forge did not
+    answer: read anonymously; an unanswered read is said, never taken for a refusal."""
+    request = urllib.request.Request(f"{_api()}/repos/{UPSTREAM}/issues/{number}",
+                                     headers={"Accept": "application/vnd.github+json",
+                                              "User-Agent": f"nstack/{__version__}"})
+    try:
+        with urllib.request.urlopen(request, timeout=15) as answer:
+            issue = json.loads(answer.read().decode())
+    except urllib.error.HTTPError as error:
+        return f"there is no issue #{number} upstream" if error.code in (404, 410) else None
+    except (OSError, ValueError):
+        return None
+    if "pull_request" in issue:
+        return f"#{number} is a pull request, not an issue"
+    if issue.get("state") != "open":
+        return f"#{number} is closed"
+    return ""
+
+
 def _slug(title: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-")[:48] or "report"
 
@@ -278,6 +300,15 @@ def _issue_body(body: str) -> str:
     return "\n\n".join(f"### {heading}\n\n{fields[key]}" for key, heading in FIELDS) + "\n"
 
 
+def _comment_body(body: str) -> str:
+    """A comment as posted: its sections, the environment last."""
+    sections = _sections(body)
+    parts = [f"### {heading}\n\n{_heading(sections, heading) or ''}" for heading in COMMENT_FIELDS]
+    if environment := _heading(sections, "Environment"):
+        parts.append(f"**Environment**\n\n{environment}")
+    return "\n\n".join(parts) + "\n"
+
+
 def link(title: str, body: str) -> tuple[str, bool]:
     """The upstream form, pre-filled, and whether the whole draft fits in it: the person reads it in
     their browser before submitting; past the forge's limit the link carries the title alone."""
@@ -288,21 +319,21 @@ def link(title: str, body: str) -> tuple[str, bool]:
     return f"{_web()}/{UPSTREAM}/issues/new?" + urllib.parse.urlencode({"template": FORM, "title": title}), False
 
 
-def draft(root: Path, title: str, body_file: str, agent: str | None = None) -> int:
-    """Builds a report from the reporter's sections and writes it to the outbox."""
+def draft(root: Path, title: str, body_file: str, agent: str | None = None, on: int | None = None) -> int:
+    """Builds a report from the reporter's sections and writes it to the outbox — or, `on` an open upstream
+    issue, a comment on it (#732), with the same checks."""
     if _mode(root) == "off":
         _say("FAIL [feedback] this project reports nothing upstream: its upstream_feedback setting is off.\n"
              "      Action: the decider changes it — nstack config upstream_feedback ask")
         return 1
+    if on is not None:
+        return _draft_comment(root, title, body_file, agent, on)
     if not title.strip():
         _say("FAIL [feedback] a report needs a title: what is wrong or missing, in one line.\n"
              '      Action: nstack feedback draft --title "<one line>" --body-file <file>')
         return 1
-    try:
-        text = sys.stdin.read() if body_file == "-" else Path(body_file).read_text(encoding="utf-8")
-    except OSError as error:
-        _say(f"FAIL [feedback] the body could not be read: {error}.\n"
-             "      Action: write it in a file, or pass it on standard input with --body-file -")
+    text = _read_body(body_file)
+    if text is None:
         return 1
     sections = _sections(text)
     missing = [heading for _, heading in FIELDS if not _heading(sections, heading)]
@@ -328,14 +359,64 @@ def draft(root: Path, title: str, body_file: str, agent: str | None = None) -> i
     meta = {"title": title.strip(), "project": _project_key(root), "created": time.strftime("%Y-%m-%d %H:%M"),
             "by": agent or os.environ.get("NSTACK_AGENT") or "a person"}
     _write(path, meta, body)
-    found = leaks(f"{title}\n{body}", root)
     _say(f"Draft written: {path}\n"
          f"  - for {UPSTREAM}, the Request form; kept on this workstation, never in a repository.")
     if related:
-        _say("  - upstream issues that may already say it — read them; a comment there may serve better:\n    "
+        _say("  - upstream issues that may already say it — read them; a comment there may serve better: "
+             "nstack feedback draft --on <issue> --body-file <file>, then nstack feedback drop " + str(path) + "\n    "
              + "\n    ".join(related))
     elif unsearched:
         _say(f"  - not searched: {unsearched}")
+    return _checked(root, path, title, body)
+
+
+def _read_body(body_file: str) -> str | None:
+    try:
+        return sys.stdin.read() if body_file == "-" else Path(body_file).read_text(encoding="utf-8")
+    except OSError as error:
+        _say(f"FAIL [feedback] the body could not be read: {error}.\n"
+             "      Action: write it in a file, or pass it on standard input with --body-file -")
+        return None
+
+
+def _draft_comment(root: Path, title: str, body_file: str, agent: str | None, on: int) -> int:
+    """A comment on an open upstream issue: what it adds and its evidence, the environment added; the issue
+    is read first, never searched for — the reporter named it."""
+    if on < 1:
+        _say(f"FAIL [feedback] no comment on #{on}: an issue's number is 1 or more.\n"
+             "      Action: --on with the number the related issues listed, e.g. --on 627")
+        return 1
+    text = _read_body(body_file)
+    if text is None:
+        return 1
+    sections = _sections(text)
+    missing = [heading for heading in COMMENT_FIELDS if not _heading(sections, heading)]
+    if missing:
+        _say("FAIL [feedback] the comment lacks " + ", ".join(f"'## {one}'" for one in missing) + ".\n"
+             "      What it adds to the issue, and its evidence — command, output, file:line, version.\n"
+             "      Action: add them to the body, then run the command again.")
+        return 1
+    why = _target(on)
+    if why:
+        _say(f"FAIL [feedback] no comment on #{on}: {why}.\n"
+             f"      Action: a new report that names it — nstack feedback draft --title \"<one line>\" "
+             f"--body-file <file>, its evidence citing #{on}")
+        return 1
+    title = title.strip() or f"Comment on #{on}"
+    body = "\n\n".join([f"## {heading}\n\n{_heading(sections, heading)}" for heading in COMMENT_FIELDS]
+                       + [f"## Environment\n\n{_environment(root)}"]) + "\n"
+    path = _drafts_here() / f"{time.strftime('%Y%m%d-%H%M%S')}-on-{on}.md"
+    _write(path, {"title": title, "on": on, "project": _project_key(root), "created": time.strftime("%Y-%m-%d %H:%M"),
+                  "by": agent or os.environ.get("NSTACK_AGENT") or "a person"}, body)
+    _say(f"Draft written: {path}\n  - for {UPSTREAM}, a comment on #{on}; kept on this workstation, never in a "
+         "repository." + ("" if why == "" else f"\n  - #{on} not read: the forge did not answer — check it is open "
+                                              "before sending."))
+    return _checked(root, path, title, body)
+
+
+def _checked(root: Path, path: Path, title: str, body: str) -> int:
+    """The leak check on a draft just written, then how it leaves."""
+    found = leaks(f"{title}\n{body}", root)
     if found:
         _say("FAIL [feedback] the draft holds what must not leave this workstation:\n      "
              + "\n      ".join(found)
@@ -377,7 +458,8 @@ def listing(root: Path, everywhere: bool = False) -> int:
         return 0
     for one in drafts:
         meta, _ = _read(one)
-        _say(f"  {one.name}: {meta.get('title')} — by {meta.get('by')}, {meta.get('created')}")
+        target = f" (a comment on #{meta['on']})" if meta.get("on") else ""
+        _say(f"  {one.name}: {meta.get('title')}{target} — by {meta.get('by')}, {meta.get('created')}")
     _say("Send them: nstack feedback send" + (" — they go with the GitHub CLI of whoever runs it."
          if _mode(root) == "auto" else ", in your own terminal."))
     return 0
@@ -426,7 +508,8 @@ def send(root: Path, path: Path | None = None, browser=webbrowser, ask=input, at
     if mode == "ask" and not at_terminal:
         _say("FAIL [feedback] in this project a person confirms each draft at their terminal (upstream_feedback "
              "ask), and this is " + ("an agent's session" if agent else "no terminal") + ": nothing was sent.\n"
-             "      Action: tell your person a draft waits — they run nstack feedback send in their own terminal; "
+             "      Action: tell your person a draft waits — they run nstack feedback send in a terminal of their "
+             "own, outside any agent's session (a command typed through an agent's tool has no terminal); "
              "or the decider lets drafts go alone: nstack config upstream_feedback auto")
         return 1
     if path and not path.is_file():
@@ -454,7 +537,11 @@ def send(root: Path, path: Path | None = None, browser=webbrowser, ask=input, at
             failed += 1
             continue
         if mode == "ask" or (at_terminal and not at_once):  # a person validates what they send
-            channel = f"as you, with gh, to {UPSTREAM}" if gh else f"in your browser, the {UPSTREAM} form pre-filled"
+            on = meta.get("on")
+            what = f"as a comment on #{on}" if on else "as an issue"
+            channel = (f"{what} — as you, with gh, to {UPSTREAM}" if gh else
+                       f"in your browser, #{on} opened for you to paste it" if on else
+                       f"in your browser, the {UPSTREAM} form pre-filled")
             try:
                 answer = ask(f"Send it {channel}? [y]es, [s]kip: ").strip().lower()
             except EOFError:
@@ -464,9 +551,11 @@ def send(root: Path, path: Path | None = None, browser=webbrowser, ask=input, at
                 continue
         if gh:
             try:
-                done = subprocess.run([gh, "issue", "create", "--repo", UPSTREAM, "--title", title, "--body-file",
-                                       "-"], input=_issue_body(body), capture_output=True, text=True,
-                                      timeout=GH_TIMEOUT)
+                command = ([gh, "issue", "comment", str(meta["on"]), "--repo", UPSTREAM, "--body-file", "-"]
+                           if meta.get("on") else
+                           [gh, "issue", "create", "--repo", UPSTREAM, "--title", title, "--body-file", "-"])
+                done = subprocess.run(command, input=_comment_body(body) if meta.get("on") else _issue_body(body),
+                                      capture_output=True, text=True, timeout=GH_TIMEOUT)
             except (subprocess.TimeoutExpired, OSError) as error:
                 done = subprocess.CompletedProcess([], 1, "", f"no answer from the GitHub CLI: {error}")
             if done.returncode:
@@ -480,6 +569,13 @@ def send(root: Path, path: Path | None = None, browser=webbrowser, ask=input, at
                  f"is kept in {one}.\n" + waits)
             failed += 1
             continue
+        elif meta.get("on"):  # no link pre-fills a comment: the issue opens, the person pastes it
+            url = f"{_web()}/{UPSTREAM}/issues/{meta['on']}"
+            if not browser.open(url):
+                _say(f"No browser here: open {url}")
+            _say(f"Opened, not sent: paste the comment shown above, from {one}, on #{meta['on']} and submit it; "
+                 f"then nstack feedback drop {one}; until then nstack feedback list shows it.")
+            continue
         else:
             url, whole = link(title, body)
             if not browser.open(url):
@@ -487,11 +583,28 @@ def send(root: Path, path: Path | None = None, browser=webbrowser, ask=input, at
             if not whole:
                 _say(f"The draft is too long for a link: paste its sections from {one} into the form.")
             _say(f"Opened, not sent: the form is pre-filled in your browser, and submitting it is yours. Once it is "
-                 f"submitted, delete {one}; until then nstack feedback list shows it.")
+                 f"submitted, nstack feedback drop {one}; until then nstack feedback list shows it.")
             continue
-        _write(one.parent.parent / "sent" / one.name, {**meta, "sent": sent, "on": time.strftime("%Y-%m-%d %H:%M")},
+        _write(one.parent.parent / "sent" / one.name, {**meta, "sent": sent, "sent_at": time.strftime("%Y-%m-%d %H:%M")},
                body)  # beside the drafts: an agent's sandbox writes its own folder alone
         one.unlink()
         _say(f"Sent: {sent}\n  - the maintainers answer on the issue: taken, reframed or declined; "
              "it is closed when a version publishes the fix, and your project confirms on that version.")
     return 1 if failed else 0
+
+
+def drop(root: Path, path: Path) -> int:
+    """Withdraws a draft — one that repeats an open issue, or that is not worth sending — set aside in a
+    `dropped` folder beside the drafts, never deleted without a trace (#732)."""
+    if not path.is_file():
+        _say(f"FAIL [feedback] no draft at {path}.\n      Action: nstack feedback list")
+        return 1
+    if path.resolve() not in {one.resolve() for one in _all_drafts()}:
+        _say(f"FAIL [feedback] {path} is not a draft of this workstation: nothing was moved.\n"
+             "      Action: nstack feedback list --all names each draft")
+        return 1
+    meta, body = _read(path)
+    _write(path.parent.parent / "dropped" / path.name, {**meta, "dropped": time.strftime("%Y-%m-%d %H:%M")}, body)
+    path.unlink()
+    _say(f"Dropped: {path.name} — kept in {path.parent.parent / 'dropped'}, never sent.")
+    return 0
