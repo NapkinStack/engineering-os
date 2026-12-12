@@ -778,7 +778,10 @@ def _commit_update(root: Path, message: str) -> str | None:
     for args in steps:
         result = _git(root, *args)
         if result.returncode:
-            return f"`git {' '.join(args[:2])}` failed:\n      {(result.stdout + result.stderr).strip()}"
+            said = (result.stdout + result.stderr).strip()
+            if "--sparse" in args and ("unknown option" in said or "usage:" in said):
+                said += "\n      git 2.34 or later stages a sparse checkout's skills: upgrade git first."
+            return f"`git {' '.join(args[:2])}` failed:\n      {said}"
     if sparse and (left := _git(root, "sparse-checkout", "reapply")).returncode:
         # Committed, but the skills stay in the working tree: the agent's sandbox would mask them as deleted.
         print(f"WARNING: committed, but `git sparse-checkout reapply` failed: {(left.stdout + left.stderr).strip()}\n"

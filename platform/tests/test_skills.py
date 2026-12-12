@@ -238,15 +238,17 @@ def test_an_update_commits_the_skills_an_agent_s_sparse_clone_leaves_out(tmp_pat
     assert not skill.exists() and git("ls-files", "-v", ".claude/skills").startswith("S "), "left out again"
 
 
-def test_a_sparse_clone_drops_the_skill_of_a_playbook_gone(tmp_path):
+
+@pytest.mark.parametrize("project", ["", "sub dir/"])
+def test_a_sparse_clone_drops_the_skill_of_a_playbook_gone(tmp_path, project):
+    """#734: a skill the agent's sparse clone keeps out of the working tree escaped the removal of a
+    skill whose playbook is gone; its removal is staged, a person's own skill kept — in a project at
+    the repository's root or in a subfolder, and one also marked assume-unchanged."""
+    import subprocess
     from pathlib import Path
 
+    from napkinstack import project as engine
     from napkinstack import skills
-    """#734: a skill the agent's sparse clone keeps out of the working tree escaped the removal of a
-    skill whose playbook is gone; its removal is staged, a person's own skill kept."""
-    import subprocess
-
-    from napkinstack import project
 
     def git(*args):
         return subprocess.run(["git", *args], cwd=tmp_path, capture_output=True, text=True, check=True).stdout
@@ -254,13 +256,48 @@ def test_a_sparse_clone_drops_the_skill_of_a_playbook_gone(tmp_path):
     git("init", "-q", "-b", "main")
     git("config", "user.name", "P")
     git("config", "user.email", "p@example.com")
-    for name, text in (("gone", f"{skills.MARK}\n"), ("mine", "a person's own\n")):
-        (tmp_path / ".claude/skills" / name).mkdir(parents=True)
-        (tmp_path / ".claude/skills" / name / "SKILL.md").write_text(text, encoding="utf-8")
+    root = tmp_path / project
+    root.mkdir(exist_ok=True)
+    (root / "AGENTS.md").write_text("kernel\n", encoding="utf-8")  # a project is more than its skills
+    for name, text in (("gone", f"{skills.MARK}\n"), ("also", f"{skills.MARK}\n"), ("mine", "a person's own\n")):
+        (root / ".claude/skills" / name).mkdir(parents=True)
+        (root / ".claude/skills" / name / "SKILL.md").write_text(text, encoding="utf-8")
+    git("add", "--all")
+    git("commit", "-qm", "start")
+    git("sparse-checkout", "set", "--no-cone", "/*", f"!/{project}.claude/skills/")
+    git("update-index", "--assume-unchanged", f"{project}.claude/skills/also/SKILL.md")
+    assert skills._unstage_hidden(root, Path(".claude/skills"), set()) == {"gone", "also"}
+    assert engine._commit_update(tmp_path, "NapkinStack a -> b") is None
+    assert git("ls-tree", "-r", "--name-only", "HEAD", "--", f"{project}.claude").splitlines() == [f"{project}.claude/skills/mine/SKILL.md"]
+
+
+def test_skills_alone_in_a_sparse_clone_withdraws_a_folder_no_tool_reads_and_says_how_to_commit(tmp_path, capsys):
+    """#734: .claude/skills/ hidden whole by the sparse checkout never counted as generated: its skills
+    stayed committed once no declared tool read them. Their removal is staged, and the Action says the
+    sparse commit and the reapply."""
+    import subprocess
+
+    from napkinstack import skills
+
+    def git(*args):
+        return subprocess.run(["git", *args], cwd=tmp_path, capture_output=True, text=True, check=True).stdout
+
+    playbooks = tmp_path / ".nstack" / "playbooks"
+    playbooks.mkdir(parents=True)
+    (playbooks / "kept.md").write_text("# Kept\n\nDo this.\n", encoding="utf-8")
+    (tmp_path / ".nstack" / "skills.yaml").write_text(
+        "skills:\n  kept:\n    source: .nstack/playbooks/kept.md\n    description: Use when keeping.\n", encoding="utf-8")
+    (tmp_path / ".copier-answers.yml").write_text("agents: claude-code, codex\n", encoding="utf-8")
+    git("init", "-q", "-b", "main")
+    git("config", "user.name", "P")
+    git("config", "user.email", "p@example.com")
+    assert skills.run(tmp_path) == 0
     git("add", "--all")
     git("commit", "-qm", "start")
     git("sparse-checkout", "set", "--no-cone", "/*", "!/.claude/skills/")
-    assert skills._unstage_hidden(tmp_path, Path(".claude/skills"), set()) == {"gone"}
-    assert project._commit_update(tmp_path, "NapkinStack a -> b") is None
-    assert git("ls-tree", "-r", "--name-only", "HEAD", ".claude/skills").split() == [".claude/skills/mine/SKILL.md"]
-
+    (tmp_path / ".copier-answers.yml").write_text("agents: codex\n", encoding="utf-8")
+    capsys.readouterr()
+    assert skills.run(tmp_path) == 0
+    out = capsys.readouterr().out
+    assert git("diff", "--cached", "--name-status").split() == ["D", ".claude/skills/kept/SKILL.md"]
+    assert "git add --all --sparse" in out and "sparse-checkout reapply" in out, out

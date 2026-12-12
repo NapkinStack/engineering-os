@@ -150,7 +150,10 @@ def run(root: Path, check_only: bool = False) -> int:
     # S3 - generation or comparison, in each folder a declared agent tool reads (ADR-0014)
     names = _declared(root)
     wanted = agents.folders(names)
-    generated = [folder for folder in FOLDERS if _generated(root / folder, set(mapping))]
+    # In an agent's sparse clone a folder's skills are committed but out of the working tree (D261, #734):
+    # generation reads them from the index too; the check reads the tree it is given.
+    generated = [folder for folder in FOLDERS
+                 if _generated(root / folder, set(mapping)) or (not check_only and _hidden(root, folder))]
     unwanted = [folder for folder in generated if folder not in wanted]
     # Once a folder holds generated skills, every folder a declared tool reads is asked for them; with
     # no answer, only those generated (a project from before D245 has .claude/skills/ alone).
@@ -226,6 +229,11 @@ def run(root: Path, check_only: bool = False) -> int:
         print(f"WARNING: {said}. Inside an agent's sandbox, that folder is protected: an agent never rewrites its "
               "own instructions.\n"
               "      Action: a person runs nstack skills outside any sandbox and commits it — S3 says it until then.")
+    if (written or removed or withdrawn) and _sparse(root):
+        print("This clone is a sparse checkout: `git add --all` skips the skills it leaves out of the working tree, "
+              "and a removal among them is already staged.\n"
+              "      Action: git add --all --sparse && git commit (git 2.34 or later), then git sparse-checkout "
+              "reapply — nstack update and nstack config do both themselves.")
     for folder in _ignored(root, wanted):
         print(f"WARNING: {folder}/ is ignored by git: an agent starting from a fresh clone would not have the "
               "skills.\n"
@@ -269,29 +277,44 @@ def _withdraw(folder: Path) -> bool:
     return done
 
 
-def _unstage_hidden(root: Path, folder: Path, keep: set[str]) -> set[str]:
-    """In an agent's sparse clone the skills are committed but kept out of the working tree (D261): a
-    generated skill there whose playbook is gone — none kept, for a folder no declared tool reads — is
-    invisible to the globs above. Its removal is staged, for the commit that follows (#734). The names."""
+def _hidden(root: Path, folder: Path) -> dict[str, str]:
+    """The skills nstack generated in `folder` that a sparse checkout keeps out of the working tree,
+    committed all the same (D261): name -> path from `root`. None outside a repository."""
     try:
         listed = subprocess.run(["git", "-C", str(root), "ls-files", "-v", "-z", "--", f"{folder.as_posix()}/*/SKILL.md"],
                                 capture_output=True, text=True, check=False)
     except OSError:
-        return set()
+        return {}
     if listed.returncode:  # not a repository
-        return set()
-    removed = set()
+        return {}
+    found = {}
     for entry in listed.stdout.split("\0"):
         tag, _, path = entry.partition(" ")
-        name = Path(path).parent.name
-        if tag != "S" or name in keep or (root / path).exists():
+        if tag.upper() != "S" or (root / path).exists():  # s: skip-worktree and assume-unchanged
             continue
-        shown = subprocess.run(["git", "-C", str(root), "show", f":{path}"], capture_output=True, text=True, check=False)
-        if MARK in shown.stdout and not subprocess.run(
-                ["git", "-C", str(root), "rm", "--quiet", "--cached", "--sparse", "--", path],
-                capture_output=True, check=False).returncode:
-            removed.add(name)
-    return removed
+        shown = subprocess.run(["git", "-C", str(root), "show", f":./{path}"], capture_output=True, text=True,
+                               check=False)  # ./: the path from root, a project in a repository's subfolder
+        if MARK in shown.stdout:
+            found[Path(path).parent.name] = path
+    return found
+
+
+def _unstage_hidden(root: Path, folder: Path, keep: set[str]) -> set[str]:
+    """A hidden generated skill whose playbook is gone — none kept, for a folder no declared tool reads —
+    escapes the globs above: its removal is staged, for the commit that follows (#734). The names."""
+    return {name for name, path in _hidden(root, folder).items()
+            if name not in keep and not subprocess.run(["git", "-C", str(root), "rm", "--quiet", "--cached", "--sparse",
+                                                        "--", path], capture_output=True, check=False).returncode}
+
+
+def _sparse(root: Path) -> bool:
+    """An agent's clone: a sparse checkout that leaves the skills out of the working tree (D261)."""
+    try:
+        said = subprocess.run(["git", "-C", str(root), "config", "--bool", "core.sparseCheckout"],
+                              capture_output=True, text=True, check=False)
+    except OSError:
+        return False
+    return said.stdout.strip() == "true"
 
 
 def _ignored(root: Path, folders: tuple[Path, ...] = FOLDERS) -> list[str]:

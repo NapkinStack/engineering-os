@@ -368,7 +368,8 @@ opened with `chmod u+w`, one another program holds is freed by closing that prog
 agent's clone, a sparse checkout, each commits the skills it regenerates and the removal of those
 whose playbook is gone, then leaves `.claude/skills/` out of the working tree again; where a person
 finishes that commit by hand, its Action says `git add --all --sparse` (git 2.34 or later), then
-`git sparse-checkout reapply`. Unix sockets — audio, display, the session bus — stay closed unless the
+`git sparse-checkout reapply`; `nstack skills` run alone there stages that removal and says the
+same commit. Unix sockets — audio, display, the session bus — stay closed unless the
 project answers `agent_sockets: true` (`.nstack/handbook/07-governance.md` §7 says the risk).
 Given your own `--settings`, it adds none and says so. A hook of yours that refuses `gh` — against your own
 account — lets an agent's session through only when its `gh` is the App's
