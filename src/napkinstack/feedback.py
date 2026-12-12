@@ -154,7 +154,8 @@ def _private_names(root: Path) -> list[str]:
     for key in ("user.name", "user.email"):
         names.append(_git(root, "config", key))
     origin = _git(root, "remote", "get-url", "origin")
-    if not re.search(rf"[/:]{re.escape(UPSTREAM)}(?:\.git)?/?$", origin, re.I):  # the framework's own clone names no project (#736)
+    from napkinstack import agent  # the forge's own reading of a remote: the framework's clone names no project (#736)
+    if (agent._github_repository(origin) or "").lower() != UPSTREAM.lower():
         names.append(origin)
     names += [socket.gethostname(), root.resolve().name]
     upstream = {part.lower() for part in ("napkinstack", "engineering-os", "nstack")}

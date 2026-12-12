@@ -1177,6 +1177,13 @@ def test_without_answers_the_repository_is_read_from_origin(forge, project, caps
     ("https://github.com/acme/demo/extra", None),
     ("../demo.git", None),
     ("", None),
+    ("https://GitHub.com:443/acme/demo.git/", "acme/demo"),
+    ("ssh://git@github.com:22/acme/demo.git", "acme/demo"),
+    ("C:/x/y", None),
+    ("file:///srv/acme/demo.git", None),
+    ("https://github.com/acme/.", None),
+    ("https://github.com/../demo", None),
+    ("git@github-work:acme/demo.git", None),  # an SSH host alias is not resolved: said in INSTALL
 ])
 def test_origin_names_a_repository_only_on_the_forge(monkeypatch, url, repo):
     monkeypatch.setenv("GITHUB_SERVER_URL", "https://github.com")
@@ -1196,3 +1203,40 @@ def test_answers_still_win_over_origin(forge, project, capsys):
     _git("remote", "add", "origin", f"{forge}/acme/demo.git", cwd=project)
     assert agent.add(project, "scout", browser=Browser()) == 1
     assert "not a project on GitHub" in capsys.readouterr().out
+
+
+def test_origin_names_a_repository_on_an_enterprise_host(monkeypatch):
+    monkeypatch.setenv("GITHUB_SERVER_URL", "https://git.example.com")
+    assert agent._github_repository("git@git.example.com:acme/demo.git") == "acme/demo"
+    assert agent._github_repository("https://github.com/acme/demo.git") is None
+
+
+def test_status_without_answers_lists_the_agents_of_origin_s_repository(forge, project, tmp_path):
+    assert agent.add(project, "scout", browser=Browser()) == 0
+    checkout = tmp_path / "plain"
+    _git("init", "-q", str(checkout))
+    _git("remote", "add", "origin", f"{forge}/acme/demo.git", cwd=checkout)
+    person = {k: v for k, v in os.environ.items() if k != "NSTACK_AGENT"}
+    here = _run("status", env=person, cwd=checkout).stdout
+    assert "Agents on acme/demo" in here and "demo-scout[bot]" in here, here
+
+
+def test_in_a_project_s_subfolder_its_answers_still_win_over_origin(forge, project):
+    (project / ".copier-answers.yml").write_text("forge: gitlab\n", encoding="utf-8")
+    _git("remote", "add", "origin", f"{forge}/acme/demo.git", cwd=project)
+    (project / "src").mkdir()
+    assert agent._project(project / "src") == ""
+
+
+def test_a_followed_rename_says_the_clone_s_origin_where_there_are_no_answers(forge, project, capsys, monkeypatch):
+    monkeypatch.setenv(agent.REPOS, "")
+    assert agent.add(project, "scout", browser=Browser()) == 0
+    path = Path(os.environ["NSTACK_AGENTS_HOME"]) / "scout" / "app.json"
+    app = json.loads(path.read_text())
+    path.write_text(json.dumps({**app, "repo": "acme/formerly"}))
+    (Path(app["clone"]) / ".copier-answers.yml").unlink()
+    _git("remote", "set-url", "origin", f"{forge}/acme/formerly.git", cwd=app["clone"])
+    capsys.readouterr()
+    assert agent.mint("scout") == "ghs_installation-token"
+    said = capsys.readouterr().out
+    assert "The clone's origin still names acme/formerly" in said and ".copier-answers.yml" not in said, said

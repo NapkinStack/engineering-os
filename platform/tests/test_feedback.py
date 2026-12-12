@@ -615,3 +615,7 @@ def test_a_report_from_the_framework_s_own_clone_may_name_the_framework(shop, ca
     assert not feedback.leaks("see https://github.com/NapkinStack/engineering-os.git and its issue #736", shop)
     subprocess.run(["git", "remote", "set-url", "origin", "https://github.com/acme/shopfront.git"], cwd=shop, check=True)
     assert feedback.leaks("see https://github.com/acme/shopfront.git", shop), "another origin stays private"
+    subprocess.run(["git", "remote", "set-url", "origin", "https://git.corp.internal/mirrors/NapkinStack/engineering-os.git"],
+                   cwd=shop, check=True)
+    assert feedback.leaks("pulled from https://git.corp.internal/mirrors/NapkinStack/engineering-os.git", shop), \
+        "a mirror on a private host stays private"

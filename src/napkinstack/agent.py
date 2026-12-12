@@ -163,10 +163,14 @@ def mint(name: str, out=None, preflight: bool = False) -> str | None:
         status, token = _scoped({**app, "repo": moved}, narrowed)
         if token:  # stored only once the forge mints for it: never a name the installation does not hold
             stale = app.get("clone") and _project(Path(app["clone"])) == app["repo"]
+            answered = app.get("clone") and (Path(app["clone"]) / ".copier-answers.yml").is_file()
             _say(f"  - agent: {app['repo']} is now {moved} on the forge, renamed: followed, and written in "
                  f"{home() / name / 'app.json'}."
-                 + (f" The project's answers still name {app['repo']} (github_repo in .copier-answers.yml): "
-                    f"until a pull request renames it, nstack agent status does not list this agent." if stale else ""),
+                 + ("" if not stale else
+                    f" The project's answers still name {app['repo']} (github_repo in .copier-answers.yml): "
+                    f"until a pull request renames it, nstack agent status does not list this agent." if answered else
+                    f" The clone's origin still names {app['repo']}: until git remote set-url origin names the new "
+                    f"one, nstack agent status does not list this agent."),
                  out)
             app["repo"] = moved
             _save(app)
@@ -791,7 +795,7 @@ def _github_repository(url: str) -> str | None:
         found_host, path = parts.hostname, parts.path.strip("/").removesuffix(".git")
     if not host or (found_host or "").lower() != host.lower() or not re.fullmatch(r"[\w.-]+/[\w.-]+", path):
         return None
-    return path
+    return None if any(part in (".", "..") for part in path.split("/")) else path
 
 
 def _project(root: Path) -> str | None:
@@ -800,6 +804,13 @@ def _project(root: Path) -> str | None:
     or answers that cannot be read."""
     answers_file = root / ".copier-answers.yml"
     if not answers_file.is_file():
+        try:
+            done = subprocess.run(["git", "-C", str(root), "rev-parse", "--show-toplevel"], capture_output=True, text=True)
+            top = Path(done.stdout.strip()) if done.returncode == 0 and done.stdout.strip() else None
+        except OSError:
+            top = None
+        if top and top.resolve() != root.resolve() and (top / ".copier-answers.yml").is_file():
+            return _project(top)  # a project's subfolder: its answers still win over origin
         return _github_repository(_origin(root))
     try:
         answers = yaml.safe_load(answers_file.read_text(encoding="utf-8"))
