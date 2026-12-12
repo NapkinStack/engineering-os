@@ -22,6 +22,30 @@ a patch.
 
 ---
 
+## v0.44.0 — 2026-12-12
+
+D381: a friction already filed upstream goes there as a comment, and a draft can be withdrawn.
+
+A minor: two `nstack feedback` gestures are added; no rule changes, nothing turns red. In the hour
+of a release, uv's index cache may not see it yet: add `--refresh` to `uv tool install`, or
+`--no-cache` to `uvx`.
+
+**In the engine**
+
+- **`nstack feedback draft --on <issue>`** drafts a comment on an open upstream issue — `## What
+  is new` and `## Evidence` — checked like a report; it is refused when the issue is closed,
+  absent or a pull request, and written with a note when the forge does not answer. `feedback
+  send` posts it on the issue, or without a GitHub CLI opens the issue's page to paste it;
+  `feedback list` names the issue (D381).
+- **`nstack feedback drop <draft>`** moves a draft to a `dropped` folder, never sent (D381).
+- **The `ask` refusal** says that a person's terminal is one outside any agent's session (D381).
+
+**In your project**
+
+- **`INSTALL.md`**'s feedback paragraph names `--on` and `drop` (D381).
+
+---
+
 ## v0.43.0 — 2026-12-12
 
 D380: a person's gesture typed through an agent's tool runs as the agent, and the agent's GitHub
