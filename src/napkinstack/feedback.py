@@ -382,6 +382,10 @@ def _read_body(body_file: str) -> str | None:
 def _draft_comment(root: Path, title: str, body_file: str, agent: str | None, on: int) -> int:
     """A comment on an open upstream issue: what it adds and its evidence, the environment added; the issue
     is read first, never searched for — the reporter named it."""
+    if on < 1:
+        _say(f"FAIL [feedback] no comment on #{on}: an issue's number is 1 or more.\n"
+             "      Action: --on with the number the related issues listed, e.g. --on 627")
+        return 1
     text = _read_body(body_file)
     if text is None:
         return 1
@@ -579,9 +583,9 @@ def send(root: Path, path: Path | None = None, browser=webbrowser, ask=input, at
             if not whole:
                 _say(f"The draft is too long for a link: paste its sections from {one} into the form.")
             _say(f"Opened, not sent: the form is pre-filled in your browser, and submitting it is yours. Once it is "
-                 f"submitted, delete {one}; until then nstack feedback list shows it.")
+                 f"submitted, nstack feedback drop {one}; until then nstack feedback list shows it.")
             continue
-        _write(one.parent.parent / "sent" / one.name, {**meta, "sent": sent, "on": time.strftime("%Y-%m-%d %H:%M")},
+        _write(one.parent.parent / "sent" / one.name, {**meta, "sent": sent, "sent_at": time.strftime("%Y-%m-%d %H:%M")},
                body)  # beside the drafts: an agent's sandbox writes its own folder alone
         one.unlink()
         _say(f"Sent: {sent}\n  - the maintainers answer on the issue: taken, reframed or declined; "

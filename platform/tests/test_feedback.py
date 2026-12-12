@@ -533,7 +533,28 @@ def test_send_posts_a_comment_on_its_issue_with_the_cli(shop, tmp_path, monkeypa
     assert posted[:5] == ["issue", "comment", "627", "--repo", "NapkinStack/engineering-os"]
     assert posted[posted.index("--body-file") + 1] == "-"
     assert posted[-1].startswith("### What is new") and "**Environment**" in posted[-1]
-    assert not _drafts() and len(list((feedback.outbox() / "sent").glob("*.md"))) == 1
+    [record] = (feedback.outbox() / "sent").glob("*.md")
+    meta, _ = feedback._read(record)
+    assert not _drafts() and meta["on"] == 627 and meta["sent_at"], "the record keeps the issue it went to"
+
+
+def test_a_comment_whose_issue_the_forge_does_not_answer_is_written_with_a_note(shop, monkeypatch, capsys):
+    import socket
+    closed = socket.socket()
+    closed.bind(("127.0.0.1", 0))
+    monkeypatch.setenv("GITHUB_API_URL", f"http://127.0.0.1:{closed.getsockname()[1]}")
+    closed.close()  # nothing listens there: the read is unanswered, never a refusal
+    assert _comment(shop) == 0
+    [one] = _drafts()
+    assert feedback._read(one)[0]["on"] == 627
+    assert "#627 not read: the forge did not answer" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("number", [0, -3])
+def test_a_comment_on_no_issue_number_is_refused(shop, capsys, number):
+    assert _comment(shop, on=number) == 1 and not _drafts()
+    assert not Search.reads, "no issue to read: refused before the forge is asked"
+    assert "Action:" in capsys.readouterr().out
 
 
 @pytest.mark.skipif(os.name != "posix", reason="a POSIX stand-in for the GitHub CLI")

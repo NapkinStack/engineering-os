@@ -181,8 +181,9 @@ nstack feedback drop <draft>                                                    
 `file:line`, version), `## What happens if nothing is done`, and optionally `## Proposal`, sent
 labelled as the reporter's. The draft adds the versions and `doctor`'s findings, lists the
 framework's issues that may already say it — a comment there may serve better: `--on <issue>`
-drafts one instead, `## What is new` and `## Evidence`, refused when that issue is closed or is a
-pull request, and `nstack feedback drop <draft>` withdraws the report it replaces — and refuses an
+drafts one instead, `## What is new` and `## Evidence`, refused when that issue is closed, absent or
+a pull request, written with a note when the forge does not answer, and `nstack feedback drop
+<draft>` withdraws the report it replaces — and refuses an
 address, a path in a home folder, a secret, or this project's names until they are said
 generically (`nstack feedback check <draft>` after an edit). A person's drafts wait in
 `~/.config/nstack/feedback/drafts` (`%APPDATA%\nstack\feedback` on Windows, `NSTACK_FEEDBACK_HOME`
@@ -197,7 +198,7 @@ decider's word (`nstack config upstream_feedback <value>`):
   pre-filled in their browser, the draft listed until they submit it and drop it. What waits,
   the agent tells you and `nstack doctor` says (L12); you send it with `nstack feedback send` in
   your own terminal, which shows each draft and sends it after your yes — without a GitHub CLI,
-  the issue form opens pre-filled for you to submit.
+  the issue form opens pre-filled for you to submit, or for a comment its issue's page, to paste it.
 - `ask`, the default — a person runs `nstack feedback send` in their own terminal: each draft is
   shown, checked again and sent after a yes, with their GitHub CLI, else the form opens
   pre-filled in their browser and the draft stays listed until they submit it and drop it
