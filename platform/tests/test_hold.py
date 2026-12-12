@@ -1534,7 +1534,8 @@ def land(alice: Path, message: str) -> None:
                                    "resume, second part (D1b) (#7)", "D1 resume: nothing lost (#7)",
                                    "D1 3c — resume, a part of the third criterion (#7)",
                                    "D1 (a) — resume, its first part (#7)", "D1b-1: resume (#7)",
-                                   "resume, a part (D1 3c) (#7)"])
+                                   "resume, a part (D1 3c) (#7)", "a lot: resume and export (D2, D1) (#7)",
+                                   "Merge pull request #7 from a/b\n\na lot: export and resume (D2, D1)"])
 def test_plan_names_it_once_the_work_landed_though_the_state_is_unmoved(shared, capsys, title):
     """A delivery never edits the cycle file (D183): at the kernel's Close the state is still ready.
     A part's title lands as deliver counts it (D300, #560)."""
@@ -2956,6 +2957,20 @@ def test_merged_names_only_a_live_merge_of_the_cycle_not_another_deliverable_s(s
     said = {"another's": "a merge of D2", "unknown": "names no commit this clone holds", "reverted": "reverted"}[why]
     assert said in out and "Action:" in out, out
     assert not hold.read(alice, "03-the-window", "D1").recorded
+
+
+@pytest.mark.parametrize(("title", "taken"), [("a lot: two steps (D2, D1) (#7)", True),
+                                              ("a lot: two steps (D2, D3) (#7)", False)])
+def test_merged_takes_a_lot_s_merge_that_names_the_deliverable_among_others(shared, capsys, title, taken):
+    """#753: a lot's merge names each of its deliverables; one that does not name this one stays refused."""
+    alice = clone(shared, "alice")
+    hold.claim(alice, "D1", session="s", person="@alice")
+    landed(alice, title)
+    sha = git(alice, "rev-parse", "origin/main").strip()
+    capsys.readouterr()
+    assert hold.deliver(alice, "D1", ["#7"], session="s", person="@alice", merged=[sha[:9]]) == (0 if taken else 1)
+    out = capsys.readouterr().out
+    assert taken or ("a merge of D2, D3" in out and "Action:" in out), out
 
 
 def test_a_part_marked_k_of_n_after_the_id_is_read():

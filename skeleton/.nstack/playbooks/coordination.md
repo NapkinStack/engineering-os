@@ -77,7 +77,8 @@ Group intelligently:
 The title names each, as `deliver` reads a squash: `<what it does> (D<n>, D<m>)` — and none
 without its `Deliverable:` line, since `deliver` would record it. Each
 deliverable's hold stays its author's; an author working a lot works on one branch, and the other
-deliverables' branches stay empty.
+deliverables' branches stay empty: once the lot lands, `nstack plan` names them for `--prune`, and
+`nstack deliver D<n>` removes each.
 
 ## Name the verifier of each change
 
