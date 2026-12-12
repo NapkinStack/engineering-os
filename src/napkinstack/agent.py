@@ -60,6 +60,12 @@ CI_LOGS = "results-receiver.actions.githubusercontent.com"  # where github.com s
 # read by every mint of the run — git's helper and the gh shim inherit it. A guard against a
 # mistake, not a boundary: the installation is the boundary, the person chooses it on the forge.
 REPOS = "NSTACK_AGENT_REPOS"
+# What `nstack agent run` sets beside its shim on PATH (`_environment`). SESSION makes nstack and gh act
+# as the agent: outside_session() takes it back for a suite that must not run as the session it is
+# started in (#741). GIT_KEPT is git's configuration without the person's: kept, so no test commits
+# under the person's own identity or signing setup.
+SESSION = ("NSTACK_AGENT", REPOS, "GH_CONFIG_DIR")
+GIT_KEPT = ("GIT_CONFIG_GLOBAL", "GIT_CONFIG_NOSYSTEM")
 
 
 def _api() -> str:
@@ -298,6 +304,34 @@ def _environment(name: str, repos: list[str] | None = None) -> dict[str, str]:
                 "GH_CONFIG_DIR": str(folder / "gh"), "NSTACK_AGENT": name,
                 "PATH": str(folder / "bin") + os.pathsep + env.get("PATH", "")})
     return env
+
+
+def outside_session(environ: dict[str, str] | os._Environ) -> dict[str, str]:
+    """`environ` without the agent session it comes from: what makes nstack and gh act as the agent
+    taken back, its shim off PATH. Git's configuration stays the agent's, and the person's credentials
+    the session removed stay removed. Outside a session,
+    `environ` unchanged. The framework's test suite runs inside its maintaining agent's session and
+    must see what it sees anywhere else (#741)."""
+    name = environ.get("NSTACK_AGENT")
+    if not name:
+        return dict(environ)
+    given = environ.get("NSTACK_AGENTS_HOME")  # the session's own folders, whatever this process reads
+    shim = (Path(given) if given else home()) / name / "bin"
+    env = {key: value for key, value in environ.items() if key not in SESSION}
+    env["PATH"] = os.pathsep.join(entry for entry in environ.get("PATH", "").split(os.pathsep)
+                                  if entry and Path(entry) != shim)
+    return env
+
+
+def outside_session_shell(environ: dict[str, str] | os._Environ) -> str:
+    """outside_session() as a POSIX shell's lines, for a script to eval; empty outside a session.
+    POSIX only: under Git Bash on Windows, Python's PATH is in Windows form."""
+    if not environ.get("NSTACK_AGENT"):
+        return ""
+    import shlex
+
+    return (f"unset {' '.join(SESSION)}\n"
+            f"export PATH={shlex.quote(outside_session(environ)['PATH'])}")
 
 
 def _shim(name: str) -> bool:

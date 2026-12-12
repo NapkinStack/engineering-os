@@ -2,9 +2,11 @@
 version (D91), the second for where an unpublished pin stands. No test waits on the machine's
 end-to-end lock either: a real run of another project holds it for minutes, and a test that took it
 hung the suite (D217) — each test has a runtime folder of its own. Nor does a test see the day
-change under it (D235): the engine's clock is held at the day the run started."""
+change under it (D235): the engine's clock is held at the day the run started. Nor does a test run
+as the agent session the suite is started in (#741)."""
 
 import datetime
+import os
 import types
 
 import pytest
@@ -49,3 +51,24 @@ def _run_day(monkeypatch):
     from napkinstack.fitness import manifests, plan
     for module in (plan, manifests, pull_request):
         monkeypatch.setattr(module, "datetime", HELD)
+
+
+def pytest_configure(config):
+    """Once, before any fixture — a module's or a session's set up before a test's own (#741)."""
+    from napkinstack import agent
+    outside = agent.outside_session(os.environ)
+    os.environ.clear()
+    os.environ.update(outside)
+
+
+@pytest.fixture(autouse=True)
+def _outside_agent_session(monkeypatch):
+    """Inside `nstack agent run`, the session's NSTACK_AGENT made update and config refuse an
+    unsigned commit, and its gh folder and shim reached the settings tests (#741). Again before each
+    test: some write os.environ directly. A test that wants a session sets one."""
+    from napkinstack import agent
+    outside = agent.outside_session(os.environ)
+    for key in set(os.environ) - set(outside):
+        monkeypatch.delenv(key)
+    if "PATH" in outside:
+        monkeypatch.setenv("PATH", outside["PATH"])
