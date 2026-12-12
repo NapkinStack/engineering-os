@@ -3039,3 +3039,14 @@ def test_merged_reads_a_forge_merge_commit_s_title_before_refusing_another_deliv
     capsys.readouterr()
     assert hold.deliver(alice, "D1", ["#5"], person="@alice", merged=[sha[:9]]) == 1
     assert "a merge of D2" in capsys.readouterr().out
+
+
+def test_k5_judges_every_deliverable_of_a_lot(shared):
+    """#751: a second Deliverable: line held by another session is refused like the first."""
+    from napkinstack import pull_request
+
+    hold.claim(clone(shared, "alice"), "D1", session="alice-d1", person="@alice")
+    failed, said = [], []
+    pull_request.check_hold(clone(shared, "bob"), "Deliverable: D2\nDeliverable: D1", set(), AUTHORED,
+                            lambda rule, message: failed.append((rule, message)), said.append)
+    assert [rule for rule, _ in failed] == ["K5"] and "D1 is" in failed[0][1] and "@alice" in failed[0][1], failed

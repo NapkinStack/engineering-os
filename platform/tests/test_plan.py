@@ -1075,3 +1075,83 @@ def test_an_adoption_s_go_holds_no_unconfirmed_assumption(tmp_path, capsys, deci
     assert plan.run(tmp_path) == (1 if failed else 0)
     out = capsys.readouterr().out
     assert ("[C7] docs/project/adoption.md" in out and "A2 unsettled" in out and "A1" not in out.split("unsettled")[0]) == failed, out
+
+
+# --- #751: a lot — every Deliverable: line judged (K3, K5), at most lot_size of one module -------------
+
+def lot(*items: dict) -> dict:
+    return {"01-first.md": cycle(deliverables=[deliverable(id=f"D{n}", title=f"Work {n}", **changes)
+                                               for n, changes in enumerate(items, start=1)])}
+
+
+def k3(root, body: str, titles=None) -> tuple[list[str], list[str]]:
+    from napkinstack import pull_request
+    failed, said = [], []
+    pull_request.check_cycle(root, body, set(), TODAY, lambda rule, message: failed.append(f"{rule} {message}"),
+                             said.append, titles=titles)
+    return failed, said
+
+
+LOT = "Deliverable: D1\nDeliverable: D2\n"
+
+
+def test_k3_judges_every_deliverable_line_not_only_the_first(tmp_path):
+    framed(tmp_path, cycles=lot({}, {"state": "proposed"}))
+    failed, _ = k3(tmp_path, LOT)
+    assert len(failed) == 1 and "deliverable D2 is 'proposed'" in failed[0], failed
+
+
+def test_k3_names_a_second_deliverable_missing_from_the_cycle(tmp_path):
+    framed(tmp_path)
+    failed, _ = k3(tmp_path, "Deliverable: D1\nDeliverable: D9\n")
+    assert len(failed) == 1 and "deliverable D9 is not in 01-first.md" in failed[0], failed
+
+
+@pytest.mark.parametrize(("title", "refused"), [
+    ("the work (D1, D2)", False),
+    ("D1, D2 — the work", True),  # deliver reads one id at the head, a list at the end
+    ("D1 — the work", True),
+])
+def test_k3_wants_the_title_to_name_every_deliverable_of_the_lot(tmp_path, title, refused):
+    framed(tmp_path, cycles=lot({}, {}))
+    failed, _ = k3(tmp_path, LOT, titles=[title])
+    assert bool(failed) is refused, failed
+    if refused:
+        assert "does not name" in failed[0] and '"<what it does> (D1, D2)"' in failed[0], failed
+
+
+def test_k3_refuses_a_lot_of_two_modules(tmp_path):
+    framed(tmp_path, cycles=lot({}, {"module": "billing"}))
+    failed, _ = k3(tmp_path, LOT)
+    assert len(failed) == 1 and "D1 in login, D2 in billing" in failed[0] and "one module" in failed[0], failed
+
+
+def test_k3_refuses_a_lot_over_its_size_and_the_project_sets_it(tmp_path):
+    framed(tmp_path, cycles=lot(*({} for _ in range(5))))
+    body = "".join(f"Deliverable: D{n}\n" for n in range(1, 6))
+    failed, _ = k3(tmp_path, body)
+    assert len(failed) == 1 and "5 deliverables" in failed[0] and "lot_size" in failed[0] and "4" in failed[0], failed
+    (tmp_path / ".copier-answers.yml").write_text("_commit: v0.46.0\nlot_size: 5\n", encoding="utf-8")
+    assert k3(tmp_path, body)[0] == []
+
+
+def test_k3_reads_a_line_written_twice_once(tmp_path):
+    framed(tmp_path)
+    assert k3(tmp_path, "Deliverable: D1\ndeliverable: d1\n")[0] == []
+
+
+def test_k3_reads_lot_size_at_the_base_a_pull_request_never_raises_its_own(tmp_path):
+    import subprocess
+    from napkinstack import pull_request
+    run = lambda *args: subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *args], cwd=tmp_path,
+                                       check=True, capture_output=True, text=True)
+    framed(tmp_path, cycles=lot(*({} for _ in range(5))))
+    (tmp_path / ".copier-answers.yml").write_text("_commit: v0.46.0\n", encoding="utf-8")
+    run("init", "-q", "-b", "main")
+    run("add", "-A")
+    run("commit", "-q", "-m", "base")
+    (tmp_path / ".copier-answers.yml").write_text("_commit: v0.46.0\nlot_size: 5\n", encoding="utf-8")
+    body = "".join(f"Deliverable: D{n}\n" for n in range(1, 6))
+    failed = []
+    pull_request.check_cycle(tmp_path, body, set(), TODAY, lambda rule, message: failed.append(message), base="HEAD")
+    assert len(failed) == 1 and "at most 4 (lot_size, default)" in failed[0], failed

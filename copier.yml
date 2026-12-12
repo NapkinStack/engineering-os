@@ -125,6 +125,15 @@ review_budget_files:
   help: Files a pull request changes before the review budget warns
   validator: "{% if review_budget_files < 1 %}Expected: a whole number above 0.{% endif %}"
 
+# A lot (PDR-0033): how many deliverables of one module one pull request may deliver — one review,
+# one verifier, one squash, the review budget unchanged. The decider's word, changed in a pull request
+# a human approves (nstack config). Not asked at init. pr-check reads it at the base (K3).
+lot_size:
+  type: int
+  default: 4
+  help: Deliverables of one module one pull request may deliver at once, a lot
+  validator: "{% if lot_size < 1 %}Expected: a whole number above 0.{% endif %}"
+
 # Whether an agent's sandbox opens Unix sockets (D212): audio, display, the session bus — and any
 # socket on the host, docker.sock among them. The decider's word, changed in a pull request a human
 # approves; `nstack agent run` reads it from the default branch. Not asked at init.

@@ -789,10 +789,31 @@ def _planned_work(root: Path, reason: str, warn: Callable[[str], None]) -> None:
              "incident or a production defect.")
 
 
+def delivered(body: str) -> list[str]:
+    """The deliverables a description names, one `Deliverable:` line each, in order, each once."""
+    return list(dict.fromkeys(found.upper() for found in DELIVERABLE.findall(body)))
+
+
+def lot_size(root: Path, base: str | None = None) -> tuple[int, str]:
+    """The project's lot_size, read at the base when it is given — a pull request never raises its own
+    ceiling —, and where it comes from. Unreadable or not a whole number: the default, said in `where`."""
+    from napkinstack import config
+
+    try:
+        answer, where = config.value(root, "lot_size", at=base)
+    except config.Unreadable:
+        answer, where = config.SETTINGS["lot_size"].default({}), "default: the answers file is not read"
+    if not config.whole(str(answer)):
+        answer, where = config.SETTINGS["lot_size"].default({}), f"default: '{answer}' is not a whole number"
+    return int(answer), where
+
+
 def check_cycle(root: Path, body: str, labels: set[str], today: datetime.date, fail: Fail,
-                warn: Callable[[str], None] = lambda message: None, titles: list[str] | None = None) -> None:
-    """K1 to K4, for delivery work. `titles`: what a squash may leave as the merge's subject — the pull
-    request's title, and its one commit's subject when it has one —, None when the title is not given."""
+                warn: Callable[[str], None] = lambda message: None, titles: list[str] | None = None,
+                base: str | None = None) -> None:
+    """K1 to K4, for delivery work — K3 on every `Deliverable:` line, a lot of at most lot_size
+    deliverables of one module (PDR-0033). `titles`: what a squash may leave as the merge's subject — the
+    pull request's title, and its one commit's subject when it has one —, None when the title is not given."""
     if LABEL in labels:
         if not JUSTIFICATION.search(body):
             fail("K4", f"label {LABEL} without its justification.\n      Action: add "
@@ -827,46 +848,64 @@ def check_cycle(root: Path, body: str, labels: set[str], today: datetime.date, f
                    "      Action: the decider chooses — ship what is delivered or accepted (status: closed), "
                    "frame a new cycle with a new appetite, or stop the project (status: stopped).")
         return
-    match = DELIVERABLE.search(body)
-    match = match and [match[0], match[1].upper()]
-    states = {str(item.get("id")): item.get("state") for item in (data.get("deliverables") if isinstance(data.get("deliverables"), list) else [])
-              if isinstance(item, dict)}
-    if not match:
+    idents = delivered(body)
+    items = [item for item in (data.get("deliverables") if isinstance(data.get("deliverables"), list) else [])
+             if isinstance(item, dict)]
+    states = {str(item.get("id")): item.get("state") for item in items}
+    homes = {str(item.get("id")): item.get("module") for item in items if isinstance(item.get("module"), str)}
+    if not idents:
         fail("K3", f"no deliverable named.\n      Action: \"Deliverable: D<n>\" in the description, "
                    f"a deliverable of {path.name}."
                    + ("" if labels else f"\n      This run read no label. If the pull request is out of cycle, it "
                       f"carries the {LABEL} label, put on the pull request: a run on a workstation reads it there "
                       f"with a token, or is given it with --labels {LABEL} (or PR_LABELS)."))
-    elif match[1] not in states:
-        fail("K3", f"deliverable {match[1]} is not in {path.name}.\n      Action: name one of "
-                   f"{', '.join(states) or 'its deliverables'}, or re-frame the cycle with the decider.")
-    elif unread := _titles_unread(match[1], titles):
-        fail("K3", f"{unread} does not name {match[1]} as nstack deliver reads a merge: the squash leaves it on the "
-                   f"default branch, and the description may not follow it there.\n      Action: "
-                   f"\"{match[1]} — <what it does>\" or \"<what it does> ({match[1]})\"" + (
+        return
+    size, where = lot_size(root, base)
+    if len(idents) > size:
+        fail("K3", f"this pull request delivers {len(idents)} deliverables ({', '.join(idents)}): a lot is at most "
+                   f"{size} (lot_size, {where}).\n      Action: move {', '.join(idents[size:])} to a pull request of "
+                   f"its own, or the decider raises it: nstack config lot_size <n> (PDR-0033).")
+    if len({homes[ident] for ident in idents if ident in homes}) > 1:
+        fail("K3", "a lot is of one module, and this one spans "
+                   + ", ".join(f"{ident} in {homes[ident]}" for ident in idents if ident in homes)
+                   + ".\n      Action: one pull request per module, each naming its own deliverables.")
+    unread = [ident for ident in idents if ident in states and _titles_unread(ident, titles)]
+    if unread:
+        named = ", ".join(idents)
+        fail("K3", f"{_titles_unread(unread[0], titles)} does not name {', '.join(unread)} as nstack deliver reads a "
+                   f"merge: the squash leaves it on the default branch, and the description may not follow it "
+                   f"there.\n      Action: "
+                   + (f"\"{named} — <what it does>\" or " if len(idents) == 1 else "")
+                   + f"\"<what it does> ({named})\"" + (
                        ", the pull request's title and its one commit's subject (git commit --amend)"
                        if titles and len(titles) > 1 else ", as the pull request's title") + ".")
-    elif not plan.one_of(states[match[1]], {"ready", "in-progress"}):
-        fail("K3", f"deliverable {match[1]} is '{states[match[1]]}': work starts on a ready "
-                   "deliverable (definition of ready).")
-    elif _on_record(root, path, data, match[1]):
-        warn(f"[K3] deliverable {match[1]} is on record as delivered, and this pull request delivers it again.\n"
-             f"      Action: if its record is wrong, nstack unclaim {match[1]}; a defect found since is an issue of its own.")
-    elif states[match[1]] == "ready" and _nobody_holds(root, match[1]):
-        # Said, not refused. The hold says the work started; the cycle file stays the decider's
-        # record, never changed by a delivery — under `docs/`, a human would have to approve it.
-        from napkinstack import hold
+    for ident in idents:
+        if ident not in states:
+            fail("K3", f"deliverable {ident} is not in {path.name}.\n      Action: name one of "
+                       f"{', '.join(states) or 'its deliverables'}, or re-frame the cycle with the decider.")
+        elif ident in unread:
+            continue
+        elif not plan.one_of(states[ident], {"ready", "in-progress"}):
+            fail("K3", f"deliverable {ident} is '{states[ident]}': work starts on a ready "
+                       "deliverable (definition of ready).")
+        elif _on_record(root, path, data, ident):
+            warn(f"[K3] deliverable {ident} is on record as delivered, and this pull request delivers it again.\n"
+                 f"      Action: if its record is wrong, nstack unclaim {ident}; a defect found since is an issue of its own.")
+        elif states[ident] == "ready" and _nobody_holds(root, ident):
+            # Said, not refused. The hold says the work started; the cycle file stays the decider's
+            # record, never changed by a delivery — under `docs/`, a human would have to approve it.
+            from napkinstack import hold
 
-        where = f"{hold.remote(root) or 'this repository'} while this pull request delivers it.\n      Action: "
-        if os.environ.get("PR_FROM_FORK", "").strip().lower() == "true":
-            # A hold is a branch pushed to the repository: an outsider cannot make it.
-            action = (f"a member can hold it for the author — nstack claim {match[1]} --person "
-                      f"@{os.environ.get('PR_AUTHOR', '').strip() or '<author>'} — and leaving it unheld is acceptable; "
-                      f"{path.name} changes never in a delivery's pull request.")
-        else:
-            action = (f"nstack claim {match[1]} — the hold says it is in progress; "
-                      f"{path.name} changes never in a delivery's pull request.")
-        warn(f"[K3] deliverable {match[1]} is still 'ready' and nobody holds it on {where}{action}")
+            where = f"{hold.remote(root) or 'this repository'} while this pull request delivers it.\n      Action: "
+            if os.environ.get("PR_FROM_FORK", "").strip().lower() == "true":
+                # A hold is a branch pushed to the repository: an outsider cannot make it.
+                action = (f"a member can hold it for the author — nstack claim {ident} --person "
+                          f"@{os.environ.get('PR_AUTHOR', '').strip() or '<author>'} — and leaving it unheld is acceptable; "
+                          f"{path.name} changes never in a delivery's pull request.")
+            else:
+                action = (f"nstack claim {ident} — the hold says it is in progress; "
+                          f"{path.name} changes never in a delivery's pull request.")
+            warn(f"[K3] deliverable {ident} is still 'ready' and nobody holds it on {where}{action}")
 
 
 def _squash_subject(root: Path, base: str, head: str) -> list[str]:
@@ -932,10 +971,17 @@ def check_hold(root: Path, body: str, labels: set[str], authorship: tuple[set[st
     nothing is asked — claiming protects, it is no toll. The holds cannot be read: said."""
     from napkinstack import hold
 
-    match = DELIVERABLE.search(body)
-    if LABEL in labels or not match or plan.stage(root) != plan.FRAMED:
+    idents = delivered(body)
+    if LABEL in labels or not idents or plan.stage(root) != plan.FRAMED:
         return
-    ident = match[1].upper()
+    for ident in idents:
+        _check_one_hold(root, ident, authorship, fail, warn, people)
+
+
+def _check_one_hold(root: Path, ident: str, authorship: tuple[set[str], set[str], list[str]], fail: Fail,
+                    warn: Callable[[str], None], people: set[str]) -> None:
+    from napkinstack import hold
+
     found = hold.judge(root, ident)
     if isinstance(found, str):
         warn(f"[K5] the holds are not read: who holds {ident} is not judged here.\n      {found}")
@@ -1501,7 +1547,7 @@ def run(root: Path, base: str, body_file: Path | None = None, labels_given: str 
     if modules:
         title = (os.environ.get("PR_TITLE", "") if title is None else title).strip()
         titles = [title, *_squash_subject(root, base, head)] if title else None
-        check_cycle(root, body, labels, datetime.date.today(), fail, warnings.append, titles)
+        check_cycle(root, body, labels, datetime.date.today(), fail, warnings.append, titles, base)
         logins, sessions, unnamed = authorship
         check_hold(root, body, labels, (logins, sessions | merge_sessions(root, base, head), unnamed),
                    fail, warnings.append, identities(root, base, head))

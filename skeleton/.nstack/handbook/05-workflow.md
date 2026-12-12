@@ -107,7 +107,9 @@ request a human approves; the pull requests after its merge are measured by it. 
 `MAX_FILES` in the environment override them for one run; the scope check says which source it took. The default follows SmartBear's study of 2,500
 reviews at Cisco (Cohen, *Best Kept Secrets of Peer Code Review*, 2006): past 200 to 400 lines in one
 review, the rate at which a reviewer finds defects drops. A larger budget is the
-decider's to choose, knowing that. Adjusting it per module, by criticality, is not automated: it
+decider's to choose, knowing that. A *lot* — several deliverables of one module in one pull request, up to
+`lot_size` (4 by default) — is one review by one verifier, measured by the same budget: the budget bounds
+what one reviewer reads, never how many deliverables it covers (PDR-0033, `.nstack/playbooks/coordination.md`). Adjusting it per module, by criticality, is not automated: it
 is in the automation backlog. It covers:
 
 | Dimension | Indicative ceiling |
@@ -610,7 +612,7 @@ never verifies its own work, and never approves it.
 | Posture | Held by | Mission | Never | Produces |
 |---|---|---|---|---|
 | **Framer** | An agent | Interview the decider; propose the charter, the cycle, the deliverables and their criteria, the modules | Decide; propose more than the need; split on day one without a reason | Proposals (`.nstack/playbooks/framing.md`) |
-| **Author** | An agent | Deliver one deliverable, in one module, within its criteria | Widen the scope; verify or approve its own work | The pull request and its oracle |
+| **Author** | An agent | Deliver one deliverable — or a lot, up to `lot_size` of one module in one pull request (PDR-0033) — in one module, within its criteria | Widen the scope; verify or approve its own work | The pull request and its oracle |
 | **Challenger** | An agent session other than the framer's, or a human | Attack a discovery: pre-mortem, the four risks, counter-evidence | Rewrite the document; soften an objection | Objections with their evidence (`.nstack/playbooks/discovery.md`) |
 | **Coordinator** | One agent, where several work on a project | Name each author its deliverable, which the author holds; name each change's verifier, order the merges, address the decider alone | Verify or approve a change it wrote; work around a hold; decide for the decider | The merge order, one message per milestone (`.nstack/playbooks/coordination.md`) |
 | **Verifier** | An agent session other than the author's, or a human | Run the test sheet against the change, before reading the diff | Fix the code; report a preference as a gap | Results and evidence (`.nstack/playbooks/verification.md`) |
