@@ -1573,7 +1573,8 @@ def test_a_part_of_a_deliverable_titled_after_its_id_delivers_it(title):
 
 
 @pytest.mark.parametrize("title", ["docs: note that the export waits for D1", "D1 is next — a note (#7)",
-                                   "D1 a — a note (#7)", "D1 (wip) — a note (#7)"])
+                                   "D1 a — a note (#7)", "D1 (wip) — a note (#7)",
+                                   "fix (D1) a typo (#7)", 'Revert "resume (D1) (#7)"'])
 def test_a_mere_mention_is_no_landing(shared, capsys, title):
     """A live hold's branch is never named because a commit spoke of it; words after the id are no part (D314)."""
     alice = clone(shared, "alice")
@@ -1588,6 +1589,27 @@ def test_a_deliverable_line_is_a_landing(shared, capsys):
     alice = clone(shared, "alice")
     hold.claim(alice, "D1", session="s", person="@alice")
     land(alice, "Resume a recording\n\nDeliverable: D1")
+    capsys.readouterr()
+    hold.show(alice)
+    assert "Empty start branches left" in capsys.readouterr().out
+
+
+def test_a_commit_inside_a_merged_branch_is_no_landing_its_main_line_merge_is(shared, capsys):
+    """#757 verifier: deliver reads the main line; a branch's own commit, merged with D2's work, is no D1 delivery."""
+    alice = clone(shared, "alice")
+    hold.claim(alice, "D1", session="s", person="@alice")
+    git(alice, "switch", "-q", "main")
+    git(alice, "pull", "-q", "origin", "main")
+    git(alice, "switch", "-q", "-c", "d2-work")
+    git(alice, "commit", "-q", "--allow-empty", "-m", "D1: groundwork\n\nmulti-line\nbody")
+    git(alice, "switch", "-q", "main")
+    git(alice, "merge", "-q", "--no-ff", "-m", "Merge pull request #8 from a/d2-work\n\nD2 — the work", "d2-work")
+    git(alice, "commit", "-q", "--allow-empty", "-m", "docs: a note")
+    git(alice, "push", "-q", "origin", "main")
+    capsys.readouterr()
+    hold.show(alice)
+    assert "Empty start branches left" not in capsys.readouterr().out
+    land(alice, "Merge pull request #9 from a/d1\n\nDeliverable: D1")
     capsys.readouterr()
     hold.show(alice)
     assert "Empty start branches left" in capsys.readouterr().out

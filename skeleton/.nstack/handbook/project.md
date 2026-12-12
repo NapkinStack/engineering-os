@@ -222,8 +222,8 @@ no work of its own and is still taken, as is a branch with no commit of its own.
 When a deliverable's work went on other branches, the empty branch its claim started — one empty
 commit — is the framework's own: `nstack deliver` removes it with the delivery, here and on the
 remote, unless a push since gave it work. `nstack plan` names those left — the default branch
-records the deliverable's delivery (its `Deliverable:` line, or a subject opening `D<n> —`, `D<n>:` or `D<n> <scope>:` or
-holding `(D<n>)`, a part letter or a marked part allowed after the id, as `nstack deliver` counts them — `.nstack/playbooks/framing.md` §4), it is no longer `ready` or `in-progress`, or it belongs to another cycle — and
+records the deliverable's delivery on its main line (its `Deliverable:` line, or a subject opening `D<n> —`, `D<n>:` or `D<n> <scope>:` or
+ending `(D<n>)` or a lot's `(D<n>, D<m>)`, a part letter or a marked part allowed after the id, as `nstack deliver` counts them — `.nstack/playbooks/framing.md` §4), it is no longer `ready` or `in-progress`, or it belongs to another cycle — and
 `nstack plan --prune` removes them all, the decider's one command for what no delivery meets.
 
 The hold is a branch of the shared remote, `nstack/hold/<cycle>/D30`, whose commits are its

@@ -958,6 +958,7 @@ def _empty_start_branches(root: Path, name: str | None, items: list) -> dict[str
         known |= {str(item.get("id")).lower() for item in (listed if isinstance(listed, list) else []) if isinstance(item, dict)}
     base = f"{MIRROR}/base" if name else "refs/heads/main"
     branches: dict[str, set[str]] = {}
+    read: dict[str, set[str]] = {}  # the main line's commits to the ids each delivers, read once for every branch
     for where, prefix, strip in (("remote", f"{MIRROR}/work", 3), ("local", "refs/heads", 2)):
         if where == "remote" and not name:
             continue
@@ -968,7 +969,7 @@ def _empty_start_branches(root: Path, name: str | None, items: list) -> dict[str
             if (ident not in known or not subject.startswith(f"Start {ident.upper()} — ")
                     or not _empty(root, ref, base)):
                 continue
-            if ident in states and plan.one_of(states[ident], TAKEABLE) and not _landed(root, ident, ref, base):
+            if ident in states and plan.one_of(states[ident], TAKEABLE) and not _landed(root, ident, ref, base, read):
                 continue
             if ident not in states and _held_in_a_live_cycle(root, ident.upper()):
                 continue
@@ -1514,16 +1515,19 @@ def write_states(root: Path) -> int:
     return 0
 
 
-def _landed(root: Path, ident: str, ref: str, base: str) -> bool:
-    """The default branch records the deliverable's delivery since the start branch left it, as
-    `deliver` reads a merge: every id a lot's title or `Deliverable:` lines name (#753) — a commit
-    merely speaking of it is no delivery, and a live hold's branch is not named for it."""
-    log = _git(root, "log", "--format=%s%x00%b%x01", f"{ref}~1..{base}").stdout
-    for entry in log.split("\x01"):
-        subject, _, body = entry.strip("\n").partition("\0")
-        if ident.upper() in _delivers(_as_read(subject, body), body):
-            return True
-    return False
+def _landed(root: Path, ident: str, ref: str, base: str, read: dict[str, set[str]]) -> bool:
+    """The default branch's main line records the deliverable's delivery since the start branch left
+    it, as `deliver` reads a merge: every id a lot's title or `Deliverable:` lines name (#753) — a
+    commit merely speaking of it, or one inside a merged branch, is no delivery, and a live hold's
+    branch is not named for it. `read` keeps the main line's reading across branches."""
+    if not read:
+        log = _git(root, "log", "--first-parent", "--format=%H%x00%s%x00%b%x01", base).stdout
+        for entry in log.split("\x01"):
+            fields = entry.strip("\n").split("\0")
+            if len(fields) == 3:
+                read[fields[0]] = _delivers(_as_read(fields[1], fields[2]), fields[2])
+    since = _git(root, "rev-list", "--first-parent", f"{ref}~1..{base}").stdout.split()
+    return any(ident.upper() in read.get(sha, set()) for sha in since)
 
 
 def _held_in_a_live_cycle(root: Path, ident: str) -> bool:
