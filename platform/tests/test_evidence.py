@@ -608,3 +608,66 @@ def test_a_long_flaky_list_travels_bounded(tmp_path, judging):
     audit = json.loads((root / "modules/capture/.evidence/e2e/audit.json").read_text(encoding="utf-8"))
     assert len(audit["flaky"]) == evidence.FLAKY_KEPT and audit["flaky_count"] == 80
     assert all(len(name) <= evidence.NAME_WIDTH for name in audit["flaky"])
+
+
+def test_a_run_that_cannot_run_here_shows_its_flaky_names_and_judges_nothing(tmp_path, judging, capsys):
+    """D388's verifier: exit 77 says nothing judged — a flaky name at critical fails nothing there."""
+    root = e2e_project(tmp_path, FLAKY + f"raise SystemExit({evidence.NOT_RUN})\n", criticality="critical")
+    modules.run_verb(root, "e2e", "capture")
+    out = capsys.readouterr().out
+    assert "FLAKY [e2e] capture:" in out and "passed only on its retry" not in out, out
+
+
+@pytest.mark.parametrize("criticality", [None, "Critical"])
+def test_an_unknown_criticality_reads_as_critical_for_a_flaky_name(tmp_path, judging, capsys, criticality):
+    root = e2e_project(tmp_path, FLAKY, criticality=criticality)
+    assert modules.run_verb(root, "e2e", "capture") == 1
+    out = capsys.readouterr().out
+    assert "read as critical" in out and ".nstack/handbook/05-workflow.md §7" in out, out
+
+
+def test_a_run_refused_on_a_flaky_name_is_recorded_failed(tmp_path, judging):
+    root = e2e_project(tmp_path, FLAKY, criticality="critical")
+    assert modules.run_verb(root, "e2e", "capture") == 1
+    audit = json.loads((root / "modules/capture/.evidence/e2e/audit.json").read_text(encoding="utf-8"))
+    assert audit["verdict"] == "failed" and audit["flaky_refused"] is True
+
+
+def test_more_names_than_shown_point_at_the_file_that_holds_them_all(tmp_path, judging, capsys):
+    root = e2e_project(tmp_path, "import os, pathlib\n"
+                                 "pathlib.Path(os.environ['NSTACK_EVIDENCE'], 'flaky.txt').write_text("
+                                 "''.join(f't{n}\\n' for n in range(80)))\n")
+    modules.run_verb(root, "e2e", "capture")
+    assert "… and 70 more, in modules/capture/.evidence/e2e/flaky.txt" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("kind", ["link", "folder"])
+def test_a_flaky_list_that_is_no_plain_file_is_said_and_not_read(tmp_path, judging, capsys, kind):
+    """A link would carry another file's lines into notes pushed to a remote; a folder read as nothing."""
+    secret = tmp_path / "elsewhere.txt"
+    secret.write_text("private line\n", encoding="utf-8")
+    make = (f"os.symlink({str(secret)!r}, target)" if kind == "link" else "os.mkdir(target)")
+    root = e2e_project(tmp_path, "import os\ntarget = os.path.join(os.environ['NSTACK_EVIDENCE'], 'flaky.txt')\n"
+                                 f"{make}\n")
+    assert modules.run_verb(root, "e2e", "capture") == 0
+    out = capsys.readouterr().out
+    assert "flaky.txt not read" in out and "private line" not in out, out
+    audit = json.loads((root / "modules/capture/.evidence/e2e/audit.json").read_text(encoding="utf-8"))
+    assert audit["flaky"] == [] and "private line" not in json.dumps(audit)
+
+
+def test_names_are_lines_cut_before_they_are_told_apart(tmp_path, judging):
+    long = "y" * 300
+    root = e2e_project(tmp_path, "import os, pathlib\n"
+                                 "pathlib.Path(os.environ['NSTACK_EVIDENCE'], 'flaky.txt').write_text("
+                                 f"'{long}a\\n{long}b\\nform\\x0cfeed\\n')\n")
+    modules.run_verb(root, "e2e", "capture")
+    audit = json.loads((root / "modules/capture/.evidence/e2e/audit.json").read_text(encoding="utf-8"))
+    assert audit["flaky"] == ["y" * evidence.NAME_WIDTH, "form\x0cfeed"], audit["flaky"]
+
+
+def test_the_price_of_critical_says_a_pass_on_retry_fails_the_run():
+    """D388's verifier: nstack new-module prints the price where the value is chosen."""
+    said = " ".join(modules.price("critical", True))
+    assert "a test passed only on its retry fails the end-to-end run" in said, said
+    assert "passed only on its retry" in modules.price("critical", True)[1], "high would drop it"

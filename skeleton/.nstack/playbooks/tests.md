@@ -226,7 +226,9 @@ carries them; name them in the pull request's description too, where the reviewe
 Two failures stay red. What stays forbidden: a retry without a bound,
 one nobody names, a whole run started again until it passes — nstack never re-runs a check
 — and any retry at criticality `critical`, whose runner keeps retries off: there `nstack e2e`
-fails a run that names one. A test named twice
+fails a run that names one. nstack sees only what the `e2e` command writes: a retry in the unit
+suite (`nstack test`), or a runner that retries and writes no `flaky.txt`, is the reviewer's to
+catch. A test named twice
 in a month is quarantined by the team: an issue, an owner and a date. A disabled test carries an
 issue and a date to pick it back up; without that, it never comes back.
 
