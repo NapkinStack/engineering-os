@@ -440,7 +440,8 @@ the change, and the stricter applies.
 
 The rows below are an example, from a sign-in module. A sheet's own scenarios come from the
 acceptance criteria of its deliverable; a lot's sheet holds each deliverable's, each row opening with
-its id (`D<n> — Given …`), signed by its one verifier.
+its id (`D<n> — Given …`) or saying it in a `Deliverable` column, signed by its one verifier. T2 refuses a
+lot's row that names none of its deliverables, and a deliverable of the lot with no row.
 
 | # | Given · when · then | Kind | Result | Evidence | Commit | Confirmed |
 |---|---|---|---|---|---|---|
