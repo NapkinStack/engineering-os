@@ -291,6 +291,9 @@ your tokens, your SSH agent or your git configuration — and refuses to start i
 `~/.netrc` holds a login for the forge, which git would hand over whatever its configuration. It is not a sandbox: an agent that
 looks for your files can still read them — a container or a system user of its own closes that.
 It says so as it starts, in a few lines on the error output — the agent's own output is untouched.
+The repository is the project's, from its answers; in a repository `nstack init` did not make, it
+is read from `origin`, as the GitHub CLI reads its remotes — `nstack agent status` reads it the
+same way.
 
 **Your gestures stay in your terminal.** Everything in the agent's session runs as the agent — a
 command you type through its tool too (Claude Code's `!`, any tool's shell escape): `gh` there is

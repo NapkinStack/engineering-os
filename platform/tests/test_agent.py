@@ -1154,3 +1154,45 @@ def test_an_identity_missing_its_name_or_its_refusal_is_repaired(forge, project)
     subprocess.run([sys.executable, "-m", "napkinstack", "agent", "run", "scout", "--", sys.executable, "-c", "pass"],
                    capture_output=True, text=True, check=True)
     assert _global("scout", "user.useConfigOnly") == "true"
+
+
+# D382 (#736): a repository nstack init did not make — the framework's own — has no answers; its
+# GitHub repository is read from origin, as the GitHub CLI does.
+def test_without_answers_the_repository_is_read_from_origin(forge, project, capsys):
+    (project / ".copier-answers.yml").unlink()
+    _git("remote", "add", "origin", f"{forge}/acme/demo.git", cwd=project)
+    code = agent.add(project, "scout", browser=Browser())
+    out = capsys.readouterr().out
+    assert code == 0, out
+    assert "on acme/demo" in out
+
+
+@pytest.mark.parametrize("url, repo", [
+    ("https://github.com/acme/demo.git", "acme/demo"),
+    ("https://github.com/acme/demo", "acme/demo"),
+    ("https://x-access-token:abc@github.com/acme/demo.git", "acme/demo"),
+    ("git@github.com:acme/demo.git", "acme/demo"),
+    ("ssh://git@github.com/acme/demo.git", "acme/demo"),
+    ("https://gitlab.com/acme/demo.git", None),
+    ("https://github.com/acme/demo/extra", None),
+    ("../demo.git", None),
+    ("", None),
+])
+def test_origin_names_a_repository_only_on_the_forge(monkeypatch, url, repo):
+    monkeypatch.setenv("GITHUB_SERVER_URL", "https://github.com")
+    assert agent._github_repository(url) == repo
+
+
+def test_without_answers_or_an_origin_on_the_forge_add_says_both(forge, project, capsys):
+    (project / ".copier-answers.yml").unlink()
+    _git("remote", "add", "origin", "https://gitlab.example/acme/demo.git", cwd=project)
+    assert agent.add(project, "scout", browser=Browser()) == 1
+    out = capsys.readouterr().out
+    assert "no .copier-answers.yml" in out and "origin" in out and "Action:" in out
+
+
+def test_answers_still_win_over_origin(forge, project, capsys):
+    (project / ".copier-answers.yml").write_text("forge: gitlab\n", encoding="utf-8")
+    _git("remote", "add", "origin", f"{forge}/acme/demo.git", cwd=project)
+    assert agent.add(project, "scout", browser=Browser()) == 1
+    assert "not a project on GitHub" in capsys.readouterr().out

@@ -482,12 +482,22 @@ def add(root: Path, name: str, mine: bool = False, workflows: bool = False, clon
         _say(said)
         return 1
     answers_file = root / ".copier-answers.yml"
-    answers = yaml.safe_load(answers_file.read_text(encoding="utf-8")) if answers_file.is_file() else None
-    if not answers or answers.get("forge", "github") != "github" or not answers.get("github_repo"):
-        _say("FAIL [agent] this is not a project on GitHub: the agent's identity is a GitHub App: .nstack/handbook/INSTALL.md says why.\n"
-             "      Action: run it at the root of a project nstack init made for GitHub, or pass --root.")
-        return 1
-    repo = str(answers["github_repo"])
+    if not answers_file.is_file():  # a repository nstack init did not make — the framework's own (#736)
+        origin = _origin(root)
+        repo = _github_repository(origin)
+        if not repo:
+            _say(f"FAIL [agent] no .copier-answers.yml here, and origin ({origin or 'none'}) names no repository on "
+                 f"{_web()}: the agent's identity is a GitHub App on one repository.\n"
+                 "      Action: run it at the root of a project nstack init made for GitHub, or of a clone whose "
+                 "origin is the repository on GitHub, or pass --root.")
+            return 1
+    else:
+        answers = yaml.safe_load(answers_file.read_text(encoding="utf-8"))
+        if not isinstance(answers, dict) or answers.get("forge", "github") != "github" or not answers.get("github_repo"):
+            _say("FAIL [agent] this is not a project on GitHub: the agent's identity is a GitHub App: .nstack/handbook/INSTALL.md says why.\n"
+                 "      Action: run it at the root of a project nstack init made for GitHub, or pass --root.")
+            return 1
+        repo = str(answers["github_repo"])
     owner = repo.split("/", 1)[0]
     folder = home() / name
     app = _load(name)
@@ -760,12 +770,37 @@ def _who_commits(agents: list[str]) -> str:
             "it is an agent, never the person")
 
 
+def _origin(root: Path) -> str:
+    try:
+        done = subprocess.run(["git", "-C", str(root), "remote", "get-url", "origin"], capture_output=True, text=True)
+    except OSError:
+        return ""
+    return done.stdout.strip() if done.returncode == 0 else ""
+
+
+def _github_repository(url: str) -> str | None:
+    """OWNER/NAME where a remote's URL is a repository on this forge's host — https, ssh or scp-like,
+    as the GitHub CLI reads its remotes; None for any other host, a local path or a deeper path."""
+    host = urllib.parse.urlsplit(_web()).hostname
+    if scp := re.fullmatch(r"(?:[^@/:]+@)?([^/:]+):(?!//)([^/]+/[^/]+?)(?:\.git)?/?", url):
+        found_host, path = scp[1], scp[2]
+    else:
+        parts = urllib.parse.urlsplit(url)
+        if parts.scheme not in ("https", "http", "ssh", "git"):
+            return None
+        found_host, path = parts.hostname, parts.path.strip("/").removesuffix(".git")
+    if not host or (found_host or "").lower() != host.lower() or not re.fullmatch(r"[\w.-]+/[\w.-]+", path):
+        return None
+    return path
+
+
 def _project(root: Path) -> str | None:
-    """The GitHub repository of the project at root, from its answers: None outside a project,
-    "" for a project with no GitHub repository, or answers that cannot be read."""
+    """The GitHub repository of the project at root, from its answers — or, in a repository nstack init did
+    not make, from its origin (#736): None outside a project, "" for a project with no GitHub repository,
+    or answers that cannot be read."""
     answers_file = root / ".copier-answers.yml"
     if not answers_file.is_file():
-        return None
+        return _github_repository(_origin(root))
     try:
         answers = yaml.safe_load(answers_file.read_text(encoding="utf-8"))
     except yaml.YAMLError:

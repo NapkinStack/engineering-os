@@ -153,7 +153,9 @@ def _private_names(root: Path) -> list[str]:
                 names.extend(re.split(r"[/:]", said.strip().removesuffix(".git"))[-2:])
     for key in ("user.name", "user.email"):
         names.append(_git(root, "config", key))
-    names.append(_git(root, "remote", "get-url", "origin"))
+    origin = _git(root, "remote", "get-url", "origin")
+    if not re.search(rf"[/:]{re.escape(UPSTREAM)}(?:\.git)?/?$", origin, re.I):  # the framework's own clone names no project (#736)
+        names.append(origin)
     names += [socket.gethostname(), root.resolve().name]
     upstream = {part.lower() for part in ("napkinstack", "engineering-os", "nstack")}
     return sorted({name for name in names if len(name) > 2 and name.lower() not in upstream | COMMON | STOP},
