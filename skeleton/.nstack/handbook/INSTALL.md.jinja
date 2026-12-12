@@ -364,7 +364,12 @@ sandbox, by the person in a terminal of their own, outside the agent's session, 
 an agent tool's sandbox protects — whatever the tool: a read-only mount, Landlock, Seatbelt. Each
 first tries what this session can write, refuses before it changes anything, names the paths, and
 is run outside the sandbox the same way; a file its own mode closes is
-opened with `chmod u+w`, one another program holds is freed by closing that program. Unix sockets — audio, display, the session bus — stay closed unless the
+opened with `chmod u+w`, one another program holds is freed by closing that program. In the
+agent's clone, a sparse checkout, each commits the skills it regenerates and the removal of those
+whose playbook is gone, or that no declared tool reads, then leaves `.claude/skills/` out of the
+working tree again (git 2.37 or later); where a person finishes that commit by hand, its Action
+says `git add --all --sparse`, then `git sparse-checkout reapply`; `nstack skills` run alone there
+stages that removal and says the same two steps, the reapply after `git update-index -q --refresh`. Unix sockets — audio, display, the session bus — stay closed unless the
 project answers `agent_sockets: true` (`.nstack/handbook/07-governance.md` §7 says the risk).
 Given your own `--settings`, it adds none and says so. A hook of yours that refuses `gh` — against your own
 account — lets an agent's session through only when its `gh` is the App's

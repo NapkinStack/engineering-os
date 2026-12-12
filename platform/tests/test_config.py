@@ -443,3 +443,48 @@ def test_a_project_that_never_answered_agents_gets_no_adapter(tmp_path, made):
     root = _project(tmp_path, made)
     assert not (root / ".gemini").exists() and not (root / ".aider.conf.yml").exists()
     assert yaml.safe_load((root / ".copier-answers.yml").read_text(encoding="utf-8"))["agents"] == ""
+
+
+def test_a_setting_commits_the_skills_an_agent_s_sparse_clone_leaves_out(tmp_path, made, capsys):
+    """#734: in an agent's clone .claude/skills/ is outside the sparse checkout. config agents committed
+    with `git add --all`, which skipped what it regenerated: now the regenerated skills are committed,
+    then left out of the working tree again; a withdrawal is committed too."""
+    root = tmp_path / "demo"
+    answers = {"project_name": "Demo", "owner_team": "acme/platform", "forge": "github", "github_repo": "acme/demo",
+               "agents": "claude-code, codex"}
+    assert project.init(root, answers, str(made), "HEAD") == 0
+    assert _git(root, "ls-files", ".claude/skills"), "committed by init"
+    subprocess.run(["git", "sparse-checkout", "set", "--no-cone", "/*", "!/.claude/skills/"], cwd=root, check=True)
+    assert not (root / ".claude/skills").exists()
+    capsys.readouterr()
+    assert config.run(root, "agents", "codex", session="s-9") == 0, capsys.readouterr().out
+    assert not _git(root, "ls-files", ".claude/skills"), "the skills no declared tool reads leave the commit"
+    assert not _git(root, "status", "--porcelain")
+    _git(root, "switch", "-q", "main")
+    _git(root, "merge", "-q", "--ff-only", "nstack/config-agents")
+    _git(root, "branch", "-q", "-d", "nstack/config-agents")
+    capsys.readouterr()
+    assert config.run(root, "agents", "", session="s-9") == 0, capsys.readouterr().out
+    assert _git(root, "ls-files", ".claude/skills"), "regenerated and committed"
+    assert not _git(root, "status", "--porcelain")
+    assert not (root / ".claude/skills").exists(), "left out of the working tree again"
+
+
+def test_a_failed_reapply_is_said_with_its_command(tmp_path, monkeypatch, capsys):
+    """#734: committed, but the skills left in the working tree would be masked as deleted by the agent's
+    sandbox: a reapply that fails is a WARNING naming the command, never silence."""
+    real = project._git
+
+    def failing(root, *args):
+        if args[:2] == ("sparse-checkout", "reapply"):
+            return subprocess.CompletedProcess(args, 1, "", "error: file held open")
+        return real(root, *args)
+
+    subprocess.run(["git", "init", "-q", "-b", "main"], cwd=tmp_path, check=True)
+    for key, value in (("user.name", "P"), ("user.email", "p@example.com"), ("core.sparseCheckout", "true")):
+        _git(tmp_path, "config", key, value)
+    (tmp_path / "a.txt").write_text("a\n", encoding="utf-8")
+    monkeypatch.setattr(project, "_git", failing)
+    assert project._commit_update(tmp_path, "m") is None
+    out = capsys.readouterr().out
+    assert "WARNING" in out and "file held open" in out and "git sparse-checkout reapply" in out, out

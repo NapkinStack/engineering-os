@@ -150,7 +150,10 @@ def run(root: Path, check_only: bool = False) -> int:
     # S3 - generation or comparison, in each folder a declared agent tool reads (ADR-0014)
     names = _declared(root)
     wanted = agents.folders(names)
-    generated = [folder for folder in FOLDERS if _generated(root / folder, set(mapping))]
+    # In an agent's sparse clone a folder's skills are committed but out of the working tree (D261, #734):
+    # generation reads them from the index too; the check reads the tree it is given.
+    generated = [folder for folder in FOLDERS
+                 if _generated(root / folder, set(mapping)) or (not check_only and _hidden(root, folder))]
     unwanted = [folder for folder in generated if folder not in wanted]
     # Once a folder holds generated skills, every folder a declared tool reads is asked for them; with
     # no answer, only those generated (a project from before D245 has .claude/skills/ alone).
@@ -182,11 +185,14 @@ def run(root: Path, check_only: bool = False) -> int:
         return 0
 
     removed: set[str] = set()
+    hidden_removed = False
     refused: list[str] = []
     withdrawn = []
     for folder in unwanted:
         try:
-            if _withdraw(root / folder):
+            hidden = _unstage_hidden(root, folder, set())
+            hidden_removed |= bool(hidden)
+            if _withdraw(root / folder) | bool(hidden):
                 withdrawn.append(folder)
         except OSError as exc:  # the sandbox protects .claude/skills/ alone (D261)
             if folder != FOLDERS[0]:
@@ -213,6 +219,9 @@ def run(root: Path, check_only: bool = False) -> int:
                 if not any(made_dir.iterdir()):
                     made_dir.rmdir()
                 removed.add(made_dir.name)
+        hidden = _unstage_hidden(root, folder, set(mapping))
+        hidden_removed |= bool(hidden)
+        removed.update(hidden)
     written = [folder.as_posix() for folder in wanted if not any(said.startswith(f"{folder.as_posix()}/") for said in refused)]
     print(f"Skills generated in {' and '.join(f'{folder}/' for folder in written) or 'no folder'}: {len(mapping)}"
           + (f"; removed, their playbook gone: {', '.join(sorted(removed))}" if removed else ""))
@@ -225,6 +234,14 @@ def run(root: Path, check_only: bool = False) -> int:
         print(f"WARNING: {said}. Inside an agent's sandbox, that folder is protected: an agent never rewrites its "
               "own instructions.\n"
               "      Action: a person runs nstack skills outside any sandbox and commits it — S3 says it until then.")
+    if (written or removed or withdrawn) and _sparse(root):
+        staged = " A removal among them is already staged." if hidden_removed else ""
+        print("This clone is a sparse checkout: `git add --all` skips the skills it leaves out of the working tree."
+              f"{staged}\n"
+              "      Action: commit what changed with git add --all --sparse && git commit (git 2.37 or later); "
+              "then, committed or not, git update-index -q --refresh && git sparse-checkout reapply leaves the "
+              "skills out again (a skill rewritten identical stays until the index is refreshed) — nstack update, "
+              "update --forge and config do both themselves.")
     for folder in _ignored(root, wanted):
         print(f"WARNING: {folder}/ is ignored by git: an agent starting from a fresh clone would not have the "
               "skills.\n"
@@ -266,6 +283,58 @@ def _withdraw(folder: Path) -> bool:
         if empty.is_dir() and not any(empty.iterdir()):
             empty.rmdir()
     return done
+
+
+def _hidden(root: Path, folder: Path) -> dict[str, str]:
+    """The skills nstack generated in `folder` that a sparse checkout keeps out of the working tree,
+    committed all the same (D261): name -> path from `root`. None outside a repository."""
+    try:
+        listed = subprocess.run(["git", "-C", str(root), "ls-files", "-v", "-z", "--", f"{folder.as_posix()}/*/SKILL.md"],
+                                capture_output=True, text=True, check=False)
+    except OSError:
+        return {}
+    if listed.returncode:  # not a repository
+        return {}
+    found = {}
+    for entry in listed.stdout.split("\0"):
+        tag, _, path = entry.partition(" ")
+        if tag.upper() != "S" or (root / path).exists():  # s: skip-worktree and assume-unchanged
+            continue
+        if len(Path(path).relative_to(folder).parts) != 2:  # git's * crosses /: a file nested in a skill
+            continue
+        shown = subprocess.run(["git", "-C", str(root), "show", f":./{path}"], capture_output=True, text=True,
+                               check=False)  # ./: the path from root, a project in a repository's subfolder
+        if MARK in shown.stdout:
+            found[Path(path).parent.name] = path
+    return found
+
+
+def _unstage_hidden(root: Path, folder: Path, keep: set[str]) -> set[str]:
+    """A hidden generated skill whose playbook is gone — none kept, for a folder no declared tool reads —
+    escapes the globs above: its removal is staged, for the commit that follows (#734). The names."""
+    removed = set()
+    for name, path in _hidden(root, folder).items():
+        if name in keep:
+            continue
+        done = subprocess.run(["git", "-C", str(root), "rm", "--quiet", "--cached", "--sparse", "--", path],
+                              capture_output=True, text=True, check=False)
+        if done.returncode:
+            print(f"WARNING: {path}, generated and its playbook gone, stays committed: git rm failed: "
+                  f"{(done.stdout + done.stderr).strip()}\n"
+                  f"      Action: git rm --cached --sparse -- {path} (git 2.37 or later), then commit.")
+        else:
+            removed.add(name)
+    return removed
+
+
+def _sparse(root: Path) -> bool:
+    """An agent's clone: a sparse checkout that leaves the skills out of the working tree (D261)."""
+    try:
+        said = subprocess.run(["git", "-C", str(root), "config", "--bool", "core.sparseCheckout"],
+                              capture_output=True, text=True, check=False)
+    except OSError:
+        return False
+    return said.stdout.strip() == "true"
 
 
 def _ignored(root: Path, folders: tuple[Path, ...] = FOLDERS) -> list[str]:

@@ -682,20 +682,17 @@ def update(root: Path, ref: str, session: str | None = None) -> int:
         for path in conflicts:
             print(f"  - {path}")
         print("      Action: in each file, keep the right version between <<<<<<< and >>>>>>>, "
-              "then nstack skills — the skills follow the playbooks —, then git add --all && git commit.\n"
+              f"then nstack skills — the skills follow the playbooks —, then {_commit_steps(root)}.\n"
               "      The check-merge-conflict hook and CI reject any remaining marker.")
         print(after_merge(root, current))  # the update is made once the conflicts are resolved: the same steps
         return 1
     refreshed = _refresh_skills(root)  # in the update's own commit (D252), beside the playbooks it follows
     # An agent's update carries the kernel's trailer, as every commit it makes (D135).
     message = f"NapkinStack {previous} -> {current}" + (f"\n\nAgent-Session: {session}" if session else "")
-    for args in (("add", "--all"), ("commit", "--quiet", "--message", message)):
-        result = _git(root, *args)
-        if result.returncode:
-            print(f"FAIL [update] Update laid on {branch}, but `git {args[0]}` failed:\n"
-                  f"      {(result.stdout + result.stderr).strip()}\n"
-                  "      Action: fix it, then git add --all && git commit.")
-            return 1
+    if (failed := _commit_update(root, message)) is not None:
+        print(f"FAIL [update] Update laid on {branch}, but {failed}\n"
+              f"      Action: fix it, then {_commit_steps(root)}.")
+        return 1
 
     print(f"Branch {branch}: NapkinStack {previous} -> {current}, merged with the project's "
           "adaptations.")
@@ -756,6 +753,40 @@ def _generate_skills(root: Path) -> tuple[bool, str]:
     lines = said.getvalue().splitlines()
     return True, "\n".join(line for number, line in enumerate(lines)
                            if line.startswith("WARNING:") or (number and lines[number - 1].startswith("WARNING:")))
+
+
+def _sparse(root: Path) -> bool:
+    """An agent's clone: a sparse checkout that leaves the skills out of the working tree (D261)."""
+    return _git(root, "config", "--bool", "core.sparseCheckout").stdout.strip() == "true"
+
+
+def _commit_steps(root: Path, commit: str = "") -> str:
+    """The commit a person finishes by hand, as `_commit_update` makes it: in a sparse clone, staged
+    with --sparse (said only there: an older git lacks it) and the skills left out again after it."""
+    if _sparse(root):
+        return f"git add --all --sparse && git commit{commit} && git sparse-checkout reapply"
+    return f"git add --all && git commit{commit}"
+
+
+def _commit_update(root: Path, message: str) -> str | None:
+    """The one commit of an update, a forge change or a setting; None once made, else what failed. In an
+    agent's clone the skills are outside a sparse checkout (D261): `git add --all` skips what was
+    regenerated there, so it is staged with --sparse, then left out of the working tree again by
+    reapply, as the sandbox needs (#734)."""
+    sparse = _sparse(root)
+    steps = [("add", "--all", "--sparse") if sparse else ("add", "--all"), ("commit", "--quiet", "--message", message)]
+    for args in steps:
+        result = _git(root, *args)
+        if result.returncode:
+            said = (result.stdout + result.stderr).strip()
+            if "--sparse" in args and ("unknown option" in said or "usage:" in said):
+                said += "\n      git 2.37 or later stages a sparse checkout's skills: upgrade git first."
+            return f"`git {' '.join(args[:2])}` failed:\n      {said}"
+    if sparse and (left := _git(root, "sparse-checkout", "reapply")).returncode:
+        # Committed, but the skills stay in the working tree: the agent's sandbox would mask them as deleted.
+        print(f"WARNING: committed, but `git sparse-checkout reapply` failed: {(left.stdout + left.stderr).strip()}\n"
+              "      Action: fix what it says, then git sparse-checkout reapply.")
+    return None
 
 
 def _refresh_skills(root: Path) -> str | None:
@@ -973,16 +1004,13 @@ def change_forge(root: Path, new: str, github_repo: str | None = None, repositor
         for path in conflicts:
             print(f"  - {path}")
         print("      Action: in each file, keep the right version between <<<<<<< and >>>>>>>, then "
-              "git add --all && git commit.\n      The check-merge-conflict hook and CI reject any remaining marker.")
+              f"{_commit_steps(root)}.\n      The check-merge-conflict hook and CI reject any remaining marker.")
         return 1
     message = f"NapkinStack: forge {old} -> {new}" + (f"\n\nAgent-Session: {session}" if session else "")
-    for args in (("add", "--all"), ("commit", "--quiet", "--message", message)):
-        result = _git(root, *args)
-        if result.returncode:
-            print(f"FAIL [update] The change laid on {branch}, but `git {args[0]}` failed:\n"
-                  f"      {(result.stdout + result.stderr).strip()}\n"
-                  "      Action: fix it, then git add --all && git commit.")
-            return 1
+    if (failed := _commit_update(root, message)) is not None:
+        print(f"FAIL [update] The change laid on {branch}, but {failed}\n"
+              f"      Action: fix it, then {_commit_steps(root)}.")
+        return 1
     print(f"Branch {branch}: forge {old} -> {new}, at NapkinStack {version}.")
     if carried:
         print("What the project had written in the files that moved moved with them:")
@@ -1071,8 +1099,9 @@ def change_answer(root: Path, name: str, wanted: object, was: str, session: str 
         for path in conflicts:
             print(f"  - {path}")
         trailer = f' --trailer "Agent-Session: {session}"' if session else ""
+        commit = f" -m 'NapkinStack: {name} {was} -> {shown}'{trailer}"
         print("      Action: in each file, keep the right version between <<<<<<< and >>>>>>>, then "
-              f"git add --all && git commit -m 'NapkinStack: {name} {was} -> {shown}'{trailer}.")
+              f"{_commit_steps(root, commit)}.")
         return 1
     if name == "agents" and (root / ".nstack" / "skills.yaml").is_file():
         # The skills follow the declared tools (ADR-0014), in the same commit: S3 reads the same answer.
@@ -1082,13 +1111,10 @@ def change_answer(root: Path, name: str, wanted: object, was: str, session: str 
                   "      Action: fix what it says, then nstack skills, and commit them on this branch.")
     changed = [path for path in _git(root, "status", "--porcelain").stdout.splitlines() if path]
     message = f"NapkinStack: {name} {was} -> {shown}" + (f"\n\nAgent-Session: {session}" if session else "")
-    for args in (("add", "--all"), ("commit", "--quiet", "--message", message)):
-        result = _git(root, *args)
-        if result.returncode:
-            print(f"FAIL [config] The change laid on {branch}, but `git {args[0]}` failed:\n"
-                  f"      {(result.stdout + result.stderr).strip()}\n"
-                  "      Action: fix it, then git add --all && git commit.")
-            return 1
+    if (failed := _commit_update(root, message)) is not None:
+        print(f"FAIL [config] The change laid on {branch}, but {failed}\n"
+              f"      Action: fix it, then {_commit_steps(root)}.")
+        return 1
     print(f"Branch {branch}: {name} {was} -> {shown}, at NapkinStack {version} — "
           f"{len(changed)} file(s), the answers file among them. The decider's word: a pull request a human "
           "approves.")
