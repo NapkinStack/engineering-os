@@ -204,3 +204,35 @@ def test_a_folder_no_sandbox_protects_still_fails_when_unwritable(tmp_path):
             skills.run(tmp_path)
     finally:
         (tmp_path / ".agents").chmod(0o755)
+
+
+def test_an_update_commits_the_skills_an_agent_s_sparse_clone_leaves_out(tmp_path):
+    """#734: in an agent's clone the skills are outside the sparse checkout; `git add --all` skipped them,
+    and the update's commit held the playbooks without the skills that follow them. They are committed,
+    then left out of the working tree again, as the agent's sandbox needs."""
+    import subprocess
+
+    from napkinstack import project
+
+    def git(*args):
+        return subprocess.run(["git", *args], cwd=tmp_path, capture_output=True, text=True, check=True).stdout
+
+    git("init", "-q", "-b", "main")
+    git("config", "user.name", "P")
+    git("config", "user.email", "p@example.com")
+    skill = tmp_path / ".claude/skills/kept/SKILL.md"
+    skill.parent.mkdir(parents=True)
+    skill.write_text("old\n", encoding="utf-8")
+    (tmp_path / "AGENTS.md").write_text("old\n", encoding="utf-8")
+    git("add", "--all")
+    git("commit", "-qm", "start")
+    git("sparse-checkout", "set", "--no-cone", "/*", "!/.claude/skills/")
+    assert not skill.exists()
+    skill.parent.mkdir(parents=True)
+    skill.write_text("new\n", encoding="utf-8")  # as the update regenerates it
+    (tmp_path / "AGENTS.md").write_text("new\n", encoding="utf-8")
+    assert project._commit_update(tmp_path, "NapkinStack a -> b") is None
+    assert git("show", "HEAD:.claude/skills/kept/SKILL.md") == "new\n"
+    assert git("show", "HEAD:AGENTS.md") == "new\n"
+    assert not git("status", "--porcelain").strip()
+    assert not skill.exists() and git("ls-files", "-v", ".claude/skills").startswith("S "), "left out again"
