@@ -204,7 +204,9 @@ says so, stale or not; a person with no `--session` renews their own. An agent r
 `nstack agent run`, when its own App's identity committed every event that put a session on the
 hold, `nstack claim D30 --person @alice --session <it>` renews it, says so and records the session
 it leaves, and `nstack unclaim D30 --person @alice --session <it>` gives it back. Two live sessions
-of one agent are therefore one holder. A renewed
+of one agent are therefore one holder. The hold keeps every session put on it, which K5 reads; what
+`claim`, `nstack plan` and a refusal say names the latest one, `session <it> (+N earlier)`, and a
+renewal from an earlier session makes it the latest again. A renewed
 hold with no work branch left gets its first one again, unless the deliverable is merged.
 
 An empty branch its claim started for another title of the same id — an earlier cycle's `D30` —

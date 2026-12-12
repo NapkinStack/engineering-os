@@ -205,8 +205,9 @@ def read(root: Path, cycle: str, ident: str) -> Hold:
             found.person, found.sessions, found.identities, found.since = person, [], set(), int(at)
         if event in ("claim", "take-over", "renew", "deliver") and session:
             found.identities.add(committer.casefold())
-            if session not in found.sessions:
-                found.sessions.append(session)
+            if session in found.sessions:  # the latest event's session is the current one (#746)
+                found.sessions.remove(session)
+            found.sessions.append(session)
         found.criteria = [one.strip() for one in criteria.split("\x1d") if one.strip()] if event == "deliver" else []
         # "<full sha> #<n>": the commit, then the pull request its subject names, when it names one (#666)
         found.merged = [one.split()[0] for one in merged.split("\x1d") if one.strip()] if event == "deliver" else []
@@ -228,8 +229,15 @@ def when(at: int) -> str:
     return datetime.datetime.fromtimestamp(at, datetime.timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
 
 
+def latest(sessions: list[str]) -> str:
+    """The session of the hold's latest event, and how many earlier ones it keeps (#746): an agent
+    restarted at every merge renews from a new session each time; the hold keeps them all for K5."""
+    earlier = f" (+{len(sessions) - 1} earlier)" if len(sessions) > 1 else ""
+    return f"{sessions[-1]}{earlier}" if sessions else ""
+
+
 def said(found: Hold) -> str:
-    sessions = f", session {', '.join(found.sessions)}" if found.sessions else ""
+    sessions = f", session {latest(found.sessions)}" if found.sessions else ""
     return f"held by {found.person}{sessions}, since {when(found.since)}, last worked on {when(found.worked)}"
 
 
@@ -655,11 +663,11 @@ def claim(root: Path, ident: str, session: str | None = None, person: str | None
             print(refused)
             return 1
         where = f"pushed to {name}"  # git failed after the remote took it: the event is on record
-    left = f"{previous.person}, session {', '.join(previous.sessions)}" if previous and previous.sessions \
+    left = f"{previous.person}, session {latest(previous.sessions)}" if previous and previous.sessions \
         else (previous.person if previous else "")
     done = {"claim": "taken", "renew": "renewed", "take-over": f"taken over from {left}"}
     print(f"{ident} {done[event]}: held by {person}" + (f", session {session}" if session else "")
-          + (f" — the same agent identity {agent} as session {', '.join(current.sessions)}"
+          + (f" — the same agent identity {agent} as session {latest(current.sessions)}"
              if agent and event == "renew" else "")
           + f"; {where}.")
     if event != "renew":
@@ -1198,7 +1206,7 @@ def delivered(root: Path, path: Path, data: dict) -> set[str]:
 
 
 def _recorded_said(found: Hold) -> str:
-    sessions = f", session {', '.join(found.sessions)}" if found.sessions else ""
+    sessions = f", session {latest(found.sessions)}" if found.sessions else ""
     held = "; ".join(found.criteria)
     return f"delivered by {found.person}{sessions}, on {when(found.worked)}" + (f" — {held}" if held else "")
 
