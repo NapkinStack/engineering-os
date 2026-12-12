@@ -186,7 +186,7 @@ def run(root: Path, check_only: bool = False) -> int:
     withdrawn = []
     for folder in unwanted:
         try:
-            if _withdraw(root / folder):
+            if _withdraw(root / folder) | bool(_unstage_hidden(root, folder, set())):
                 withdrawn.append(folder)
         except OSError as exc:  # the sandbox protects .claude/skills/ alone (D261)
             if folder != FOLDERS[0]:
@@ -213,6 +213,7 @@ def run(root: Path, check_only: bool = False) -> int:
                 if not any(made_dir.iterdir()):
                     made_dir.rmdir()
                 removed.add(made_dir.name)
+        removed.update(_unstage_hidden(root, folder, set(mapping)))
     written = [folder.as_posix() for folder in wanted if not any(said.startswith(f"{folder.as_posix()}/") for said in refused)]
     print(f"Skills generated in {' and '.join(f'{folder}/' for folder in written) or 'no folder'}: {len(mapping)}"
           + (f"; removed, their playbook gone: {', '.join(sorted(removed))}" if removed else ""))
@@ -266,6 +267,31 @@ def _withdraw(folder: Path) -> bool:
         if empty.is_dir() and not any(empty.iterdir()):
             empty.rmdir()
     return done
+
+
+def _unstage_hidden(root: Path, folder: Path, keep: set[str]) -> set[str]:
+    """In an agent's sparse clone the skills are committed but kept out of the working tree (D261): a
+    generated skill there whose playbook is gone — none kept, for a folder no declared tool reads — is
+    invisible to the globs above. Its removal is staged, for the commit that follows (#734). The names."""
+    try:
+        listed = subprocess.run(["git", "-C", str(root), "ls-files", "-v", "-z", "--", f"{folder.as_posix()}/*/SKILL.md"],
+                                capture_output=True, text=True, check=False)
+    except OSError:
+        return set()
+    if listed.returncode:  # not a repository
+        return set()
+    removed = set()
+    for entry in listed.stdout.split("\0"):
+        tag, _, path = entry.partition(" ")
+        name = Path(path).parent.name
+        if tag != "S" or name in keep or (root / path).exists():
+            continue
+        shown = subprocess.run(["git", "-C", str(root), "show", f":{path}"], capture_output=True, text=True, check=False)
+        if MARK in shown.stdout and not subprocess.run(
+                ["git", "-C", str(root), "rm", "--quiet", "--cached", "--sparse", "--", path],
+                capture_output=True, check=False).returncode:
+            removed.add(name)
+    return removed
 
 
 def _ignored(root: Path, folders: tuple[Path, ...] = FOLDERS) -> list[str]:

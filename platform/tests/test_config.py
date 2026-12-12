@@ -443,3 +443,28 @@ def test_a_project_that_never_answered_agents_gets_no_adapter(tmp_path, made):
     root = _project(tmp_path, made)
     assert not (root / ".gemini").exists() and not (root / ".aider.conf.yml").exists()
     assert yaml.safe_load((root / ".copier-answers.yml").read_text(encoding="utf-8"))["agents"] == ""
+
+
+def test_a_setting_commits_the_skills_an_agent_s_sparse_clone_leaves_out(tmp_path, made, capsys):
+    """#734: in an agent's clone .claude/skills/ is outside the sparse checkout. config agents withdrew
+    nothing there and committed with `git add --all`, which skipped what it regenerated: now the
+    withdrawal is staged, the regenerated skills committed, then left out of the working tree again."""
+    root = tmp_path / "demo"
+    answers = {"project_name": "Demo", "owner_team": "acme/platform", "forge": "github", "github_repo": "acme/demo",
+               "agents": "claude-code, codex"}
+    assert project.init(root, answers, str(made), "HEAD") == 0
+    assert _git(root, "ls-files", ".claude/skills"), "committed by init"
+    subprocess.run(["git", "sparse-checkout", "set", "--no-cone", "/*", "!/.claude/skills/"], cwd=root, check=True)
+    assert not (root / ".claude/skills").exists()
+    capsys.readouterr()
+    assert config.run(root, "agents", "codex", session="s-9") == 0, capsys.readouterr().out
+    assert not _git(root, "ls-files", ".claude/skills"), "the skills no declared tool reads leave the commit"
+    assert not _git(root, "status", "--porcelain")
+    _git(root, "switch", "-q", "main")
+    _git(root, "merge", "-q", "--ff-only", "nstack/config-agents")
+    _git(root, "branch", "-q", "-d", "nstack/config-agents")
+    capsys.readouterr()
+    assert config.run(root, "agents", "", session="s-9") == 0, capsys.readouterr().out
+    assert _git(root, "ls-files", ".claude/skills"), "regenerated and committed"
+    assert not _git(root, "status", "--porcelain")
+    assert not (root / ".claude/skills").exists(), "left out of the working tree again"
