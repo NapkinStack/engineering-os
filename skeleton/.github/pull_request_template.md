@@ -20,7 +20,9 @@ expand/contract sequence, not a single PR (`.nstack/handbook/03-contracts.md`).>
 
 Deliverable: D<n>
 
-> A deliverable of the current cycle (`docs/project/cycles/`), ready or in progress. Work
+> A deliverable of the current cycle (`docs/project/cycles/`), ready or in progress. A lot —
+> several deliverables of one module, up to the project's `lot_size` — has one line each, and a
+> title ending `(D<n>, D<m>)` (`.nstack/playbooks/coordination.md`, *Group a lot*). Work
 > outside the cycle — an incident, a production defect — carries the `out-of-cycle` label,
 > and replaces the line above with `Out of cycle: <reason>`. A pull request that changes no
 > module beyond its description — manifest, `AGENTS.md`, `README.md`, `docs/` — such as a

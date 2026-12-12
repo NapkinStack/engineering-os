@@ -48,6 +48,9 @@ SETTINGS: dict[str, Setting] = {
     "review_budget_lines": Setting(int, lambda answers: 400,
                                    "lines a pull request changes before P2 warns, generated files left out"),
     "review_budget_files": Setting(int, lambda answers: 15, "files a pull request changes before P2 warns"),
+    "lot_size": Setting(int, lambda answers: 4,
+                        "deliverables of one module a pull request may deliver at once, a lot: one review, "
+                        "one verifier, one squash; K3 refuses more"),
     "upstream_feedback": Setting(str, lambda answers: "ask",
                                  "how a report on nstack itself leaves: a person sends each from their terminal, "
                                  "the drafter sends it at once, or nothing is reported upstream", ("ask", "auto", "off")),

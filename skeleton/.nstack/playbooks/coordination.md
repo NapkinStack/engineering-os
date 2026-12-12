@@ -51,6 +51,34 @@ those rules hold for several agents at once, and keeps the decider's attention f
 4. Give the author the deliverable, its acceptance criteria, its module and its oracle — not your
    own reading of the code. Its context is its own (`.nstack/handbook/04-ai-context.md` §3).
 
+## Group a lot: several deliverables, one review
+
+A **lot** is several deliverables of one module delivered by one pull request — up to the project's
+`lot_size`, 4 by default — to pay one slow end-to-end run, one review and one verifier instead of
+several. Each deliverable stays the unit of acceptance: its own `Deliverable:` line, its own
+criteria and hold (K3 and K5 judge each), its own rows on the one sheet, each opening with its id (`D<n> — Given …`), its own
+record after the merge (`nstack deliver D<n> --held '#<pr>'`). The lot is the unit of change: one
+review, one squash, one revert — all or nothing. Its diff stays within the review budget, as any
+pull request's (P2): the budget bounds what one verifier reads.
+
+Group intelligently:
+
+- **One module** — K3 refuses a lot across two.
+- **One coherent subject** — the deliverables share a surface or code, so the one verifier reads
+  one story, not several stitched together. Unrelated deliverables of the same module are not a lot.
+- **Dependent risks together, independent ones apart** — deliverables that fail together belong
+  together; one that could fail alone is delivered alone, so its failure blocks nothing else.
+- **A red deliverable leaves the lot** — when one breaks the run or draws a blocking finding, it
+  is taken out (its commits reverted on the branch, its `Deliverable:` line and its title id
+  removed, its sheet rows dropped) and delivered later on its own; the rest lands. Never bisect a
+  lot.
+- **Within the budget** — if the lot's diff goes past it, split the lot rather than raise the budget.
+
+The title names each, as `deliver` reads a squash: `<what it does> (D<n>, D<m>)` — and none
+without its `Deliverable:` line, since `deliver` would record it. Each
+deliverable's hold stays its author's; an author working a lot works on one branch, and the other
+deliverables' branches stay empty.
+
 ## Name the verifier of each change
 
 Each change that owes a test sheet gets a verifier who did not write it: a session started fresh
