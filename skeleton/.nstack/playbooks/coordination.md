@@ -56,7 +56,7 @@ those rules hold for several agents at once, and keeps the decider's attention f
 A **lot** is several deliverables of one module delivered by one pull request — up to the project's
 `lot_size`, 4 by default — to pay one slow end-to-end run, one review and one verifier instead of
 several. Each deliverable stays the unit of acceptance: its own `Deliverable:` line, its own
-criteria and hold (K3 and K5 judge each), its own rows on the sheet (`D<n> — Given …`), its own
+criteria and hold (K3 and K5 judge each), its own rows on the one sheet, each opening with its id (`D<n> — Given …`), its own
 record after the merge (`nstack deliver D<n> --held '#<pr>'`). The lot is the unit of change: one
 review, one squash, one revert — all or nothing. Its diff stays within the review budget, as any
 pull request's (P2): the budget bounds what one verifier reads (PDR-0033).

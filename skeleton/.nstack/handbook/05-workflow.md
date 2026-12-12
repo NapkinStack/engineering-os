@@ -439,7 +439,8 @@ criticality or its user-visible surface does change the module. Both are read be
 the change, and the stricter applies.
 
 The rows below are an example, from a sign-in module. A sheet's own scenarios come from the
-acceptance criteria of its deliverable.
+acceptance criteria of its deliverable; a lot's sheet holds each deliverable's, each row opening with
+its id (`D<n> — Given …`), signed by its one verifier (PDR-0033).
 
 | # | Given · when · then | Kind | Result | Evidence | Commit | Confirmed |
 |---|---|---|---|---|---|---|
