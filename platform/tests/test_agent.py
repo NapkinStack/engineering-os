@@ -12,6 +12,7 @@ import json
 import os
 import re
 import socket
+import shutil
 import subprocess
 import sys
 import threading
@@ -1310,3 +1311,133 @@ def test_the_suite_started_in_a_session_runs_outside_it(tmp_path):
                            f"{__file__}::test_no_test_sees_the_agent_session_it_runs_in"],
                           env=inside, capture_output=True, text=True)
     assert done.returncode == 0, done.stdout + done.stderr
+
+
+@pytest.mark.parametrize("executable, why", [
+    ("/srv/u/.cache/uv/archive-v0/Ab12/bin/python", "uvx"),
+    ("/tmp/.tmpAgVKkD/archive-v0/Ab12/bin/python", "uvx"),
+    ("/srv/u/.cache/uv/builds-v0/.tmp1/bin/python", "uvx"),
+    ("/srv/u/.local/share/pipx/.cache/0a1b/bin/python", "pipx run"),
+    ("/srv/u/.cache/pipx/0a1b/bin/python", "pipx run"),
+    ("/srv/u/Library/Caches/pipx/0a1b/bin/python", "pipx run"),  # macOS
+    ("D:/srv/u/AppData/Local/pipx/pipx/Cache/0a1b/Scripts/python.exe", "pipx run"),  # Windows
+    ("/var/cache/pipx/0a1b/bin/python", "pipx run"),  # XDG_CACHE_HOME elsewhere
+    ("/srv/u/.local/share/uv/tools/napkinstack/bin/python", None),
+    ("/srv/u/.local/share/pipx/venvs/napkinstack/bin/python", None),  # pipx install: kept
+    ("/work/project/.venv/bin/python", None),
+])
+def test_an_engine_that_will_not_outlive_its_command_is_told(executable, why):
+    """#739: uvx and pipx run keep their environment in a cache they may remove — `--no-cache` at exit."""
+    said = agent._disposable(executable)
+    assert (said is None) if why is None else (why in said), said
+
+
+def test_a_pipx_run_environment_is_told_by_its_expiry_file_wherever_pipx_keeps_it(tmp_path):
+    """#747's verifier: PIPX_HOME chosen by a person puts pipx run's cache anywhere; pipx writes
+    `pipx_expiry` at the root of every environment it runs, never in one it installs."""
+    python = tmp_path / "opt" / "tools" / ".cache" / "0a1b" / "bin" / "python"
+    python.parent.mkdir(parents=True)
+    python.touch()
+    assert agent._disposable(str(python)) is None
+    (python.parent.parent / "pipx_expiry").touch()
+    assert "pipx run" in agent._disposable(str(python))
+
+
+def test_the_repair_is_said_alike_everywhere_with_the_hooks_own_pre_commit():
+    """#747's verifier: the shim, the helper and status named another install than add's FAIL; without
+    pre-commit installed beside the engine, the hooks' fallback to the PATH finds none."""
+    said = agent._gone("scout", "/x/bin/python")
+    assert agent.REPAIR.format(name="scout") in said
+    assert "--with-executables-from pre-commit" in agent.REPAIR and "napkinstack==" in agent.REPAIR
+    assert "(" not in said and ")" not in said, "a Windows .cmd block would end at one"
+
+
+def test_a_cmd_echo_keeps_a_path_with_parentheses_or_an_ampersand_inside_its_block():
+    """#747's verifier: `C:\\Program Files (x86)\\…` ended the .cmd shim's block at its `)`."""
+    escaped = agent._cmd_echo("C:/Program Files (x86)/a&b/python.exe | <x> ^ %PATH%")
+    assert escaped == "C:/Program Files ^(x86^)/a^&b/python.exe ^| ^<x^> ^^ %%PATH%%", escaped
+
+
+def test_add_refuses_to_write_a_disposable_engine_into_files_that_outlive_it(forge, project, monkeypatch, capsys):
+    """#739: the shim, the credential helper and the hooks call the engine back by its interpreter."""
+    monkeypatch.setattr(sys, "executable", "/tmp/.tmpAgVKkD/archive-v0/Ab12/bin/python")
+    assert agent.add(project, "scout", browser=Browser()) == 1
+    out = capsys.readouterr()
+    said = out.out + out.err
+    assert "FAIL [agent]" in said and "uvx" in said and "uv tool install" in said and "uv run nstack" in said, said
+    assert not Forge.calls, "refused before the forge is asked"
+
+
+def _dead(tmp_path) -> str:
+    return str(tmp_path / "gone" / "bin" / "python")
+
+
+def test_a_shim_and_a_helper_whose_engine_is_gone_say_the_repair(forge, project, tmp_path, monkeypatch):
+    """#739: a shell error naming a temporary path was all the person saw."""
+    tools = tmp_path / "tools"
+    tools.mkdir()
+    (tools / "gh").write_text('#!/bin/sh\necho "args=$*"\n')
+    (tools / "gh").chmod(0o755)
+    monkeypatch.setenv("PATH", f"{tools}{os.pathsep}{os.environ['PATH']}")
+    assert agent.add(project, "scout", browser=Browser()) == 0
+    with monkeypatch.context() as gone:
+        gone.setattr(sys, "executable", _dead(tmp_path))
+        assert agent._shim("scout")
+        helper = agent._helper("scout")
+    shim = Path(os.environ["NSTACK_AGENTS_HOME"]) / "scout" / "bin" / "gh"
+    for done in (subprocess.run([str(shim), "pr", "list"], capture_output=True, text=True),
+                 subprocess.run(["sh", "-c", helper.removeprefix("!") + " get"], input="protocol=https\nhost=github.com\n\n",
+                                capture_output=True, text=True)):
+        assert done.returncode != 0 and "args=" not in done.stdout, done
+        assert _dead(tmp_path) in done.stderr and "nstack agent add scout" in done.stderr, done.stderr
+        assert "No such file" not in done.stderr, done.stderr
+
+
+def test_status_warns_of_an_engine_gone_from_the_shim_the_helper_or_a_hook(forge, project, tmp_path, monkeypatch):
+    """#739: an agent set up from uvx was silently unusable until its first gh call or push."""
+    tools = tmp_path / "tools"
+    tools.mkdir()
+    (tools / "gh").write_text('#!/bin/sh\necho "args=$*"\n')
+    (tools / "gh").chmod(0o755)
+    monkeypatch.setenv("PATH", f"{tools}{os.pathsep}{os.environ['PATH']}")
+    assert agent.add(project, "scout", browser=Browser()) == 0
+    healthy = _run("status", env=dict(agent._environment("scout")))
+    assert "engine gone" not in healthy.stdout + healthy.stderr
+    clone = Path(agent._load("scout")["clone"])
+    with monkeypatch.context() as gone:
+        gone.setattr(sys, "executable", _dead(tmp_path))
+        agent._shim("scout")
+        helper = agent._helper("scout")
+    _git("config", "--local", "--unset-all", "credential.helper", cwd=clone)
+    _git("config", "--local", "--add", "credential.helper", helper, cwd=clone)
+    hook = clone / ".git" / "hooks" / "pre-push"  # as pre-commit writes it: its interpreter, a fallback
+    hook.write_text(f"#!/usr/bin/env bash\n# File generated by pre-commit\nINSTALL_PYTHON='{tmp_path / 'hooks-gone'}'\n")
+    done = _run("status", env=dict(agent._environment("scout")))
+    said = done.stdout + done.stderr
+    gone = [line for line in said.splitlines() if "engine gone" in line]
+    assert len(gone) == 2 and "nstack agent add scout" in said, said
+    assert _dead(tmp_path) in gone[0] and "the gh shim" in gone[0] and "the git credential helper" in gone[0], gone
+    assert str(tmp_path / "hooks-gone") in gone[1] and "the hooks" in gone[1], gone
+
+
+def test_status_of_an_agent_whose_clone_is_gone_says_so_and_does_not_crash(forge, project, tmp_path, monkeypatch):
+    """#747's verifier: status read the clone's git configuration with no clone left — a traceback."""
+    tools = tmp_path / "tools"
+    tools.mkdir()
+    (tools / "gh").write_text('#!/bin/sh\necho "args=$*"\n')
+    (tools / "gh").chmod(0o755)
+    monkeypatch.setenv("PATH", f"{tools}{os.pathsep}{os.environ['PATH']}")
+    assert agent.add(project, "scout", browser=Browser()) == 0
+    shutil.rmtree(agent._load("scout")["clone"])
+    done = _run("status", env=dict(agent._environment("scout")))
+    assert "Traceback" not in done.stderr, done.stderr
+
+
+def test_an_interpreter_that_exists_but_cannot_run_is_said_alike_by_the_shim_and_status(tmp_path):
+    """#747's verifier: the shim tested -x, status tested existence; both now say gone or not runnable."""
+    python = tmp_path / "python"
+    python.write_text("")
+    python.chmod(0o644)
+    assert not agent._runs(str(python)) and not agent._runs(str(tmp_path / "none"))
+    python.chmod(0o755)
+    assert agent._runs(str(python))

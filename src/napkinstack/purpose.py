@@ -176,7 +176,8 @@ PURPOSE: dict[str, tuple[str, tuple[tuple[str, str], ...]]] = {
               (("who am I, as an agent", "nstack agent status"),)),
     "agent add": ("Creates the agent's GitHub App (one click), has the person install it (one click), and "
                   "clones the project for the agent to work as it. Use it once per agent; a person's command, "
-                  "never an agent's.",
+                  "never an agent's, from an installed engine: uvx or pipx run is refused, its files would call "
+                  "an interpreter removed later.",
                   (("an agent named scout", "nstack agent add scout"),
                    ("a second agent with its own clone", "nstack agent add challenger --clone ../project-challenger"))),
     "agent run": ("Starts a command as the agent, always in the agent's clone whatever the current folder, "
@@ -189,8 +190,8 @@ PURPOSE: dict[str, tuple[str, tuple[tuple[str, str], ...]]] = {
                     "narrowed by --repo, the agent's and those alone), valid one hour. Use it when a "
                     "tool outside git and gh needs the agent's forge access.",
                     (("a token for scout", "nstack agent token scout"),)),
-    "agent status": ("Says who this agent is — its App, repository, clone, gh and hooks — or, for a person, "
-                     "this project's agents. Use it at the start of an agent's session, or to see which agents "
+    "agent status": ("Says who this agent is — its App, repository, clone, gh and hooks, and an engine its files "
+                     "call that is gone — or, for a person, this project's agents. Use it at the start of an agent's session, or to see which agents "
                      "exist.",
                      (("this session's agent", "nstack agent status"), ("every project's agents here", "nstack agent status --all"))),
     "agent credential": ("Git's credential helper, set in the agent's clone. Never use it by hand: git calls it, "

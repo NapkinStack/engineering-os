@@ -296,6 +296,18 @@ is read from `origin` when that URL is on the forge's host (https, ssh or `git@h
 an SSH host alias from `~/.ssh/config` is not resolved) — `nstack agent status` reads it the same
 way.
 
+Run `nstack agent add` from an installed engine (`uv tool install`, above, or `uv run nstack …` in a
+synced checkout of its sources). The agent's `gh`, its git credential helper and its hooks call the
+engine back by the interpreter that ran `add`. `uvx` keeps that interpreter in uv's cache, which
+`uv cache clean` removes and `--no-cache` removes at exit, and `pipx run` keeps it in pipx's cache:
+`add` refuses both, wherever pipx keeps its cache, and says how to install. If an interpreter they
+call is gone anyway, or cannot run, `gh` and `git push` print one line naming the repair, and
+`nstack agent status` lists them under *engine gone*. A commit's hooks fall back to the
+`pre-commit` on `PATH`; with none there, pre-commit's own "not found" is what a commit prints, and
+`agent status` names the repair. The repair: `uv tool install "napkinstack==<version>"
+--with-executables-from pre-commit`, then `nstack agent add <name>` again. The App and the clone
+are kept, and those files are rewritten.
+
 **Your gestures stay in your terminal.** Everything in the agent's session runs as the agent — a
 command you type through its tool too (Claude Code's `!`, any tool's shell escape): `gh` there is
 the agent's, and the forge records the agent. A gesture the method gives you — an approval, a merge
