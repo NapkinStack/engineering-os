@@ -69,7 +69,7 @@ Surveyed on #755 (2026-12-12), each with its source:
 1. **A lot** is up to `lot_size` deliverables (4 by default; the decider's setting, read at the
    base so that a pull request never raises its own ceiling) of **one module**, in one pull request.
 2. **Each deliverable is judged**: one `Deliverable:` line each; K3 judges every line (in the
-   cycle, ready or in progress, not already on record, named by the title as `deliver` reads a
+   cycle, ready or in progress — one already on record warned of, not refused —, named by the title as `deliver` reads a
    squash: `<what it does> (D<n>, D<m>)`), and refuses a lot over `lot_size` or across modules; K5
    judges each hold.
 3. **One review**: the lot's diff stays within `review_budget_lines` and `review_budget_files`

@@ -31,7 +31,7 @@ Rules:
 Templates, whose file name starts with "_", are not checked. `nstack plan` then says the project
 across its cycles (`project`), a display that never fails.
 
-Usage :  nstack plan [--root ROOT]
+Usage :  nstack plan [--root ROOT] [--prune]
 Output:  0 when the charter and the cycles are valid, or absent; 1 otherwise.
 A root without docs/project/, such as the NapkinStack repository itself, is out of scope.
 """

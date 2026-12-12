@@ -12,7 +12,7 @@ identity: *The agent commits as the App*); `[labels]` the labels the pull reques
 flowchart LR
     W["Workstation<br/>and forge settings"]:::place --> L["L · G"]:::rule
     C["Every commit<br/>and every CI run"]:::place --> F["M · B · S · C · H"]:::rule
-    P["A pull request"]:::place --> R["P · T · K · V · A · R · C9"]:::rule
+    P["A pull request"]:::place --> R["P · T · K · V · A · R · C1 · C9 · C11"]:::rule
     D["The default branch"]:::place --> X["W"]:::rule
 
     classDef place fill:#374151,color:#fff
@@ -72,7 +72,7 @@ Run by `nstack skills --check`, and `nstack fitness` with the others.
 
 ## C — the discovery, the charter and the cycles
 
-Run by `nstack plan` and `nstack fitness`; `C1` and `C9` on a pull request by `nstack pr-check`.
+Run by `nstack plan` and `nstack fitness`; `C1`, `C9` and `C11` on a pull request by `nstack pr-check`.
 
 | Code | Refuses | Why |
 |---|---|---|
@@ -115,7 +115,7 @@ Run by `nstack pr-check`, which `nstack attest` runs too.
 | Code | Refuses | Why |
 |---|---|---|
 | `T1` | A change that owes a test sheet and carries none, or whose description lists a scenario the verifier's signed sheet (a comment or a review of their own) does not hold in the same words | `05-workflow.md` §7, *The test sheet* |
-| `T2` | A sheet with no verifier, a verifier who is an author, a person named verifier with no hand on the pull request — no signed sheet, no edit of its description, no review, no comment —, a row left empty, or a row with more cells than its header; in a lot, a row naming none of its deliverables (`D<n> — Given …` or a `Deliverable` column), or a deliverable with no row | `05-workflow.md` §7, *The test sheet* |
+| `T2` | A sheet with no verifier, a verifier who is an author, a person named verifier with no hand on the pull request — no signed sheet, no edit of its description, no review, no comment —, a row left empty, or a row with more cells than its header; in a lot, a row naming none of its deliverables (`D<n> — Given …` or a `Deliverable` column) or another, or a deliverable with no row | `05-workflow.md` §7, *The test sheet* |
 | `T3` | A scenario passed with no evidence, or no commit it was verified on | `05-workflow.md` §7, *The test sheet* |
 | `T4` | Evidence older than the head commit | `05-workflow.md` §7, *The test sheet* |
 | `T5` | A scenario failed, or left not verified with no `human only — <reason>` | `05-workflow.md` §7, *The test sheet* |
@@ -156,7 +156,7 @@ it has no cycle, K1 to K3 and K5 say nothing there, and every other rule applies
 |---|---|---|
 | `K1` | In a framed project, delivery work with no accepted cycle | `.nstack/handbook/project.md`, *What CI checks* |
 | `K2` | Delivery work from the cycle's end date — its first day over: the circuit breaker | `.nstack/handbook/project.md`, *What CI checks* |
-| `K3` | Delivery work that names no ready or in-progress deliverable — every `Deliverable:` line judged; a lot of more than `lot_size` deliverables (read at the base), or of more than one module —; or whose title — and, on GitHub, its one commit's subject when it has one — would not name each deliverable once squashed on the default branch: `D<n> — …` or `… (D<n>)`, a lot `… (D<n>, D<m>)`, and names none without its `Deliverable:` line (given as `PR_TITLE` or `--title`; with none, not checked); a deliverable of no module is no part of a module's lot; an unreadable `lot_size` is said and read as the default | `.nstack/handbook/project.md`, *What CI checks* |
+| `K3` | Delivery work that names no ready or in-progress deliverable — every `Deliverable:` line judged; a lot of more than `lot_size` deliverables (read at the base), or of more than one module —; or whose title — and, on GitHub, its one commit's subject when it has one — would not name each deliverable once squashed on the default branch: `D<n> — …` or `… (D<n>)`, a lot `… (D<n>, D<m>)`, and names none without its `Deliverable:` line (given as `PR_TITLE` or `--title`; with none, not checked); a deliverable of no module goes on its own; a deliverable already on record is warned of, never refused; an unreadable `lot_size` is said and read as the default | `.nstack/handbook/project.md`, *What CI checks* |
 | `K4` | The out-of-cycle label with no justification | `.nstack/handbook/project.md`, *What CI checks* |
 | `K5` | Delivery work for a deliverable — any of a lot's — someone else holds — from none of the hold's sessions (a merge counts), nor its person's account | `.nstack/handbook/project.md`, *Who holds a deliverable* |
 
