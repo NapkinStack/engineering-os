@@ -64,7 +64,7 @@ pull request's (P2): the budget bounds what one verifier reads.
 
 Group intelligently:
 
-- **One module** — K3 refuses a lot across two.
+- **One module** — K3 refuses a lot across two; a deliverable of no module (a spike, a record) goes on its own.
 - **One coherent subject** — the deliverables share a surface or code, so the one verifier reads
   one story, not several stitched together. Unrelated deliverables of the same module are not a lot.
 - **Dependent risks together, independent ones apart** — deliverables that fail together belong
