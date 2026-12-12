@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import datetime
 import os
+import re
 import subprocess
 from pathlib import Path
 
@@ -1525,3 +1526,38 @@ def test_a_newer_run_left_running_or_passed_is_not_re_run(tmp_path):
     alone.mkdir()
     posts, _ = run_sheet_signed(alone, [{"id": 1, **RUN_PASSED}], {})
     assert posts == ["POST repos/o/r/actions/runs/1/rerun"], posts
+
+
+def test_no_delivered_template_mentions_an_account():
+    """#742: `<@handle, …>` left in a description, as the template asks of the Verifier line, mentioned
+    the real account `handle` on every pull request. No text a description, an issue or a form is
+    made from holds a bare `@name` outside a code span; GitHub notifies no mention inside one."""
+    skeleton = Path(__file__).resolve().parents[2] / "skeleton"
+    sources = [skeleton / ".github" / "pull_request_template.md",
+               *sorted(path for folder in (skeleton / ".github" / "ISSUE_TEMPLATE", skeleton / ".nstack" / "forms")
+                       for path in folder.rglob("*") if path.is_file())]
+    mention = re.compile(r"(?<![\w@`/.])@[A-Za-z0-9][A-Za-z0-9-]*")
+    found = []
+    for source in sources:
+        text = re.sub(r"```.*?```", lambda fence: "\n" * fence[0].count("\n"),  # its lines kept, counted
+                      source.read_text(encoding="utf-8"), flags=re.S)
+        for number, line in enumerate(text.splitlines(), 1):
+            for name in mention.findall(re.sub(r"`[^`]*`", "", line)):
+                found.append(f"{source.relative_to(skeleton)}:{number}: {name}")
+    assert not found, "\n".join(found)
+
+
+def test_the_template_s_verifier_line_left_as_is_names_no_one():
+    """#742: the Verifier line the template asks to leave as it is reads as no verifier, the old line
+    too: before, `@handle` was taken for a person, and a sheet nobody signed warned "[T2] the sheet is
+    signed in the description"."""
+    template = (Path(__file__).resolve().parents[2] / "skeleton" / ".github" / "pull_request_template.md")
+    text = template.read_text(encoding="utf-8")
+    line = next(found for found in text.splitlines() if found.startswith("Verifier:"))
+    assert not list(pull_request.HANDLES.finditer(line)), line
+    assert pull_request.read_sheet(text)[0] == ""
+    old = "Verifier: <@handle, or session and the agent session's identifier> — <on approval agent: what it is expert in>"
+    for verifier in (line, old, "Verifier: <x> – <y>", "Verifier: <x>"):
+        assert pull_request.read_sheet(sheet(PASSED).replace("Verifier: session verifier-7 — ran the sheet before "
+                                                             "the diff", verifier))[0] == "", verifier
+    assert pull_request.read_sheet(sheet(PASSED, verifier="@dana — <on approval agent: x>"))[0].startswith("@dana")

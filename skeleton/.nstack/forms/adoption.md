@@ -2,7 +2,7 @@
 decision: proposed          # proposed | go | clarify | stop — the decider decides
 decider: "@<github-handle>" # the human who decides
 decided_on:                 # YYYY-MM-DD, with the decision
-challenger: ""              # from criticality high: @human, or the agent session
+challenger: ""              # from criticality high: a person's handle with its at-sign, or the agent session
 source: "<path or URL>"     # read, never written
 read_at: "<commit, or date and tree hash>"
 round: 1
