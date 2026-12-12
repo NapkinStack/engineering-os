@@ -59,7 +59,7 @@ several. Each deliverable stays the unit of acceptance: its own `Deliverable:` l
 criteria and hold (K3 and K5 judge each), its own rows on the one sheet, each opening with its id (`D<n> — Given …`), its own
 record after the merge (`nstack deliver D<n> --held '#<pr>'`). The lot is the unit of change: one
 review, one squash, one revert — all or nothing. Its diff stays within the review budget, as any
-pull request's (P2): the budget bounds what one verifier reads (PDR-0033).
+pull request's (P2): the budget bounds what one verifier reads.
 
 Group intelligently:
 

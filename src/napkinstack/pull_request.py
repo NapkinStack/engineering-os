@@ -864,7 +864,7 @@ def check_cycle(root: Path, body: str, labels: set[str], today: datetime.date, f
     if len(idents) > size:
         fail("K3", f"this pull request delivers {len(idents)} deliverables ({', '.join(idents)}): a lot is at most "
                    f"{size} (lot_size, {where}).\n      Action: move {', '.join(idents[size:])} to a pull request of "
-                   f"its own, or the decider raises it: nstack config lot_size <n> (PDR-0033).")
+                   f"its own, or the decider raises it: nstack config lot_size <n> (.nstack/playbooks/coordination.md, *Group a lot*).")
     if len({homes[ident] for ident in idents if ident in homes}) > 1:
         fail("K3", "a lot is of one module, and this one spans "
                    + ", ".join(f"{ident} in {homes[ident]}" for ident in idents if ident in homes)
