@@ -95,8 +95,6 @@ DELIVERABLE = re.compile(r"^Deliverable:[ \t]*(D[1-9][0-9]*)\b", re.I | re.M)
 JUSTIFICATION = re.compile(r"^Out of cycle:[ \t]*(\S.*)$", re.I | re.M)
 
 COLUMNS = ("#", "given · when · then", "kind", "result", "evidence", "commit")
-# a lot's row says its deliverable: its scenario opening "D<n> —", or an optional Deliverable column (#754)
-OWNER = re.compile(r"^(D[1-9][0-9]*)[a-z]?\s*[—–-]", re.I)
 # Optional seventh column, read only when a scenario needs it: the head commit and what
 # changed since. A sheet no fix has disturbed never has to carry it (T4, D71).
 CONFIRMED = "confirmed"
@@ -661,30 +659,39 @@ def _split(row: dict, width: int) -> bool:
 
 
 def _owners(row: dict[str, str]) -> list[str]:
-    """The deliverables a lot's row says: its Deliverable cell, else its scenario's opening id."""
-    if "deliverable" in row:
-        return list(dict.fromkeys(found.upper() for found in re.findall(r"\bD[1-9][0-9]*", row["deliverable"], re.I)))
-    found = OWNER.match(row.get("given · when · then", "").strip())
+    """The deliverables a lot's row says: its Deliverable cell, else its scenario opening with the id as
+    `deliver` reads a title opening with one (emphasis set aside)."""
+    from napkinstack import hold
+
+    cell = row.get("deliverable", "")
+    if named := list(dict.fromkeys(found.upper() for found in re.findall(r"\bD[1-9][0-9]*(?=[a-z]?\b)", cell, re.I))):
+        return named
+    found = re.compile(hold._OPENED.pattern, re.I).match(re.sub(r"[*_]", "", row.get("given · when · then", "")).strip())
     return [found[1].upper()] if found else []
 
 
 def _check_lot_rows(rows: list[dict[str, str]], deliverables: list[str], fail: Fail) -> None:
     """T2 for a lot (#754): each row says which of its deliverables it verifies, and each has one."""
     covered: set[str] = set()
+    unread = 0
     for row in rows:
         ident, owners = row["#"] or "?", _owners(row)
+        if row["given · when · then"] in EMPTY or PLACEHOLDER.fullmatch(row["given · when · then"]):
+            continue  # the scenario missing is said on its own
         if not owners:
+            unread += 1
             fail("T2", f"scenario {ident}: says no deliverable of the lot ({', '.join(deliverables)}).\n      Action: "
-                       "open its Given · when · then with the id, \"D<n> — Given …\", or fill a Deliverable column.")
+                       "open its Given · when · then with the id, \"D<n> — Given …\", or name it in a Deliverable "
+                       "column.")
         elif others := [owner for owner in owners if owner not in deliverables]:
             fail("T2", f"scenario {ident}: {', '.join(others)} is no deliverable of this pull request "
                        f"({', '.join(deliverables)}).\n      Action: name one of them, or add its Deliverable: line.")
         covered |= set(owners)
     for ident in deliverables:
         if ident not in covered:
-            fail("T2", f"{ident} has no scenario in the sheet: a lot's sheet holds each deliverable's, from its "
-                       f"acceptance criteria.\n      Action: add its rows, \"{ident} — Given …\" "
-                       "(.nstack/handbook/05-workflow.md §7).")
+            fail("T2", f"{ident} has no scenario in the sheet" + (" that says it" if unread else "")
+                       + ": a lot's sheet holds each deliverable's, from its acceptance criteria.\n      Action: "
+                       f"add its rows, \"{ident} — Given …\" (.nstack/handbook/05-workflow.md §7).")
 
 
 def check_sheet(body: str, head: str, reasons: list[str], fail: Fail,

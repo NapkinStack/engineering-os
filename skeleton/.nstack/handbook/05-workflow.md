@@ -440,8 +440,10 @@ the change, and the stricter applies.
 
 The rows below are an example, from a sign-in module. A sheet's own scenarios come from the
 acceptance criteria of its deliverable; a lot's sheet holds each deliverable's, each row opening with
-its id (`D<n> — Given …`) or saying it in a `Deliverable` column, signed by its one verifier. T2 refuses a
-lot's row that names none of its deliverables, and a deliverable of the lot with no row.
+its id (`D<n> — Given …`) or saying it in a `Deliverable` column, signed by its one verifier. The id reads as
+`nstack deliver` reads a title opening with one (`D<n> —`, `D<n> 3c —`, `D<n>:`); a `Deliverable` cell left empty
+falls back to it. T2 refuses a lot's row that names none of its deliverables or another, and a deliverable of
+the lot with no row — every deliverable of a lot, whichever of its files asks the sheet.
 
 | # | Given · when · then | Kind | Result | Evidence | Commit | Confirmed |
 |---|---|---|---|---|---|---|
