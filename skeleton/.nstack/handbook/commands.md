@@ -1,6 +1,6 @@
 # The commands
 
-<!-- Generated from the engine's parser by `python -m napkinstack.purpose`, on Python 3.13 (argparse lays usage lines differently across versions); never edit it here. -->
+<!-- Generated from the engine's parser by `python -m napkinstack.purpose`, on Python 3.14 (argparse lays usage lines differently across versions); never edit it here. -->
 
 What each `nstack` command is for, when to use it, and an example: the text of
 `nstack <command> --help`, for an agent that reads the project without running nstack. Where
@@ -1032,7 +1032,8 @@ usage: nstack agent add [-h] [--root ROOT] [--mine] [--workflows] [--clone CLONE
 
 Creates the agent's GitHub App (one click), has the person install it (one
 click), and clones the project for the agent to work as it. Use it once per
-agent; a person's command, never an agent's.
+agent; a person's command, never an agent's, from an installed engine: uvx or
+pipx run is refused, its files would call an interpreter removed later.
 
 positional arguments:
   name           the agent's name on this workstation, such as scout
@@ -1106,9 +1107,9 @@ Examples:
 ```text
 usage: nstack agent status [-h] [--root ROOT] [--all] [name]
 
-Says who this agent is — its App, repository, clone, gh and hooks — or, for a
-person, this project's agents. Use it at the start of an agent's session, or to
-see which agents exist.
+Says who this agent is — its App, repository, clone, gh and hooks, and an
+engine its files call that is gone — or, for a person, this project's agents.
+Use it at the start of an agent's session, or to see which agents exist.
 
 positional arguments:
   name         an agent's name (default: this session's agent, NSTACK_AGENT)

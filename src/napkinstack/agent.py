@@ -272,6 +272,35 @@ def _engine() -> str:
     return f'"{Path(sys.executable).as_posix()}" -m napkinstack'
 
 
+def _disposable(executable: str | None = None) -> str | None:
+    """Why the interpreter running this engine will not outlive the command, or None (#739). uvx
+    keeps its environment in uv's cache, which `uv cache clean` or `prune` removes, and `--no-cache`
+    removes at exit; pipx run keeps its own for 14 days."""
+    parts = Path(executable or sys.executable).parts
+    if any(re.fullmatch(r"(archive|builds)-v\d+", part) for part in parts):
+        return "uvx (uv's cache)"
+    if any((one, two) in (("pipx", ".cache"), (".cache", "pipx")) for one, two in zip(parts, parts[1:])):
+        return "pipx run (pipx's cache)"
+    return None
+
+
+def _gone(name: str, python: str) -> str:
+    """What the shim and the helper say when the interpreter they call is gone: one line, no parentheses
+    (a Windows .cmd block would end at one)."""
+    return (f"nstack: agent {name}'s engine is gone, {python} no longer exists. Action: a person runs "
+            f"nstack agent add {name} again from an installed engine - uv tool install napkinstack - the App is kept.")
+
+
+def _helper(name: str) -> str:
+    """git's credential helper for the agent: the engine's, or one line naming the repair when its
+    interpreter is gone (#739) — never a shell error naming a temporary path."""
+    import shlex
+
+    python = Path(sys.executable).as_posix()
+    return (f'!f() {{ test -x "{python}" || {{ echo {shlex.quote(_gone(name, python))} >&2; exit 1; }}; '
+            f'{_engine()} agent credential {name} "$@"; }}; f')
+
+
 def _netrc() -> str | None:
     """A ~/.netrc entry git would hand the forge in the agent's clone: libcurl reads it whatever
     git's configuration, and some versions send its password under the address's own user. None
@@ -353,16 +382,19 @@ def _shim(name: str) -> bool:
         refuse += "".join(f'if "%1"=="pr" if "%2"=="{verb}" echo {said.format(verb)} 1>&2\r\n'
                           for verb in PERSON_GESTURES)
         (folder / "bin" / "gh.cmd").write_text(
-            "@echo off\r\nsetlocal\r\n" + refuse
+            "@echo off\r\nsetlocal\r\n"
+            + f'if not exist "{sys.executable}" (echo {_gone(name, sys.executable)} 1>&2 & exit /b 1)\r\n' + refuse
             + f"for /f \"delims=\" %%t in ('{engine} agent token {name}') do set GH_TOKEN=%%t\r\n"
             f'set GITHUB_TOKEN=\r\nset GH_CONFIG_DIR={folder / "gh"}\r\n"{real}" %*\r\n', encoding="utf-8")
         return True
     import shlex
 
     shim = folder / "bin" / "gh"
+    python = Path(sys.executable).as_posix()
     shim.write_text(
         "#!/bin/sh\n"
         f"# gh as the App of agent {name}: a token minted per call, never kept (nstack agent).\n"
+        f"if [ ! -x {shlex.quote(python)} ]; then echo {shlex.quote(_gone(name, python))} >&2; exit 1; fi\n"
         f'if [ "$1" = auth ]; then case "$2" in {"|".join(sorted(REFUSED_AUTH))})\n'
         '  echo "gh: auth $2 refused - this agent\'s token is minted per call" >&2; exit 2;; esac; fi\n'
         f'if [ "$1" = pr ]; then case "$2" in {"|".join(PERSON_GESTURES)})\n'
@@ -469,7 +501,7 @@ def _clone(app: dict, clone: Path, bot: dict) -> str | None:
     """Clones the repository, or takes the agent's clone made before; configures it to act as the
     App: its name, its address, its credential helper — and git's other helpers emptied first."""
     env = _environment(app["name"])
-    helper = f"!{_engine()} agent credential {app['name']}"
+    helper = _helper(app["name"])
     if clone.exists() and not clone.is_dir():
         return f"{clone} is a file"
     if clone.exists():
@@ -515,6 +547,13 @@ def add(root: Path, name: str, mine: bool = False, workflows: bool = False, clon
     if not NAME.match(name):
         _say(f"FAIL [agent] {name!r} is not a name: lowercase letters, digits and dashes, 25 at most.\n"
              "      Action: nstack agent add scout")
+        return 1
+    if why := _disposable():
+        _say(f"FAIL [agent] this engine runs from {why}: {Path(sys.executable).as_posix()} may be removed once the "
+             f"command ends, and the agent's gh, its git credential helper and its hooks call the engine back by it (#739).\n"
+             f"      Action: install the engine, then run it again: uv tool install \"napkinstack=={__version__}\" "
+             f"--with-executables-from pre-commit, then nstack agent add {name} — or uv run nstack agent add {name} "
+             "in a synced checkout of the engine's sources.")
         return 1
     if said := _netrc():
         _say(said)
@@ -915,7 +954,30 @@ def status(name: str | None, root: Path | None = None, everywhere: bool = False)
              f"  - identity: missing from its own git configuration — any repository but its clone would commit under one "
              f"git makes up from this machine: nstack agent run {name} writes it.\n")
           + "  - a pull request you open is yours to deliver; another agent's or a person's approval merges it, as the project says.")
+    for python, users in _gone_engines(name, clone).items():
+        print(f"  - engine gone: {', '.join(users)} call {python}, which no longer exists.\n"
+              f"      Action: a person runs nstack agent add {name} again from an installed engine "
+              "(uv tool install napkinstack): the App is kept, those files are rewritten.")
     return 0
+
+
+def _gone_engines(name: str, clone: Path) -> dict[str, list[str]]:
+    """The interpreters the agent's files call that no longer exist (#739), each with who calls it."""
+    called: dict[str, list[str]] = {}
+    shim = home() / name / "bin" / ("gh.cmd" if os.name == "nt" else "gh")
+    sources = [("the gh shim", shim.read_text(errors="replace") if shim.is_file() else ""),
+               ("the git credential helper",
+                "\n".join(_git("config", "--local", "--get-all", "credential.helper", cwd=clone).stdout.splitlines()))]
+    for which in ("pre-commit", "pre-push"):
+        hook = clone / ".git" / "hooks" / which
+        text = hook.read_text(errors="replace") if hook.is_file() else ""
+        sources.append(("the hooks", "".join(f'"{found.strip().strip(chr(39) + chr(34))}" -m napkinstack'
+                                             for found in re.findall(r"(?m)^INSTALL_PYTHON=(.+)$", text))))
+    for who, text in sources:
+        for python in re.findall(r'"([^"]+)" -m napkinstack', text):
+            if not Path(python).exists() and who not in called.setdefault(python, []):
+                called[python].append(who)
+    return {python: users for python, users in called.items() if users}
 
 
 def _repos_first(command: list[str]) -> tuple[list[str], list[str]]:
