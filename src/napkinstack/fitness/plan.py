@@ -21,7 +21,7 @@ Rules:
       discovery's decision is go, and none of its form's words once the charter is accepted;
       modules/README.md none of its own once a module holds more than its description
   C12 a cycle does not close while a quarantined test is past its until: the latest closed cycle's
-      ended_on is before every quarantine's until (PDR-0029 §3.3) — the debt stops the cycle's end,
+      ended_on is on or before every quarantine's until (PDR-0029 §3.3) — the debt stops the cycle's end,
       never a delivery
   C10 (a warning) a closure reads the decisions whose criterion is due: an accepted record of
       docs/pdr/ or docs/adr/ whose success criterion names a closed or stopped cycle, or a date
@@ -793,8 +793,9 @@ def _due(root: Path, read: list[tuple[Path, dict | None]]) -> list[str]:
 
 
 def _check_quarantine(root: Path, cycles: list[Path], fail) -> None:
-    """C12: the latest closure ended before every quarantine's until. A quarantine past due on the
-    day a cycle closes keeps it open until the entry is renewed or removed (PDR-0029 §3.3)."""
+    """C12: the latest closure ended on or before every quarantine's until. A quarantine past due on
+    the day a cycle closes keeps it open until the entry is renewed or removed (PDR-0029 §3.3). Only
+    the latest closed cycle's ended_on is read: a stopped cycle did not close, and is not judged."""
     closed = [(ended, path) for path in cycles
               if (data := read_front_matter(path)[0]) and data.get("status") == "closed"
               and (ended := as_date(data.get("ended_on"))) is not None]
@@ -802,7 +803,7 @@ def _check_quarantine(root: Path, cycles: list[Path], fail) -> None:
         return
     ended, path = max(closed)
     for entry in quarantined(root):
-        if entry["until"] is not None and entry["until"] <= ended:
+        if entry["until"] is not None and entry["until"] < ended:
             fail("C12", path, f"closed on {ended} while the quarantine of {entry['test']!r} in {entry['module']} "
                               f"ran until {entry['until']} ({entry['owner'] or 'no owner'}, {entry['issue'] or 'no issue'}): "
                               "a cycle does not close on a test nobody runs.\n      Action: fix the test and remove "

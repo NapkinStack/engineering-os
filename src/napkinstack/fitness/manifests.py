@@ -175,6 +175,8 @@ def changed_files(root: Path, base: str, head: str = "HEAD") -> list[str]:
 
 
 def parse_date(value) -> datetime.date | None:
+    if isinstance(value, datetime.datetime):  # YAML reads `2027-01-15 10:00:00` as a datetime: its day
+        return value.date()
     if isinstance(value, datetime.date):
         return value
     try:
@@ -437,15 +439,23 @@ QUARANTINE_KEYS = ("test", "issue", "owner", "until")
 QUARANTINE_DAYS = 30  # PDR-0029 §3.3: an entry's until at most this many days after the commit that sets it
 
 
-def _set_on(root: Path, manifest: Path, line: int, today: datetime.date) -> datetime.date:
+def _set_on(root: Path, manifest: Path, line: int, today: datetime.date) -> datetime.date | None:
     """The day the commit that last wrote `line` of the manifest was made — its committer's date —,
-    today when no commit wrote it yet (the tree's change) or git cannot say (no repository)."""
+    today when no commit wrote it yet (the tree's change), None when git cannot say: no repository
+    (an archive), or a shallow clone whose cut commit stands for the history it does not hold."""
+    inside = subprocess.run(["git", "rev-parse", "--git-path", "shallow"], cwd=root, capture_output=True, text=True)
+    if inside.returncode != 0:
+        return None
     blamed = subprocess.run(["git", "blame", "--porcelain", "-L", f"{line},{line}", "--",
                              manifest.relative_to(root).as_posix()], cwd=root, capture_output=True, text=True)
     if blamed.returncode != 0 or blamed.stdout.startswith("0" * 40):
-        return today
+        return today  # not tracked, or changed and not committed
+    commit = blamed.stdout.split(maxsplit=1)[0]
+    shallow = root / inside.stdout.strip()
+    if shallow.is_file() and commit in shallow.read_text(encoding="utf-8").split():
+        return None
     stamp = next((row.split()[1] for row in blamed.stdout.splitlines() if row.startswith("committer-time ")), None)
-    return datetime.datetime.fromtimestamp(int(stamp), datetime.timezone.utc).date() if stamp else today
+    return datetime.datetime.fromtimestamp(int(stamp), datetime.timezone.utc).date() if stamp else None
 
 
 def _until_lines(text: str) -> dict[int, int]:
@@ -530,10 +540,12 @@ def quarantine(manifests: list[Path], root: Path, today: datetime.date) -> None:
                 fail(name, "M14", f"the quarantine of {shown!s} has no until, a date YYYY-MM-DD.\n{action}", at)
                 continue
             set_on = _set_on(root, manifest, lines.get(index, 0), today) if index in lines else today
-            if until > set_on + datetime.timedelta(days=QUARANTINE_DAYS):
+            # Unknown, the day it was set is at the latest today: beyond a month from today is beyond a month from it.
+            if until > (set_on or today) + datetime.timedelta(days=QUARANTINE_DAYS):
                 fail(name, "M14", f"the quarantine of {shown!s} runs until {until}, more than {QUARANTINE_DAYS} days after "
-                                  f"{set_on}, the day it was set: a quarantine is renewed, never left open.\n{action}", at)
-            elif until < set_on:
+                                  f"{set_on or today}, {'the day it was set' if set_on else 'today'}: a quarantine is "
+                                  f"renewed, never left open.\n{action}", at)
+            elif set_on is not None and until < set_on:
                 fail(name, "M14", f"the quarantine of {shown!s} ended on {until}, before {set_on}, the day it was set.\n{action}", at)
             elif until < today:
                 owner = entry.get("owner") if isinstance(entry.get("owner"), str) else "no owner"

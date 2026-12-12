@@ -68,6 +68,7 @@ def checked(root: Path, capsys) -> tuple[int, str]:
     ([entry(until=(TODAY - datetime.timedelta(days=1)).isoformat())], "before"),
 ])
 def test_m14_refuses_a_quarantine_nobody_owns_tracks_or_dates(tmp_path, capsys, quarantined, said):
+    git(tmp_path, "init", "-q")  # the entry, not committed yet, is set today
     module(tmp_path, quarantined)
     code, out = checked(tmp_path, capsys)
     assert code == 1 and "[M14]" in out and said in out, out
@@ -103,6 +104,45 @@ def test_m14_refuses_a_renewal_that_reaches_past_the_month_of_its_own_commit(tmp
     git(tmp_path, "commit", "-qam", "renewed", when=set_on + datetime.timedelta(days=5))
     code, out = checked(tmp_path, capsys)
     assert code == 1 and "more than 30 days after" in out, out
+
+
+def test_m14_without_the_day_it_was_set_still_warns_past_due_and_refuses_beyond_a_month(tmp_path, capsys):
+    """No repository (an archive), or a shallow clone whose cut commit wrote the line: the day the
+    entry was set is unknown — never read as today, which would call a past-due entry set after its date."""
+    module(tmp_path, [entry(until=(TODAY - datetime.timedelta(days=3)).isoformat())])
+    code, out = checked(tmp_path, capsys)
+    assert code == 0 and "past due since" in out and "before" not in out, out
+    module(tmp_path, [entry(until=(TODAY + datetime.timedelta(days=31)).isoformat())])
+    code, out = checked(tmp_path, capsys)
+    assert code == 1 and "more than 30 days after" in out, out
+
+
+def test_m14_in_a_shallow_clone_reads_the_cut_commit_s_date_as_unknown(tmp_path, capsys):
+    origin = tmp_path / "origin"
+    origin.mkdir()
+    git(origin, "init", "-q")
+    set_on = TODAY - datetime.timedelta(days=10)
+    module(origin, [entry(until=(set_on + datetime.timedelta(days=5)).isoformat())])
+    git(origin, "add", "-A")
+    git(origin, "commit", "-q", "-m", "quarantine", when=set_on)
+    (origin / "later.txt").write_text("later\n", encoding="utf-8")
+    git(origin, "add", "-A")
+    git(origin, "commit", "-q", "-m", "later")
+    git(tmp_path, "clone", "-q", "--depth", "1", origin.as_uri(), "shallow")
+    (tmp_path / "shallow/modules/capture/tests").mkdir()  # git keeps no empty folder
+    code, out = checked(tmp_path / "shallow", capsys)
+    assert code == 0 and "past due since" in out and "before" not in out, out
+
+
+def test_m14_reads_an_until_written_with_a_time_as_its_day(tmp_path, capsys):
+    git(tmp_path, "init", "-q")
+    day = TODAY + datetime.timedelta(days=10)
+    folder = module(tmp_path, [entry(until=datetime.datetime.combine(day, datetime.time(10)))])
+    assert f"until: {day.isoformat()} 10:00:00" in (folder / "MANIFEST.yaml").read_text(encoding="utf-8")
+    assert manifests.quarantined(tmp_path)[0]["until"] == day
+    code, out = checked(tmp_path, capsys)
+    assert code == 0 and "[M14]" not in out, out
+    assert [found["until"] for found in manifests.past_due(tmp_path, day + datetime.timedelta(days=1))] == [day]
 
 
 # --- the plan: Needs you, C12 ---------------------------------------------------------------
@@ -146,6 +186,13 @@ def test_a_cycle_does_not_close_on_a_quarantine_past_due(tmp_path, capsys):
 def test_a_closure_before_the_quarantine_s_date_stays_green(tmp_path, capsys):
     """The debt stops the cycle's end, never the work: the running cycle's pull requests stay green."""
     framed(tmp_path, closed_on=TODAY - datetime.timedelta(days=5), until=TODAY - datetime.timedelta(days=2))
+    capsys.readouterr()
+    assert plan.run(tmp_path) == 0, capsys.readouterr().out
+
+
+def test_a_closure_on_the_quarantine_s_last_day_stays_green(tmp_path, capsys):
+    """Past due is after until, in M14, in Needs you and in C12 alike."""
+    framed(tmp_path, closed_on=TODAY - datetime.timedelta(days=2), until=TODAY - datetime.timedelta(days=2))
     capsys.readouterr()
     assert plan.run(tmp_path) == 0, capsys.readouterr().out
 
@@ -234,3 +281,18 @@ def test_a_quarantined_test_is_due_for_nothing(history):
     note(root, first, record(first, [NAME]))
     current = record(last, [NAME])
     assert attest.quarantine_due(root, current) == []
+
+
+def test_attest_says_the_second_flake_with_its_action(history, monkeypatch, capsys):
+    root, (first, _, last) = history
+    for name, value in {"GIT_AUTHOR_NAME": "Ada", "GIT_AUTHOR_EMAIL": "ada@example.invalid",
+                        "GIT_COMMITTER_NAME": "Ada", "GIT_COMMITTER_EMAIL": "ada@example.invalid"}.items():
+        monkeypatch.setenv(name, value)
+    note(root, first, record(first, [NAME], NOW - datetime.timedelta(days=4)))
+    monkeypatch.setattr(attest, "CHECKS", (attest.Check("Passes", (attest.Step("echo", "say it", "echo ok"),)),))
+    monkeypatch.setattr(attest, "evidence_of", lambda root, commit: record(commit, [NAME])["evidence"])
+    capsys.readouterr()
+    assert attest.run(root, "HEAD", None, "") == 0
+    out = capsys.readouterr().out
+    assert f"quarantine due: capture: {NAME} (flaky at " in out and last[:7] in out, out
+    assert "Action: quarantine each in its module's MANIFEST.yaml" in out, out
