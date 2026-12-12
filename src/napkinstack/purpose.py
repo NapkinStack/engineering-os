@@ -146,13 +146,18 @@ PURPOSE: dict[str, tuple[str, tuple[tuple[str, str], ...]]] = {
                  "when nstack's method, "
                  "commands or texts block or mislead you; not for your project's own bugs.",
                  (("the drafts waiting", "nstack feedback list"),)),
-    "feedback draft": ("Builds an upstream report from your sections, adds the versions and doctor's findings, lists "
-                       "upstream issues that may already say it, and refuses what must not leave the workstation: "
-                       "addresses, home paths, secrets, this project's names. Use it when you meet a friction with "
-                       "the framework itself; a comment on a related issue may serve better. Sent at once where "
-                       "upstream_feedback is auto, else kept for a person.",
+    "feedback draft": ("Builds an upstream report from your sections with the versions and doctor's findings, lists "
+                       "issues that may already say it, and refuses addresses, home paths, secrets and this "
+                       "project's names. Use it on a friction with the framework itself; when an open issue says it, "
+                       "--on <issue> drafts a comment there. Sent at once where upstream_feedback is auto, else "
+                       "kept for a person.",
                        (("a report written in a file", 'nstack feedback draft --title "agent run cannot reach a '
-                         'sibling repository" --body-file report.md'),)),
+                         'sibling repository" --body-file report.md'),
+                        ("a comment on an open issue", "nstack feedback draft --on 627 --body-file measures.md"))),
+    "feedback drop": ("Withdraws a draft: set aside in a dropped folder, never sent. Use it when a draft repeats an "
+                      "open upstream issue — comment there with nstack feedback draft --on — or is no longer worth "
+                      "sending.",
+                      (("a duplicate", "nstack feedback drop ~/.config/nstack/feedback/drafts/<draft>.md"),)),
     "feedback check": ("Checks a draft again for addresses, home paths, secrets and this project's names. Use it "
                        "after editing a draft that nstack feedback draft refused.",
                        (("after an edit", "nstack feedback check ~/.config/nstack/feedback/drafts/<draft>.md"),)),

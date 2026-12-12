@@ -42,6 +42,7 @@ nstack runs, `--help` says the same for the version this project pins.
 | [`nstack feedback check`](#nstack-feedback-check) | checks a draft again for what must not leave the workstation, after an edit |
 | [`nstack feedback list`](#nstack-feedback-list) | lists the drafts waiting to be sent: this project's, or every project's |
 | [`nstack feedback send`](#nstack-feedback-send) | sends this project's drafts upstream, each checked again: asked at a terminal, or alone |
+| [`nstack feedback drop`](#nstack-feedback-drop) | withdraws a draft, kept aside and never sent: one that repeats an open issue |
 | [`nstack agent`](#nstack-agent) | an agent's own identity: its GitHub App and clone, none of your credentials |
 | [`nstack agent add`](#nstack-agent-add) | creates the agent's App and its clone — a person's command, two clicks |
 | [`nstack agent run`](#nstack-agent-run) | starts a command as the agent, in its clone, with none of your credentials |
@@ -848,7 +849,7 @@ Then, usually: nstack plan
 ## `nstack feedback`
 
 ```text
-usage: nstack feedback [-h] {draft,check,list,send} ...
+usage: nstack feedback [-h] {draft,check,list,send,drop} ...
 
 Reports a friction with the framework itself — not with your project — to its
 maintainers: an agent or a person drafts it; it goes at once where the project
@@ -856,7 +857,7 @@ says auto, else a person sends it. Use it when nstack's method, commands or
 texts block or mislead you; not for your project's own bugs.
 
 positional arguments:
-  {draft,check,list,send}
+  {draft,check,list,send,drop}
     draft               builds a report from your sections: versions, doctor, related issues, leak
                         check
     check               checks a draft again for what must not leave the workstation, after an
@@ -864,6 +865,8 @@ positional arguments:
     list                lists the drafts waiting to be sent: this project's, or every project's
     send                sends this project's drafts upstream, each checked again: asked at a
                         terminal, or alone
+    drop                withdraws a draft, kept aside and never sent: one that repeats an open
+                        issue
 
 options:
   -h, --help            show this help message and exit
@@ -876,20 +879,21 @@ Examples:
 ## `nstack feedback draft`
 
 ```text
-usage: nstack feedback draft [-h] [--root ROOT] --title TITLE --body-file FILE
+usage: nstack feedback draft [-h] [--root ROOT] [--title TITLE] [--on ISSUE] --body-file FILE
 
-Builds an upstream report from your sections, adds the versions and doctor's
-findings, lists upstream issues that may already say it, and refuses what must
-not leave the workstation: addresses, home paths, secrets, this project's
-names. Use it when you meet a friction with the framework itself; a comment on
-a related issue may serve better. Sent at once where upstream_feedback is auto,
-else kept for a person.
+Builds an upstream report from your sections with the versions and doctor's
+findings, lists issues that may already say it, and refuses addresses, home
+paths, secrets and this project's names. Use it on a friction with the
+framework itself; when an open issue says it, --on <issue> drafts a comment
+there. Sent at once where upstream_feedback is auto, else kept for a person.
 
 options:
   -h, --help        show this help message and exit
   --root ROOT       project root (default: the nearest folder holding .copier-answers.yml, this
                     one or above; else the current folder)
-  --title TITLE     what is wrong or missing with nstack, in one line
+  --title TITLE     what is wrong or missing with nstack, in one line (a comment's is optional)
+  --on ISSUE        an open upstream issue to comment on instead of opening one — the body's
+                    sections are then '## What is new' and '## Evidence'
   --body-file FILE  the sections, '## Who asks, and what they cannot do today', '## Evidence', '##
                     What happens if nothing is done', optionally '## Proposal'; - for standard
                     input
@@ -897,6 +901,8 @@ options:
 Examples:
   # a report written in a file
   nstack feedback draft --title "agent run cannot reach a sibling repository" --body-file report.md
+  # a comment on an open issue
+  nstack feedback draft --on 627 --body-file measures.md
 
 Then, usually: nstack feedback send
 ```
@@ -967,6 +973,28 @@ options:
 Examples:
   # every draft of this project
   nstack feedback send
+```
+
+## `nstack feedback drop`
+
+```text
+usage: nstack feedback drop [-h] [--root ROOT] path
+
+Withdraws a draft: set aside in a dropped folder, never sent. Use it when a
+draft repeats an open upstream issue — comment there with nstack feedback draft
+--on — or is no longer worth sending.
+
+positional arguments:
+  path         the draft, as nstack feedback draft or list named it
+
+options:
+  -h, --help   show this help message and exit
+  --root ROOT  project root (default: the nearest folder holding .copier-answers.yml, this one or
+               above; else the current folder)
+
+Examples:
+  # a duplicate
+  nstack feedback drop ~/.config/nstack/feedback/drafts/<draft>.md
 ```
 
 ## `nstack agent`
