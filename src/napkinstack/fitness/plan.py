@@ -20,6 +20,9 @@ Rules:
   C8  a seat is written when its moment comes: README.md holds its sentence once the
       discovery's decision is go, and none of its form's words once the charter is accepted;
       modules/README.md none of its own once a module holds more than its description
+  C12 a cycle does not close while a quarantined test is past its until: the latest closed cycle's
+      ended_on is on or before every quarantine's until (PDR-0029 §3.3) — the debt stops the cycle's end,
+      never a delivery
   C10 (a warning) a closure reads the decisions whose criterion is due: an accepted record of
       docs/pdr/ or docs/adr/ whose success criterion names a closed or stopped cycle, or a date
       in bold its end has reached, says so in a reading line (PDR-0020, PDR-0023); one with neither,
@@ -43,7 +46,7 @@ from pathlib import Path
 
 import yaml
 
-from napkinstack.fitness.manifests import module_content, unfilled
+from napkinstack.fitness.manifests import module_content, quarantined, unfilled
 from napkinstack.modules import HANDLE
 
 PROJECT = Path("docs") / "project"
@@ -470,6 +473,11 @@ def needs_you(root: Path, today: datetime.date | None = None) -> list[str] | str
             lines.append(f"{path.stem} ended on {end}: you choose — ship what is delivered or accepted, frame a new cycle, or stop")
         elif items and all(str(item.get("id")) in done | delivered for item in items):
             lines.append(f"{path.stem} has nothing left to deliver: read its records, then its closure")
+        for entry in quarantined(root):
+            if entry["until"] is not None and entry["until"] < today:
+                lines.append(f"{entry['module']}: the quarantine of {entry['test']!r} is past due since {entry['until']} "
+                             f"({entry['owner'] or 'no owner'}, {entry['issue'] or 'no issue'}): fixed and removed, or "
+                             "renewed, before the cycle closes")
         rows = _rows(root, path, done, delivered)
         if rows is None:
             return f"{path.stem} has no *What needs a person*: add it (.nstack/forms/cycle.md)"
@@ -784,6 +792,25 @@ def _due(root: Path, read: list[tuple[Path, dict | None]]) -> list[str]:
     return said
 
 
+def _check_quarantine(root: Path, cycles: list[Path], fail) -> None:
+    """C12: the latest closure ended on or before every quarantine's until. A quarantine past due on
+    the day a cycle closes keeps it open until the entry is renewed or removed (PDR-0029 §3.3). Only
+    the latest closed cycle's ended_on is read: a stopped cycle did not close, and is not judged."""
+    closed = [(ended, path) for path in cycles
+              if (data := read_front_matter(path)[0]) and data.get("status") == "closed"
+              and (ended := as_date(data.get("ended_on"))) is not None]
+    if not closed:
+        return
+    ended, path = max(closed)
+    for entry in quarantined(root):
+        if entry["until"] is not None and entry["until"] < ended:
+            fail("C12", path, f"closed on {ended} while the quarantine of {entry['test']!r} in {entry['module']} "
+                              f"ran until {entry['until']} ({entry['owner'] or 'no owner'}, {entry['issue'] or 'no issue'}): "
+                              "a cycle does not close on a test nobody runs.\n      Action: fix the test and remove "
+                              "its entry from the module's evidence.quarantined, or renew it — a new until within 30 days "
+                              "(.nstack/playbooks/tests.md §5).")
+
+
 def run(root: Path) -> int:
     failures: list[str] = []
 
@@ -817,6 +844,7 @@ def run(root: Path) -> int:
     if accepted and not accepted_charter:
         fail("C5", accepted[0], "an accepted cycle requires an accepted charter "
                                 f"({CHARTER}, status: accepted)")
+    _check_quarantine(root, cycles, fail)
 
     print(f"Plan: charter {'present' if charter.is_file() else 'absent'}, {len(cycles)} cycle(s).")
     if len(accepted) == 1 and accepted_charter:

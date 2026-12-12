@@ -125,8 +125,8 @@ Examples:
 usage: nstack manifests [-h] [--root ROOT]
 
 Checks every module's manifest: lifecycle, deprecations, what a release
-assembles, evidence and who approves. Use it when you changed a MANIFEST.yaml;
-nstack fitness runs it with the others.
+assembles, evidence, its quarantines and who approves. Use it when you changed
+a MANIFEST.yaml; nstack fitness runs it with the others.
 
 options:
   -h, --help   show this help message and exit
@@ -670,8 +670,9 @@ usage: nstack attest [-h] [--root ROOT] [--base BASE] [--body-file BODY_FILE] [-
 
 Runs the CI's checks here, on a clean head, and records the run on the commit
 in git, where the project's checks are attested; checks a run passed are kept
-while what they read is unchanged. Use it before pushing a pull request's head.
-Not for one module's tests (use nstack test).
+while what they read is unchanged, and a test flaky on two commits in a month
+is said due for quarantine. Use it before pushing a pull request's head. Not
+for one module's tests (use nstack test).
 
 options:
   -h, --help            show this help message and exit

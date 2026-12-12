@@ -41,6 +41,7 @@ Run by `nstack manifests`, and `nstack fitness` with the others.
 | `M11` | `assembles` naming no module of the project, the module itself, or releases that wait for each other | `09-platform.md` §2 |
 | `M12` | An `evidence` declaration that checks nothing: an unknown key; a pattern that is not text, does not compile or matches an empty line; no level or no scenario; `levels` without a group named `level`; a `sealed` that is not true or false | `.nstack/playbooks/tests.md` §1 |
 | `M13` | On `approval: agent`, a path a human must approve — a module neither `prototype` nor `standard`, the project's rules, its records, its answers — that the code owners file ends on no owner, or a default owner | `07-governance.md` §7 |
+| `M14` | A quarantined test (`evidence.quarantined`) without its `test`, `issue`, `owner` or `until`, or with an `until` more than 30 days after the commit that sets it, or before it (when git knows that day: not in an archive or past a shallow clone's cut, where the month counts from today); *(warning)* an entry past its `until`, with its owner | `.nstack/playbooks/tests.md` §5 |
 
 ## B — the boundaries between modules
 
@@ -86,6 +87,7 @@ Run by `nstack plan` and `nstack fitness`; `C1` and `C9` on a pull request by `n
 | `C9` | *(warning)* An accepted charter changed by a pull request that carries no decision record | `06-decisions.md` §4 |
 | `C10` | *(warning)* An accepted decision record due at a closure — its criterion names the cycle, or a date in bold, `**YYYY-MM-DD**`, its end reached — with no reading line; a criterion with neither, holding a plain date its end reached, is told to bold its due date; the paragraph saying what is done if it is not met is not read | `06-decisions.md` §5 |
 | `C11` | *(warning)* In a framed project, a pull request that changes a cycle and leaves it `proposed` with no `accepted_on`: its approval does not accept it | `.nstack/playbooks/framing.md` §3 |
+| `C12` | A cycle closed after the `until` of a quarantine still in a manifest: the closure waits until the entry is renewed or removed | `.nstack/playbooks/tests.md` §5 |
 
 ## H — hygiene
 

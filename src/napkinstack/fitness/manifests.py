@@ -24,6 +24,8 @@ Rules:
   M13 on `approval: agent`, the code owners file names a human for every module neither
       `prototype` nor `standard`, and for the project's rules, with no default owner (PDR-0021) —
       in the same pull request that raises a module's criticality
+  M14 a quarantined test (evidence.quarantined) names its test, issue, owner and an until at most
+      30 days after the commit that sets it; past its until, a warning naming its owner (PDR-0029 §3.3)
 
 Usage :  nstack manifests [--root ROOT]
 Output:  0 if everything passes, 1 otherwise. Every failure explains the rule broken.
@@ -173,6 +175,8 @@ def changed_files(root: Path, base: str, head: str = "HEAD") -> list[str]:
 
 
 def parse_date(value) -> datetime.date | None:
+    if isinstance(value, datetime.datetime):  # YAML reads `2027-01-15 10:00:00` as a datetime: its day
+        return value.date()
     if isinstance(value, datetime.date):
         return value
     try:
@@ -387,7 +391,7 @@ def declared_evidence(manifests: list[Path], root: Path) -> None:
             continue  # absent, or not a mapping: M2 says it
         name, at = manifest.parent.name, f"{manifest.relative_to(root).as_posix()}:{line_of(text, 'evidence')}"
         action = "      Action: evidence.provoked — a list of {pattern, level: warning|error, scenario} (.nstack/playbooks/tests.md)."
-        for key in sorted(set(section) - {"provoked", "levels", "sealed"}):
+        for key in sorted(set(section) - {"provoked", "levels", "sealed", "quarantined"}):
             fail(name, "M12", f"evidence has an unknown key '{key}': it declares nothing.\n{action}", at)
         provoked = section.get("provoked", [])
         if not isinstance(provoked, list):
@@ -429,6 +433,126 @@ def declared_evidence(manifests: list[Path], root: Path) -> None:
             except re.error as error:
                 fail(name, "M12", f"evidence.levels does not compile ({error}).\n"
                                   "      Action: a Python regular expression with a group named level.", at)
+
+
+QUARANTINE_KEYS = ("test", "issue", "owner", "until")
+QUARANTINE_DAYS = 30  # PDR-0029 §3.3: an entry's until at most this many days after the commit that sets it
+
+
+def _set_on(root: Path, manifest: Path, line: int, today: datetime.date) -> datetime.date | None:
+    """The day the commit that last wrote `line` of the manifest was made — its committer's date —,
+    today when no commit wrote it yet (the tree's change), None when git cannot say: no repository
+    (an archive), or a shallow clone whose cut commit stands for the history it does not hold."""
+    inside = subprocess.run(["git", "rev-parse", "--git-path", "shallow"], cwd=root, capture_output=True, text=True)
+    if inside.returncode != 0:
+        return None
+    blamed = subprocess.run(["git", "blame", "--porcelain", "-L", f"{line},{line}", "--",
+                             manifest.relative_to(root).as_posix()], cwd=root, capture_output=True, text=True)
+    if blamed.returncode != 0 or blamed.stdout.startswith("0" * 40):
+        return today  # not tracked, or changed and not committed
+    commit = blamed.stdout.split(maxsplit=1)[0]
+    shallow = root / inside.stdout.strip()
+    if shallow.is_file() and commit in shallow.read_text(encoding="utf-8").split():
+        return None
+    stamp = next((row.split()[1] for row in blamed.stdout.splitlines() if row.startswith("committer-time ")), None)
+    return datetime.datetime.fromtimestamp(int(stamp), datetime.timezone.utc).date() if stamp else None
+
+
+def _until_lines(text: str) -> dict[int, int]:
+    """The line of each quarantine entry's `until` value, by the entry's position."""
+    try:
+        node = yaml.compose(text)
+    except yaml.YAMLError:
+        return {}
+    lines: dict[int, int] = {}
+
+    def value(mapping, key):
+        if isinstance(mapping, yaml.MappingNode):
+            return next((v for k, v in mapping.value if isinstance(k, yaml.ScalarNode) and k.value == key), None)
+        return None
+
+    entries = value(value(node, "evidence"), "quarantined")
+    for index, entry in enumerate(entries.value if isinstance(entries, yaml.SequenceNode) else []):
+        until = value(entry, "until")
+        if until is not None:
+            lines[index] = until.start_mark.line + 1
+    return lines
+
+
+def quarantined(root: Path, manifests: list[Path] | None = None) -> list[dict]:
+    """The quarantine entries M14 reads, well formed or not as far as their fields are readable:
+    {module, test, issue, owner, until (a date or None)}. The plan and attest read them; M14 judges them."""
+    found = []
+    for manifest in find_manifests(root) if manifests is None else manifests:
+        text = manifest.read_text(encoding="utf-8")
+        try:
+            data = yaml.safe_load(text) or {}
+        except yaml.YAMLError:
+            continue
+        section = data.get("evidence") if isinstance(data, dict) else None
+        entries = section.get("quarantined") if isinstance(section, dict) else None
+        for entry in entries if isinstance(entries, list) else []:
+            if isinstance(entry, dict):
+                found.append({"module": manifest.parent.name, **{key: entry.get(key) for key in QUARANTINE_KEYS},
+                              "until": parse_date(entry.get("until"))})
+    return found
+
+
+def past_due(root: Path, today: datetime.date) -> list[dict]:
+    """The quarantine entries whose `until` is behind today: never silent (PDR-0029 §3.3)."""
+    return [entry for entry in quarantined(root) if entry["until"] is not None and entry["until"] < today]
+
+
+def quarantine(manifests: list[Path], root: Path, today: datetime.date) -> None:
+    """M14: a quarantined test names itself, its issue, its owner and a date within 30 days of the
+    commit that sets it; past that date it is said, with its owner, on every run (PDR-0029 §3.3)."""
+    action = ("      Action: evidence.quarantined — a list of {test, issue, owner, until}, until at most "
+              f"{QUARANTINE_DAYS} days after the commit that sets it (.nstack/playbooks/tests.md §5).")
+    for manifest in manifests:
+        text = manifest.read_text(encoding="utf-8")
+        try:
+            data = yaml.safe_load(text) or {}
+        except yaml.YAMLError:
+            continue  # M2 says it
+        section = data.get("evidence") if isinstance(data, dict) else None
+        if not isinstance(section, dict) or "quarantined" not in section:
+            continue
+        name, rel = manifest.parent.name, manifest.relative_to(root).as_posix()
+        entries = section["quarantined"]
+        if not isinstance(entries, list):
+            fail(name, "M14", f"evidence.quarantined must be a list.\n{action}", f"{rel}:{line_of(text, 'evidence', 'quarantined')}")
+            continue
+        lines = _until_lines(text)
+        for index, entry in enumerate(entries):
+            at = f"{rel}:{lines.get(index, line_of(text, 'evidence', 'quarantined'))}"
+            if not isinstance(entry, dict):
+                fail(name, "M14", f"a quarantine entry is a mapping of test, issue, owner and until: {entry!r}.\n{action}", at)
+                continue
+            for key in sorted(set(entry) - set(QUARANTINE_KEYS), key=str):
+                fail(name, "M14", f"a quarantine entry has an unknown key '{key}'.\n{action}", at)
+            missing = [key for key in QUARANTINE_KEYS[:3] if not isinstance(entry.get(key), str) or not entry[key].strip()]
+            shown = entry.get("test") if isinstance(entry.get("test"), str) and entry["test"].strip() else f"entry {index + 1}"
+            if missing:
+                fail(name, "M14", f"the quarantine of {shown!s} names no {', no '.join(missing)}: a quarantined test is "
+                                  "owned, tracked and dated, or it never comes back.\n" + action, at)
+            until = parse_date(entry.get("until"))
+            if until is None:
+                fail(name, "M14", f"the quarantine of {shown!s} has no until, a date YYYY-MM-DD.\n{action}", at)
+                continue
+            set_on = _set_on(root, manifest, lines.get(index, 0), today) if index in lines else today
+            # Unknown, the day it was set is at the latest today: beyond a month from today is beyond a month from it.
+            if until > (set_on or today) + datetime.timedelta(days=QUARANTINE_DAYS):
+                fail(name, "M14", f"the quarantine of {shown!s} runs until {until}, more than {QUARANTINE_DAYS} days after "
+                                  f"{set_on or today}, {'the day it was set' if set_on else 'today'}: a quarantine is "
+                                  f"renewed, never left open.\n{action}", at)
+            elif set_on is not None and until < set_on:
+                fail(name, "M14", f"the quarantine of {shown!s} ended on {until}, before {set_on}, the day it was set.\n{action}", at)
+            elif until < today:
+                owner = entry.get("owner") if isinstance(entry.get("owner"), str) else "no owner"
+                warn(name, "M14", f"the quarantine of {shown!s} is past due since {until} — {owner}, "
+                                  f"{entry.get('issue') or 'no issue'}: the test is skipped and nobody runs it. "
+                                  f"The cycle cannot close while it is (C12).\n      Action: fix the test and remove "
+                                  f"the entry, or renew it: a new until within {QUARANTINE_DAYS} days ({at}).")
 
 
 def assembled(manifests: list[Path], root: Path) -> None:
@@ -521,6 +645,7 @@ def run(root: Path) -> int:
         check_manifest(manifest, today, root)
     assembled(manifests, root)
     declared_evidence(manifests, root)
+    quarantine(manifests, root, today)
     comparator_owed(root, manifests)
 
     print(f"Manifests checked: {len(manifests)}")

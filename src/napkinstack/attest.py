@@ -176,6 +176,73 @@ def latest(root: Path, commit: str) -> dict | None:
     return max(runs or voids, key=lambda run: str(run.get("at", "")), default=None)
 
 
+FLAKY_WINDOW = 30  # days: a name flaky in two records within them is due for quarantine (PDR-0029 §3.3)
+
+
+def flaky_by_commit(root: Path, since: datetime.datetime) -> dict[tuple[str, str], set[str]]:
+    """(module, test) to the commits whose record, made since `since` and not voided, names the test
+    flaky in that module's audit. One commit counts once, however many runs it had."""
+    listed = _git(root, "notes", f"--ref={NOTES}", "list", check=False)
+    pairs = [line.split() for line in listed.stdout.splitlines()] if listed.returncode == 0 else []
+    if not pairs:
+        return {}
+    blobs = subprocess.run(["git", "cat-file", "--batch"], cwd=root, input="".join(f"{blob}\n" for blob, _ in pairs).encode(),
+                           capture_output=True, check=False).stdout
+    found: dict[tuple[str, str], set[str]] = {}
+    for _, commit in pairs:
+        header, _, blobs = blobs.partition(b"\n")
+        parts = header.split()
+        if len(parts) != 3 or not parts[2].isdigit():
+            continue  # "<object> missing": no content follows
+        size = int(parts[2])
+        body, blobs = blobs[:size].decode("utf-8", errors="replace"), blobs[size + 1:]
+        runs = []
+        for line in body.splitlines():
+            try:
+                run = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            if isinstance(run, dict) and run.get("record") == RECORD and run.get("commit") == commit:
+                runs.append(run)
+        gone = {str(at) for run in runs if run.get("void") and isinstance(run.get("voids"), list) for at in run["voids"]}
+        for run in runs:
+            try:
+                at = datetime.datetime.fromisoformat(str(run.get("at")))
+            except ValueError:
+                continue
+            if run.get("void") or str(run.get("at")) in gone or at.tzinfo is None or at < since:
+                continue
+            for item in run.get("evidence") if isinstance(run.get("evidence"), list) else []:
+                audit = item.get("audit") if isinstance(item, dict) else None
+                names = audit.get("flaky") if isinstance(audit, dict) else None
+                for name in names if isinstance(names, list) else []:
+                    if isinstance(name, str) and isinstance(item.get("module"), str):
+                        found.setdefault((item["module"], name), set()).add(commit)
+    return found
+
+
+def quarantine_due(root: Path, record: dict, now: datetime.datetime | None = None) -> list[str]:
+    """`quarantine due` lines: a test this record names flaky that another commit's record named
+    flaky within FLAKY_WINDOW days, and no quarantine of its module holds (PDR-0029 §3.3). Said, never a failure."""
+    from napkinstack.fitness.manifests import quarantined
+
+    named = {(item["module"], name) for item in record.get("evidence") or [] if isinstance(item, dict)
+             and isinstance(item.get("module"), str) and isinstance(item.get("audit"), dict)
+             for name in item["audit"].get("flaky") or [] if isinstance(name, str)}
+    if not named:
+        return []
+    now = now or datetime.datetime.now(datetime.timezone.utc)
+    seen = flaky_by_commit(root, now - datetime.timedelta(days=FLAKY_WINDOW))
+    held = {(entry["module"], entry["test"]) for entry in quarantined(root)}
+    lines = []
+    for module, name in sorted(named - held):
+        commits = seen.get((module, name), set()) | {record["commit"]}
+        if len(commits) > 1:
+            shown = ", ".join(sorted(commit[:7] for commit in commits))
+            lines.append(f"quarantine due: {module}: {name} (flaky at {shown}, within {FLAKY_WINDOW} days)")
+    return lines
+
+
 def kept_from_voided(root: Path, check: dict, commit: str) -> bool:
     """Whether a check a record kept comes from a run since voided (#429): its first run, on the
     commit it was kept from, or on this one."""
@@ -1116,4 +1183,10 @@ def run(root: Path, base: str, body_file: Path | None, labels: str | None, accep
         pushed = _git(root, "push", "--quiet", remote, f"refs/notes/{NOTES}", check=False)
         where = f"pushed to {remote}" if pushed.returncode == 0 else f"NOT pushed to {remote}: {pushed.stderr.strip()}"
     print(f"Record of {commit[:12]}: attested: {passed} of {len(results)}; {where}; {_show(root, commit, passed, len(results))}.")
+    due = quarantine_due(root, record)
+    for line in due:
+        print(line)
+    if due:
+        print("      Action: quarantine each in its module's MANIFEST.yaml — evidence.quarantined: {test, issue, owner, "
+              "until}, until within 30 days — or fix it (.nstack/playbooks/tests.md §5).")
     return 0 if passed == len(results) else 1
