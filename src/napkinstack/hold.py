@@ -958,6 +958,7 @@ def _empty_start_branches(root: Path, name: str | None, items: list) -> dict[str
         known |= {str(item.get("id")).lower() for item in (listed if isinstance(listed, list) else []) if isinstance(item, dict)}
     base = f"{MIRROR}/base" if name else "refs/heads/main"
     branches: dict[str, set[str]] = {}
+    read: dict[str, set[str]] = {}  # the main line's commits to the ids each delivers, read once for every branch
     for where, prefix, strip in (("remote", f"{MIRROR}/work", 3), ("local", "refs/heads", 2)):
         if where == "remote" and not name:
             continue
@@ -968,7 +969,7 @@ def _empty_start_branches(root: Path, name: str | None, items: list) -> dict[str
             if (ident not in known or not subject.startswith(f"Start {ident.upper()} — ")
                     or not _empty(root, ref, base)):
                 continue
-            if ident in states and plan.one_of(states[ident], TAKEABLE) and not _landed(root, ident, ref, base):
+            if ident in states and plan.one_of(states[ident], TAKEABLE) and not _landed(root, ident, ref, base, read):
                 continue
             if ident not in states and _held_in_a_live_cycle(root, ident.upper()):
                 continue
@@ -1002,6 +1003,16 @@ def _delivers(subject: str, body: str) -> set[str]:
     titled, opened = _TITLED.search(subject), _OPENED.match(subject)
     return ({part.upper() for part in re.findall(_ID, titled[1])} if titled else set()) \
         | ({opened[1].upper()} if opened else set()) | {found.upper() for found in _NAMED.findall(body)}
+
+
+def _as_read(subject: str, body: str) -> str:
+    """A commit's subject as the main line's readers read it: a forge's merge commit, "Merge pull request
+    #5 from …", carries its title on the body's first line, unless that line is a trailer."""
+    merged = _MERGED.match(subject)
+    if not merged:
+        return subject
+    title = body.partition("\n")[0].strip()
+    return f"#{merged[1]}" if not title or _NAMED.match(title) else f"{title} (#{merged[1]})"
 
 
 @dataclass
@@ -1101,9 +1112,7 @@ def _read_merges(root: Path, name: str | None, data: dict, path: Path | None = N
             if sha == framed:
                 framed = None
         merged = _MERGED.match(subject)
-        if merged:  # "Merge pull request #5 from …": a title on the body's first line, unless it is a trailer
-            title = body.partition("\n")[0].strip()
-            subject = f"#{merged[1]}" if not title or _NAMED.match(title) else f"{title} (#{merged[1]})"
+        subject = _as_read(subject, body)
         own = _PULL.search(subject)
         own = own[1] if own else merged[1] if merged else None
         inner, inner_pull, depth = _chain(subject)
@@ -1356,7 +1365,8 @@ def deliver(root: Path, ident: str, given: list[str], session: str | None = None
 
 def _named_merges(root: Path, base: str, ident: str, given: list[str]) -> dict[str, str] | str:
     """The merges a person names with --merged, each a commit of the default branch's main line that
-    names no other deliverable: full commit to the deliverable, or why one is refused (#666)."""
+    names this deliverable or no other — a lot's names each of its own (#753): full commit to the
+    deliverable, or why one is refused (#666)."""
     line = set(_git(root, "rev-list", "--first-parent", base).stdout.split()) if given else set()
     named: dict[str, str] = {}
     for one in given:
@@ -1372,16 +1382,14 @@ def _named_merges(root: Path, base: str, ident: str, given: list[str]) -> dict[s
             return (f"--merged {one} is not on the default branch's line: only a merge there delivers.\n"
                     "      Action: name the commit its squash or merge left on the default branch (git log --first-parent).")
         subject, _, body = _git(root, "log", "-1", "--format=%s%x00%b", sha).stdout.partition("\0")
-        if pulled := _MERGED.match(subject):  # read as _read_merges reads it: the title on the body's first line
-            title = body.partition("\n")[0].strip()
-            subject = f"#{pulled[1]}" if not title or _NAMED.match(title) else f"{title} (#{pulled[1]})"
+        subject = _as_read(subject, body)  # as _read_merges reads it
         if subject.startswith(("Revert \"", "Reapply \"")):
             return (f"--merged {one} is a revert or a reapply ({subject[:60]}): it delivers nothing of its own.\n"
                     "      Action: name the merge that brought the work.")
-        others = _delivers(subject, body) - {ident}
-        if others:
-            return (f"--merged {one} is a merge of {', '.join(sorted(others))}, as its message says: it is not {ident}'s "
-                    "to claim.\n      Action: name a merge whose message names no other deliverable.")
+        names = _delivers(subject, body)
+        if names and ident not in names:  # a lot's merge names each of its deliverables (#753)
+            return (f"--merged {one} is a merge of {', '.join(sorted(names))}, as its message says: it is not {ident}'s "
+                    "to claim.\n      Action: name a merge whose message names no other deliverable, or names this one.")
         named[sha] = ident
     return named
 
@@ -1507,15 +1515,19 @@ def write_states(root: Path) -> int:
     return 0
 
 
-def _landed(root: Path, ident: str, ref: str, base: str) -> bool:
-    """The default branch records the deliverable's delivery since the start branch left it: the
-    `Deliverable:` line of a pull request, or its id in parentheses or opening a subject — a commit
-    merely speaking of it is no delivery, and a live hold's branch is not named for it."""
-    name = ident.upper()
-    part = "[a-z]?(-[0-9]+)?( [0-9]+[a-z]?)?"  # as _PART and _SUB (D300, D314)
-    pattern = (rf"\({name}{part}\)|^Deliverable:[ \t]*{name}([^0-9]|$)"
-               rf"|^{name}[a-z]?((-[0-9]+)?( [0-9]+[a-z]?)?( \([a-z]\)| \([0-9]+/[0-9]+\))?( [—–-]|:)| [[:alnum:]_./-]+:)")  # as _OPENED
-    return bool(_git(root, "log", "-1", "--format=%H", "--extended-regexp", f"--grep={pattern}", f"{ref}~1..{base}").stdout.strip())
+def _landed(root: Path, ident: str, ref: str, base: str, read: dict[str, set[str]]) -> bool:
+    """The default branch's main line records the deliverable's delivery since the start branch left
+    it, as `deliver` reads a merge: every id a lot's title or `Deliverable:` lines name (#753) — a
+    commit merely speaking of it, or one inside a merged branch, is no delivery, and a live hold's
+    branch is not named for it. `read` keeps the main line's reading across branches."""
+    if not read:
+        log = _git(root, "log", "--first-parent", "--format=%H%x00%s%x00%b%x01", base).stdout
+        for entry in log.split("\x01"):
+            fields = entry.strip("\n").split("\0")
+            if len(fields) == 3:
+                read[fields[0]] = _delivers(_as_read(fields[1], fields[2]), fields[2])
+    since = _git(root, "rev-list", "--first-parent", f"{ref}~1..{base}").stdout.split()
+    return any(ident.upper() in read.get(sha, set()) for sha in since)
 
 
 def _held_in_a_live_cycle(root: Path, ident: str) -> bool:

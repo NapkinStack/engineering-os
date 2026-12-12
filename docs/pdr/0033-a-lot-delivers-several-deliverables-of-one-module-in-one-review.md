@@ -1,8 +1,9 @@
 # PDR-0033 — A lot delivers several deliverables of one module in one review
 
-- **Status**: Proposed (2026-12-12), D390, from #755 and #751: the decider's direction (several
-  deliverables of one module in one pull request), then, after an audit of a project's last 80
-  merged pull requests, option A alone, as a trial
+- **Status**: Accepted (2026-12-12, by the decider): option A as a trial, option B dropped, the
+  success criterion dated 2027-02-28 with its thresholds as proposed. Proposed the same day, D390,
+  from #755 and #751: the decider's direction (several deliverables of one module in one pull
+  request), then, after an audit of a project's last 80 merged pull requests, option A alone
 - **Date**: 2026-12-12
 - **Decision makers**: NapkinStack maintainers (`@NapkinStack/maintainers`)
 - **Modules affected**: `nstack pr-check` (K3, K5), a setting `lot_size`, `nstack deliver` and
