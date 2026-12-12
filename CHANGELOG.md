@@ -22,6 +22,67 @@ a patch.
 
 ---
 
+## v0.46.0 — 2026-12-12
+
+D384: `nstack agent add` refuses an engine that will be deleted, and an agent whose engine is
+gone names its repair. D385, in this repository: the test suite runs outside the agent session it is started in.
+D386: no delivered template mentions a real account. D387: a hold renewed at every restart says
+its latest session. D388: a test passed only on its retry is named in the record, and fails a
+`critical` module (PDR-0029 stage 3, first part).
+
+A minor. Two things can turn red that were green: a pull request whose Verifier line is still the
+template's placeholder now fails T2 (it was taken for a person named `handle`), and a `critical`
+module whose `e2e` command writes a `flaky.txt` fails its run. In the hour of a release, uv's index
+cache may not see it yet: add `--refresh` to `uv tool install`, or `--no-cache` to `uvx`.
+
+**In the engine**
+
+- **`nstack agent add`** refuses an engine running from uvx or `pipx run`, whose interpreter is
+  deleted at exit, and names `uv tool install "napkinstack==<version>" --with-executables-from
+  pre-commit` or `uv run nstack agent add` in a synced checkout. The agent's gh shim and git
+  credential helper test their interpreter first and, when it is gone, print one line naming the
+  repair; **`nstack agent status`** lists *engine gone* with who calls it (D384).
+- **T2** reads a Verifier line made only of placeholders, the new one and the old `<@handle, …>`
+  alike, as no verifier: it fails "no verifier named", and pr-check no longer says the sheet is
+  signed (D386).
+- **`nstack claim`**, **`nstack plan`** and a delivery's record name a hold's latest session, then
+  `(+N earlier)`; a renewal from an earlier session makes it the latest again, sessions compared
+  casefolded. The hold and its `Hold-Previous` trailer still keep every session; K5 still matches
+  any of them (D387).
+- **`nstack e2e`** reads the names a module's `e2e` command writes to `$NSTACK_EVIDENCE/flaky.txt`
+  (one per line, any runner), prints `FLAKY [e2e] <module>: <names>`, keeps them in `audit.json`
+  as `flaky`, and **`nstack attest`**'s record carries them. At `critical` (or an unknown
+  criticality) a run with a flaky test fails, recorded `flaky_refused`; **`nstack new-module`**
+  prints the row in the price of `critical` (D388).
+
+**In your project**
+
+- **`INSTALL.md`** says that `agent add` refuses a disposable engine and how an agent whose engine
+  is gone is repaired (D384).
+- **The pull request template** (GitHub, GitLab, Gitea/Forgejo, plain) and the discovery and
+  adoption forms carry placeholders that mention nobody: GitHub no longer notifies a stranger
+  named `handle` on every pull request (D386).
+- **`project.md`** says what a renewed hold names (D387).
+- **`05-workflow.md`** §7 has a machine row, *A test passed only on retry fails the run*, ✔ at
+  `critical` alone; **`tests.md`** §5, `08-quality.md` and `09-platform.md` say how a runner hands
+  its flaky names to nstack, and that a retry nstack does not see is the reviewer's (D388).
+
+**In this repository only**
+
+- **The test suite** (`platform/tests/run.sh`, pytest) drops the agent session's variables and gh
+  shim before it runs, and keeps git's configuration without the person's: started inside
+  `nstack agent run`, it runs as it does elsewhere (D385).
+
+**Migration**
+
+- A pull request opened with the old template line `Verifier: <@handle, …>` left as it is fails
+  T2 once this version runs: write the verifier, a person's `@handle` or `session <id>`.
+- An agent set up from a temporary interpreter: `uv tool install "napkinstack==0.46.0"
+  --with-executables-from pre-commit`, then `nstack agent add <name>` again — the App and the clone
+  are kept, nothing is clicked.
+
+---
+
 ## v0.45.0 — 2026-12-12
 
 D382: `nstack agent add` works in a repository `nstack init` did not make. D383: in an agent's
