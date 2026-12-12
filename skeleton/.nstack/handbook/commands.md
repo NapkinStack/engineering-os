@@ -799,7 +799,7 @@ Examples:
   nstack deliver D12 --held '#12' --session s-42
   # criterion 1 held by #12, criterion 2 by #14
   nstack deliver D12 --held '1=#12' --held '2=#14'
-  # a lot: D12 and D13 merged by #20, each recorded
+  # a lot: D12 and D13 merged by #20; D13 recorded, as D12 is
   nstack deliver D13 --held '#20' --session s-42
 
 Then, usually: nstack plan

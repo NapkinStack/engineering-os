@@ -135,7 +135,7 @@ PURPOSE: dict[str, tuple[str, tuple[tuple[str, str], ...]]] = {
                 "closure. Not for taking work (use nstack claim).",
                 (("every criterion held by #12", "nstack deliver D12 --held '#12' --session s-42"),
                  ("criterion 1 held by #12, criterion 2 by #14", "nstack deliver D12 --held '1=#12' --held '2=#14'"),
-                 ("a lot: D12 and D13 merged by #20, each recorded", "nstack deliver D13 --held '#20' --session s-42"))),
+                 ("a lot: D12 and D13 merged by #20; D13 recorded, as D12 is", "nstack deliver D13 --held '#20' --session s-42"))),
     "board": ("Shows the cycles and their deliverables on the forge, one way, as milestones and issues; "
               "CI runs it, a run by hand goes through the workflow. Use it with --dry-run to see what would "
               "change, or what accepting a proposed cycle would create. Not for what to do next (use nstack plan).",
