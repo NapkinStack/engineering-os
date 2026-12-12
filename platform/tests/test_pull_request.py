@@ -1534,12 +1534,13 @@ def test_no_delivered_template_mentions_an_account():
     made from holds a bare `@name` outside a code span; GitHub notifies no mention inside one."""
     skeleton = Path(__file__).resolve().parents[2] / "skeleton"
     sources = [skeleton / ".github" / "pull_request_template.md",
-               *sorted((skeleton / ".github" / "ISSUE_TEMPLATE").iterdir()),
-               *sorted((skeleton / ".nstack" / "forms").iterdir())]
+               *sorted(path for folder in (skeleton / ".github" / "ISSUE_TEMPLATE", skeleton / ".nstack" / "forms")
+                       for path in folder.rglob("*") if path.is_file())]
     mention = re.compile(r"(?<![\w@`/.])@[A-Za-z0-9][A-Za-z0-9-]*")
     found = []
     for source in sources:
-        text = re.sub(r"```.*?```", "", source.read_text(encoding="utf-8"), flags=re.S)
+        text = re.sub(r"```.*?```", lambda fence: "\n" * fence[0].count("\n"),  # its lines kept, counted
+                      source.read_text(encoding="utf-8"), flags=re.S)
         for number, line in enumerate(text.splitlines(), 1):
             for name in mention.findall(re.sub(r"`[^`]*`", "", line)):
                 found.append(f"{source.relative_to(skeleton)}:{number}: {name}")
@@ -1547,12 +1548,16 @@ def test_no_delivered_template_mentions_an_account():
 
 
 def test_the_template_s_verifier_line_left_as_is_names_no_one():
-    """#742: the Verifier line the template asks to leave as it is reads as no verifier — T2 says so,
-    and no handle is read from it: before, `@handle` was taken for a person."""
+    """#742: the Verifier line the template asks to leave as it is reads as no verifier, the old line
+    too: before, `@handle` was taken for a person, and a sheet nobody signed warned "[T2] the sheet is
+    signed in the description"."""
     template = (Path(__file__).resolve().parents[2] / "skeleton" / ".github" / "pull_request_template.md")
-    line = next(text for text in template.read_text(encoding="utf-8").splitlines() if text.startswith("Verifier:"))
+    text = template.read_text(encoding="utf-8")
+    line = next(found for found in text.splitlines() if found.startswith("Verifier:"))
     assert not list(pull_request.HANDLES.finditer(line)), line
-    fails: list[tuple[str, str]] = []
-    pull_request.check_verifier(line.removeprefix("Verifier:").strip(), (set(), set(), []),
-                                lambda rule, message: fails.append((rule, message)))
-    assert [rule for rule, _ in fails] == ["T2"] and "not named as a person or a session" in fails[0][1], fails
+    assert pull_request.read_sheet(text)[0] == ""
+    old = "Verifier: <@handle, or session and the agent session's identifier> — <on approval agent: what it is expert in>"
+    for verifier in (line, old, "Verifier: <x> – <y>", "Verifier: <x>"):
+        assert pull_request.read_sheet(sheet(PASSED).replace("Verifier: session verifier-7 — ran the sheet before "
+                                                             "the diff", verifier))[0] == "", verifier
+    assert pull_request.read_sheet(sheet(PASSED, verifier="@dana — <on approval agent: x>"))[0].startswith("@dana")

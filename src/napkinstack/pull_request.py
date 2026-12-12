@@ -108,6 +108,8 @@ DELIMITER = re.compile(r"\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?")  # a table's line
 VERIFIER = re.compile(r"^Verifier:[ \t]*(.*)$", re.I | re.M)
 HUMAN_ONLY = re.compile(r"human only[ \t]*[—–-][ \t]*(\S.*)", re.I)
 PLACEHOLDER = re.compile(r"<[^<>]*>")
+# The template's Verifier line left as it is: placeholders alone, joined by dashes (#742).
+PLACEHOLDERS = re.compile(r"<[^<>]*>(?:[ \t]*[—–-][ \t]*<[^<>]*>)*")
 EMPTY = {"", "—", "-"}
 SHA = re.compile(r"[0-9a-f]{7,40}")
 # A Confirmed clause's commit: its first word, backticks or not, followed by a space, a dash, or the
@@ -236,7 +238,7 @@ def read_sheet(body: str) -> tuple[str, list[str], list[dict[str, str]]]:
         section = section[:following.start()]
     found = VERIFIER.search(section)
     verifier = found[1].strip() if found else ""
-    verifier = "" if PLACEHOLDER.fullmatch(verifier) else verifier
+    verifier = "" if PLACEHOLDERS.fullmatch(verifier) else verifier
     # In a comment no template heading ends the section: a table the verifier adds after the sheet —
     # the mutants it killed — is not a row of it (D309). Such a table is one GitHub renders apart:
     # its own header, other than the sheet's, over a delimiter line. Any other run of pipe lines —
