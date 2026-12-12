@@ -22,6 +22,29 @@ a patch.
 
 ---
 
+## v0.43.0 — 2026-12-12
+
+D380: a person's gesture typed through an agent's tool runs as the agent, and the agent's GitHub
+CLI says so.
+
+A minor: an agent's `gh pr merge` and `gh pr review` print a new line on the error output; no
+rule changes, nothing turns red.
+
+**In the engine**
+
+- **The agent's GitHub CLI** (`nstack agent run`), on `pr merge` and `pr review`, says in one line
+  on the error output that the forge records the agent's App, not a person's, and that a person's
+  gesture is made in their own terminal — it refuses neither: an agent may merge or review where
+  the project lets it. `nstack agent add` and `nstack agent status` say it (D380).
+
+**In your project**
+
+- **The kernel's *Identity* line** says that what the person types through the agent's tool
+  (Claude Code's `!`) runs as the agent; **`INSTALL.md`** gains *Your gestures stay in your
+  terminal* (D380).
+
+---
+
 ## v0.42.0 — 2026-12-11
 
 D374 to D379: an adoption's go no longer holds an assumption nobody settled; adopting a project
