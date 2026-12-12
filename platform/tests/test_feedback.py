@@ -605,3 +605,17 @@ def test_in_ask_the_refusal_says_where_the_person_sends_it(shop, monkeypatch, ca
     monkeypatch.setattr(feedback, "_terminal", lambda: False)
     assert feedback.send(shop, ask=lambda prompt: "y") == 1
     assert "a terminal of their own, outside any agent's session" in capsys.readouterr().out
+
+
+def test_a_report_from_the_framework_s_own_clone_may_name_the_framework(shop, capsys):
+    """#736: drafted in a clone of the framework itself, its origin is the upstream: no private name."""
+    (shop / ".copier-answers.yml").unlink()
+    subprocess.run(["git", "remote", "add", "origin", "https://github.com/NapkinStack/engineering-os.git"],
+                   cwd=shop, check=True)
+    assert not feedback.leaks("see https://github.com/NapkinStack/engineering-os.git and its issue #736", shop)
+    subprocess.run(["git", "remote", "set-url", "origin", "https://github.com/acme/shopfront.git"], cwd=shop, check=True)
+    assert feedback.leaks("see https://github.com/acme/shopfront.git", shop), "another origin stays private"
+    subprocess.run(["git", "remote", "set-url", "origin", "https://git.corp.internal/mirrors/NapkinStack/engineering-os.git"],
+                   cwd=shop, check=True)
+    assert feedback.leaks("pulled from https://git.corp.internal/mirrors/NapkinStack/engineering-os.git", shop), \
+        "a mirror on a private host stays private"
