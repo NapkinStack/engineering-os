@@ -1561,3 +1561,104 @@ def test_the_template_s_verifier_line_left_as_is_names_no_one():
         assert pull_request.read_sheet(sheet(PASSED).replace("Verifier: session verifier-7 — ran the sheet before "
                                                              "the diff", verifier))[0] == "", verifier
     assert pull_request.read_sheet(sheet(PASSED, verifier="@dana — <on approval agent: x>"))[0].startswith("@dana")
+
+
+# --- #754: a lot's sheet ties each row to its deliverable, and each deliverable has one ---------------
+
+def t2_lot(body: str, deliverables) -> list[str]:
+    messages = []
+    pull_request.check_sheet(body, "a" * 40, ["a reason"], lambda rule, message: messages.append(f"{rule} {message}"),
+                             deliverables=deliverables)
+    return [message for message in messages if message.startswith("T2")]
+
+
+def lot_row(number: str, given: str) -> tuple[str, ...]:
+    return (number, given, "automated", "passed", "https://ci.example/run/1", "a" * 7)
+
+
+def test_t2_a_lot_s_sheet_has_rows_for_each_deliverable():
+    body = sheet(lot_row("S1", "D1 — Given x, when y, then z"), lot_row("S2", "d2 – Given x, when y, then z"))
+    assert t2_lot(body, ["D1", "D2"]) == []
+
+
+def test_t2_names_a_deliverable_of_the_lot_with_no_scenario():
+    body = sheet(lot_row("S1", "D1 — Given x, when y, then z"), lot_row("S2", "D1 — Given a, when b, then c"))
+    failed = t2_lot(body, ["D1", "D2"])
+    assert len(failed) == 1 and "D2 has no scenario in the sheet" in failed[0], failed
+
+
+def test_t2_names_a_lot_s_row_that_says_no_deliverable_or_another():
+    body = sheet(lot_row("S1", "D1 — Given x"), lot_row("S2", "Given y"), lot_row("S3", "D9 — Given z"),
+                 lot_row("S4", "D2 — Given w"))
+    failed = t2_lot(body, ["D1", "D2"])
+    assert any("scenario S2" in one and "no deliverable" in one for one in failed), failed
+    assert any("scenario S3" in one and "D9" in one for one in failed), failed
+    assert len(failed) == 2, failed
+
+
+def test_t2_reads_a_deliverable_column_too():
+    columns = "| # | Deliverable | Given · when · then | Kind | Result | Evidence | Commit |"
+    body = "\n".join(["## Test sheet", "", "Verifier: session verifier-7 — ran it", "", columns, "|---|---|---|---|---|---|---|",
+                      "| S1 | D1 | Given x | automated | passed | https://ci.example/run/1 | aaaaaaa |",
+                      "| S2 | D2 | Given y | automated | passed | https://ci.example/run/2 | aaaaaaa |", "", "## Summary", ""])
+    assert t2_lot(body, ["D1", "D2"]) == []
+
+
+def test_t2_asks_nothing_of_a_single_deliverable_s_rows():
+    assert t2_lot(sheet(lot_row("S1", "Given x, when y, then z")), ["D1"]) == []
+
+
+def test_pr_check_judges_a_lot_s_sheet_by_the_description_s_deliverables(tmp_path, capsys, monkeypatch):
+    """#754: run reads the description's Deliverable: lines, the sheet's rows say theirs."""
+    base, head = change(tmp_path, USER_FACING)
+    body = sheet(("S1", "D1 — Given an account, when it signs in, then the dashboard", "automated", "passed",
+                  "https://ci.example/run/1", "{head}"))
+    check(tmp_path, base, head, body, monkeypatch, deliverable_line="Deliverable: D1\nDeliverable: D2")
+    assert "D2 has no scenario in the sheet" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(("given", "owner"), [
+    ("D1 3c — Given x", "D1"), ("D1: Given x", "D1"), ("**D1** — Given x", "D1"), ("D1a — Given x", "D1"),
+    ("D1 (1/2) — Given x", "D1"), ("D1-like Given x", None), ("D12-feature Given x", None), ("Given D1 —", None),
+])
+def test_t2_reads_a_row_s_deliverable_as_deliver_reads_a_title_opening_with_it(given, owner):
+    """#754 verifier: the row's id reads as K3 and deliver read a title's, no wider."""
+    assert pull_request._owners({"given · when · then": given}) == ([owner] if owner else [])
+
+
+def test_t2_an_empty_deliverable_cell_falls_back_to_the_scenario_and_a_foreign_one_fails():
+    columns = "| # | Deliverable | Given · when · then | Kind | Result | Evidence | Commit |"
+    rows = ["| S1 |  | D1 — Given x | automated | passed | https://ci.example/run/1 | aaaaaaa |",
+            "| S2 | D2 | Given y | automated | passed | https://ci.example/run/2 | aaaaaaa |",
+            "| S3 | D9 | Given z | automated | passed | https://ci.example/run/3 | aaaaaaa |"]
+    body = "\n".join(["## Test sheet", "", "Verifier: session verifier-7 — ran it", "", columns,
+                      "|---|---|---|---|---|---|---|", *rows, "", "## Summary", ""])
+    failed = t2_lot(body, ["D1", "D2"])
+    assert len(failed) == 1 and "scenario S3: D9 is no deliverable" in failed[0], failed
+
+
+def test_t2_a_row_naming_none_is_said_once_and_the_missing_deliverable_says_why():
+    body = sheet(lot_row("S1", "D1 — Given x"), lot_row("S2", "Given y"))
+    failed = t2_lot(body, ["D1", "D2"])
+    assert len(failed) == 2 and "scenario S2: says no deliverable" in failed[0], failed
+    assert "D2 has no scenario in the sheet that says it" in failed[1], failed
+
+
+def test_t2_an_empty_scenario_is_said_once(tmp_path):
+    messages = []
+    pull_request.check_sheet(sheet(lot_row("S1", "D1 — Given x"), lot_row("S2", "D2 — Given y"),
+                                   ("S3", "", "automated", "passed", "https://ci.example/run/1", "a" * 7)),
+                             "a" * 40, ["a reason"], lambda rule, message: messages.append(message), deliverables=["D1", "D2"])
+    assert [one for one in messages if "S3" in one] == ["scenario S3: given · when · then missing"], messages
+
+
+def test_t2_a_lot_s_sheet_signed_in_a_comment_is_judged_by_the_description_s_deliverables(tmp_path, monkeypatch, capsys):
+    """#754 verifier: the rows are the signed comment's, the deliverables the description's."""
+    base, head = change(tmp_path, USER_FACING)
+    monkeypatch.setenv("PR_AUTHOR", "alice")
+    monkeypatch.setattr(pull_request, "signed_sheet", lambda path: signed(
+        ("S1", "D1 — Given an account, when it signs in, then the dashboard", "automated", "passed",
+         "https://ci.example/run/1", "{head}"), head=head))
+    monkeypatch.setattr(pull_request, "traces", lambda path: {"alice", "dana"})
+    check(tmp_path, base, head, "No sheet here.", monkeypatch, deliverable_line="Deliverable: D1\nDeliverable: D2")
+    assert "D2 has no scenario in the sheet" in capsys.readouterr().out

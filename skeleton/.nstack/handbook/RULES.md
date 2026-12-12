@@ -115,7 +115,7 @@ Run by `nstack pr-check`, which `nstack attest` runs too.
 | Code | Refuses | Why |
 |---|---|---|
 | `T1` | A change that owes a test sheet and carries none, or whose description lists a scenario the verifier's signed sheet (a comment or a review of their own) does not hold in the same words | `05-workflow.md` §7, *The test sheet* |
-| `T2` | A sheet with no verifier, a verifier who is an author, a person named verifier with no hand on the pull request — no signed sheet, no edit of its description, no review, no comment —, a row left empty, or a row with more cells than its header | `05-workflow.md` §7, *The test sheet* |
+| `T2` | A sheet with no verifier, a verifier who is an author, a person named verifier with no hand on the pull request — no signed sheet, no edit of its description, no review, no comment —, a row left empty, or a row with more cells than its header; in a lot, a row naming none of its deliverables (`D<n> — Given …` or a `Deliverable` column), or a deliverable with no row | `05-workflow.md` §7, *The test sheet* |
 | `T3` | A scenario passed with no evidence, or no commit it was verified on | `05-workflow.md` §7, *The test sheet* |
 | `T4` | Evidence older than the head commit | `05-workflow.md` §7, *The test sheet* |
 | `T5` | A scenario failed, or left not verified with no `human only — <reason>` | `05-workflow.md` §7, *The test sheet* |

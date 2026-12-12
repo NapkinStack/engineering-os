@@ -77,7 +77,7 @@ import subprocess
 import urllib.error
 import urllib.parse
 import urllib.request
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from pathlib import Path
 
 import yaml
@@ -658,13 +658,50 @@ def _split(row: dict, width: int) -> bool:
     return bool(row[PIPED] or late or row[CELLS] > width)
 
 
+def _owners(row: dict[str, str]) -> list[str]:
+    """The deliverables a lot's row says: its Deliverable cell, else its scenario opening with the id as
+    `deliver` reads a title opening with one (emphasis set aside)."""
+    from napkinstack import hold
+
+    cell = row.get("deliverable", "")
+    if named := list(dict.fromkeys(found.upper() for found in re.findall(r"\bD[1-9][0-9]*(?=[a-z]?\b)", cell, re.I))):
+        return named
+    found = re.compile(hold._OPENED.pattern, re.I).match(re.sub(r"[*_]", "", row.get("given · when · then", "")).strip())
+    return [found[1].upper()] if found else []
+
+
+def _check_lot_rows(rows: list[dict[str, str]], deliverables: list[str], fail: Fail) -> None:
+    """T2 for a lot (#754): each row says which of its deliverables it verifies, and each has one."""
+    covered: set[str] = set()
+    unread = 0
+    for row in rows:
+        ident, owners = row["#"] or "?", _owners(row)
+        if row["given · when · then"] in EMPTY or PLACEHOLDER.fullmatch(row["given · when · then"]):
+            continue  # the scenario missing is said on its own
+        if not owners:
+            unread += 1
+            fail("T2", f"scenario {ident}: says no deliverable of the lot ({', '.join(deliverables)}).\n      Action: "
+                       "open its Given · when · then with the id, \"D<n> — Given …\", or name it in a Deliverable "
+                       "column.")
+        elif others := [owner for owner in owners if owner not in deliverables]:
+            fail("T2", f"scenario {ident}: {', '.join(others)} is no deliverable of this pull request "
+                       f"({', '.join(deliverables)}).\n      Action: name one of them, or add its Deliverable: line.")
+        covered |= set(owners)
+    for ident in deliverables:
+        if ident not in covered:
+            fail("T2", f"{ident} has no scenario in the sheet" + (" that says it" if unread else "")
+                       + ": a lot's sheet holds each deliverable's, from its acceptance criteria.\n      Action: "
+                       f"add its rows, \"{ident} — Given …\" (.nstack/handbook/05-workflow.md §7).")
+
+
 def check_sheet(body: str, head: str, reasons: list[str], fail: Fail,
                 authorship: tuple[set[str], set[str], list[str]] = (set(), set(), []),
                 strict: bool = False, unchanged: Callable[[str], bool] = lambda commit: False,
-                hands: set[str] | None = None, same_inputs: Callable[[str], str | None] = lambda commit: "") -> list[str]:
+                hands: set[str] | None = None, same_inputs: Callable[[str], str | None] = lambda commit: "",
+                deliverables: Sequence[str] = ()) -> list[str]:
     """T1 to T5; returns the human-only scenarios, listed apart for the approver. `same_inputs` says why an
     automated row at another commit is not kept by its inputs (D223): None when it is, "" when there is
-    nothing to say (#491)."""
+    nothing to say (#491). `deliverables`: the description's, a lot's rows each saying theirs (#754)."""
     verifier, header, rows = read_sheet(body)
     if reasons and not rows:
         fail("T1", "Test sheet missing: this pull request touches\n"
@@ -685,6 +722,8 @@ def check_sheet(body: str, head: str, reasons: list[str], fail: Fail,
                    "\"Verifier: session <id>\", someone other than the author of the change.")
     else:
         check_verifier(verifier, authorship, fail, hands)
+    if len(deliverables) > 1:
+        _check_lot_rows(rows, list(deliverables), fail)
     human_only, rerun, unconfirmed, why_rerun, read = [], [], [], [], []
     for row in rows:
         ident = row["#"] or "?"
@@ -1559,7 +1598,8 @@ def run(root: Path, base: str, body_file: Path | None = None, labels_given: str 
         warnings.append(f"[template] the template's text is still in the description: {quoted} — replace it or delete it.")
     human_only = check_sheet(judged, head, reasons, fail, authorship, rerun_at_head(modules),
                              lambda commit: bool(tree_of(commit)) and tree_of(commit) == tree_of(head),
-                             hands if isinstance(hands, set) else None, same_inputs(root, head, base, warnings.append)) if carried else []
+                             hands if isinstance(hands, set) else None, same_inputs(root, head, base, warnings.append),
+                             delivered(body)) if carried else []
     if modules:
         title = (os.environ.get("PR_TITLE", "") if title is None else title).strip()
         titles = [title, *_squash_subject(root, base, head)] if title else None

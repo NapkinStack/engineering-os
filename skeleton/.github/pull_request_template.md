@@ -106,7 +106,8 @@ other: <specify>
 > posting it starts the check again on GitHub, the `verified` label where it does not
 > (`.nstack/playbooks/verification.md`). Leave the
 > `Verifier:` line below as it is: the verifier writes theirs in their comment. Kind: automated · explored · human only —
-> reason. Result: passed · failed — what was observed · not verified.
+> reason. Result: passed · failed — what was observed · not verified. In a lot, each row opens
+> with its deliverable's id — `D<n> — Given …` — and each deliverable has its rows (T2).
 >
 > **Confirmed** is for a fix landed after the verification: an *automated* scenario is simply run
 > again at the head and its **Commit** cell takes the head — nothing here; one *explored* by hand
