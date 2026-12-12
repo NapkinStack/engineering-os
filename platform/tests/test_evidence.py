@@ -550,3 +550,61 @@ def test_what_a_sealed_run_starts_does_not_inherit_a_lock_it_never_held(tmp_path
                        section={"sealed": True})
     assert modules.run_verb(root, "e2e", "capture") == 0
     assert "held by None" in capsys.readouterr().out
+
+
+# --- flaky names (PDR-0029 §3.2, §3.4) ------------------------------------------------------
+
+FLAKY = ("import os, pathlib\n"
+         "pathlib.Path(os.environ['NSTACK_EVIDENCE'], 'flaky.txt').write_text("
+         "'sign-in › keeps the email typed\\n\\n  export › resumes  \\nsign-in › keeps the email typed\\n')\n")
+
+
+def test_a_test_that_passed_on_its_retry_is_named_green_and_carried_to_the_record(tmp_path, judging, capsys):
+    """PDR-0029 §3.2: the runner's retry passed — green, never silent: its name reaches the audit,
+    the run's output and the attested record."""
+    from napkinstack import attest
+
+    root = e2e_project(tmp_path, FLAKY)
+    assert modules.run_verb(root, "e2e", "capture") == 0
+    out = capsys.readouterr().out
+    assert "FLAKY [e2e] capture: sign-in › keeps the email typed, export › resumes" in out, out
+    folder = root / "modules/capture/.evidence/e2e"
+    assert json.loads((folder / "audit.json").read_text(encoding="utf-8"))["flaky"] == [
+        "sign-in › keeps the email typed", "export › resumes"]
+    commit = subprocess.run(["git", "rev-parse", "HEAD"], cwd=root, capture_output=True, text=True).stdout.strip()
+    assert attest.evidence_of(root, commit)[0]["audit"]["flaky"] == ["sign-in › keeps the email typed", "export › resumes"]
+
+
+def test_a_run_with_no_flaky_list_records_none(tmp_path, judging):
+    root = e2e_project(tmp_path, "print('ok')\n")
+    assert modules.run_verb(root, "e2e", "capture") == 0
+    assert json.loads((root / "modules/capture/.evidence/e2e/audit.json").read_text(encoding="utf-8"))["flaky"] == []
+
+
+def test_a_test_that_failed_twice_stays_red_and_is_still_named(tmp_path, judging, capsys):
+    """§3.1: two failures are red — the command's exit code; the names it wrote are kept."""
+    root = e2e_project(tmp_path, FLAKY + "raise SystemExit(1)\n")
+    assert modules.run_verb(root, "e2e", "capture") != 0
+    assert "FLAKY [e2e] capture:" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("criticality, code", [("high", 0), ("critical", 1)])
+def test_critical_fails_a_run_a_test_passed_only_on_retry(tmp_path, judging, capsys, criticality, code):
+    """§3.4: the matrix's machine row — a pass on retry fails the run at `critical` alone."""
+    root = e2e_project(tmp_path, FLAKY, criticality=criticality)
+    assert modules.run_verb(root, "e2e", "capture") == code
+    out = capsys.readouterr().out
+    assert ("FAIL [e2e] module 'capture': a test passed only on its retry" in out) == bool(code), out
+    if code:
+        assert "Action:" in out and "retries" in out
+
+
+def test_a_long_flaky_list_travels_bounded(tmp_path, judging):
+    """A name may carry anything a runner prints: the record pushed with the notes keeps a bounded list."""
+    root = e2e_project(tmp_path, "import os, pathlib\n"
+                                 "pathlib.Path(os.environ['NSTACK_EVIDENCE'], 'flaky.txt').write_text("
+                                 "''.join(f'test {n} ' + 'x' * 400 + '\\n' for n in range(80)))\n")
+    assert modules.run_verb(root, "e2e", "capture") == 0
+    audit = json.loads((root / "modules/capture/.evidence/e2e/audit.json").read_text(encoding="utf-8"))
+    assert len(audit["flaky"]) == evidence.FLAKY_KEPT and audit["flaky_count"] == 80
+    assert all(len(name) <= evidence.NAME_WIDTH for name in audit["flaky"])

@@ -76,6 +76,7 @@ MACHINE_ROWS = {
     "Test sheet run by a verifier, with evidence": "sheet",
     "Runbook present": "runbook",
     "Every scenario re-run at the head commit": "rerun_at_head",
+    "A test passed only on retry fails the run": "flaky_refused",
 }
 CELLS = {"✔": True, "—": False, "if user-facing": "user_facing"}
 
