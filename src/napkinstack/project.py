@@ -762,7 +762,7 @@ def _sparse(root: Path) -> bool:
 
 def _commit_steps(root: Path, commit: str = "") -> str:
     """The commit a person finishes by hand, as `_commit_update` makes it: in a sparse clone, staged
-    with --sparse (git 2.34 and later; said only there) and the skills left out again after it."""
+    with --sparse (said only there: an older git lacks it) and the skills left out again after it."""
     if _sparse(root):
         return f"git add --all --sparse && git commit{commit} && git sparse-checkout reapply"
     return f"git add --all && git commit{commit}"
@@ -780,7 +780,7 @@ def _commit_update(root: Path, message: str) -> str | None:
         if result.returncode:
             said = (result.stdout + result.stderr).strip()
             if "--sparse" in args and ("unknown option" in said or "usage:" in said):
-                said += "\n      git 2.34 or later stages a sparse checkout's skills: upgrade git first."
+                said += "\n      git 2.37 or later stages a sparse checkout's skills: upgrade git first."
             return f"`git {' '.join(args[:2])}` failed:\n      {said}"
     if sparse and (left := _git(root, "sparse-checkout", "reapply")).returncode:
         # Committed, but the skills stay in the working tree: the agent's sandbox would mask them as deleted.

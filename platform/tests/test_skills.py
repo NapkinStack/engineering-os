@@ -238,7 +238,6 @@ def test_an_update_commits_the_skills_an_agent_s_sparse_clone_leaves_out(tmp_pat
     assert not skill.exists() and git("ls-files", "-v", ".claude/skills").startswith("S "), "left out again"
 
 
-
 @pytest.mark.parametrize("project", ["", "sub dir/"])
 def test_a_sparse_clone_drops_the_skill_of_a_playbook_gone(tmp_path, project):
     """#734: a skill the agent's sparse clone keeps out of the working tree escaped the removal of a
@@ -301,3 +300,31 @@ def test_skills_alone_in_a_sparse_clone_withdraws_a_folder_no_tool_reads_and_say
     out = capsys.readouterr().out
     assert git("diff", "--cached", "--name-status").split() == ["D", ".claude/skills/kept/SKILL.md"]
     assert "git add --all --sparse" in out and "sparse-checkout reapply" in out, out
+
+
+def test_skills_alone_in_a_sparse_clone_with_nothing_to_commit_still_gives_the_reapply(tmp_path, capsys):
+    """#734: with nothing changed, the Action claimed a staged removal and chained the reapply behind a
+    commit that had nothing to commit — the skills stayed in the working tree. The reapply stands alone."""
+    import subprocess
+
+    from napkinstack import skills
+
+    def git(*args):
+        return subprocess.run(["git", *args], cwd=tmp_path, capture_output=True, text=True, check=True).stdout
+
+    _project(tmp_path)
+    git("init", "-q", "-b", "main")
+    git("config", "user.name", "P")
+    git("config", "user.email", "p@example.com")
+    assert skills.run(tmp_path) == 0
+    git("add", "--all")
+    git("commit", "-qm", "start")
+    git("sparse-checkout", "set", "--no-cone", "/*", "!/.claude/skills/")
+    capsys.readouterr()
+    assert skills.run(tmp_path) == 0
+    out = capsys.readouterr().out
+    assert "already staged" not in out and "git commit && git sparse-checkout" not in out, out
+    assert "committed or not, git update-index -q --refresh && git sparse-checkout reapply" in out, out
+    git("update-index", "-q", "--refresh")
+    git("sparse-checkout", "reapply")
+    assert not git("status", "--porcelain").strip() and not list((tmp_path / ".claude/skills").rglob("SKILL.md"))
