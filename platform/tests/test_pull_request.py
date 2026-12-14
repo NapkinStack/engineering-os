@@ -1074,6 +1074,49 @@ def test_a_sheet_signed_in_a_browser_s_crlf_is_read(tmp_path, monkeypatch):
     assert verifier and header[0] == "#" and [row["#"] for row in rows] == ["S1"]
 
 
+@pytest.mark.parametrize("heading", ["## Test sheet — D161 (#1582), verified at 82571cc3", "## Test sheet: D161",
+                                     "## Test sheet (D161, D162)", "## Test sheet - re-signed", "## test sheet   "])
+def test_a_sheet_heading_with_a_suffix_is_the_sheet_s(heading):
+    """#766: a verifier titled the signed sheet `## Test sheet — D161 …`; the comment was skipped, the
+    description's unsigned sheet judged, and T2 said "no verifier named" of a sheet that named one."""
+    body = signed(PASSED)["body"].replace("## Test sheet", heading, 1)
+    verifier, header, rows = pull_request.read_sheet(body)
+    assert verifier and header[0] == "#" and [row["#"] for row in rows] == ["S1"], body
+
+
+@pytest.mark.parametrize("heading", ["## Test sheets", "## Test sheetless notes", "### Test sheet",
+                                     "## Test sheet-like notes"])
+def test_a_heading_that_only_begins_with_the_words_is_not_the_sheet(heading):
+    body = signed(PASSED)["body"].replace("## Test sheet", heading, 1)
+    assert pull_request.read_sheet(body) == ("", [], [])
+
+
+def test_a_second_test_sheet_heading_beside_the_sheet_does_not_hide_it():
+    """#766's other side: a heading may go on, so `## Test sheet — notes` is a sheet heading too; the
+    first section holding a table is the sheet, before or after the notes."""
+    body = signed(PASSED)["body"]
+    notes = "## Test sheet — notes\n\nRe-signed after the rebase; nothing else moved.\n\n"
+    for text in (notes + body, body.replace("## Summary", notes + "## Summary")):
+        verifier, header, rows = pull_request.read_sheet(text)
+        assert verifier and [row["#"] for row in rows] == ["S1"], text
+    assert pull_request.template_text(notes + "<a placeholder left>\n\n" + body) == []
+    # the verifier of #769: notes after the sheet, holding a placeholder, are set aside too
+    assert pull_request.template_text(body + "\n\n" + notes + "<a placeholder left>\n") == [], body
+
+
+def test_the_signed_section_wins_and_a_verifier_line_apart_is_kept():
+    """The verifier of #769: a table-less heading holding the Verifier line lost it, and an earlier run's
+    unsigned table beat the signed one."""
+    body = signed(PASSED)["body"]
+    table = body[body.index("| #"):body.index("\n\n## Summary")]
+    apart = f"## Test sheet — D161\n\nVerifier: session v\n\n## Test sheet — rows\n\n{table}\n"
+    assert pull_request.read_sheet(apart)[0] == "session v" and pull_request.read_sheet(apart)[2]
+    old = table.replace("| S1 |", "| S0 |")
+    earlier = f"## Test sheet (previous run)\n\n{old}\n\n{body}"
+    verifier, header, rows = pull_request.read_sheet(earlier)
+    assert verifier and [row["#"] for row in rows] == ["S1"], earlier
+
+
 def test_the_verifier_named_is_the_signed_sheet_s_not_the_description_s(tmp_path, monkeypatch, capsys):
     base, head = change(tmp_path, USER_FACING)
     result, out = signed_check(tmp_path, base, head, monkeypatch, sheet(PASSED, verifier="session verifier-7"),

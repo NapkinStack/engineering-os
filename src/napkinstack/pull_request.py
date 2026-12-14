@@ -103,7 +103,10 @@ CELLS = "cells read"  # how many a row held
 PIPED = "a pipe in a code span"  # a bare |: the table ends the cell there, as GitHub does
 KINDS = {"automated", "explored"}
 RESULTS = {"passed", "failed", "not verified"}
-SECTION = re.compile(r"^##[ \t]+Test sheet[ \t]*$", re.I | re.M)
+# The heading may go on after a space, a dash, a colon or a parenthesis — `## Test sheet — D161, verified at
+# 82571cc` —, which a verifier writes as naturally as the bare one (#766); `## Test sheets` is another heading,
+# and so is `## Test sheet-like notes`: a hyphen goes on the heading only after a space.
+SECTION = re.compile(r"^##[ \t]+Test sheet(?:[ \t]*[—–:(][^\n]*|[ \t]+[^\n]*)?$", re.I | re.M)
 NEXT_SECTION = re.compile(r"^#{1,2}[ \t]", re.M)
 DELIMITER = re.compile(r"\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?")  # a table's line under its header
 VERIFIER = re.compile(r"^Verifier:[ \t]*(.*)$", re.I | re.M)
@@ -231,9 +234,19 @@ def _cells(line: str) -> list[str]:
 def read_sheet(body: str) -> tuple[str, list[str], list[dict[str, str]]]:
     """(verifier, header, filled rows) of the "Test sheet" section; empty when absent."""
     body = body.replace("\r\n", "\n")  # a comment written in a browser comes with CRLF
-    match = SECTION.search(body)
-    if not match:
+    # Since a heading may go on after the words (#766), a `## Test sheet — notes` beside the sheet is one
+    # too. The sheet is the first section holding a table and a Verifier line, else the first holding a
+    # table — an earlier run's unsigned table never hides the signed one —; a Verifier line written under
+    # its own heading, apart from the table, is still the sheet's.
+    read = [_read_section(body, match) for match in SECTION.finditer(body)]
+    if not read:
         return "", [], []
+    verifier, header, rows = next((one for one in read if one[0] and one[1]),
+                                  next((one for one in read if one[1]), read[0]))
+    return verifier or next((one[0] for one in read if one[0]), ""), header, rows
+
+
+def _read_section(body: str, match: re.Match) -> tuple[str, list[str], list[dict[str, str]]]:
     section = body[match.end():]
     if following := NEXT_SECTION.search(section):
         section = section[:following.start()]
@@ -275,7 +288,7 @@ def template_text(body: str) -> list[str]:
     each paragraph that is wholly one `<...>`, a heading marker or a bold label line set aside.
     HTML is not one: a tag or a comment has no space, starts with ! or /, or holds = or ". A fenced
     block is code, never the template's text; each placeholder is named once."""
-    if match := SECTION.search(body):
+    while match := SECTION.search(body):  # each, a `## Test sheet — notes` beside the sheet too (#766)
         rest = body[match.end():]
         following = NEXT_SECTION.search(rest)
         body = body[:match.start()] + (rest[following.start():] if following else "")
