@@ -233,9 +233,13 @@ def _cells(line: str) -> list[str]:
 def read_sheet(body: str) -> tuple[str, list[str], list[dict[str, str]]]:
     """(verifier, header, filled rows) of the "Test sheet" section; empty when absent."""
     body = body.replace("\r\n", "\n")  # a comment written in a browser comes with CRLF
-    match = SECTION.search(body)
-    if not match:
-        return "", [], []
+    # Since a heading may go on after the words (#766), a `## Test sheet — notes` beside the sheet is one
+    # too: the first such section that holds a table is the sheet, whichever comes first.
+    read = [_read_section(body, match) for match in SECTION.finditer(body)]
+    return next((one for one in read if one[1]), read[0] if read else ("", [], []))
+
+
+def _read_section(body: str, match: re.Match) -> tuple[str, list[str], list[dict[str, str]]]:
     section = body[match.end():]
     if following := NEXT_SECTION.search(section):
         section = section[:following.start()]
@@ -277,7 +281,7 @@ def template_text(body: str) -> list[str]:
     each paragraph that is wholly one `<...>`, a heading marker or a bold label line set aside.
     HTML is not one: a tag or a comment has no space, starts with ! or /, or holds = or ". A fenced
     block is code, never the template's text; each placeholder is named once."""
-    if match := SECTION.search(body):
+    while match := SECTION.search(body):  # each, a `## Test sheet — notes` beside the sheet too (#766)
         rest = body[match.end():]
         following = NEXT_SECTION.search(rest)
         body = body[:match.start()] + (rest[following.start():] if following else "")

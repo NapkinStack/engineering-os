@@ -1090,6 +1090,17 @@ def test_a_heading_that_only_begins_with_the_words_is_not_the_sheet(heading):
     assert pull_request.read_sheet(body) == ("", [], [])
 
 
+def test_a_second_test_sheet_heading_beside_the_sheet_does_not_hide_it():
+    """#766's other side: a heading may go on, so `## Test sheet — notes` is a sheet heading too; the
+    first section holding a table is the sheet, before or after the notes."""
+    body = signed(PASSED)["body"]
+    notes = "## Test sheet — notes\n\nRe-signed after the rebase; nothing else moved.\n\n"
+    for text in (notes + body, body.replace("## Summary", notes + "## Summary")):
+        verifier, header, rows = pull_request.read_sheet(text)
+        assert verifier and [row["#"] for row in rows] == ["S1"], text
+    assert pull_request.template_text(notes + "<a placeholder left>\n\n" + body) == []
+
+
 def test_the_verifier_named_is_the_signed_sheet_s_not_the_description_s(tmp_path, monkeypatch, capsys):
     base, head = change(tmp_path, USER_FACING)
     result, out = signed_check(tmp_path, base, head, monkeypatch, sheet(PASSED, verifier="session verifier-7"),
