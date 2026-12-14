@@ -32,7 +32,8 @@ commented on the pull request, under their own account.
 **In a comment of your own** — or a review's body — never in the description, which the author
 edits too: nothing serialises the two writes, and an edit made from an older copy erases the
 other's. Copy the author's sheet from the description into a new comment, under a
-`## Test sheet` heading (it may go on: `## Test sheet — D12, at 82571cc`) with your `Verifier:` line, fill the results and the evidence, and post it.
+`## Test sheet` heading (it may go on: `## Test sheet — D12, at 82571cc`; one table under it, a lot's rows
+included — a second table under another such heading is not read) with your `Verifier:` line, fill the results and the evidence, and post it.
 Post it from your own account — an agent from its App, a person as a collaborator of the
 repository —, naming yourself on the `Verifier:` line: a sheet posted by anyone else, or edited
 after it was posted, is not counted, and the check says so; a correction is a new comment. Cover every scenario the

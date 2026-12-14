@@ -1101,6 +1101,19 @@ def test_a_second_test_sheet_heading_beside_the_sheet_does_not_hide_it():
     assert pull_request.template_text(notes + "<a placeholder left>\n\n" + body) == []
 
 
+def test_the_signed_section_wins_and_a_verifier_line_apart_is_kept():
+    """The verifier of #769: a table-less heading holding the Verifier line lost it, and an earlier run's
+    unsigned table beat the signed one."""
+    body = signed(PASSED)["body"]
+    table = body[body.index("| #"):body.index("\n\n## Summary")]
+    apart = f"## Test sheet — D161\n\nVerifier: session v\n\n## Test sheet — rows\n\n{table}\n"
+    assert pull_request.read_sheet(apart)[0] == "session v" and pull_request.read_sheet(apart)[2]
+    old = table.replace("| S1 |", "| S0 |")
+    earlier = f"## Test sheet (previous run)\n\n{old}\n\n{body}"
+    verifier, header, rows = pull_request.read_sheet(earlier)
+    assert verifier and [row["#"] for row in rows] == ["S1"], earlier
+
+
 def test_the_verifier_named_is_the_signed_sheet_s_not_the_description_s(tmp_path, monkeypatch, capsys):
     base, head = change(tmp_path, USER_FACING)
     result, out = signed_check(tmp_path, base, head, monkeypatch, sheet(PASSED, verifier="session verifier-7"),
