@@ -22,7 +22,8 @@ Rules:
   K1  in a framed project, delivery work needs an accepted cycle, and says which of
       the two is missing
   K2  delivery work stops once the cycle is past its end date: the circuit breaker
-  K3  delivery work names a ready or in-progress deliverable of the cycle
+  K3  delivery work names a ready or in-progress deliverable of the cycle — each of a lot's, at most
+      lot_size of one module, each named by the title
   K4  the out-of-cycle label carries its justification
   K5  delivery work for a deliverable someone holds comes from its holder: one of the hold's
       sessions — named by any commit it brings, a merge included, as after a take-over — or its
@@ -891,7 +892,7 @@ def check_cycle(root: Path, body: str, labels: set[str], today: datetime.date, f
     items = [item for item in (data.get("deliverables") if isinstance(data.get("deliverables"), list) else [])
              if isinstance(item, dict)]
     states = {str(item.get("id")): item.get("state") for item in items}
-    # a deliverable of no module (a spike, a record) is its own home: no part of a module's lot
+    # a deliverable of no module (a spike, a record) is its own home: it goes on its own, in no lot
     homes = {str(item.get("id")): item.get("module") if isinstance(item.get("module"), str) else None for item in items}
     if not idents:
         fail("K3", f"no deliverable named.\n      Action: \"Deliverable: D<n>\" in the description, "
@@ -908,10 +909,11 @@ def check_cycle(root: Path, body: str, labels: set[str], today: datetime.date, f
         fail("K3", f"this pull request delivers {len(idents)} deliverables ({', '.join(idents)}): a lot is at most "
                    f"{size} (lot_size, {where}).\n      Action: move {', '.join(idents[size:])} to a pull request of "
                    f"its own, or the decider raises it: nstack config lot_size <n> (.nstack/playbooks/coordination.md, *Group a lot*).")
-    if len({homes[ident] for ident in idents if ident in homes}) > 1:
+    if len({homes[ident] or f"no module: {ident}" for ident in idents if ident in homes}) > 1:
         fail("K3", "a lot is of one module, and this one spans "
                    + ", ".join(f"{ident} in {homes[ident] or 'no module'}" for ident in idents if ident in homes)
-                   + ".\n      Action: one pull request per module, each naming its own deliverables.")
+                   + ".\n      Action: one pull request per module, each naming its own deliverables; one of no "
+                     "module on its own.")
     missed = _titles_unread([ident for ident in idents if ident in states], titles)
     named = ", ".join(idents)
     if missed:

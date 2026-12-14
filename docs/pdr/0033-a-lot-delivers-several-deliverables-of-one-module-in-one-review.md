@@ -3,7 +3,9 @@
 - **Status**: Accepted (2026-12-12, by the decider): option A as a trial, option B dropped, the
   success criterion dated 2027-02-28 with its thresholds as proposed. Proposed the same day, D390,
   from #755 and #751: the decider's direction (several deliverables of one module in one pull
-  request), then, after an audit of a project's last 80 merged pull requests, option A alone
+  request), then, after an audit of a project's last 80 merged pull requests, option A alone. Decision 2
+  amended D393: a deliverable already on record is warned of, as built, and one of no module goes
+  on its own
 - **Date**: 2026-12-12
 - **Decision makers**: NapkinStack maintainers (`@NapkinStack/maintainers`)
 - **Modules affected**: `nstack pr-check` (K3, K5), a setting `lot_size`, `nstack deliver` and
@@ -69,9 +71,9 @@ Surveyed on #755 (2026-12-12), each with its source:
 1. **A lot** is up to `lot_size` deliverables (4 by default; the decider's setting, read at the
    base so that a pull request never raises its own ceiling) of **one module**, in one pull request.
 2. **Each deliverable is judged**: one `Deliverable:` line each; K3 judges every line (in the
-   cycle, ready or in progress, not already on record, named by the title as `deliver` reads a
-   squash: `<what it does> (D<n>, D<m>)`), and refuses a lot over `lot_size` or across modules; K5
-   judges each hold.
+   cycle, ready or in progress — one already on record warned of, not refused —, named by the
+   title as `deliver` reads a squash: `<what it does> (D<n>, D<m>)`), and refuses a lot over
+   `lot_size` or across modules — a deliverable of no module goes on its own; K5 judges each hold.
 3. **One review**: the lot's diff stays within `review_budget_lines` and `review_budget_files`
    (P2, unchanged); one verifier signs one sheet, whose rows name their deliverable
    (`D<n> — Given …`, #754).

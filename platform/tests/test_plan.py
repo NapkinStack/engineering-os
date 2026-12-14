@@ -1171,6 +1171,13 @@ def test_k3_refuses_a_lot_mixing_a_module_with_none(tmp_path):
     assert len(failed) == 1 and "D1 in login, D2 in no module" in failed[0], failed
 
 
+def test_k3_refuses_a_lot_of_deliverables_of_no_module(tmp_path):
+    """D393 (audit): a deliverable of no module is its own home; two of them are no lot."""
+    framed(tmp_path, cycles=lot({"module": None}, {"module": None}))
+    failed, _ = k3(tmp_path, LOT)
+    assert len(failed) == 1 and "D1 in no module, D2 in no module" in failed[0], failed
+
+
 def test_k3_names_each_title_with_the_ids_it_misses(tmp_path):
     """#756 verifier: the title and its one commit's subject miss different ids; each is named with its own."""
     framed(tmp_path, cycles=lot({}, {}))
