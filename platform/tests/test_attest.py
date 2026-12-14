@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import base64
 import json
+import re
 import os
 import signal
 import subprocess
@@ -44,7 +45,9 @@ def pull_request_jobs() -> dict[str, list[str]]:
             continue
         for job in workflow["jobs"].values():
             runs = [step["run"] for step in job["steps"] if "run" in step and "install-engine" not in step["run"]]
-            jobs[job["name"]] = runs
+            # #761: a name that is an expression carries the required name as its last literal
+            name = job["name"]
+            jobs[re.findall(r"'([^']*)'", name)[-1] if "${{" in name else name] = runs
     return jobs
 
 
