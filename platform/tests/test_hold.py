@@ -6,6 +6,7 @@ fails (P5) and names itself (P6). Run by platform/tests/run.sh.
 from __future__ import annotations
 
 import datetime
+import json
 import os
 import re
 import subprocess
@@ -203,11 +204,11 @@ def test_a_hold_renewed_at_every_restart_says_its_current_session_and_counts_the
     assert f"the same agent identity {MARC} as session marc-2 (+1 earlier)" in out, out
     found = hold.read(last, "03-the-window", "D1")
     assert found.sessions == ["marc-1", "marc-2", "marc-3"], "the hold keeps every session"
-    assert hold.said(found).startswith("held by @alice, session marc-3 (+2 earlier), since "), hold.said(found)
+    assert hold.said(found).startswith("held by @alice, agent demo-marc[bot], session marc-3 (+2 earlier), since "), hold.said(found)
     assert "Hold-Previous: @alice (marc-1, marc-2)" in git(shared, "log", "-1", "--format=%B", REF), "the record keeps all"
     hold.show(last)
     shown = capsys.readouterr().out
-    assert "D1  held by @alice, session marc-3 (+2 earlier)" in shown and "marc-1" not in shown, shown
+    assert "D1  held by @alice, agent demo-marc[bot], session marc-3 (+2 earlier)" in shown and "marc-1" not in shown, shown
     earlier = clone(shared, "marc-1b")
     assert hold.claim(earlier, "D1", session="marc-1", person="@alice") == 0
     again = hold.read(earlier, "03-the-window", "D1")
@@ -757,9 +758,13 @@ def test_a_stale_hold_tells_its_holder_to_renew_and_others_to_take_over(shared, 
     for name in ("GIT_COMMITTER_DATE", "GIT_AUTHOR_DATE"):
         monkeypatch.delenv(name)
     capsys.readouterr()
-    hold.show(clone(shared, "bob"))
+    bob = clone(shared, "bob")
+    hold.show(bob)
     out = capsys.readouterr().out
     assert "its holder renews (nstack claim D1)" in out and "--take-over" in out
+    found = hold.holds(bob)  # as data (#767): the same state
+    assert (found["held"], found["stale"]) == (1, 1), found
+    assert [(one["id"], one["state"], one["person"]) for one in found["deliverables"]] == [("D1", "stale", "@alice")]
 
 
 # --- part 2b: shown on the forge -----------------------------------------------------------
@@ -1973,6 +1978,7 @@ def test_a_delivered_deliverable_is_never_stale_and_cannot_be_taken(shared, caps
     git(bob, "pull", "-q", "origin", "main")
     out = plain_plan(bob, capsys)
     assert "STALE" not in out and "D1  delivered" in out
+    assert [(one["id"], one["state"]) for one in hold.holds(bob)["deliverables"]] == [("D1", "delivered")]  # #767
     for take_over in (False, True):
         assert hold.claim(bob, "D1", session="b", person="@bob", take_over=take_over) == 1
         assert "already delivered" in capsys.readouterr().out
@@ -3087,3 +3093,122 @@ def test_k5_judges_every_deliverable_of_a_lot(shared):
     pull_request.check_hold(clone(shared, "bob"), "Deliverable: D2\nDeliverable: D1", set(), AUTHORED,
                             lambda rule, message: failed.append((rule, message)), said.append)
     assert [rule for rule, _ in failed] == ["K5"] and "D1 is" in failed[0][1] and "@alice" in failed[0][1], failed
+
+
+@pytest.mark.parametrize("email", [None, "123+alice@users.noreply.github.com"])
+def test_a_person_s_own_hold_names_no_agent(shared, capsys, monkeypatch, email):
+    """#767: five agents of one person read as five opaque sessions; the hold already knows the App each
+    event was committed as. A person's own address is no agent and is not said."""
+    if email:  # a person's own noreply address is no App's
+        as_agent(monkeypatch, email, agent=None)
+    hold.claim(clone(shared, "alice"), "D1", session="alice-d1", person="@alice")
+    capsys.readouterr()
+    hold.show(clone(shared, "bob"))
+    assert "D1  held by @alice, session alice-d1, since " in capsys.readouterr().out, "no agent, nothing said"
+
+
+def test_plan_json_gives_what_plan_says_as_data(shared, capsys, monkeypatch):
+    """#767: `nstack plan --json`, so that a team's status page parses no text."""
+    from napkinstack import cli
+
+    as_agent(monkeypatch, MARC)
+    hold.claim(clone(shared, "marc"), "D1", session="marc-1", person="@alice")
+    capsys.readouterr()
+    bob = clone(shared, "bob")
+    code = cli.main(["plan", "--root", str(bob), "--json"])
+    data = json.loads(capsys.readouterr().out)  # stdout is the JSON alone, the judge's lines on stderr
+    assert data["schema"] == 1 and data["checks"]["passed"] and code == 0, data["checks"]
+    assert data["cycle"]["name"] == "03-the-window" and data["holds"]["cycle"] == "03-the-window"
+    held = {one["id"]: one for one in data["holds"]["deliverables"]}
+    assert held["D1"]["state"] == "held" and held["D1"]["person"] == "@alice", held
+    assert held["D1"]["agents"] == ["demo-marc[bot]"] and held["D1"]["sessions"] == ["marc-1"], held
+    assert held["D1"]["since"].endswith("Z") and held["D1"]["said"].startswith("held by @alice, agent demo-marc[bot]")
+    assert data["stage"] == "framed" and data["needs_you"] is None, data  # the fixture's cycle has no such section
+    assert "has no *What needs a person*" in data["needs_you_unknown"], data
+    assert data["project"] and all(isinstance(one, str) for one in data["project"])
+    assert data["issues"] == [] and held["D1"]["takes"] == []
+    cycle = bob / "docs/project/cycles/03-the-window.md"
+    cycle.write_text(cycle.read_text(encoding="utf-8").replace("end: 2026-11-07", "end: 2026-11-08"), encoding="utf-8")
+    assert cli.main(["plan", "--root", str(bob), "--json"]) == 1, "the exit is the plan's checks'"
+    out = capsys.readouterr()
+    data = json.loads(out.out)
+    assert not data["checks"]["passed"] and data["checks"]["said"] and "RULES.md" in out.err, out
+
+
+def test_plan_json_keeps_the_runner_mask_off_stdout(shared, capsys, monkeypatch):
+    """#767: in GitHub Actions the fetch says `::add-mask::` for the job's token — on stderr under `--json`,
+    or the JSON a step parses is broken. The remote reads as GitHub's; git rewrites it to the local one."""
+    from napkinstack import cli
+
+    bob = clone(shared, "bob")
+    git(bob, "remote", "set-url", "origin", "https://github.com/demo/shared.git")
+    git(bob, "config", f"url.{shared}.insteadOf", "https://github.com/demo/shared.git")
+    monkeypatch.setenv("GITHUB_ACTIONS", "true")
+    monkeypatch.setenv("GH_TOKEN", "a-token")
+    cli.main(["plan", "--root", str(bob), "--json"])
+    out = capsys.readouterr()
+    assert json.loads(out.out)["holds"]["remote"] == "origin", out.out
+    assert "::add-mask::" in out.err and "::add-mask::" not in out.out
+
+
+def test_plan_json_gives_an_issue_number_as_a_number(shared, capsys, monkeypatch):
+    """#767: an issue held is `{"id": 40, ...}`, as a deliverable's `takes` are numbers — never "40"."""
+    from napkinstack import cli
+
+    as_agent(monkeypatch, MARC)
+    marc = clone(shared, "marc")
+    hold.claim(marc, "#40", session="marc-1", person="@alice")
+    capsys.readouterr()
+    cli.main(["plan", "--root", str(clone(shared, "bob")), "--json"])
+    issues = json.loads(capsys.readouterr().out)["issues"]
+    assert [(one["id"], one["state"]) for one in issues] == [(40, "held")], issues
+
+
+def test_plan_json_says_an_ended_hold_a_free_deliverable_and_a_stale_issue(shared, capsys, monkeypatch):
+    """#767: each state of schema 1 as the text says it — `ended` once its deliverable moved on, `free`
+    with no person (null, never ""), and an issue's hold gone `stale`."""
+    alice = clone(shared, "alice")
+    hold.claim(alice, "D1", session="s", person="@alice")
+    hold.claim(alice, "#40", session="s", person="@alice")
+    now = time.time()
+    monkeypatch.setattr(hold.time, "time", lambda: now + 30 * hold.DAY)
+    bob = clone(shared, "bob")
+    issues = hold.issues(bob, hold.fetch(bob))
+    assert [(one["id"], one["state"]) for one in issues] == [(40, "stale")], issues
+    assert issues[0]["said"].startswith("STALE — held by @alice") and "--take-over" in issues[0]["said"]
+    finished(shared, alice, "in-review")
+    git(bob, "pull", "-q", "origin", "main")
+    rows = {one["id"]: one for one in hold.holds(bob)["deliverables"]}
+    assert rows["D1"]["state"] == "ended" and rows["D1"]["said"].startswith("ended — in-review; was held by @alice"), rows
+
+
+def test_plan_json_gives_a_free_deliverable_no_person(shared):
+    """#767: a ready deliverable nobody holds is `free`, its person null — never an empty string."""
+    rows = hold.holds(clone(shared, "bob"))["deliverables"]
+    assert [(one["id"], one["state"], one["person"], one["agents"], one["since"]) for one in rows] == [
+        ("D1", "free", None, [], None)], rows
+
+
+def test_plan_refuses_prune_with_json(shared, capsys):
+    """#767: `--prune` removes branches, `--json` reads — together, one would win unsaid."""
+    from napkinstack import cli
+
+    with pytest.raises(SystemExit) as stopped:
+        cli.main(["plan", "--root", str(clone(shared, "bob")), "--prune", "--json"])
+    assert stopped.value.code == 2 and "one or the other" in capsys.readouterr().err
+
+
+def test_plan_json_parses_outside_a_project_and_with_an_unreachable_remote(shared, tmp_path, capsys):
+    """#767: stdout parses as JSON whatever is read — no project, or a remote that cannot be read."""
+    from napkinstack import cli
+
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    cli.main(["plan", "--root", str(outside), "--json"])
+    data = json.loads(capsys.readouterr().out)
+    assert data["holds"] is None and data["issues"] == [] and data["cycle"] is None, data
+    bob = clone(shared, "bob")
+    git(bob, "remote", "set-url", "origin", str(tmp_path / "gone"))
+    cli.main(["plan", "--root", str(bob), "--json"])
+    data = json.loads(capsys.readouterr().out)
+    assert data["holds"]["unread"] and data["holds"]["remote"] is None and data["issues"] == [], data["holds"]

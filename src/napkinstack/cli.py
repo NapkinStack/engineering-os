@@ -40,6 +40,38 @@ def _modules(args: argparse.Namespace) -> int:
     return 0
 
 
+def _plan_json(root: Path) -> int:
+    """`nstack plan --json`: what `nstack plan` says, as data (#767) — the exit is the plan's checks', the
+    text of each finding is in `checks.said`. Schema 1; a field is added, never renamed or removed."""
+    import contextlib
+    import io
+
+    just_read: object
+    # Everything read on the way — a fetch's lines included — is said on stderr: stdout is the JSON alone.
+    with contextlib.redirect_stdout(sys.stderr):
+        try:
+            just_read = hold.fetch(root)
+        except hold.Unreachable as error:
+            just_read = error
+        needs = plan.needs_you(root)
+        with contextlib.redirect_stdout(io.StringIO()) as said:
+            code = plan.run(root)
+        cycle = plan.accepted_cycle(root)
+        data = {
+            "schema": 1,
+            "stage": plan.stage(root),
+            "needs_you": needs if isinstance(needs, list) else None,
+            "needs_you_unknown": needs if isinstance(needs, str) else None,
+            "checks": {"passed": code == 0, "said": said.getvalue().strip()},
+            "cycle": {"name": cycle[0].stem, "progress": plan.progress(root)} if cycle else None,
+            "project": plan.project(root),
+            "holds": hold.holds(root, just_read),
+            "issues": hold.issues(root, just_read),
+        }
+    print(json.dumps(data, indent=2, ensure_ascii=False))
+    return code
+
+
 def _fitness(root: Path) -> int:
     results = [manifests.run(root), boundaries.run(root), skills.run(root, check_only=True),
                plan.run(root), hygiene.run(root)]
@@ -139,8 +171,11 @@ def build_parser() -> argparse.ArgumentParser:
     _add(sub, "boundaries", "checks the modules' real dependencies against the declared ones, artefacts included",
          lambda a: boundaries.run(a.root))
     pn = _add(sub, "plan", "says what needs a person, then the discovery, charter, cycles and who holds what",
-              lambda a: hold.prune_starts(a.root) if a.prune else
+              lambda a: hold.prune_starts(a.root) if a.prune else _plan_json(a.root) if a.json else
               hold.refresh(a.root) | plan.needs(a.root) | plan.run(a.root) | plan.show(a.root) | hold.show(a.root))
+    pn.add_argument("--json", action="store_true",
+                    help="the same reading as one JSON object (schema 1, .nstack/handbook/project.md, *Who holds a deliverable*), for a team's "
+                         "own status page or script — so that nothing parses the text, which may change; never with --prune")
     pn.add_argument("--prune", action="store_true",
                     help="remove the empty start branches it names — one empty commit each — here and on the remote")
     sk = _add(sub, "skills", "generates the agents' skills from the playbooks, or checks they are current",
@@ -439,13 +474,17 @@ def main(argv: list[str] | None = None) -> int:
                                                                                             or args.labels))):
         parser.error("attest: --void and --reason go together, and with no run: never with --again, "
                      "--body-file or --labels")
+    if args.command == "plan" and args.prune and args.json:
+        parser.error("plan: --prune removes branches, --json reads: one or the other")
+    # A machine form (`plan --json`) keeps stdout for its data alone: what is said to a person goes to stderr.
+    said_to = sys.stderr if getattr(args, "json", False) else sys.stdout
     if args.command in JUDGES:
-        print(provenance.judged_by(args.root), flush=True)
+        print(provenance.judged_by(args.root), file=said_to, flush=True)
         if said := plan.stage_line(args.root):
-            print(said, flush=True)
+            print(said, file=said_to, flush=True)
     code = args.func(args)
     if code and args.command in JUDGES | {"attest"}:
         # Where a person reads what the codes and words above mean (D131).
         print("A rule's code is explained in .nstack/handbook/RULES.md; a word of the framework in "
-              ".nstack/handbook/glossary.md.", flush=True)
+              ".nstack/handbook/glossary.md.", file=said_to, flush=True)
     return code
