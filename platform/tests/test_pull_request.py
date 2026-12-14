@@ -1781,7 +1781,7 @@ WRITTEN = (("S1", "Given an account, when the password is valid, then the dashbo
 
 
 @pytest.mark.parametrize("verifier", ["", "<@handle, or session and the agent session's identifier>",
-                                      "session verifier-7", "dashes"])
+                                      "session verifier-7", "dashes", "template", "human only"])
 def test_a_sheet_written_and_not_yet_run_waits_for_its_verifier(tmp_path, capsys, monkeypatch, verifier):
     """#761: a sheet written before the code, as §7 asks, failed T2 on every pull request until its
     verifier signed — red was the expected path, and a fault looked the same. Rows written, every
@@ -1790,6 +1790,10 @@ def test_a_sheet_written_and_not_yet_run_waits_for_its_verifier(tmp_path, capsys
     rows = WRITTEN
     if verifier == "dashes":  # the verifier of #772: a result written `—` is empty too
         rows, verifier = tuple(row[:3] + (dash, "—", "-") for row, dash in zip(WRITTEN, ("—", "*—*"))), ""
+    if verifier == "template":  # the verifier of #772: the template's Result placeholder left as it is
+        rows, verifier = tuple(row[:3] + ("<passed · failed · not verified>", "", "") for row in WRITTEN), ""
+    if verifier == "human only":  # a human-only row waits as an automated one does
+        rows, verifier = (WRITTEN[0], WRITTEN[1][:2] + ("human only — needs a phone",) + WRITTEN[1][3:]), ""
     assert check(tmp_path, base, head, sheet(*rows, verifier=verifier), monkeypatch) == 3
     out = capsys.readouterr().out
     assert "WAITING [T2] the sheet awaits its verifier's signature: S1, S2 have no result yet" in out, out
@@ -1803,7 +1807,9 @@ def test_waiting_is_never_a_fault_s_cover(tmp_path, capsys, monkeypatch):
     filled = (WRITTEN[0][:3] + ("passed", "https://ci.example/run/1", head[:7]), WRITTEN[1])
     no_scenario = (WRITTEN[0], ("S2", "—", "explored", "", "", ""))
     bad_kind = (WRITTEN[0], ("S2", "Given x, when y, then z", "by eye", "", "", ""))
-    for rows in (filled, no_scenario, bad_kind):
+    template_scenario = (WRITTEN[0], ("S2", "<Given …, when …, then …>", "automated", "", "", ""))
+    split = (WRITTEN[0], ("S2", "Given x, when y, then z", "explored", "", "a | b", ""))
+    for rows in (filled, no_scenario, bad_kind, template_scenario, split):
         assert check(tmp_path, base, head, sheet(*rows), monkeypatch) == 1
         out = capsys.readouterr().out
         assert "WAITING" not in out and "FAIL [T2]" in out, out
