@@ -103,7 +103,9 @@ CELLS = "cells read"  # how many a row held
 PIPED = "a pipe in a code span"  # a bare |: the table ends the cell there, as GitHub does
 KINDS = {"automated", "explored"}
 RESULTS = {"passed", "failed", "not verified"}
-SECTION = re.compile(r"^##[ \t]+Test sheet[ \t]*$", re.I | re.M)
+# The heading may go on after a space, a dash, a colon or a parenthesis — `## Test sheet — D161, verified at
+# 82571cc` —, which a verifier writes as naturally as the bare one (#766); `## Test sheets` is another heading.
+SECTION = re.compile(r"^##[ \t]+Test sheet(?:[ \t]*[—–:(-][^\n]*|[ \t]+[^\n]*)?$", re.I | re.M)
 NEXT_SECTION = re.compile(r"^#{1,2}[ \t]", re.M)
 DELIMITER = re.compile(r"\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?")  # a table's line under its header
 VERIFIER = re.compile(r"^Verifier:[ \t]*(.*)$", re.I | re.M)

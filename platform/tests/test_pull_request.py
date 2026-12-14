@@ -1074,6 +1074,22 @@ def test_a_sheet_signed_in_a_browser_s_crlf_is_read(tmp_path, monkeypatch):
     assert verifier and header[0] == "#" and [row["#"] for row in rows] == ["S1"]
 
 
+@pytest.mark.parametrize("heading", ["## Test sheet — D161 (#1582), verified at 82571cc3", "## Test sheet: D161",
+                                     "## Test sheet (D161, D162)", "## Test sheet - re-signed", "## test sheet   "])
+def test_a_sheet_heading_with_a_suffix_is_the_sheet_s(heading):
+    """#766: a verifier titled the signed sheet `## Test sheet — D161 …`; the comment was skipped, the
+    description's unsigned sheet judged, and T2 said "no verifier named" of a sheet that named one."""
+    body = signed(PASSED)["body"].replace("## Test sheet", heading, 1)
+    verifier, header, rows = pull_request.read_sheet(body)
+    assert verifier and header[0] == "#" and [row["#"] for row in rows] == ["S1"], body
+
+
+@pytest.mark.parametrize("heading", ["## Test sheets", "## Test sheetless notes", "### Test sheet"])
+def test_a_heading_that_only_begins_with_the_words_is_not_the_sheet(heading):
+    body = signed(PASSED)["body"].replace("## Test sheet", heading, 1)
+    assert pull_request.read_sheet(body) == ("", [], [])
+
+
 def test_the_verifier_named_is_the_signed_sheet_s_not_the_description_s(tmp_path, monkeypatch, capsys):
     base, head = change(tmp_path, USER_FACING)
     result, out = signed_check(tmp_path, base, head, monkeypatch, sheet(PASSED, verifier="session verifier-7"),
