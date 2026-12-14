@@ -7,6 +7,7 @@ deliverable is cut. A person who reopens a taken issue is left alone. Run by pla
 from __future__ import annotations
 
 import io
+import json
 import urllib.error
 
 import pytest
@@ -532,3 +533,10 @@ def test_a_cut_deliverable_never_reopens_an_issue_another_one_took_last(taking):
 def test_a_list_with_one_bad_reference_takes_no_issue_up(tmp_path):
     framed(tmp_path, cycles={"03-the-window.md": cycle(deliverables=[deliverable(id="D2", issues=["#40", "40"])])})
     assert by_key(board.desired(tmp_path, today=TODAY))["D2"].takes == []
+
+
+def test_plan_json_gives_the_issues_a_deliverable_takes_up(tmp_path, capsys):
+    framed(tmp_path, cycles={"03-the-window.md": cycle(deliverables=[deliverable(issues=["#40", "#7"])])})
+    cli.main(["plan", "--json", "--root", str(tmp_path)])
+    out = json.loads(capsys.readouterr().out)
+    assert [one["takes"] for one in out["holds"]["deliverables"]] == [[40, 7]]

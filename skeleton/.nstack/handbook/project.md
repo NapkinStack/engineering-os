@@ -240,7 +240,8 @@ findings' text); `cycle` (`name`, `progress`, or null); `project` (its lines); `
 accepted cycle, else `cycle`, `remote`, `stale_after_days`, `unread` — why the holds were not read, or
 null —, `held`, `stale`, `deliverables`, `merged`, `shallow`, `empty_starts`); `issues`. Each of
 `deliverables` and `issues` is `{id, state, person, agents, sessions, since, last_worked, said}`, `state`
-one of `free`, `held`, `stale`, `ended`, `delivered`, times in UTC (`2026-12-14T08:00:00Z`). The exit is
+one of `free`, `held`, `stale`, `ended`, `delivered`, times in UTC (`2026-12-14T08:00:00Z`); a
+deliverable's also has `takes`, the issue numbers its `issues:` names (`[40]`, or `[]`). The exit is
 the plan's checks', as without `--json`.
 
 An empty branch its claim started for another title of the same id — an earlier cycle's `D30` —
