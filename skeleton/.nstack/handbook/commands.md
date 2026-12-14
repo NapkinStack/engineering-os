@@ -174,7 +174,7 @@ options:
                above; else the current folder)
   --json       the same reading as one JSON object (schema 1, .nstack/handbook/project.md, *Who
                holds a deliverable*), for a team's own status page or script — so that nothing
-               parses the text, which may change
+               parses the text, which may change; never with --prune
   --prune      remove the empty start branches it names — one empty commit each — here and on the
                remote
 

@@ -758,9 +758,13 @@ def test_a_stale_hold_tells_its_holder_to_renew_and_others_to_take_over(shared, 
     for name in ("GIT_COMMITTER_DATE", "GIT_AUTHOR_DATE"):
         monkeypatch.delenv(name)
     capsys.readouterr()
-    hold.show(clone(shared, "bob"))
+    bob = clone(shared, "bob")
+    hold.show(bob)
     out = capsys.readouterr().out
     assert "its holder renews (nstack claim D1)" in out and "--take-over" in out
+    found = hold.holds(bob)  # as data (#767): the same state
+    assert (found["held"], found["stale"]) == (1, 1), found
+    assert [(one["id"], one["state"], one["person"]) for one in found["deliverables"]] == [("D1", "stale", "@alice")]
 
 
 # --- part 2b: shown on the forge -----------------------------------------------------------
@@ -1974,6 +1978,7 @@ def test_a_delivered_deliverable_is_never_stale_and_cannot_be_taken(shared, caps
     git(bob, "pull", "-q", "origin", "main")
     out = plain_plan(bob, capsys)
     assert "STALE" not in out and "D1  delivered" in out
+    assert [(one["id"], one["state"]) for one in hold.holds(bob)["deliverables"]] == [("D1", "delivered")]  # #767
     for take_over in (False, True):
         assert hold.claim(bob, "D1", session="b", person="@bob", take_over=take_over) == 1
         assert "already delivered" in capsys.readouterr().out
@@ -3157,3 +3162,53 @@ def test_plan_json_gives_an_issue_number_as_a_number(shared, capsys, monkeypatch
     cli.main(["plan", "--root", str(clone(shared, "bob")), "--json"])
     issues = json.loads(capsys.readouterr().out)["issues"]
     assert [(one["id"], one["state"]) for one in issues] == [(40, "held")], issues
+
+
+def test_plan_json_says_an_ended_hold_a_free_deliverable_and_a_stale_issue(shared, capsys, monkeypatch):
+    """#767: each state of schema 1 as the text says it — `ended` once its deliverable moved on, `free`
+    with no person (null, never ""), and an issue's hold gone `stale`."""
+    alice = clone(shared, "alice")
+    hold.claim(alice, "D1", session="s", person="@alice")
+    hold.claim(alice, "#40", session="s", person="@alice")
+    now = time.time()
+    monkeypatch.setattr(hold.time, "time", lambda: now + 30 * hold.DAY)
+    bob = clone(shared, "bob")
+    issues = hold.issues(bob, hold.fetch(bob))
+    assert [(one["id"], one["state"]) for one in issues] == [(40, "stale")], issues
+    assert issues[0]["said"].startswith("STALE — held by @alice") and "--take-over" in issues[0]["said"]
+    finished(shared, alice, "in-review")
+    git(bob, "pull", "-q", "origin", "main")
+    rows = {one["id"]: one for one in hold.holds(bob)["deliverables"]}
+    assert rows["D1"]["state"] == "ended" and rows["D1"]["said"].startswith("ended — in-review; was held by @alice"), rows
+
+
+def test_plan_json_gives_a_free_deliverable_no_person(shared):
+    """#767: a ready deliverable nobody holds is `free`, its person null — never an empty string."""
+    rows = hold.holds(clone(shared, "bob"))["deliverables"]
+    assert [(one["id"], one["state"], one["person"], one["agents"], one["since"]) for one in rows] == [
+        ("D1", "free", None, [], None)], rows
+
+
+def test_plan_refuses_prune_with_json(shared, capsys):
+    """#767: `--prune` removes branches, `--json` reads — together, one would win unsaid."""
+    from napkinstack import cli
+
+    with pytest.raises(SystemExit) as stopped:
+        cli.main(["plan", "--root", str(clone(shared, "bob")), "--prune", "--json"])
+    assert stopped.value.code == 2 and "one or the other" in capsys.readouterr().err
+
+
+def test_plan_json_parses_outside_a_project_and_with_an_unreachable_remote(shared, tmp_path, capsys):
+    """#767: stdout parses as JSON whatever is read — no project, or a remote that cannot be read."""
+    from napkinstack import cli
+
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    cli.main(["plan", "--root", str(outside), "--json"])
+    data = json.loads(capsys.readouterr().out)
+    assert data["holds"] is None and data["issues"] == [] and data["cycle"] is None, data
+    bob = clone(shared, "bob")
+    git(bob, "remote", "set-url", "origin", str(tmp_path / "gone"))
+    cli.main(["plan", "--root", str(bob), "--json"])
+    data = json.loads(capsys.readouterr().out)
+    assert data["holds"]["unread"] and data["holds"]["remote"] is None and data["issues"] == [], data["holds"]

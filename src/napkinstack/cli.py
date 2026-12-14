@@ -57,17 +57,18 @@ def _plan_json(root: Path) -> int:
         with contextlib.redirect_stdout(io.StringIO()) as said:
             code = plan.run(root)
         cycle = plan.accepted_cycle(root)
-        found = {"holds": hold.holds(root, just_read), "issues": hold.issues(root, just_read)}
-    print(json.dumps({
-        "schema": 1,
-        "stage": plan.stage(root),
-        "needs_you": needs if isinstance(needs, list) else None,
-        "needs_you_unknown": needs if isinstance(needs, str) else None,
-        "checks": {"passed": code == 0, "said": said.getvalue().strip()},
-        "cycle": {"name": cycle[0].stem, "progress": plan.progress(root)} if cycle else None,
-        "project": plan.project(root),
-        **found,
-    }, indent=2, ensure_ascii=False))
+        data = {
+            "schema": 1,
+            "stage": plan.stage(root),
+            "needs_you": needs if isinstance(needs, list) else None,
+            "needs_you_unknown": needs if isinstance(needs, str) else None,
+            "checks": {"passed": code == 0, "said": said.getvalue().strip()},
+            "cycle": {"name": cycle[0].stem, "progress": plan.progress(root)} if cycle else None,
+            "project": plan.project(root),
+            "holds": hold.holds(root, just_read),
+            "issues": hold.issues(root, just_read),
+        }
+    print(json.dumps(data, indent=2, ensure_ascii=False))
     return code
 
 
@@ -174,7 +175,7 @@ def build_parser() -> argparse.ArgumentParser:
               hold.refresh(a.root) | plan.needs(a.root) | plan.run(a.root) | plan.show(a.root) | hold.show(a.root))
     pn.add_argument("--json", action="store_true",
                     help="the same reading as one JSON object (schema 1, .nstack/handbook/project.md, *Who holds a deliverable*), for a team's "
-                         "own status page or script — so that nothing parses the text, which may change")
+                         "own status page or script — so that nothing parses the text, which may change; never with --prune")
     pn.add_argument("--prune", action="store_true",
                     help="remove the empty start branches it names — one empty commit each — here and on the remote")
     sk = _add(sub, "skills", "generates the agents' skills from the playbooks, or checks they are current",
@@ -473,6 +474,8 @@ def main(argv: list[str] | None = None) -> int:
                                                                                             or args.labels))):
         parser.error("attest: --void and --reason go together, and with no run: never with --again, "
                      "--body-file or --labels")
+    if args.command == "plan" and args.prune and args.json:
+        parser.error("plan: --prune removes branches, --json reads: one or the other")
     # A machine form (`plan --json`) keeps stdout for its data alone: what is said to a person goes to stderr.
     said_to = sys.stderr if getattr(args, "json", False) else sys.stdout
     if args.command in JUDGES:
