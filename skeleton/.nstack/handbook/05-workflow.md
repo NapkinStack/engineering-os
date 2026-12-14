@@ -452,6 +452,12 @@ the lot with no row — every deliverable of a lot, whichever of its files asks 
 | S8 | Given a real mailbox, when a reset is asked, then the email arrives | human only — no test mailbox | not verified | — | — | — |
 
 - **Written before the code**, from the acceptance criteria: it is part of the oracle.
+- **Waiting, not failing, until it is signed**: a sheet written and not yet run — every row's result
+  empty, and no signed sheet read — waits for its verifier. `nstack pr-check` and `nstack attest` say
+  `WAITING [T2]` and exit 3, the record holds that check waiting, and on GitHub `Test sheet and cycle`
+  shows **pending**, never failed. Any other finding of the run, or a row that does not read well (no
+  scenario, an unknown kind, one result filled), fails as ever; a signed sheet with an empty result is
+  the verifier's to fill, a fault. From a fork, whose run may not write a status, a wait shows as a failure.
 - **Signed by the verifier in an object of their own**: the description is edited
   by the author and the verifier alike, and nothing serialises the two writes — an edit made from
   an older copy erased a verifier's filled sheet. The verifier posts the sheet, with their

@@ -224,7 +224,10 @@ Settings → Rules → Rulesets → on the main branch (private repository: Team
 - [ ] Stale approvals dismissed when new commits are pushed
 - [ ] Required checks: `Fitness functions`, `PR scope and review budget`, `Hooks and secrets`, `Test sheet and cycle`, `Module checks`, each from GitHub Actions
       — the source each check names in the ruleset: with *any source*, whoever may write commit
-      statuses, an agent's App included, can post one green; `nstack settings` writes them pinned
+      statuses, an agent's App included, can post one green; `nstack settings` writes them pinned.
+      On a pull request from this repository, `Test sheet and cycle` is a status the job
+      *Test sheet and cycle — judge* writes with its own token — from GitHub Actions still —, pending
+      while the sheet waits for its verifier; from a fork, the job itself carries the name
 - [ ] Bypass list empty: nobody merges around the rules, administrators included
 - [ ] Main branch cannot be deleted
 - [ ] Main branch history cannot be rewritten: no force push
@@ -492,7 +495,8 @@ hold branches:
 `nstack doctor` checks the workstation, lists these, and says the repository is **unguarded**:
 it does not read {{ shown }}'s settings, so it never reports them in place. Every change's checks
 are **attested** — run on a workstation by `nstack attest` and recorded on the commit — since no
-CI is shipped for this forge.{% if forge in ["forgejo", "gitea"] %} `CODEOWNERS` is written for
+CI is shipped for this forge; a sheet waiting for its verifier makes `attest` say `WAITING` and exit 3,
+no fault.{% if forge in ["forgejo", "gitea"] %} `CODEOWNERS` is written for
 people to read: {{ shown }} reads its code owners as regular expressions, another syntax.{% endif %}
 
 Your agents work under an identity of their own — a bot account on the forge, with no

@@ -44,7 +44,8 @@ def pull_request_jobs() -> dict[str, list[str]]:
         if "pull_request" not in triggers:
             continue
         for job in workflow["jobs"].values():
-            runs = [step["run"] for step in job["steps"] if "run" in step and "install-engine" not in step["run"]]
+            runs = [step["run"] for step in job["steps"] if "run" in step and "install-engine" not in step["run"]
+                    and not ("/statuses/" in step["run"] and "nstack" not in step["run"])]  # #761: pending first
             # #761: a name that is an expression carries the required name as its last literal
             name = job["name"]
             jobs[re.findall(r"'([^']*)'", name)[-1] if "${{" in name else name] = runs

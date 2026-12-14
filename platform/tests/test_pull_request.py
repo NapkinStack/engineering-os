@@ -6,6 +6,7 @@ fails (P5) and names itself (P6). Run by platform/tests/run.sh.
 from __future__ import annotations
 
 import datetime
+import json
 import os
 import re
 import subprocess
@@ -957,6 +958,55 @@ def test_ci_tells_pr_check_whether_the_pull_request_comes_from_a_fork():
     step = next(step for step in workflow["jobs"]["description"]["steps"] if "pr-check" in step.get("run", ""))
     assert step["env"]["PR_FROM_FORK"] == ("${{ github.event.pull_request.head.repo.full_name "
                                            "!= github.repository }}"), step["env"]
+
+
+def _judge_job() -> dict:
+    return yaml.safe_load((Path(__file__).parents[2] / "skeleton/.github/workflows/pull-request.yml")
+                          .read_text(encoding="utf-8"))["jobs"]["description"]
+
+
+@pytest.mark.parametrize(("code", "same", "state", "exit_code"), [
+    (0, "true", "success", 0), (3, "true", "pending", 0), (1, "true", "failure", 1),
+    (0, "false", None, 0), (3, "false", None, 3), (1, "false", None, 1)])
+def test_the_judge_writes_the_required_name_as_a_status_from_this_repository_only(
+        tmp_path, code, same, state, exit_code):
+    """#761: a job cannot stay pending, so on a pull request from this repository the job is the judge
+    and writes `Test sheet and cycle` as a status — pending while the sheet waits (pr-check's exit 3),
+    the job itself green then; from a fork, whose token cannot write a status, pr-check's code is the
+    job's, as before. Run here: the step's own script, nstack and curl stubbed."""
+    job = _judge_job()
+    step = next(step for step in job["steps"] if "pr-check" in step.get("run", ""))
+    stubs = tmp_path / "bin"
+    stubs.mkdir()
+    (stubs / "nstack").write_text(f"#!/bin/sh\nexit {code}\n")
+    (stubs / "curl").write_text(f'#!/bin/sh\nprintf "%s\\n" "$@" > {tmp_path}/curl\n')
+    for stub in stubs.iterdir():
+        stub.chmod(0o755)
+    env = {"PATH": f"{stubs}:{os.environ['PATH']}", "SAME_REPOSITORY": same, "GH_TOKEN": "t", "BASE_REF": "main",
+           "REPOSITORY": "o/r", "PR_HEAD_SHA": "abc", "RUN_URL": "u", "GITHUB_API_URL": "https://api.github.com"}
+    done = subprocess.run(["bash", "-e", "-c", step["run"]], env=env, capture_output=True, text=True)
+    assert done.returncode == exit_code, done
+    sent = (tmp_path / "curl").read_text() if (tmp_path / "curl").exists() else ""
+    if state is None:
+        assert not sent, sent
+    else:
+        body = json.loads(sent.split("-d\n", 1)[1])
+        assert (body["state"], body["context"]) == (state, "Test sheet and cycle"), body
+        assert "https://api.github.com/repos/o/r/statuses/abc" in sent, sent
+
+
+def test_the_judge_is_named_apart_from_the_required_name_only_where_it_writes_it():
+    """The required name is a status on a pull request from this repository, the job's own elsewhere —
+    a fork's run and a merge group, where the job is skipped and counts as passed. A first step writes
+    pending, so a run that stops before its verdict never leaves an earlier green on the same head."""
+    job = _judge_job()
+    name = " ".join(job["name"].split())
+    assert name == ("${{ github.event.pull_request.head.repo.full_name == github.repository "
+                    "&& 'Test sheet and cycle — judge' || 'Test sheet and cycle' }}"), name
+    assert job["permissions"]["statuses"] == "write" and job["permissions"]["contents"] == "read", job
+    first = job["steps"][0]
+    assert first["if"] == "github.event.pull_request.head.repo.full_name == github.repository", first
+    assert '\\"state\\":\\"pending\\"' in first["run"] and "Test sheet and cycle" in first["run"], first
 
 
 def test_ci_gives_pr_check_the_pull_request_s_number_and_a_read_token():

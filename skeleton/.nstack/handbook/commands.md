@@ -621,7 +621,8 @@ usage: nstack pr-check [-h] [--root ROOT] [--base BASE] [--body-file BODY_FILE] 
 Checks a pull request as CI does: the test sheet, the cycle it belongs to, the
 attested checks, the approvals and the title. Use it on a description before
 pushing it. Not for running the checks themselves (use nstack attest), nor the
-scope (use nstack pr-scope).
+scope (use nstack pr-scope). Exit 3: the only thing short is the verifier's
+signature on a sheet written and not yet run — waiting, not a fault.
 
 options:
   -h, --help            show this help message and exit
@@ -672,7 +673,8 @@ Runs the CI's checks here, on a clean head, and records the run on the commit
 in git, where the project's checks are attested; checks a run passed are kept
 while what they read is unchanged, and a test flaky on two commits in a month
 is said due for quarantine. Use it before pushing a pull request's head. Not
-for one module's tests (use nstack test).
+for one module's tests (use nstack test). Exit 3: only the sheet waits, for its
+verifier's signature.
 
 options:
   -h, --help            show this help message and exit
