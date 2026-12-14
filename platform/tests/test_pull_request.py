@@ -1084,7 +1084,8 @@ def test_a_sheet_heading_with_a_suffix_is_the_sheet_s(heading):
     assert verifier and header[0] == "#" and [row["#"] for row in rows] == ["S1"], body
 
 
-@pytest.mark.parametrize("heading", ["## Test sheets", "## Test sheetless notes", "### Test sheet"])
+@pytest.mark.parametrize("heading", ["## Test sheets", "## Test sheetless notes", "### Test sheet",
+                                     "## Test sheet-like notes"])
 def test_a_heading_that_only_begins_with_the_words_is_not_the_sheet(heading):
     body = signed(PASSED)["body"].replace("## Test sheet", heading, 1)
     assert pull_request.read_sheet(body) == ("", [], [])
@@ -1099,6 +1100,8 @@ def test_a_second_test_sheet_heading_beside_the_sheet_does_not_hide_it():
         verifier, header, rows = pull_request.read_sheet(text)
         assert verifier and [row["#"] for row in rows] == ["S1"], text
     assert pull_request.template_text(notes + "<a placeholder left>\n\n" + body) == []
+    # the verifier of #769: notes after the sheet, holding a placeholder, are set aside too
+    assert pull_request.template_text(body + "\n\n" + notes + "<a placeholder left>\n") == [], body
 
 
 def test_the_signed_section_wins_and_a_verifier_line_apart_is_kept():
