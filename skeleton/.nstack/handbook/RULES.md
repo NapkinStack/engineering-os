@@ -151,12 +151,13 @@ Run by `nstack pr-check`.
 
 These rules bound work inside a cycle. A project with no accepted charter is **unframed**:
 it has no cycle, K1 to K3 and K5 say nothing there, and every other rule applies.
+A dependency bot's update (`05-workflow.md` §7) is no delivery work: K1 to K5 say nothing there.
 
 | Code | Refuses | Why |
 |---|---|---|
 | `K1` | In a framed project, delivery work with no accepted cycle | `.nstack/handbook/project.md`, *What CI checks* |
 | `K2` | Delivery work from the cycle's end date — its first day over: the circuit breaker | `.nstack/handbook/project.md`, *What CI checks* |
-| `K3` | Delivery work — a dependency bot's update is none — that names no ready or in-progress deliverable — every `Deliverable:` line judged; a lot of more than `lot_size` deliverables (read at the base), or of more than one module —; or whose title — and, on GitHub, its one commit's subject when it has one — would not name each deliverable once squashed on the default branch: `D<n> — …` or `… (D<n>)`, a lot `… (D<n>, D<m>)`, and names none without its `Deliverable:` line (given as `PR_TITLE` or `--title`; with none, not checked); a deliverable of no module goes on its own; a deliverable already on record is warned of, never refused; an unreadable `lot_size` is said and read as the default | `.nstack/handbook/project.md`, *What CI checks* |
+| `K3` | Delivery work that names no ready or in-progress deliverable — every `Deliverable:` line judged; a lot of more than `lot_size` deliverables (read at the base), or of more than one module —; or whose title — and, on GitHub, its one commit's subject when it has one — would not name each deliverable once squashed on the default branch: `D<n> — …` or `… (D<n>)`, a lot `… (D<n>, D<m>)`, and names none without its `Deliverable:` line (given as `PR_TITLE` or `--title`; with none, not checked); a deliverable of no module goes on its own; a deliverable already on record is warned of, never refused; an unreadable `lot_size` is said and read as the default | `.nstack/handbook/project.md`, *What CI checks* |
 | `K4` | The out-of-cycle label with no justification | `.nstack/handbook/project.md`, *What CI checks* |
 | `K5` | Delivery work for a deliverable — any of a lot's — someone else holds — from none of the hold's sessions (a merge counts), nor its person's account | `.nstack/handbook/project.md`, *Who holds a deliverable* |
 

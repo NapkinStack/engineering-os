@@ -43,6 +43,7 @@ beyond its description: its manifest, AGENTS.md, README.md and docs/ (D24) — o
 moves its criticality or its user-facing surface, which is the decider's call (D184). A NapkinStack
 update or a documentation fix is neither delivery work nor a reason for a sheet.
 The out-of-cycle label lifts K1 to K3 and K5, visibly and countably (.nstack/handbook/10-measurement.md).
+A dependency bot's update (bot_update) is no delivery work: K1 to K5 are not run, said in one line.
 
 Usage :  nstack pr-check [--root ROOT] [--base BASE] [--body-file FILE] [--labels a,b]
 In CI :  PR_BODY, PR_LABELS, PR_HEAD_SHA and PR_AUTHOR come from the pull_request event;
@@ -339,11 +340,13 @@ def authors(root: Path, base: str, head: str, opener: str) -> tuple[set[str], se
     return logins, sessions, unnamed
 
 
-def bot_update(root: Path, base: str, head: str) -> str | None:
-    """The dependency bot whose commits are all of this change, or None (#762): every commit's author
-    one of THIRD_PARTY_BOTS, committed by it or by the forge (a signed web-flow commit), co-authored by
-    no one else. A person's or an agent's commit in it, or a merge other than the forge's own, ends it:
-    read from the commits, never from the title or the opener, which anyone can write."""
+def bot_update(root: Path, base: str, head: str, opener: str = "") -> str | None:
+    """The one dependency bot whose commits are all of this change, or None (#762): every commit's author
+    the same one of THIRD_PARTY_BOTS, committed by it or by the forge (a signed web-flow commit), co-authored
+    by no one else, whatever the address; the pull request opened by it when the forge says who opened it.
+    A commit's author and committer are written by whoever commits — from a fork too —, the opener is the
+    forge's own word: a bot's address forged in a fork's commits is no bot's update. A person's or an
+    agent's commit in it, two bots, or a merge other than the forge's own ends it; never the title."""
     found: set[str] = set()
     for record in _git(root, "log", f"--format={LOG}", f"{base}..{head}").stdout.split("\x1e"):
         if not record.strip():
@@ -355,18 +358,31 @@ def bot_update(root: Path, base: str, head: str) -> str | None:
             if not (by == FORGE_COMMITTER and _forge_merge(root, record)):
                 return None
             continue
-        if any(m["login"].lower() != login for m in NOREPLY.finditer(coauthors)) or (
-                coauthors.strip() and not NOREPLY.search(coauthors)):
+        if any(_coauthor(value) != login for value in coauthors.split("\x1d") if value.strip()):
             return None
         found.add(login)
-    return next(iter(found)) if len(found) == 1 else None
+    if len(found) != 1 or (opener.strip() and opener.strip().lower() not in found):
+        return None
+    return next(iter(found))
+
+
+def _coauthor(value: str) -> str:
+    """The account a `Co-authored-by:` value names by its noreply address alone, or "" (any other address)."""
+    address = match[1] if (match := re.search(r"<([^<>]*)>", value)) else value
+    return match["login"].lower() if (match := NOREPLY.fullmatch(address.strip())) else ""
 
 
 def _forge_merge(root: Path, record: str) -> bool:
-    """The forge's own "Update branch" merge: two parents, committed by GitHub — it brings the default
-    branch in, and writes nothing of the change."""
+    """The forge's own "Update branch" merge: two parents, committed by GitHub, its tree the one an
+    automatic merge of its parents writes — it brings the default branch in, and writes nothing of its own.
+    A merge that adds an edit, or one git cannot rebuild (a conflict resolved by hand), is not it."""
     commit = record.strip("\n").split("\x1f")[0]
-    return len(_git(root, "rev-list", "--parents", "-n", "1", commit).stdout.split()) > 2
+    parents = _git(root, "rev-list", "--parents", "-n", "1", commit).stdout.split()[1:]
+    if len(parents) != 2:
+        return False
+    rebuilt = _git(root, "merge-tree", "--write-tree", *parents)
+    return rebuilt.returncode == 0 and rebuilt.stdout.split("\n", 1)[0].strip() == _git(
+        root, "rev-parse", f"{commit}^{{tree}}").stdout.strip()
 
 
 def _agent(logins: set[str]) -> bool:
@@ -1610,7 +1626,7 @@ def run(root: Path, base: str, body_file: Path | None = None, labels_given: str 
     reasons = [reason for folder, found in modules.items() if (reason := sheet_reason(folder, found))]
     # #762: a dependency bot's update owes no deliverable and no hand-run sheet — the module's automated
     # checks are its evidence, the approval stays —; a module the matrix asks it of (bot_sheet) still owes it.
-    bot = bot_update(root, fork, head) if modules else None
+    bot = bot_update(root, fork, head, os.environ.get("PR_AUTHOR", "")) if modules else None
     if bot:
         owing = [folder for folder, found in modules.items() if any(
             isinstance(data.get("module"), dict) and assurance.requires(data["module"].get("criticality"), "bot_sheet")
