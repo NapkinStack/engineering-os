@@ -12,7 +12,7 @@ import subprocess
 from napkinstack import cli
 from test_guardrails import write_module
 from test_plan import framed
-from test_pull_request import CRITICAL, IDENTITY, USER_FACING
+from test_pull_request import CRITICAL, HIGH, IDENTITY, USER_FACING
 
 DEPENDABOT = "49699333+dependabot[bot]@users.noreply.github.com"
 
@@ -101,15 +101,21 @@ def test_an_opener_other_than_the_bot_ends_it(tmp_path, monkeypatch, capsys):
 
 
 def test_a_co_author_other_than_the_bot_ends_it_whatever_its_address(tmp_path, monkeypatch, capsys):
-    for name, trailers in {
-        "plain": "Co-authored-by: Dana <dana@example.com>",
-        "beside the bot": f"Co-authored-by: dependabot <{DEPENDABOT}>\nCo-authored-by: Dana <dana@example.com>",
+    for name, (trailers, code) in {
+        "plain": ("Co-authored-by: Dana <dana@example.com>", 1),
+        "beside the bot": (f"Co-authored-by: dependabot <{DEPENDABOT}>\nCo-authored-by: Dana <dana@example.com>", 1),
+        "upper case": ("CO-AUTHORED-BY: Dana <dana@example.com>", 1),
+        "space before the colon": ("Co-authored-by : Dana <dana@example.com>", 1),
+        "no angle brackets": ("Co-authored-by: dana@example.com", 1),
+        "another noreply": ("Co-authored-by: Dana <5+dana@users.noreply.github.com>", 1),
+        "two addresses in one value": (f"Co-authored-by: d <{DEPENDABOT}> <dana@example.com>", 1),
+        "the bot's own": (f"Co-authored-by: dependabot <{DEPENDABOT}>", 0),
     }.items():
-        root = tmp_path / name.replace(" ", "-")
+        root = tmp_path / name.replace(" ", "-").replace("'", "")
         root.mkdir()
         base, head = bump(root, message=f"Bump x\n\n{trailers}")
-        assert pr_check(root, base, head, monkeypatch) == 1, name
-        assert "[dependency update]" not in capsys.readouterr().out, name
+        assert pr_check(root, base, head, monkeypatch) == code, name
+        assert ("[dependency update]" in capsys.readouterr().out) == (code == 0), name
 
 
 def test_two_bots_are_no_one_bot_s_update(tmp_path, monkeypatch, capsys):
@@ -164,4 +170,45 @@ def test_a_clean_merge_committed_by_a_person_ends_it(tmp_path, monkeypatch, caps
     """Only the forge's own merge is carried: the same clean merge, committed by a person, is a person's commit."""
     base, head = _forge_merged(tmp_path, edit=False, by="dana@example.com")
     assert pr_check(tmp_path, base, head, monkeypatch) == 1
+    assert "[dependency update]" not in capsys.readouterr().out
+
+
+def test_each_dependency_bot_alone_is_exempt_and_the_opener_is_read_in_any_case(tmp_path, monkeypatch, capsys):
+    for index, author in enumerate(["29139614+renovate[bot]@users.noreply.github.com",
+                                    "66853113+pre-commit-ci[bot]@users.noreply.github.com"]):
+        root = tmp_path / str(index)
+        root.mkdir()
+        base, head = bump(root, author=author)
+        assert pr_check(root, base, head, monkeypatch) == 0, author
+        assert "[dependency update]" in capsys.readouterr().out, author
+    root = tmp_path / "opener"
+    root.mkdir()
+    base, head = bump(root)
+    monkeypatch.setenv("PR_AUTHOR", "Dependabot[bot]")
+    assert pr_check(root, base, head, monkeypatch) == 0
+    monkeypatch.setenv("PR_AUTHOR", "renovate[bot]")
+    assert pr_check(root, base, head, monkeypatch) == 1
+
+
+def test_a_high_module_owes_no_hand_run_sheet(tmp_path, monkeypatch, capsys):
+    base, head = bump(tmp_path, HIGH)
+    assert pr_check(tmp_path, base, head, monkeypatch) == 0
+    assert "no hand-run test sheet" in capsys.readouterr().out
+
+
+def test_a_conflict_resolved_by_hand_under_the_forge_s_name_ends_it(tmp_path, monkeypatch, capsys):
+    """git cannot rebuild a merge whose conflict a hand resolved: it is not the forge's own."""
+    bump(tmp_path)
+    _git(tmp_path, "branch", "bump")
+    _git(tmp_path, "reset", "-q", "--hard", "HEAD~1")
+    (tmp_path / "modules/login/src/page.txt").write_text("page main\n", encoding="utf-8")
+    _git(tmp_path, "commit", "-q", "-am", "main edit")
+    base = _git(tmp_path, "rev-parse", "HEAD")
+    _git(tmp_path, "checkout", "-q", "bump")
+    subprocess.run(["git", "merge", "-q", "--no-commit", "main"], cwd=tmp_path, capture_output=True)
+    (tmp_path / "modules/login/src/page.txt").write_text("page v5\n", encoding="utf-8")
+    _git(tmp_path, "add", "-A")
+    _git(tmp_path, "commit", "-q", "-m", "Merge main", author="noreply@github.com")
+    framed(tmp_path)
+    assert pr_check(tmp_path, base, _git(tmp_path, "rev-parse", "HEAD"), monkeypatch) == 1
     assert "[dependency update]" not in capsys.readouterr().out

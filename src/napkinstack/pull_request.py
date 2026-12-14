@@ -367,8 +367,12 @@ def bot_update(root: Path, base: str, head: str, opener: str = "") -> str | None
 
 
 def _coauthor(value: str) -> str:
-    """The account a `Co-authored-by:` value names by its noreply address alone, or "" (any other address)."""
-    address = match[1] if (match := re.search(r"<([^<>]*)>", value)) else value
+    """The account a `Co-authored-by:` value names by its noreply address alone, or "" (any other address,
+    or a value carrying more than one)."""
+    found = re.findall(r"<([^<>]*)>", value)
+    if len(found) > 1:
+        return ""
+    address = found[0] if found else value
     return match["login"].lower() if (match := NOREPLY.fullmatch(address.strip())) else ""
 
 
