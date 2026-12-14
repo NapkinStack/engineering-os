@@ -911,7 +911,7 @@ def check_cycle(root: Path, body: str, labels: set[str], today: datetime.date, f
     homes = {str(item.get("id")): item.get("module") if isinstance(item.get("module"), str) else None for item in items}
     plural = [" ".join(line.split()) for line in PLURAL.findall(body)]
     unread = (f"{', '.join(repr(line) for line in plural)} {'is' if len(plural) == 1 else 'are'} not read: "
-              "one \"Deliverable: D<n>\" line per deliverable, as the template and deliver write it") if plural else ""
+              "one \"Deliverable: D<n>\" line per deliverable, as the template and nstack claim write it") if plural else ""
     if not idents:
         fail("K3", f"no deliverable named" + (f"; {unread}" if unread else "") +
                    f".\n      Action: \"Deliverable: D<n>\" in the description, a deliverable of {path.name}."
