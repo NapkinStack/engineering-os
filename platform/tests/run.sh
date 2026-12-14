@@ -1337,9 +1337,14 @@ EOF
 python3 "$API/server.py" "$API/routes.json" "$API/port" "$API/writes" &
 API_PID=$!
 trap 'kill "$API_PID" 2>/dev/null; rm -rf "$SK" "$SC" "$HK" "$GN"' EXIT
-# Up to a minute: a cold interpreter on a hosted macOS runner took longer than five seconds to bind,
-# and every scenario after it then read an API URL with no port (D401).
-for _ in $(seq 600); do [ -s "$API/port" ] && break; sleep 0.1; done
+# Up to a minute: on a hosted macOS runner every scenario after it read an API URL with no port
+# when the wait was five seconds, and passed with a minute — probably a slow cold start (D401).
+# A server that died is said as such, not waited for.
+for _ in $(seq 600); do
+  [ -s "$API/port" ] && break
+  kill -0 "$API_PID" 2>/dev/null || { echo "FAIL: the fake GitHub API exited before it wrote its port"; exit 1; }
+  sleep 0.1
+done
 [ -s "$API/port" ] || { echo "FAIL: the fake GitHub API wrote no port within a minute"; exit 1; }
 export GITHUB_API_URL="http://127.0.0.1:$(cat "$API/port")"
 # No run of the oracle asks the real registry; the newer-version line has its own case (D91).

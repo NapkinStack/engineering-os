@@ -77,10 +77,10 @@ def test_a_fifo_or_a_socket_a_tool_left_is_no_sandbox_s(tmp_path, monkeypatch):
     monkeypatch.chdir(root)
     try:
         sock = socket.socket(socket.AF_UNIX)
-    except PermissionError:  # a sandbox's seccomp filter may refuse Unix sockets outright
+        sock.bind("dev.sock")
+    except PermissionError:  # a sandbox's seccomp filter may refuse Unix sockets, or binding one
         pytest.skip("this environment forbids Unix sockets")
     with sock:
-        sock.bind("dev.sock")
         assert attest.unwritable(root) == []
 
 

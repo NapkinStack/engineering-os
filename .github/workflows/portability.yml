@@ -4,8 +4,9 @@ name: Portability
 # pull request. macOS is where nstack's users often work (BSD tools, a long TMPDIR under
 # /var/folders), and two Mac bugs only a project saw (D99, D324) set this job.
 #
-# Off the pull request's path, by the decider's choice (D401): the job takes 40 minutes
-# against Linux's 8, so a pull request never waits for it. It runs on each push to main,
+# Off the pull request's path, by the decider's choice (D401): the job took 40 minutes against
+# Linux's 8 while it ran pytest twice; once now, it still takes several times Linux's, so a pull
+# request never waits for it. It runs on each push to main,
 # every night, on demand, and on a pull request only when it touches what depends on the
 # operating system (the shell scripts, the platform test, the sandbox). A Mac regression is
 # seen within a day, not during review. Informative (continue-on-error): it blocks nothing.
@@ -61,11 +62,11 @@ jobs:
       - name: Dependencies
         run: uv sync --locked
 
-      - name: Unit tests
-        run: uv run pytest -q -rs --junitxml=pytest-report.xml platform/tests
-
+      # run.sh runs pytest itself: the report and the skip reasons are asked through
+      # PYTEST_ADDOPTS, so the suite runs once.
       - name: Platform tests — every guardrail proves it can fail
-        if: ${{ !cancelled() }}
+        env:
+          PYTEST_ADDOPTS: -rs --junitxml=pytest-report.xml
         run: uv run bash platform/tests/run.sh 2>&1 | tee run-report.log; exit "${PIPESTATUS[0]}"
 
       # The failures as one annotation each run, readable from the checks API without the
