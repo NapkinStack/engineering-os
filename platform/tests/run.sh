@@ -1337,7 +1337,10 @@ EOF
 python3 "$API/server.py" "$API/routes.json" "$API/port" "$API/writes" &
 API_PID=$!
 trap 'kill "$API_PID" 2>/dev/null; rm -rf "$SK" "$SC" "$HK" "$GN"' EXIT
-for _ in $(seq 50); do [ -s "$API/port" ] && break; sleep 0.1; done
+# Up to a minute: a cold interpreter on a hosted macOS runner took longer than five seconds to bind,
+# and every scenario after it then read an API URL with no port (D401).
+for _ in $(seq 600); do [ -s "$API/port" ] && break; sleep 0.1; done
+[ -s "$API/port" ] || { echo "FAIL: the fake GitHub API wrote no port within a minute"; exit 1; }
 export GITHUB_API_URL="http://127.0.0.1:$(cat "$API/port")"
 # No run of the oracle asks the real registry; the newer-version line has its own case (D91).
 export NSTACK_REGISTRY_URL="http://127.0.0.1:9"
