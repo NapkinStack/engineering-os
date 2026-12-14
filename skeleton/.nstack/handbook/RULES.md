@@ -115,7 +115,7 @@ Run by `nstack pr-check`, which `nstack attest` runs too.
 | Code | Refuses | Why |
 |---|---|---|
 | `T1` | A change that owes a test sheet and carries none, or whose description lists a scenario the verifier's signed sheet (a comment or a review of their own) does not hold in the same words | `05-workflow.md` §7, *The test sheet* |
-| `T2` | A sheet with no verifier, a verifier who is an author, a person named verifier with no hand on the pull request — no signed sheet, no edit of its description, no review, no comment —, a row left empty, or a row with more cells than its header; in a lot, a row naming none of its deliverables (`D<n> — Given …` or a `Deliverable` column) or another, or a deliverable with no row | `05-workflow.md` §7, *The test sheet* |
+| `T2` | A sheet with no verifier, a verifier who is an author, a person named verifier with no hand on the pull request — no signed sheet, no edit of its description, no review, no comment —, a row left empty, or a row with more cells than its header; in a lot, a row naming none of its deliverables (`D<n> — Given …` or a `Deliverable` column) or another, or a deliverable with no row. A sheet written and not yet run — every result empty, no signed sheet — is no fault: it waits (`WAITING [T2]`, exit 3, pending on GitHub), and an attested record whose sheet only waits is no A2 fault | `05-workflow.md` §7, *The test sheet* |
 | `T3` | A scenario passed with no evidence, or no commit it was verified on | `05-workflow.md` §7, *The test sheet* |
 | `T4` | Evidence older than the head commit | `05-workflow.md` §7, *The test sheet* |
 | `T5` | A scenario failed, or left not verified with no `human only — <reason>` | `05-workflow.md` §7, *The test sheet* |
@@ -131,7 +131,7 @@ in git; elsewhere a record is shown, and the forge's CI judges.
 | Code | Refuses | Why |
 |---|---|---|
 | `A1` | In a project whose checks are attested, a head commit with no record — read from the remote's notes, in CI too | `07-governance.md` §7 |
-| `A2` | A record of the head that misses a check the CI runs, or holds a failed one | `07-governance.md` §7 |
+| `A2` | A record of the head that misses a check the CI runs, or holds a failed one — a sheet that only waits for its verifier is none | `07-governance.md` §7 |
 
 ## R — the approvals a pull request carries
 

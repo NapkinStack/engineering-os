@@ -34,11 +34,39 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # #761: a sheet written and not yet signed waits — pending, not red. A job cannot stay pending, so on a
+  # pull request from this repository the job is the judge and writes the required name as a commit
+  # status, pending while the sheet waits for its verifier (source GitHub Actions: its own token). From a
+  # fork, whose token cannot write a status, the job carries the required name itself, as before, and a
+  # wait shows as a failure there. A merge group, with no pull request, keeps the required name: skipped.
+  # A run cancelled by a later event of the same pull request leaves pending; the later run writes it.
   description:
-    name: Test sheet and cycle
+    name: >-
+      ${{ github.event.pull_request.head.repo.full_name == github.repository
+      && 'Test sheet and cycle — judge' || 'Test sheet and cycle' }}
     if: github.event_name == 'pull_request'
     runs-on: ${{ vars.NSTACK_RUNS_ON || 'ubuntu-latest' }}
+    permissions:
+      contents: read
+      pull-requests: read
+      statuses: write   # the required `Test sheet and cycle`, on a pull request from this repository
     steps:
+      # First, pending: an edit judged again on the same head must not leave the last run's status
+      # standing if this run stops before its verdict — a stopped judge leaves pending, never green.
+      - name: Test sheet and cycle, judging
+        if: github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          curl --fail --silent --show-error -X POST \
+            -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+            "$GITHUB_API_URL/repos/$REPOSITORY/statuses/$PR_HEAD_SHA" \
+            -d "{\"state\":\"pending\",\"context\":\"Test sheet and cycle\",
+                 \"description\":\"being judged\",\"target_url\":\"$RUN_URL\"}"
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
@@ -60,4 +88,24 @@ jobs:
           PR_NUMBER: ${{ github.event.pull_request.number }}
           GH_TOKEN: ${{ github.token }}
           BASE_REF: ${{ github.event.pull_request.base.ref }}
-        run: nstack pr-check --root . --base "origin/$BASE_REF"
+          SAME_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
+          REPOSITORY: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set +e
+          nstack pr-check --root . --base "origin/$BASE_REF"
+          code=$?
+          set -e
+          [ "$SAME_REPOSITORY" = true ] || exit "$code"
+          case "$code" in
+            0) state=success; said="compliant" ;;
+            3) state=pending; said="awaiting the verifier's signature" ;;
+            *) state=failure; said="a rule failed: see the run" ;;
+          esac
+          curl --fail --silent --show-error -X POST \
+            -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+            "$GITHUB_API_URL/repos/$REPOSITORY/statuses/$PR_HEAD_SHA" \
+            -d "{\"state\":\"$state\",\"context\":\"Test sheet and cycle\",
+                 \"description\":\"$said\",\"target_url\":\"$RUN_URL\"}"
+          [ "$code" = 3 ] && exit 0
+          exit "$code"

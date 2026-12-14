@@ -134,6 +134,7 @@ LOG = (f"%h%x1f%ae%x1f%ce%x1f%(trailers:key={SESSION_TRAILER},valueonly,separato
        "%x1f%(trailers:key=Co-authored-by,valueonly,separator=%x1d)%x1e")
 
 Fail = Callable[[str, str], None]
+WAITING = 3  # pr-check's exit when the only thing short is the verifier's signature (#761)
 
 
 def _git(root: Path, *args: str) -> subprocess.CompletedProcess[str]:
@@ -714,10 +715,11 @@ def check_sheet(body: str, head: str, reasons: list[str], fail: Fail,
                 authorship: tuple[set[str], set[str], list[str]] = (set(), set(), []),
                 strict: bool = False, unchanged: Callable[[str], bool] = lambda commit: False,
                 hands: set[str] | None = None, same_inputs: Callable[[str], str | None] = lambda commit: "",
-                deliverables: Sequence[str] = ()) -> list[str]:
+                deliverables: Sequence[str] = (), wait: Callable[[str], None] | None = None) -> list[str]:
     """T1 to T5; returns the human-only scenarios, listed apart for the approver. `same_inputs` says why an
     automated row at another commit is not kept by its inputs (D223): None when it is, "" when there is
-    nothing to say (#491). `deliverables`: the description's, a lot's rows each saying theirs (#754)."""
+    nothing to say (#491). `deliverables`: the description's, a lot's rows each saying theirs (#754).
+    `wait`, given when no signed sheet is read: a sheet written and not yet run waits there (#761)."""
     verifier, header, rows = read_sheet(body)
     if reasons and not rows:
         fail("T1", "Test sheet missing: this pull request touches\n"
@@ -733,13 +735,26 @@ def check_sheet(body: str, head: str, reasons: list[str], fail: Fail,
         fail("T2", f"Test sheet: columns missing: {', '.join(missing)}.\n"
                    f"      Expected: | {' | '.join(COLUMNS)} |")
         return []
+    # #761: rows written, every result empty (blank, a dash or the template's placeholder), no signed sheet — the sheet waits for its verifier, which is
+    # no fault: said once, the run waits (exit 3). Any row that does not read well is judged as ever.
+    waiting = wait is not None and all(
+        not _split(row, len(header))
+        and (row["result"].strip() in EMPTY or _result(row["result"]) in EMPTY or PLACEHOLDER.fullmatch(row["result"].strip()))
+        and row["given · when · then"] not in EMPTY and not PLACEHOLDER.fullmatch(row["given · when · then"])
+        and (row["kind"].lower() in KINDS or HUMAN_ONLY.fullmatch(row["kind"])) for row in rows)
     if not verifier:
-        fail("T2", "Test sheet: no verifier named.\n      Action: \"Verifier: @<handle>\" or "
-                   "\"Verifier: session <id>\", someone other than the author of the change.")
+        if not waiting:
+            fail("T2", "Test sheet: no verifier named.\n      Action: \"Verifier: @<handle>\" or "
+                       "\"Verifier: session <id>\", someone other than the author of the change.")
     else:
         check_verifier(verifier, authorship, fail, hands)
     if len(deliverables) > 1:
         _check_lot_rows(rows, list(deliverables), fail)
+    if waiting and wait is not None:
+        wait(f"[T2] the sheet awaits its verifier's signature: {', '.join(row['#'] or '?' for row in rows)} "
+             f"{'has' if len(rows) == 1 else 'have'} no result yet.\n      Action: the verifier runs it and signs it "
+             "in a comment of their own (.nstack/playbooks/verification.md); posting it starts this check again.")
+        return []
     human_only, rerun, unconfirmed, why_rerun, read = [], [], [], [], []
     for row in rows:
         ident = row["#"] or "?"
@@ -1478,7 +1493,8 @@ def check_attested(root: Path, head: str, fail, warn=lambda message: None) -> st
     if os.environ.get("NSTACK_ATTESTING") == head:
         return "attested — this run is the record being made"
     if status_required(root):
-        if record is not None and (record.get("void") or not all(check["passed"] for check in record["checks"])
+        if record is not None and (record.get("void") or not all(check["passed"] or check.get("waiting")
+                                                                 for check in record["checks"])
                                    or any(attest.kept_from_voided(root, check, head) for check in record["checks"])):
             # The status is the last attest that could post one; a later run without a token is in the
             # notes only — said, since the forge's green may be an earlier record's.
@@ -1513,7 +1529,8 @@ def check_attested(root: Path, head: str, fail, warn=lambda message: None) -> st
         return "attested — the record of the head keeps a voided run"
     names = [check["name"] for check in record["checks"]]
     missing = [check.name for check in attest.CHECKS if check.name not in names]
-    failed = [check["name"] for check in record["checks"] if not check["passed"]]
+    # #761: a sheet that only waits for its verifier is no fault of the record: this run's T2 judges the sheet.
+    failed = [check["name"] for check in record["checks"] if not check["passed"] and not check.get("waiting")]
     if missing or failed:
         said = "; ".join(part for part in (f"missing: {', '.join(missing)}" if missing else "",
                                            f"failed: {', '.join(failed)}" if failed else "") if part)
@@ -1551,6 +1568,7 @@ def run(root: Path, base: str, body_file: Path | None = None, labels_given: str 
     labels, labels_from, refused = labels_for(root, head, given)
 
     failures: list[str] = []
+    waits: list[str] = []  # #761: the sheet waits for its verifier — no fault, exit WAITING
     warnings = charter_without_pdr(root, base, files) + cycle_left_proposed(root, files)
 
     def fail(rule: str, message: str) -> None:
@@ -1621,7 +1639,8 @@ def run(root: Path, base: str, body_file: Path | None = None, labels_given: str 
     human_only = check_sheet(judged, head, reasons, fail, authorship, rerun_at_head(modules),
                              lambda commit: bool(tree_of(commit)) and tree_of(commit) == tree_of(head),
                              hands if isinstance(hands, set) else None, same_inputs(root, head, base, warnings.append),
-                             delivered(body)) if carried else []
+                             delivered(body), None if isinstance(signed, dict) and signed["body"] else waits.append
+                             ) if carried else []
     if modules:
         title = (os.environ.get("PR_TITLE", "") if title is None else title).strip()
         titles = [title, *_squash_subject(root, base, head)] if title else None
@@ -1669,5 +1688,10 @@ def run(root: Path, base: str, body_file: Path | None = None, labels_given: str 
         print(f"FAIL {failure}")
     if failures:
         return 1
+    if waits:
+        for line in waits:
+            print(f"WAITING {line}")
+        print("Pull request rules: waiting for the verifier's signature.")
+        return WAITING
     print("Pull request rules: compliant.")
     return 0
