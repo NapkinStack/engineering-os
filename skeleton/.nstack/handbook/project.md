@@ -131,9 +131,21 @@ hand from the plan moving: the plan is edited in the cycle files, in a pull requ
 finds its own objects by a marker in their body, counted only on an issue an App or a person the forge reads as the
 repository's owner, a member of its organisation — read access only included — or a collaborator made, as the forge reads it at each run (a run by hand from a person whose membership is private
 is not counted: start it from the workflow; an outsider's marked issue counts once its author becomes a member or a collaborator) — anyone may write a marker in an issue of their own. Any other issue, and a milestone a person
-made, is never touched, and a person's milestone already holding a cycle's title is said, not overwritten. What cannot be shown — no token, a refusal, holds unreadable — is said in the
+made, is never touched — but one a deliverable names as taken up, below —, and a person's milestone already holding a cycle's title is said, not overwritten. What cannot be shown — no token, a refusal, holds unreadable — is said in the
 run's summary, never a failed merge. The first run on a project creates an issue per deliverable,
 and the repository's watchers get a notification for each.
+
+**An issue filed before the cycle.** A deliverable that takes up an open issue names it in the cycle
+file — `issues: ["#40"]` —, so that the subject is counted once. When the cycle is shown, the board
+comments on that issue — *Duplicate of* the deliverable's issue, and who holds it out of cycle, if
+anyone, told to claim the deliverable — and closes it as a duplicate (*not planned* where the forge
+refuses that reason), once. It never closes one tied to a deliverable dropped or deferred, and reopens
+the one it closed, saying why, when the deliverable is dropped, deferred or left unfinished by its
+cycle. A person who reopens a taken issue is left alone. Only a person's open issue is taken: a pull
+request or the display's own issue is said and left. `nstack board --dry-run`, and the preview of a
+proposed cycle in its framing pull request, list every issue the board would close; `nstack plan`
+shows `takes #40` beside the deliverable. On a public repository the comment and the closing are
+public, on a stranger's issue too: the cycle file names it in a pull request the decider approves.
 
 ## The project across its cycles
 

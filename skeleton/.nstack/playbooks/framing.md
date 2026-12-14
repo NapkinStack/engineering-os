@@ -103,6 +103,14 @@ on.
 
    A criterion nobody can meet is not met. It is answered with something that looks like proof,
    and that answer is reviewed and merged like the rest.
+
+   **A deliverable that takes up an open issue names it** — `issues: ["#40"]` —: the request or
+   the bug filed before the cycle is the same subject, counted once. Read the open issues before
+   writing the deliverables, and name each one a deliverable covers in full; one it covers in part
+   stays open, said in the deliverable's title or criteria. Once the cycle is accepted, the board
+   closes each named issue as a duplicate of the deliverable's, with a comment linking the two
+   (`.nstack/handbook/project.md`, *On the forge*); the board's dry run in the framing pull
+   request lists them, for the decider to see before accepting.
 3. **Unknowns** — a blocking unknown becomes a *spike* deliverable, whose output is
    knowledge (`.nstack/handbook/05-workflow.md` §3). After a discovery's go, the tests the decider kept
    are the first cycle's spikes.
@@ -206,6 +214,14 @@ first, while the cycle is still accepted: it is what brings the records into the
 
 A next cycle carrying `accepted_on` starts here only on `shipped`, as on a completed closure. On `reframed` or
 `stopped`, the word was given for another situation: it stays `proposed`, and `nstack plan` asks the decider again.
+
+**The open issues, sorted.** Before the closure is written, a fresh, read-only session — not the
+framer, who would judge their own cycle — reads every open issue and sorts each as **done** (the
+merge that did it), **duplicate** (the issue or deliverable that holds it), **obsolete** (the decision
+or change that removed it) or **kept**, with that evidence. The framer closes the first three with
+their reason and the evidence in one comment each, and the kept ones are where the next framing
+reads its candidates. Nothing closes on age alone: an old issue is open work until evidence says
+otherwise.
 
 The closure is where the next framing starts. When `nstack plan` says the charter's goal is
 reached — every success criterion met —, present it: the decider says whether the project is

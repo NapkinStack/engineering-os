@@ -849,6 +849,11 @@ def show(root: Path) -> int:
         else:
             held += 1
             lines.append(f"  {ident}  {said(found)}")
+    # The issues a deliverable takes up, beside it (#776): where the subject filed before the cycle went.
+    takes = {str(item.get("id")): plan.taken(item) for item in (items if isinstance(items, list) else [])
+             if isinstance(item, dict) and plan.taken(item)}
+    lines = [line + (" · takes " + ", ".join(f"#{n}" for n in takes[line.split()[0]])
+                     if line.split() and line.split()[0] in takes else "") for line in lines]
     where = f"from {name}" if name else "local only: no remote"
     print(f"\nHolds in {path.stem}: {held} held, of which {stale} stale ({where}; stale after {days} days without work):")
     print("\n".join(lines) or "  no ready deliverable")

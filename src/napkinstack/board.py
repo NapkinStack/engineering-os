@@ -4,7 +4,9 @@ The plan shown on the forge, one way (PDR-0016, ADR-0008).
 The cycle files are the plan; this command shows them on GitHub — a milestone per accepted,
 closed or stopped cycle, an issue per deliverable — and keeps the display equal to them. A dry
 run also previews what a proposed cycle's acceptance would create, and makes none of it. Its own
-objects carry a marker in their body; an object without one is never touched. What the forge
+objects carry a marker in their body; an object without one is never touched — but a person's open
+issue a deliverable names as taken up (`issues:`), closed once as a duplicate of the deliverable's
+issue and reopened if the deliverable is cut (ADR-0008 decision 12, #776). What the forge
 holds decides nothing but whether the display must be rewritten. Two runs at once — one by hand
 beside the workflow's — each make what the other has not yet: the next run keeps the oldest of
 each, closes the other issues and says a second milestone (D253).
@@ -42,6 +44,9 @@ def marker(kind: str, key: str) -> str:
 
 
 MARKER = re.compile(r"<!-- nstack:(cycle|deliverable) (\S+) -->")
+# On an issue a deliverable takes up (#776): the board's own comment, the last of which says whether
+# the board closed it (took) or gave it back (released). A person's reopening is never undone.
+TOOK = re.compile(r"<!-- nstack:(took|released) (D[1-9][0-9]*) -->")
 # Who may make the display's issues: whoever may write the plan (#709). Anyone may open an issue on a
 # public repository and write a marker in it; only an App installed on the repository — the workflow's
 # token among them —, its owner, a member of its organisation or a collaborator makes one of these.
@@ -69,6 +74,7 @@ class Shown:
     labels: list[str] = field(default_factory=list)
     assignee: str | None = None
     start: datetime.date | None = None  # a cycle's start: how far back pull requests are read
+    takes: list[int] = field(default_factory=list)  # the open issues a deliverable takes up (#776)
 
 
 def _handle(person: str) -> str | None:
@@ -146,7 +152,8 @@ def desired(root: Path, holders: dict[str, str] | None = None, pulls: dict[str, 
                 kind="deliverable", key=ident, title=f"{ident} — {item.get('title') or ident}",
                 body="\n\n".join(line for line in lines if line), cycle=number,
                 state="closed" if shut else "open", reason=_reason(state) if shut else None,
-                labels=[LABEL, STATE_LABEL.format(state)], assignee=_handle(person) if person else None))
+                labels=[LABEL, STATE_LABEL.format(state)], assignee=_handle(person) if person else None,
+                takes=plan.taken(item)))
     return shown, said
 
 
@@ -263,7 +270,11 @@ def run(root: Path, dry_run: bool = False, today: datetime.date | None = None) -
                     states.setdefault(found[2], set()).add(item.get("state"))
             closed_ones = {key for key, seen in states.items() if seen == {"closed"}}
             shown = [item for item in shown if not (item.kind == "deliverable" and item.state == "open" and item.key in closed_ones)]
-        lines += _apply(forge, shown, milestones, issues, dry_run, keep_assignees=holders is None)
+        def holder(number: int) -> str | None:  # who holds an issue out of cycle (D216), when holds were read
+            found = hold.read(root, hold.ISSUES, f"issue-{number}") if holders is not None else None
+            return found.person if found and found.held else None
+
+        lines += _apply(forge, shown, milestones, issues, dry_run, keep_assignees=holders is None, holder=holder)
     except hold.Refused as error:
         limited = re.search(r"HTTP 429|rate limit", str(error), re.I)
         lines.append(f"not shown further: {error}" + (" — partially shown, the rest at the next run" if limited else ""))
@@ -299,6 +310,9 @@ def _preview(root: Path, today: datetime.date | None) -> None:
             if item.kind == "deliverable" and item.cycle == number:
                 state = item.labels[-1].removeprefix("state: ") if item.labels else ""
                 print(f"  issue {item.title} — {state}" + (", shown closed" if item.state == "closed" else ""))
+                if _live(item):
+                    for number in item.takes:
+                        print(f"  would close #{number} as a duplicate of {item.key}'s issue (taken up)")
     for line in said:
         if any(re.search(rf"\b{re.escape(key)}\b", line) for key in numbers | idents):
             print(f"  NOTE on acceptance: {line}")
@@ -320,7 +334,7 @@ def _tell(lines: list[str], head: str) -> None:
 
 
 def _apply(forge, shown: list[Shown], milestones: list[dict], issues: list[dict], dry_run: bool,
-           keep_assignees: bool = False) -> list[str]:
+           keep_assignees: bool = False, holder=lambda number: None) -> list[str]:
     from napkinstack.hold import Refused, _call
 
     said: list[str] = []
@@ -386,10 +400,13 @@ def _apply(forge, shown: list[Shown], milestones: list[dict], issues: list[dict]
                 assignable[login] = False
         return assignable[login]
 
+    issue_of: dict[str, int] = {}  # each deliverable's issue number, a new one's included
     for item in (entry for entry in shown if entry.kind == "deliverable"):
         have = own_issues.get(item.key)
         if have is not None and not have.get("number"):
             continue
+        if have is not None:
+            issue_of[item.key] = int(have["number"])
         assignees = [item.assignee] if item.assignee and can_assign(item.assignee) else []
         if keep_assignees and have is not None:
             assignees = sorted(a.get("login") for a in have.get("assignees") or [] if isinstance(a, dict))
@@ -397,6 +414,8 @@ def _apply(forge, shown: list[Shown], milestones: list[dict], issues: list[dict]
                 "milestone": numbers.get(item.cycle), "assignees": assignees}
         if have is None:
             made = call("POST", "/issues", want)
+            if isinstance(made, dict) and made.get("number"):
+                issue_of[item.key] = int(made["number"])
             if item.state == "closed" and isinstance(made, dict) and made.get("number"):
                 call("PATCH", f"/issues/{made['number']}", {"state": "closed", "state_reason": item.reason})
             said.append(f"made issue {item.title}")
@@ -437,6 +456,9 @@ def _apply(forge, shown: list[Shown], milestones: list[dict], issues: list[dict]
                     f"#{own_milestones[key].get('number')} shows it — delete #{extra.get('number')} on the forge: the "
                     "display's issues are on the first already")
 
+    for item in (entry for entry in shown if entry.kind == "deliverable" and entry.takes):
+        said += _take(forge, call, item, issue_of.get(item.key), set(issue_of.values()), dry_run, holder)
+
     wanted = {item.key for item in shown if item.kind == "deliverable"}
     for key, have in own_issues.items():
         if key not in wanted and have.get("state") == "open" and have.get("number"):
@@ -446,4 +468,66 @@ def _apply(forge, shown: list[Shown], milestones: list[dict], issues: list[dict]
         # The run cannot tell the plan moving from a hand edit; it says what either means.
         said.append("an update follows the cycle files and the pull requests, and undoes a change made here by "
                     "hand: the plan is edited in the cycle files, in a pull request")
+    return said
+
+
+def _live(item: Shown) -> bool:
+    """A deliverable still planned, or done: the issues it takes up stay closed. Dropped, deferred, or
+    left unfinished by its cycle's end — closed `not_planned` — it gives them back (#776)."""
+    return item.state == "open" or item.reason == "completed"
+
+
+def _take(forge, call, item: Shown, shown: int | None, display: set[int], dry_run: bool,
+          holder=lambda number: None) -> list[str]:
+    """Close each issue a deliverable takes up as a duplicate of its issue, once, with a comment linking
+    the two; reopen the ones it closed when the deliverable is cut (ADR-0008 decision 12, #776). Only a
+    person's open issue is taken; the board's last marker comment, by a writer, is the memory."""
+    from napkinstack.hold import Refused, _call
+
+    said: list[str] = []
+    link = f"#{shown}" if shown else f"{item.key}'s issue"
+    for number in item.takes:
+        try:
+            issue = _call(forge, "GET", f"/issues/{number}")
+        except Refused as error:
+            said.append(f"#{number} not taken up by {item.key}: the forge did not give it ({error})")
+            continue
+        if not isinstance(issue, dict) or "pull_request" in issue or number in display or MARKER.search(
+                str(issue.get("body") or "")):
+            said.append(f"#{number} not taken up by {item.key}: a pull request or the display's own issue, "
+                        "never closed — name a person's issue in the cycle file")
+            continue
+        marks = [found for comment in _pages(forge, f"/issues/{number}/comments") if _by_a_writer(comment)
+                 for found in TOOK.finditer(str(comment.get("body") or "")) if found[2] == item.key]
+        last = marks[-1][1] if marks else None
+        if _live(item) and last != "took":
+            if issue.get("state") != "open":
+                continue  # closed by a person before the board took it: theirs
+            person = holder(number)
+            # A hold on the issue (D216) is not moved — the board writes no hold —: its holder is told.
+            moved = (f"; it is held by {person}: the work goes on as {item.key} — nstack claim {item.key}"
+                     if person else "")
+            if dry_run:
+                said.append(f"would close #{number} as a duplicate of {link} ({item.key}){moved}")
+                continue
+            call("POST", f"/issues/{number}/comments", {"body": (
+                f"Duplicate of {link} — taken up by {item.key}, cycle {item.cycle}: the work is tracked there, "
+                f"from the cycle file{moved}. Reopened by a person, this issue is left open.\n\n"
+                f"<!-- nstack:took {item.key} -->")})
+            try:
+                call("PATCH", f"/issues/{number}", {"state": "closed", "state_reason": "duplicate"})
+            except Refused:  # a forge that knows no duplicate reason
+                call("PATCH", f"/issues/{number}", {"state": "closed", "state_reason": "not_planned"})
+            said.append(f"closed #{number} as a duplicate of {link} ({item.key}){moved}")
+        elif not _live(item) and last == "took" and issue.get("state") == "closed":
+            why = "dropped" if "state: dropped" in item.labels else "deferred" if "state: deferred" in item.labels \
+                else "left unfinished by its cycle"
+            if dry_run:
+                said.append(f"would reopen #{number}: {item.key} is {why}")
+                continue
+            call("POST", f"/issues/{number}/comments", {"body": (
+                f"Open again: {item.key}, which took this issue up, is {why}.\n\n"
+                f"<!-- nstack:released {item.key} -->")})
+            call("PATCH", f"/issues/{number}", {"state": "open", "state_reason": "reopened"})
+            said.append(f"reopened #{number}: {item.key} is {why}")
     return said

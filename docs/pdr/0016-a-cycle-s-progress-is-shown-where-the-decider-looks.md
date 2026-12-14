@@ -81,7 +81,9 @@ issues ticked off as they close.
    person runs it, no click is asked; a person may run it by hand to see it at once. Nothing on
    the forge is ever read back as the plan.
 4. **A display edited by hand is overwritten** at the next run, and the run says what it
-   overwrote. An issue or a milestone the display did not make is never touched.
+   overwrote. An issue or a milestone the display did not make is never touched — save an open
+   issue a deliverable names as taken up, closed as its duplicate (decided 2026-12-14, ADR-0008
+   decision 12, #776).
 5. **Said, never failed**: no forge, no token, a refusal — the run says what was not shown; it
    never fails a merge.
 

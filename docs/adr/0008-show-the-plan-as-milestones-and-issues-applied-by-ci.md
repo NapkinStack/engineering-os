@@ -8,6 +8,8 @@
   **Clarified 2026-12-11 (D367, #709)**: a marker counts only on an issue an App, the repository's
   owner, a member of its organisation or a collaborator made — decision 5 (D374: membership, not
   write access, is the boundary)
+  **Amended 2026-12-14 (D402, #776)**, the decider's choice *a1*: a deliverable names the open issues
+  it takes up, and the board closes each as a duplicate of the deliverable's issue — decision 12
 - **Date**: 2026-10-21
 - **Decision makers**: NapkinStack maintainers (`@NapkinStack/maintainers`)
 - **Scope**: project — the engine (a new verb), a workflow of the skeleton, the project's
@@ -52,6 +54,8 @@ and undone; what the run costs on a project with many pull requests.
 | [Terraform's GitHub provider](https://registry.terraform.io/providers/integrations/github/latest/docs/resources/repository_milestone) | Declared state applied to the forge; drift found and corrected at the next apply | **Plan, compare, apply; drift said** |
 | [Release Please](https://github.com/googleapis/release-please), [Renovate's dependency dashboard](https://docs.renovatebot.com/key-concepts/dashboard/) | An issue or pull request a bot owns, found again by a marker in its body, rewritten at every run | **A marker in the body** to find one's own objects, no store |
 | nstack's own displays (ADR-0006, ADR-0007) | A record or a hold shown one way; refusals said | **Same contract** |
+| [Linear issue relations](https://linear.app/docs/issue-relations), Jira | A sprint takes the backlog's issue itself; a duplicate is closed and linked to its original | **One open item per subject, the link recorded** (decision 12) |
+| [GitHub: close as duplicate](https://github.blog/changelog/2024-12-12-github-issues-projects-close-issue-as-a-duplicate-rest-api-for-sub-issues-and-more/) | An issue closed *as a duplicate*, the two linked in the timeline | **The reason the board closes with** (decision 12) |
 
 ---
 
@@ -156,6 +160,34 @@ and undone; what the run costs on a project with many pull requests.
     others — objects the display made — out of their milestone and labels, and says a second
     milestone, which only a person deletes.
 
+12. **An issue a deliverable takes up** (amended 2026-12-14, D402, #776). A cycle's deliverable may
+    name the open issues it takes up — `issues: ["#40"]`, the forge's own reference, checked by C4 —:
+    filed before the cycle was planned, the request or the bug is the same subject, and the display's
+    issue beside it counted it twice (a project's open issues rose from 75 to 82 on one acceptance).
+    Moving the forge's issue into the cycle, as Linear does, would make the forge a source; the link is
+    written in the plan, and the board acts on it:
+    - for a deliverable shown open, or accepted, each named issue still open is given one comment —
+      *Duplicate of #N*, the deliverable and its cycle, and its out-of-cycle holder (ADR-0007, D216), if
+      any, told to claim the deliverable, the hold itself left as it is — and closed with
+      `state_reason: duplicate`, or `not_planned` where the forge refuses that reason;
+    - **never** one tied to a deliverable `dropped` or `deferred` (the decider's condition), and the one
+      it closed is **reopened**, with a comment saying why, when the deliverable is dropped, deferred or
+      left unfinished by its cycle's closure;
+    - the board's comment carries a marker — `<!-- nstack:took D<n> -->`, `<!-- nstack:released D<n> -->`
+      —, counted only from a writer of the plan (decision 5); the last one is its memory: once taken,
+      an issue a person reopens is left open, and no store is kept;
+    - only a person's issue is taken: a pull request, the display's own issue or an issue the forge
+      does not give is said and left; an issue a person closed first stays as they closed it;
+    - `--dry-run`, and the preview of a proposed cycle in its framing pull request, list every issue the
+      board would close (the decider's condition); `nstack plan` names `takes #40` beside the
+      deliverable.
+    This is the one place the board writes on an object it did not make. It is bounded by the plan: the
+    issue is named in a cycle file the decider accepted in a pull request, never found from free text,
+    and the token is the one decision 7 already gives (`issues: write`). On a public repository the
+    comment and the closing are public, on a stranger's issue too. The other way round — what becomes
+    of the issues still open when a cycle ends — is the framing's, not the board's: a fresh read-only
+    session sorts them, with evidence (`framing.md` §5). Nothing is closed on age alone.
+
 - **Expected user value**: the decider follows a cycle from the forge's milestone, with nobody
   maintaining it, and a hand edit never becomes a second truth.
 - **How we will observe it**: PDR-0016's criterion.
@@ -168,6 +200,8 @@ with no person's gesture; a title edited on the forge restored at the next merge
 
 ## Consequences
 
+- Decision 12: a cycle that takes up a person's issue writes on it — one comment, one close, once —;
+  the requester is told where their subject went, and the open count is one per subject.
 - A new verb, a new workflow with the one write right it needs, the project's handbook page.
 - On a private repository, Actions minutes: one short job per merge and per claim.
 - Labels `deliverable` and `state: …` appear in the project, made by the engine; G11's list is
