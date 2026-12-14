@@ -3090,9 +3090,12 @@ def test_k5_judges_every_deliverable_of_a_lot(shared):
     assert [rule for rule, _ in failed] == ["K5"] and "D1 is" in failed[0][1] and "@alice" in failed[0][1], failed
 
 
-def test_a_person_s_own_hold_names_no_agent(shared, capsys):
+@pytest.mark.parametrize("email", [None, "123+alice@users.noreply.github.com"])
+def test_a_person_s_own_hold_names_no_agent(shared, capsys, monkeypatch, email):
     """#767: five agents of one person read as five opaque sessions; the hold already knows the App each
     event was committed as. A person's own address is no agent and is not said."""
+    if email:  # a person's own noreply address is no App's
+        as_agent(monkeypatch, email, agent=None)
     hold.claim(clone(shared, "alice"), "D1", session="alice-d1", person="@alice")
     capsys.readouterr()
     hold.show(clone(shared, "bob"))
@@ -3107,10 +3110,9 @@ def test_plan_json_gives_what_plan_says_as_data(shared, capsys, monkeypatch):
     hold.claim(clone(shared, "marc"), "D1", session="marc-1", person="@alice")
     capsys.readouterr()
     bob = clone(shared, "bob")
-    args = cli.build_parser().parse_args(["plan", "--root", str(bob), "--json"])
-    code = args.func(args)
-    data = json.loads(capsys.readouterr().out)
-    assert data["schema"] == 1 and code == (0 if data["checks"]["passed"] else 1)
+    code = cli.main(["plan", "--root", str(bob), "--json"])
+    data = json.loads(capsys.readouterr().out)  # stdout is the JSON alone, the judge's lines on stderr
+    assert data["schema"] == 1 and data["checks"]["passed"] and code == 0, data["checks"]
     assert data["cycle"]["name"] == "03-the-window" and data["holds"]["cycle"] == "03-the-window"
     held = {one["id"]: one for one in data["holds"]["deliverables"]}
     assert held["D1"]["state"] == "held" and held["D1"]["person"] == "@alice", held
@@ -3118,3 +3120,9 @@ def test_plan_json_gives_what_plan_says_as_data(shared, capsys, monkeypatch):
     assert held["D1"]["since"].endswith("Z") and held["D1"]["said"].startswith("held by @alice, agent demo-marc[bot]")
     assert isinstance(data["needs_you"], list) or isinstance(data["needs_you_unknown"], str)
     assert isinstance(data["issues"], list) and isinstance(data["project"], list)
+    cycle = bob / "docs/project/cycles/03-the-window.md"
+    cycle.write_text(cycle.read_text(encoding="utf-8").replace("end: 2026-11-07", "end: 2026-11-08"), encoding="utf-8")
+    assert cli.main(["plan", "--root", str(bob), "--json"]) == 1, "the exit is the plan's checks'"
+    out = capsys.readouterr()
+    data = json.loads(out.out)
+    assert not data["checks"]["passed"] and data["checks"]["said"] and "RULES.md" in out.err, out
