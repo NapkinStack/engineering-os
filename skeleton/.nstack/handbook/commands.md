@@ -814,9 +814,11 @@ Then, usually: nstack plan
 usage: nstack board [-h] [--root ROOT] [--dry-run]
 
 Shows the cycles and their deliverables on the forge, one way, as milestones
-and issues; CI runs it, a run by hand goes through the workflow. Use it with
---dry-run to see what would change, or what accepting a proposed cycle would
-create. Not for what to do next (use nstack plan).
+and issues; it closes the issues a deliverable takes up as duplicates, and
+reopens them when the deliverable is cut. CI runs it, a run by hand goes
+through the workflow. Use it with --dry-run to see what would change, or what
+accepting a proposed cycle would create or close. Not for what to do next (use
+nstack plan).
 
 options:
   -h, --help   show this help message and exit

@@ -75,6 +75,7 @@ WITHOUT_CRITERIA = {"proposed", "deferred", "dropped"}  # acceptance criteria no
 OUTCOMES = {"closed": {"completed", "shipped"}, "stopped": {"reframed", "stopped"}}
 SUCCESS_STATES = {"met", "observing"}  # a criterion never recorded is not yet (PDR-0019)
 DELIVERABLE_ID = re.compile(r"D[1-9][0-9]*")
+ISSUE_REF = re.compile(r"#([1-9][0-9]*)")  # an issue of the project's forge a deliverable takes up (#776)
 FRONT_MATTER = re.compile(r"\A---\n(.*?)\n---\n", re.S)
 DECIDER = re.compile(rf"@?{HANDLE}")  # one person, the way GitHub names people
 
@@ -567,6 +568,12 @@ def _check_deliverables(path: Path, deliverables, fail) -> None:
         seen.add(ident)
         if unfilled(item.get("title")):
             fail("C4", path, f"deliverable {where}: title missing, or still the template's")
+        taken = item.get("issues")
+        if "issues" in item and not (isinstance(taken, list) and all(
+                isinstance(ref, str) and ISSUE_REF.fullmatch(ref.strip()) for ref in taken)):
+            fail("C4", path, f"deliverable {where}: issues {taken!r}, expected a list of the open issues it takes "
+                             'up, each as the forge writes it: issues: ["#40"] — the board closes each as a '
+                             "duplicate of the deliverable's issue (.nstack/playbooks/framing.md §2)")
         state = item.get("state")
         if not one_of(state, DELIVERABLE_STATES):
             fail("C4", path, f"deliverable {where}: state '{state}', expected one of {sorted(DELIVERABLE_STATES)}")
@@ -858,3 +865,12 @@ def run(root: Path) -> int:
         return 1
     print("Plan: compliant.")
     return 0
+
+
+def taken(item) -> list[int]:
+    """The issue numbers a deliverable takes up (`issues: ["#40"]`, #776), in the file's order; none
+    when the field is absent or not as C4 asks."""
+    listed = item.get("issues") if isinstance(item, dict) else None
+    found = [ISSUE_REF.fullmatch(ref.strip()) if isinstance(ref, str) else None
+             for ref in (listed if isinstance(listed, list) else [])]
+    return [int(match[1]) for match in found if match] if all(found) else []

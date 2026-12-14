@@ -131,9 +131,28 @@ hand from the plan moving: the plan is edited in the cycle files, in a pull requ
 finds its own objects by a marker in their body, counted only on an issue an App or a person the forge reads as the
 repository's owner, a member of its organisation — read access only included — or a collaborator made, as the forge reads it at each run (a run by hand from a person whose membership is private
 is not counted: start it from the workflow; an outsider's marked issue counts once its author becomes a member or a collaborator) — anyone may write a marker in an issue of their own. Any other issue, and a milestone a person
-made, is never touched, and a person's milestone already holding a cycle's title is said, not overwritten. What cannot be shown — no token, a refusal, holds unreadable — is said in the
+made, is never touched — but one a deliverable names as taken up, below —, and a person's milestone already holding a cycle's title is said, not overwritten. What cannot be shown — no token, a refusal, holds unreadable — is said in the
 run's summary, never a failed merge. The first run on a project creates an issue per deliverable,
 and the repository's watchers get a notification for each.
+
+**An issue filed before the cycle.** A deliverable that takes up an open issue names it in the cycle
+file — `issues: ["#40"]` —, so that the subject is counted once. When the cycle is shown, the board
+closes that issue as a duplicate (*not planned* where the forge refuses that reason), once, and
+comments on it — *Duplicate of* the deliverable's issue, and who holds it out of cycle, if anyone,
+told to claim the deliverable. It never closes one tied to a deliverable dropped or deferred, and reopens
+the one it closed, saying why, when the deliverable is dropped, deferred or left unfinished by its
+cycle — never while another deliverable still planned takes it up: then it stays closed and a
+comment hands it over to that deliverable, the usual case of work carried over under a new id. A
+person who reopens a taken issue is left alone, whichever deliverable took it, and one they then
+close as completed stays closed — closed again as duplicate or not planned, it reads as the board's
+close. Taken off the list, or with its deliverable gone from the file, an issue stays closed: reopen
+it by hand. Only a person's open issue is taken: a pull request or the display's own issue is said
+and left. `nstack board --dry-run`, and the preview of a proposed cycle in its framing pull request,
+list every issue the board would close; `nstack plan` shows `takes #40` beside the deliverable. On a
+public repository the comment and the closing are public, on a stranger's issue too: the cycle file
+names it in a pull request the decider approves.
+A pull request whose description says `Closes #40` is harmless: at its merge the taken issue is
+already closed, as a duplicate of the deliverable.
 
 ## The project across its cycles
 

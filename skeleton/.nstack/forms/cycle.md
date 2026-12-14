@@ -10,6 +10,7 @@ deliverables:
     title: "<An outcome a user can observe; for a spike, the question it answers>"
     module: "<module name>"   # null for a spike run outside the code, or whose product is a record, not shipped code
     state: proposed       # proposed | ready (testable criteria) | in-progress (older, still read) | accepted (at the closure: nstack deliver --write-states) | deferred | dropped — held and delivered are read from records, never written
+    # issues: ["#40"]     # the open issues it takes up: the board closes each as a duplicate of its issue
     acceptance:           # given · when · then, required from ready on: the test sheet starts here
       - "Given <context>, when <action>, then <observable result>"
 # outcome: completed      # closed: completed | shipped — stopped: reframed | stopped

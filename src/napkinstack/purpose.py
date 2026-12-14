@@ -138,8 +138,9 @@ PURPOSE: dict[str, tuple[str, tuple[tuple[str, str], ...]]] = {
                  ("criterion 1 held by #12, criterion 2 by #14", "nstack deliver D12 --held '1=#12' --held '2=#14'"),
                  ("a lot: D12 and D13 merged by #20; D13 recorded, as D12 is", "nstack deliver D13 --held '#20' --session s-42"))),
     "board": ("Shows the cycles and their deliverables on the forge, one way, as milestones and issues; "
-              "CI runs it, a run by hand goes through the workflow. Use it with --dry-run to see what would "
-              "change, or what accepting a proposed cycle would create. Not for what to do next (use nstack plan).",
+              "it closes the issues a deliverable takes up as duplicates, and reopens them when the deliverable is cut. CI runs it, a run by hand goes through the "
+              "workflow. Use it with --dry-run to see what would change, or what accepting a proposed cycle "
+              "would create or close. Not for what to do next (use nstack plan).",
               (("preview, changing nothing", "nstack board --dry-run"),)),
     "discover": ("Starts a discovery from an idea file: the idea kept, its document created for the team's "
                  "agent to lead. Use it when a person brings a new idea to frame.",
