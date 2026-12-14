@@ -143,7 +143,10 @@ whoever approves it finds it too late and has to guess. What is numbered in sequ
 decision record, a row in a register — takes its number at that moment, not when the work
 started: two branches that each took "the next one" on the same morning meet on the same
 line. It narrows the window and does not close it: a pull request merged while yours waits
-can still conflict with it, and the branch is brought current again by its author.
+can still conflict with it, and the branch is brought current again by its author. A file every
+pull request writes to — a changelog, a register — is where that window always opens: write
+each change's entry as a file of its own, assembled at the release, as towncrier's
+`newsfragments/`, changesets and scriv do, and two pull requests never meet on its line.
 
 **Splitting a change into pull requests that sit on one another — a stack.** A deliverable too
 large for one review budget is split into parts, each opened on the branch of the part below,

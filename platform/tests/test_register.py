@@ -10,10 +10,15 @@ says one status and whose file another. These cases read the files themselves.
 from __future__ import annotations
 
 import re
+import shutil
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 REGISTER = ROOT / "docs/governance/workstreams.md"
+sys.path.insert(0, str(ROOT / "platform"))
+
+import register  # noqa: E402  the register with its fragments folded (D403)
 INDEXES = [ROOT / "docs/adr/README.md", ROOT / "docs/pdr/README.md"]
 
 
@@ -33,19 +38,47 @@ def rows(block: str) -> list[list[str]]:
     return found
 
 
-def test_every_defect_number_cited_has_its_row() -> None:
-    text = REGISTER.read_text(encoding="utf-8")
+def unresolved(text: str) -> list[str]:
     own = {cells[0] for cells in rows(text)}
-    cited = sorted(set(re.findall(r"\bD\d+\b", text)) - own, key=lambda d: int(d[1:]))
+    return sorted(set(re.findall(r"\bD\d+\b", text)) - own, key=lambda d: int(d[1:]))
+
+
+def cited_with_no_row(root: Path) -> list[str]:
+    """The numbers the register cites with no row of their own, its fragments folded (D403)."""
+    return unresolved(register.folded(root))
+
+
+def open_not_listed(root: Path) -> list[str]:
+    """The record's open rows absent from the table of open work, its fragments folded (D403)."""
+    text = register.folded(root)
+    listed = " ".join(cells[0] for cells in rows(section(text, "Open")))
+    return [cells[0] for cells in rows(section(text, "The record"))
+            if len(cells) > 2 and re.match(r"\**Open\b", cells[2]) and not re.search(rf"\b{re.escape(cells[0])}\b", listed)]
+
+
+def test_every_defect_number_cited_has_its_row() -> None:
+    cited = cited_with_no_row(ROOT)
     assert not cited, (f"{REGISTER.relative_to(ROOT)}: cited with no row of their own: {', '.join(cited)}. "
                        "Action: add each one's row to 'The record', or stop citing it.")
 
 
+def with_fragment(tmp_path: Path, row: str) -> Path:
+    """This repository's register and fragments, and one more fragment holding `row`."""
+    shutil.copytree(REGISTER.parent, tmp_path / "docs/governance")
+    (tmp_path / f"docs/governance/workstreams.d/{row.split()[1]}.md").write_text(row + "\n", encoding="utf-8")
+    return tmp_path
+
+
+def test_a_number_a_fragment_cites_resolves_to_a_row(tmp_path) -> None:
+    assert cited_with_no_row(with_fragment(tmp_path, "| D99998 | **Cites D99999** | Done |")) == ["D99999"]
+
+
+def test_an_open_row_in_a_fragment_is_checked_against_the_table_of_open_work(tmp_path) -> None:
+    assert open_not_listed(with_fragment(tmp_path, "| D99998 | **Unlisted** | **Open** |")) == ["D99998"]
+
+
 def test_every_open_row_is_in_the_table_of_open_work() -> None:
-    text = REGISTER.read_text(encoding="utf-8")
-    listed = " ".join(cells[0] for cells in rows(section(text, "Open")))
-    missing = [cells[0] for cells in rows(section(text, "The record"))
-               if len(cells) > 2 and re.match(r"\**Open\b", cells[2]) and not re.search(rf"\b{re.escape(cells[0])}\b", listed)]
+    missing = open_not_listed(ROOT)
     assert not missing, (f"{REGISTER.relative_to(ROOT)}: open in 'The record', absent from 'Open': {', '.join(missing)}. "
                          "Action: list each one in the table of open work, with what it waits for.")
 

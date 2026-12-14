@@ -35,6 +35,7 @@ runbook, tests and configuration.
 | `src/napkinstack/owners.py` | Who must approve a change, read from the code owners file as the forge reads it (PDR-0021) |
 | `src/napkinstack/evidence.py` | What a module's end-to-end run said: its folder, its output, its level (PDR-0017) |
 | `src/napkinstack/board.py` | `nstack board`: the cycles shown as milestones and issues; a dry run previews a proposed cycle |
+| `register.py` | `fold`: the register's fragments (`docs/governance/workstreams.d/D<n>.md`) into `workstreams.md`, in the version pull request (D403) |
 | `audit_lock.py` | The verdict on `pip-audit`'s report of this repository's lock, in CI |
 | `tests/run.sh` | The oracle: every guardrail proves it can fail |
 | `tests/test_guardrails.py` | Rules M, B, S, P, H: one failing case per rule (pytest, run by `run.sh`) |

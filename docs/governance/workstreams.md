@@ -2,6 +2,8 @@
 
 > What is open, then the record every defect number resolves to.
 > **One workstream = one pull request.** Never merge two together.
+> A row written since the last version waits in [`workstreams.d/`](workstreams.d/), one file per
+> pull request, until the version pull request folds it in here (D403).
 >
 > Product context: [`PRODUCT.md`](../../PRODUCT.md). Invariants: `PRODUCT.md` §4. What each
 > version changed: [`CHANGELOG.md`](../../CHANGELOG.md).

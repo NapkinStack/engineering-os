@@ -153,7 +153,9 @@ what does not judge here:
 
 **"A module" reads "a workstream".** There is no `modules/` here. The unit of batch is the
 workstream listed in `docs/governance/workstreams.md`. One workstream, one pull request, one
-commit. Never two workstreams together.
+commit. Never two workstreams together. A pull request writes its row as a file of its own,
+`docs/governance/workstreams.d/D<n>.md`, never in the shared table: two pull requests open at
+once then never conflict on it; the version pull request folds the fragments in (D403).
 
 **A plan lives as long as its work.** A workstream that needs one writes it in
 `docs/governance/plans/`; when the work is merged the plan is deleted in the same pull request.
@@ -239,7 +241,8 @@ findings land. Solid line: a version; dotted: a finding.
 | `summit`, private | A real product, framed with the maintainer as decider | Beside the framework: a defect it meets is fixed here and proven there |
 
 **Open**: the table of open work in
-[`docs/governance/workstreams.md`](docs/governance/workstreams.md), the only list of it. Beyond that, usage
+[`docs/governance/workstreams.md`](docs/governance/workstreams.md), the only list of it (the
+record's rows written since the last version wait in `workstreams.d/` until it folds them). Beyond that, usage
 dictates: nothing is built before it has served once.
 
 **Where the past is**: what each version changed, in [`CHANGELOG.md`](CHANGELOG.md); why, in
