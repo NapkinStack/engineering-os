@@ -40,6 +40,35 @@ def _modules(args: argparse.Namespace) -> int:
     return 0
 
 
+def _plan_json(root: Path) -> int:
+    """`nstack plan --json`: what `nstack plan` says, as data (#767) — the exit is the plan's checks', the
+    text of each finding is in `checks.said`. Schema 1; a field is added, never renamed or removed."""
+    import contextlib
+    import io
+
+    just_read: object
+    try:
+        just_read = hold.fetch(root)
+    except hold.Unreachable as error:
+        just_read = error
+    needs = plan.needs_you(root)
+    with contextlib.redirect_stdout(io.StringIO()) as said:
+        code = plan.run(root)
+    cycle = plan.accepted_cycle(root)
+    print(json.dumps({
+        "schema": 1,
+        "stage": plan.stage(root),
+        "needs_you": needs if isinstance(needs, list) else None,
+        "needs_you_unknown": needs if isinstance(needs, str) else None,
+        "checks": {"passed": code == 0, "said": said.getvalue().strip()},
+        "cycle": {"name": cycle[0].stem, "progress": plan.progress(root)} if cycle else None,
+        "project": plan.project(root),
+        "holds": hold.holds(root, just_read),
+        "issues": hold.issues(root, just_read),
+    }, indent=2, ensure_ascii=False))
+    return code
+
+
 def _fitness(root: Path) -> int:
     results = [manifests.run(root), boundaries.run(root), skills.run(root, check_only=True),
                plan.run(root), hygiene.run(root)]
@@ -139,8 +168,11 @@ def build_parser() -> argparse.ArgumentParser:
     _add(sub, "boundaries", "checks the modules' real dependencies against the declared ones, artefacts included",
          lambda a: boundaries.run(a.root))
     pn = _add(sub, "plan", "says what needs a person, then the discovery, charter, cycles and who holds what",
-              lambda a: hold.prune_starts(a.root) if a.prune else
+              lambda a: hold.prune_starts(a.root) if a.prune else _plan_json(a.root) if a.json else
               hold.refresh(a.root) | plan.needs(a.root) | plan.run(a.root) | plan.show(a.root) | hold.show(a.root))
+    pn.add_argument("--json", action="store_true",
+                    help="the same reading as one JSON object (schema 1, .nstack/handbook/project.md, *Who holds a deliverable*), for a team's "
+                         "own status page or script — so that nothing parses the text, which may change")
     pn.add_argument("--prune", action="store_true",
                     help="remove the empty start branches it names — one empty commit each — here and on the remote")
     sk = _add(sub, "skills", "generates the agents' skills from the playbooks, or checks they are current",

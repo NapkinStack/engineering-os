@@ -31,9 +31,12 @@ PURPOSE: dict[str, tuple[str, tuple[tuple[str, str], ...]]] = {
                    (("after adding an import across modules", "nstack boundaries"),)),
     "plan": ("Says first what needs a person, then the discovery, the charter and the cycles, the "
              "decisions due at a closure, the project across its cycles and who holds what. "
-             "Use it at the start of a session and before choosing work. Not for the forge's view "
+             "Use it at the start of a session and before choosing work. A hold names its person, the "
+             "agent (a GitHub App) its events were committed as, and its session. --json gives the same "
+             "reading as data, for a team's own status page or script. Not for the forge's view "
              "(use nstack board).",
              (("what to do next, and who holds what", "nstack plan"),
+              ("the same, as data a script reads", "nstack plan --json | jq '.holds.deliverables[] | {id, state, agents}'"),
               ("remove the empty start branches plan names", "nstack plan --prune"))),
     "skills": ("Generates the agents' skills from the playbooks, for the agent tools the project "
                "declares, or checks they are current. Use it after changing a playbook or the declared "

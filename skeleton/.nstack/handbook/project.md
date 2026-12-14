@@ -228,6 +228,20 @@ of one agent are therefore one holder. The hold keeps every session put on it, w
 `session <it> (+N earlier)`, and a renewal from an earlier session makes it the latest again. K5's
 failure lists them all: the sessions it accepts. A renewed
 hold with no work branch left gets its first one again, unless the deliverable is merged.
+What is said of a hold also names its **agent** — `held by @alice, agent shop-dev[bot], session …` —:
+the GitHub App account its events were committed as, so that five agents of one person read apart.
+A person's own address names no agent, and nothing is said.
+
+`nstack plan --json` gives the same reading as one JSON object, for a team's own status page or script,
+so that nothing parses the text. Schema 1 — a field may be added, none renamed or removed without a
+new number: `schema`; `stage` (`framed`, `unframed`, `unreadable` or null); `needs_you` (the lines, or
+null) and `needs_you_unknown` (why they cannot be said, or null); `checks` (`passed`, and `said`, the
+findings' text); `cycle` (`name`, `progress`, or null); `project` (its lines); `holds` (null with no
+accepted cycle, else `cycle`, `remote`, `stale_after_days`, `unread` — why the holds were not read, or
+null —, `held`, `stale`, `deliverables`, `merged`, `shallow`, `empty_starts`); `issues`. Each of
+`deliverables` and `issues` is `{id, state, person, agents, sessions, since, last_worked, said}`, `state`
+one of `free`, `held`, `stale`, `ended`, `delivered`, times in UTC (`2026-12-14T08:00:00Z`). The exit is
+the plan's checks', as without `--json`.
 
 An empty branch its claim started for another title of the same id — an earlier cycle's `D30` —
 is never this deliverable's work: the claim makes its own beside it. Nor is a `d30-…` branch titled
