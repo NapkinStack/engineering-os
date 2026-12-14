@@ -35,6 +35,7 @@ class Taking(GitHub):
         self.duplicate_refused = False
         self.close_refused = False
         self.comment_refused = False
+        self.reopen_refused = False
 
     def answer(self, method, path, query, body):
         if path.endswith("/comments"):
@@ -52,6 +53,9 @@ class Taking(GitHub):
             if number not in self.issues:
                 raise urllib.error.HTTPError(path, 404, "Not Found", {}, io.BytesIO(b"{}"))
             return self.issues[number]
+        if path.startswith("/issues/") and method == "PATCH" and self.reopen_refused and (body or {}).get(
+                "state") == "open":
+            raise urllib.error.HTTPError(path, 500, "Server Error", {}, io.BytesIO(b"{}"))
         if path.startswith("/issues/") and method == "PATCH" and ((self.close_refused and path.endswith("/issues/40")) or (
                 self.duplicate_refused and (body or {}).get("state_reason") == "duplicate")):
             raise urllib.error.HTTPError(path, 422, "Unprocessable", {}, io.BytesIO(b"{}"))
@@ -194,7 +198,7 @@ def test_a_proposed_cycle_s_preview_names_the_issues_its_acceptance_would_close(
     assert "would close #40 as a duplicate of D5's issue" in capsys.readouterr().out
 
 
-@pytest.mark.parametrize("value", [["40"], ["acme/p#40"], "#40", [40], ["#0"], {"#40": 1}])
+@pytest.mark.parametrize("value", [["40"], ["acme/p#40"], "#40", [40], ["#0"], {"#40": 1}, ["#40abc"]])
 def test_c4_refuses_anything_but_a_list_of_issue_references(tmp_path, value):
     framed(tmp_path, cycles={"03-the-window.md": cycle(deliverables=[deliverable(issues=value)])})
     assert plan.run(tmp_path) == 1
@@ -288,7 +292,9 @@ def test_a_comment_refused_after_the_close_is_said(taking, capsys):
     site.comment_refused = True
     board.run(root, today=TODAY)
     assert site.issues[40]["state"] == "closed"
-    assert "closed #40 for D2, but the forge refused its comment" in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert "closed #40 for D2, but the forge refused its comment" in out
+    assert "closed #40 as a duplicate" not in out
 
 
 def test_an_accepted_deliverable_keeps_the_issue_it_took_closed(taking):
@@ -333,3 +339,34 @@ def test_a_forge_giving_no_close_reason_still_gets_the_issue_back(taking):
     take(root, "D2", ["#40"], state="dropped")
     board.run(root, today=TODAY)
     assert site.issues[40]["state"] == "open"
+
+
+def test_a_reopen_refused_is_tried_again_at_the_next_run(taking, capsys):
+    root, site = taking
+    board.run(root, today=TODAY)
+    take(root, "D2", ["#40"], state="dropped")
+    site.reopen_refused = True
+    capsys.readouterr()
+    board.run(root, today=TODAY)
+    assert site.issues[40]["state"] == "closed" and "nstack:released" not in site.comments[40][-1]["body"]
+    assert "#40 not reopened for D2: the forge refused" in capsys.readouterr().out
+    site.reopen_refused = False
+    board.run(root, today=TODAY)
+    assert site.issues[40]["state"] == "open" and "nstack:released D2" in site.comments[40][-1]["body"]
+
+
+def test_a_cut_deliverable_does_not_reopen_what_another_still_planned_takes_up(taking):
+    root, site = taking
+    board.run(root, today=TODAY)
+    take(root, "D1", ["#40"])
+    take(root, "D2", ["#40"], state="dropped")
+    board.run(root, today=TODAY)
+    assert site.issues[40]["state"] == "closed"
+
+
+def test_a_proposed_cycle_s_preview_lists_every_issue_a_deliverable_takes_up(tmp_path, capsys):
+    framed(tmp_path, cycles={"04-next.md": cycle(status="proposed", deliverables=[
+        deliverable(id="D5", issues=["#40", "#41"])])})
+    board._preview(tmp_path, TODAY)
+    out = capsys.readouterr().out
+    assert "would close #40" in out and "would close #41" in out

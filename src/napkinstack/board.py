@@ -456,8 +456,10 @@ def _apply(forge, shown: list[Shown], milestones: list[dict], issues: list[dict]
                     f"#{own_milestones[key].get('number')} shows it — delete #{extra.get('number')} on the forge: the "
                     "display's issues are on the first already")
 
+    # An issue a live deliverable takes up stays closed, whichever other deliverable is cut.
+    kept = {number for entry in shown if entry.kind == "deliverable" and _live(entry) for number in entry.takes}
     for item in (entry for entry in shown if entry.kind == "deliverable" and entry.takes):
-        said += _take(forge, call, item, issue_of.get(item.key), set(issue_of.values()), dry_run, holder)
+        said += _take(forge, call, item, issue_of.get(item.key), set(issue_of.values()), dry_run, holder, kept)
 
     wanted = {item.key for item in shown if item.kind == "deliverable"}
     for key, have in own_issues.items():
@@ -478,7 +480,7 @@ def _live(item: Shown) -> bool:
 
 
 def _take(forge, call, item: Shown, shown: int | None, display: set[int], dry_run: bool,
-          holder=lambda number: None) -> list[str]:
+          holder=lambda number: None, kept: set[int] = frozenset()) -> list[str]:
     """Close each issue a deliverable takes up as a duplicate of its issue, once, with a comment linking
     the two; reopen the ones it closed when the deliverable is cut (ADR-0008 decision 12, #776). Only a
     person's open issue is taken; the board's last marker comment, by a writer, is the memory."""
@@ -530,7 +532,7 @@ def _take(forge, call, item: Shown, shown: int | None, display: set[int], dry_ru
                 continue
             said.append(f"closed #{number} as a duplicate of {link} ({item.key}){moved}")
         elif (not _live(item) and last == "took" and issue.get("state") == "closed"
-              and issue.get("state_reason") in ("duplicate", "not_planned", None)):
+              and issue.get("state_reason") in ("duplicate", "not_planned", None) and number not in kept):
             # Closed another way — completed — a person closed it after reopening it: theirs. A forge that
             # gives no reason (None) is read as the board's close.
             why = "dropped" if "state: dropped" in item.labels else "deferred" if "state: deferred" in item.labels \
@@ -538,9 +540,18 @@ def _take(forge, call, item: Shown, shown: int | None, display: set[int], dry_ru
             if dry_run:
                 said.append(f"would reopen #{number}: {item.key} is {why}")
                 continue
-            call("POST", f"/issues/{number}/comments", {"body": (
-                f"Open again: {item.key}, which took this issue up, is {why}.\n\n"
-                f"<!-- nstack:released {item.key} -->")})
-            call("PATCH", f"/issues/{number}", {"state": "open", "state_reason": "reopened"})
+            # Reopened first: a reopen refused leaves the marker on "took", and the next run tries again.
+            try:
+                call("PATCH", f"/issues/{number}", {"state": "open", "state_reason": "reopened"})
+            except Refused as error:
+                said.append(f"#{number} not reopened for {item.key}: the forge refused ({error}) — the next run tries again")
+                continue
+            try:
+                call("POST", f"/issues/{number}/comments", {"body": (
+                    f"Open again: {item.key}, which took this issue up, is {why}.\n\n"
+                    f"<!-- nstack:released {item.key} -->")})
+            except Refused as error:  # open, its marker still "took": read as a person's reopen, left alone
+                said.append(f"reopened #{number}: {item.key} is {why}; the forge refused its comment ({error})")
+                continue
             said.append(f"reopened #{number}: {item.key} is {why}")
     return said

@@ -137,11 +137,11 @@ and the repository's watchers get a notification for each.
 
 **An issue filed before the cycle.** A deliverable that takes up an open issue names it in the cycle
 file — `issues: ["#40"]` —, so that the subject is counted once. When the cycle is shown, the board
-comments on that issue — *Duplicate of* the deliverable's issue, and who holds it out of cycle, if
-anyone, told to claim the deliverable — and closes it as a duplicate (*not planned* where the forge
-refuses that reason), once. It never closes one tied to a deliverable dropped or deferred, and reopens
+closes that issue as a duplicate (*not planned* where the forge refuses that reason), once, and
+comments on it — *Duplicate of* the deliverable's issue, and who holds it out of cycle, if anyone,
+told to claim the deliverable. It never closes one tied to a deliverable dropped or deferred, and reopens
 the one it closed, saying why, when the deliverable is dropped, deferred or left unfinished by its
-cycle. A person who reopens a taken issue is left alone, and one they then close as completed stays
+cycle — never while another deliverable still planned takes it up. A person who reopens a taken issue is left alone, and one they then close as completed stays
 closed. Taken off the list, or with its deliverable gone from the file, an issue stays closed: reopen
 it by hand. Only a person's open issue is taken: a pull request or the display's own issue is said
 and left. `nstack board --dry-run`, and the preview of a proposed cycle in its framing pull request,

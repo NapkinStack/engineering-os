@@ -178,7 +178,8 @@ and undone; what the run costs on a project with many pull requests.
       an issue a person reopens is left open, one a person then closes as completed stays so, and no
       store is kept; the close comes before the comment, so a close the forge refuses leaves nothing
       said taken, and the next run tries again, while a comment refused after the close is said (that
-      issue then reads as a person's close); an issue taken off the list, or whose deliverable
+      issue then reads as a person's close); likewise the reopen comes before its comment, and no issue is
+      reopened while another deliverable still planned takes it up; an issue taken off the list, or whose deliverable
       leaves the cycle file, stays closed: a person reopens it;
     - only a person's issue is taken: a pull request, the display's own issue or an issue the forge
       does not give is said and left; an issue a person closed first stays as they closed it;
