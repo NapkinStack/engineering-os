@@ -84,7 +84,10 @@ jobs:
                       lines.append(f"{case.get('classname')}::{case.get('name')} — {''.join(message)[:160]}")
           log = pathlib.Path("run-report.log")
           if log.exists():
-              lines += [l[:200] for l in log.read_text(errors="replace").splitlines() if "FAIL" in l]
+              text = log.read_text(errors="replace").splitlines()
+              first = next((i for i, l in enumerate(text) if l.startswith("FAIL")), None)
+              if first is not None:  # the failure and what the suite printed with it
+                  lines += [l[:200] for l in text[max(first - 3, 0):first + 60]]
           body = "%0A".join(l.replace("%", "%25").replace("\r", "").replace("\n", " ") for l in lines[:120])
           print(f"::error title=Failures on this OS ({len(lines)})::{body}")
           PY
