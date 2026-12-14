@@ -120,9 +120,9 @@ def test_two_bots_are_no_one_bot_s_update(tmp_path, monkeypatch, capsys):
     assert "[dependency update]" not in capsys.readouterr().out
 
 
-def _forge_merged(root, edit: bool) -> tuple[str, str]:
+def _forge_merged(root, edit: bool, by: str = "noreply@github.com") -> tuple[str, str]:
     """The bot's branch, then the forge's "Update branch" merge of a newer main — with a person's edit in
-    the merge itself when `edit`. Returns main's tip (the base) and the merge."""
+    the merge itself when `edit`, committed by `by`. Returns main's tip (the base) and the merge."""
     bump(root)
     _git(root, "branch", "bump")
     _git(root, "reset", "-q", "--hard", "HEAD~1")
@@ -135,8 +135,7 @@ def _forge_merged(root, edit: bool) -> tuple[str, str]:
     if edit:
         (root / "modules/login/src/page.txt").write_text("page v5, and mine\n", encoding="utf-8")
         _git(root, "add", "-A")
-    _git(root, "commit", "-q", "-m", "Merge branch 'main' into bump", author="noreply@github.com",
-         committer="noreply@github.com")
+    _git(root, "commit", "-q", "-m", "Merge branch 'main' into bump", author=by, committer=by)
     framed(root)
     return base, _git(root, "rev-parse", "HEAD")
 
@@ -150,4 +149,19 @@ def test_the_forge_s_merge_keeps_it_and_a_merge_writing_a_change_ends_it(tmp_pat
     assert "[dependency update]" in capsys.readouterr().out
     base, head = _forge_merged(edited, edit=True)
     assert pr_check(edited, base, head, monkeypatch) == 1
+    assert "[dependency update]" not in capsys.readouterr().out
+
+
+def test_a_person_committing_the_bot_s_commit_ends_it(tmp_path, monkeypatch, capsys):
+    """An amend keeps the bot as author and writes a person as committer: the change is no longer the bot's."""
+    base, head = bump(tmp_path, committer="dana@example.com")
+    assert pr_check(tmp_path, base, head, monkeypatch) == 1
+    out = capsys.readouterr().out
+    assert "[dependency update]" not in out and "FAIL [T1]" in out, out
+
+
+def test_a_clean_merge_committed_by_a_person_ends_it(tmp_path, monkeypatch, capsys):
+    """Only the forge's own merge is carried: the same clean merge, committed by a person, is a person's commit."""
+    base, head = _forge_merged(tmp_path, edit=False, by="dana@example.com")
+    assert pr_check(tmp_path, base, head, monkeypatch) == 1
     assert "[dependency update]" not in capsys.readouterr().out

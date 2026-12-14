@@ -108,9 +108,9 @@ PURPOSE: dict[str, tuple[str, tuple[tuple[str, str], ...]]] = {
                      (("a new contract", "nstack new-contract orders"),)),
     "pr-check": ("Checks a pull request as CI does: the test sheet, the cycle it belongs to, the attested "
                  "checks, the approvals and the title. Use it on a description "
-                 "before pushing it. Not for running the checks themselves (use nstack attest), nor the "
-                 "scope (use nstack pr-scope). Exit 3: the only thing short is the verifier's signature on a sheet "
-                 "written and not yet run — waiting, not a fault.",
+                 "before pushing it. Not for running the checks (use nstack attest), nor the "
+                 "scope (use nstack pr-scope). Exit 3: only the verifier's signature on a sheet not yet run "
+                 "is short — waiting. A dependency bot's update owes no deliverable, nor a sheet below critical.",
                  (("a description written in a file", "nstack pr-check --base origin/main --body-file pr.md --title 'D12 — web: login'"),)),
     "landed": ("Records what reached this branch outside a pull request; it never refuses. CI "
                "runs it after a push to the default branch. Use it by hand to read a span.",

@@ -507,7 +507,8 @@ the lot with no row — every deliverable of a lot, whichever of its files asks 
   no cycle or hold rule (K1 to K5). A commit of a person, an agent or a second bot, another co-author, or a
   merge other than the forge's own *Update branch* (one that writes nothing of its own) ends it — read
   from the commits and the forge's opener, never the title: a bot's address written in a fork's commits
-  is not the bot.
+  is not the bot. Where the checks are attested, the bot runs no `nstack attest`: a person still attests
+  its head, as for any pull request.
 - **No result without evidence**, tied to the commit tested. A new commit does not send the
   whole sheet back:
   - a commit whose files are exactly the head's **is** the head: a hash changed by a merge
