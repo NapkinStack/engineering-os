@@ -815,7 +815,7 @@ def refresh(root: Path) -> int:
     return 0
 
 
-def entry(ident: str, state: str, found: Hold, said_as: str) -> dict:
+def entry(ident: str | int, state: str, found: Hold, said_as: str) -> dict:
     """One deliverable's or issue's hold as data, for `nstack plan --json`: what its line says."""
     return {"id": ident, "state": state, "person": found.person or None, "agents": agents(found),
             "sessions": list(found.sessions), "since": _iso(found.since), "last_worked": _iso(found.worked),
@@ -928,7 +928,7 @@ def issues(root: Path, just_read=_NOT_READ) -> list[dict]:
         found = read(root, ISSUES, f"issue-{number}")
         if found.held:
             stale = time.time() >= found.worked + days * DAY
-            found_all.append(entry(number, "stale" if stale else "held", found, ("STALE — " if stale else "") + said(found)
+            found_all.append(entry(int(number), "stale" if stale else "held", found, ("STALE — " if stale else "") + said(found)
                                    + (f": anyone may nstack claim '#{number}' --take-over" if stale else "")))
     return found_all
 

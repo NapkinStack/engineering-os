@@ -3118,11 +3118,42 @@ def test_plan_json_gives_what_plan_says_as_data(shared, capsys, monkeypatch):
     assert held["D1"]["state"] == "held" and held["D1"]["person"] == "@alice", held
     assert held["D1"]["agents"] == ["demo-marc[bot]"] and held["D1"]["sessions"] == ["marc-1"], held
     assert held["D1"]["since"].endswith("Z") and held["D1"]["said"].startswith("held by @alice, agent demo-marc[bot]")
-    assert isinstance(data["needs_you"], list) or isinstance(data["needs_you_unknown"], str)
-    assert isinstance(data["issues"], list) and isinstance(data["project"], list)
+    assert data["stage"] == "framed" and data["needs_you"] is None, data  # the fixture's cycle has no such section
+    assert "has no *What needs a person*" in data["needs_you_unknown"], data
+    assert data["project"] and all(isinstance(one, str) for one in data["project"])
+    assert data["issues"] == [] and held["D1"]["takes"] == []
     cycle = bob / "docs/project/cycles/03-the-window.md"
     cycle.write_text(cycle.read_text(encoding="utf-8").replace("end: 2026-11-07", "end: 2026-11-08"), encoding="utf-8")
     assert cli.main(["plan", "--root", str(bob), "--json"]) == 1, "the exit is the plan's checks'"
     out = capsys.readouterr()
     data = json.loads(out.out)
     assert not data["checks"]["passed"] and data["checks"]["said"] and "RULES.md" in out.err, out
+
+
+def test_plan_json_keeps_the_runner_mask_off_stdout(shared, capsys, monkeypatch):
+    """#767: in GitHub Actions the fetch says `::add-mask::` for the job's token — on stderr under `--json`,
+    or the JSON a step parses is broken. The remote reads as GitHub's; git rewrites it to the local one."""
+    from napkinstack import cli
+
+    bob = clone(shared, "bob")
+    git(bob, "remote", "set-url", "origin", "https://github.com/demo/shared.git")
+    git(bob, "config", f"url.{shared}.insteadOf", "https://github.com/demo/shared.git")
+    monkeypatch.setenv("GITHUB_ACTIONS", "true")
+    monkeypatch.setenv("GH_TOKEN", "a-token")
+    cli.main(["plan", "--root", str(bob), "--json"])
+    out = capsys.readouterr()
+    assert json.loads(out.out)["holds"]["remote"] == "origin", out.out
+    assert "::add-mask::" in out.err and "::add-mask::" not in out.out
+
+
+def test_plan_json_gives_an_issue_number_as_a_number(shared, capsys, monkeypatch):
+    """#767: an issue held is `{"id": 40, ...}`, as a deliverable's `takes` are numbers — never "40"."""
+    from napkinstack import cli
+
+    as_agent(monkeypatch, MARC)
+    marc = clone(shared, "marc")
+    hold.claim(marc, "#40", session="marc-1", person="@alice")
+    capsys.readouterr()
+    cli.main(["plan", "--root", str(clone(shared, "bob")), "--json"])
+    issues = json.loads(capsys.readouterr().out)["issues"]
+    assert [(one["id"], one["state"]) for one in issues] == [(40, "held")], issues
