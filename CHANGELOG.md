@@ -22,6 +22,89 @@ a patch.
 
 ---
 
+## v0.48.0 — 2026-12-14
+
+D398: a test sheet that waits for its verifier is pending, not red. D399: a dependency bot's update
+owes no deliverable and no hand-run sheet. D402: a deliverable names the open issues it takes up,
+and the board closes each as a duplicate. D397: a hold names its agent, and `nstack plan --json`
+gives the plan's reading as data. D393 to D396: K3, T2 and `new-module` say what they read.
+
+A minor. Exit codes and messages change: `pr-check` and `attest` exit **3**, `WAITING [T2]` /
+`WAITING [attest]`, on a sheet whose every result is empty; what is said of a hold names its agent;
+the pull-request workflow's job is renamed on a same-repository pull request. Nothing green turns
+red but a cycle whose `issues:` is not a list of `"#<n>"` (C4). In the hour of a release, uv's
+index cache may not see it yet: add `--refresh` to `uv tool install`, or `--no-cache` to `uvx`.
+
+**In the engine**
+
+- **T2** — a sheet whose every result is empty (blank, a dash, `*—*` or the template's
+  placeholder), with no signed sheet read, **waits**: `pr-check` says `WAITING [T2]` and exits 3;
+  `attest` records the check `waiting`, says `WAITING [attest]`, exits 3 and shows its status
+  pending. Any other finding, a row that does not read well, or a signed sheet with an empty result
+  fails as before; A2 reads a record whose sheet only waits as no fault (D398).
+- **`pr-check`** owes no deliverable (K1 to K5 not run) and no hand-run sheet on a dependency
+  bot's update — every commit authored by one and the same of `dependabot[bot]`, `renovate[bot]`,
+  `pre-commit-ci[bot]`, committed by it or the forge, co-authored by no one else, no merge but the
+  forge's *Update branch*, opened by that bot where the forge says so — said in one
+  `[dependency update]` line; a person's or an agent's commit ends it. The matrix's new machine row
+  *A dependency bot's update carries the test sheet* keeps the sheet owed for `critical` modules
+  (D399).
+- **`nstack board`** — a cycle's deliverable names the open issues it takes up, `issues: ["#40"]`
+  (**C4** refuses any other form); once the cycle is shown, the board comments on each issue
+  (*Duplicate of* the deliverable's issue; its out-of-cycle holder told to claim the deliverable)
+  and closes it as a duplicate, once. It never touches an issue tied to a deliverable dropped or
+  deferred, and reopens the one it closed when the deliverable is cut, unless another planned
+  deliverable takes it up; a person's own reopen or close is left alone. `--dry-run` lists every
+  issue it would close; `nstack plan` says `takes #40` (D402).
+- **What is said of a hold** (`plan`, `claim`'s and `deliver`'s refusals, K5) names its agent:
+  `held by @alice, agent shop-dev[bot], session …` — the GitHub App accounts among its committers;
+  a person's own address names none. **`nstack plan --json`**: the same reading as one JSON object,
+  schema 1 (a field may be added, none renamed or removed without a new number); stdout is the JSON
+  alone, the rest goes to stderr; the exit is the checks'; never with `--prune` (D397).
+- **T2** reads a sheet whose heading goes on after the words — `## Test sheet — D161, verified at
+  …` —, the first such section holding a table and a Verifier line (D394). **K3** names a
+  `Deliverables: D1, D2` line it does not read and gives the form, one `Deliverable: D<n>` line each
+  (D395); it reads each deliverable of no module as its own home, and warns of one already on record
+  (D393). **`nstack new-module`**'s next steps name the tooling review before the first file of
+  code (D396).
+
+**In your project**
+
+- **The pull-request workflow**, on a pull request from the repository, names its job *Test sheet
+  and cycle — judge* and writes the required `Test sheet and cycle` as a commit status with its own
+  token (`statuses: write`): pending, then success, pending while waiting, or failure. From a fork
+  the job keeps its name and a wait shows as a failure (D398).
+- **`05-workflow.md`** §7, the verification playbook, `RULES.md` (T2, T1, K3, C4), `INSTALL.md`,
+  `10-measurement.md`, `pr-check`, `attest`, `board` and `plan` help, `commands.md` say the above;
+  `project.md` gives the agent of a hold and the JSON schema; ADR-0008 decision 12, `project.md`
+  *On the forge*, `framing.md` §2 and §5 and the cycle form say how a deliverable takes up an issue;
+  the tooling-review playbook says `new-module` names it; `05-workflow.md` gains one advice
+  sentence: a shared list that every pull request appends to conflicts, a file per change does not.
+- **The workflows** pin `astral-sh/setup-uv` at v10.4.2. The glossary gains *Lot*; `AGENTS.md`'s
+  Hold and Close steps and the coordination playbook say each of a lot's deliverables (D393).
+
+**In this repository only**
+
+- The suite runs on macOS on each push to the default branch, every night, on demand, and on a
+  pull request touching what depends on the system; informative. Supported: Linux and macOS; on
+  Windows, inside WSL (D401).
+- Each pull request writes its register row as `docs/governance/workstreams.d/D<n>.md`; the version
+  pull request folds them with `uv run python platform/register.py fold` (D403).
+
+**Migration**
+
+- A script that reads the check run `Test sheet and cycle`'s conclusion reads a commit status's
+  `state` on a same-repository pull request. One that filters `ok` / `FAIL` lines of `pr-check` or
+  `attest` sees `WAITING` lines and exit code 3: treat 3 as pending, not as a failure (D398).
+- A script that parses what is said of a hold (`held by …, session …`) sees `, agent <login>[bot]`
+  after the person: read `nstack plan --json` instead (D397).
+- A cycle that named its issues otherwise than `issues: ["#40"]` is refused by C4. Once `board`
+  runs on a shown cycle, each issue a deliverable takes up is closed as a duplicate (D402).
+- NOT VERIFIED: that a status written with the workflow's token meets a required check pinned to
+  GitHub Actions — rehearse on a throwaway repository before requiring it (D398).
+
+---
+
 ## v0.47.0 — 2026-12-12
 
 D389: a test flaky twice is said due for quarantine, and a quarantine is owned, dated and keeps the
