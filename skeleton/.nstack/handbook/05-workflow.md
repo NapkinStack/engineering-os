@@ -392,6 +392,7 @@ satisfies teaches the alias, so that row is owed to a human.
 | Runbook present | machine | — | — | ✔ | ✔ |
 | Every scenario re-run at the head commit | machine | — | — | — | ✔ |
 | A test passed only on retry fails the run | machine | — | — | — | ✔ |
+| A dependency bot's update carries the test sheet | machine | — | — | — | ✔ |
 | Build | owed | ✔ | ✔ | ✔ | ✔ |
 | Integration tests | owed | — | per risk | ✔ | ✔ |
 | Security analysis | owed | — | ✔ | ✔ | ✔ |
@@ -497,6 +498,12 @@ the lot with no row — every deliverable of a lot, whichever of its files asks 
   A bot's commit with no trailer is refused as an agent's that names no session, except for
   automation that runs no session: Dependabot, Renovate and pre-commit.ci (`dependabot[bot]`,
   `renovate[bot]`, `pre-commit-ci[bot]`). Their accounts still count as authors of the change.
+- **A dependency bot's update** — a pull request whose every commit is by one of these bots, committed
+  by it or by the forge, co-authored by no one else — owes **no deliverable** and **no hand-run sheet**:
+  the module's automated checks are its evidence, the approval stays, so a major bump still meets a
+  person. The matrix's row *A dependency bot's update carries the test sheet* keeps it owed at
+  `critical`. `pr-check` says the exemption in one line, never silently; a commit of a person or an
+  agent in it, or a merge other than the forge's own, ends it — read from the commits, never the title.
   `github-actions[bot]` is not among them: an agent run in a workflow commits as it.
 - **No result without evidence**, tied to the commit tested. A new commit does not send the
   whole sheet back:

@@ -35,12 +35,16 @@ CRITICALITIES = ("prototype", "standard", "high", "critical")
 #                    re-run, which is what the top value costs (T4)
 #   flaky_refused    a test the runner passed only on its retry fails the run (`nstack e2e`,
 #                    PDR-0029 §3.4)
+#   bot_sheet        a dependency bot's update still carries the sheet: elsewhere the module's
+#                    automated checks are its evidence (pull_request.bot_update)
 # `"user_facing"` means: required only when the module declares a user-visible surface (M10).
 MATRIX: dict[str, dict[str, bool | str]] = {
-    "prototype": {"sheet": False, "runbook": False, "rerun_at_head": False, "flaky_refused": False},
-    "standard": {"sheet": "user_facing", "runbook": False, "rerun_at_head": False, "flaky_refused": False},
-    "high": {"sheet": True, "runbook": True, "rerun_at_head": False, "flaky_refused": False},
-    "critical": {"sheet": True, "runbook": True, "rerun_at_head": True, "flaky_refused": True},
+    "prototype": {"sheet": False, "runbook": False, "rerun_at_head": False, "flaky_refused": False,
+                  "bot_sheet": False},
+    "standard": {"sheet": "user_facing", "runbook": False, "rerun_at_head": False, "flaky_refused": False,
+                 "bot_sheet": False},
+    "high": {"sheet": True, "runbook": True, "rerun_at_head": False, "flaky_refused": False, "bot_sheet": False},
+    "critical": {"sheet": True, "runbook": True, "rerun_at_head": True, "flaky_refused": True, "bot_sheet": True},
 }
 
 

@@ -339,6 +339,36 @@ def authors(root: Path, base: str, head: str, opener: str) -> tuple[set[str], se
     return logins, sessions, unnamed
 
 
+def bot_update(root: Path, base: str, head: str) -> str | None:
+    """The dependency bot whose commits are all of this change, or None (#762): every commit's author
+    one of THIRD_PARTY_BOTS, committed by it or by the forge (a signed web-flow commit), co-authored by
+    no one else. A person's or an agent's commit in it, or a merge other than the forge's own, ends it:
+    read from the commits, never from the title or the opener, which anyone can write."""
+    found: set[str] = set()
+    for record in _git(root, "log", f"--format={LOG}", f"{base}..{head}").stdout.split("\x1e"):
+        if not record.strip():
+            continue
+        _, author, committer, _, coauthors = record.strip("\n").split("\x1f")
+        login = (match["login"].lower() if (match := NOREPLY.fullmatch(author.strip())) else "")
+        by = committer.strip().lower()
+        if login not in THIRD_PARTY_BOTS or (by != FORGE_COMMITTER and by != author.strip().lower()):
+            if not (by == FORGE_COMMITTER and _forge_merge(root, record)):
+                return None
+            continue
+        if any(m["login"].lower() != login for m in NOREPLY.finditer(coauthors)) or (
+                coauthors.strip() and not NOREPLY.search(coauthors)):
+            return None
+        found.add(login)
+    return next(iter(found)) if len(found) == 1 else None
+
+
+def _forge_merge(root: Path, record: str) -> bool:
+    """The forge's own "Update branch" merge: two parents, committed by GitHub — it brings the default
+    branch in, and writes nothing of the change."""
+    commit = record.strip("\n").split("\x1f")[0]
+    return len(_git(root, "rev-list", "--parents", "-n", "1", commit).stdout.split()) > 2
+
+
 def _agent(logins: set[str]) -> bool:
     """Whether a commit of these accounts is an agent's: a bot's, other than THIRD_PARTY_BOTS."""
     return any(login.endswith("[bot]") and login not in THIRD_PARTY_BOTS for login in logins)
@@ -1578,6 +1608,19 @@ def run(root: Path, base: str, body_file: Path | None = None, labels_given: str 
         fail("labels", refused)
 
     reasons = [reason for folder, found in modules.items() if (reason := sheet_reason(folder, found))]
+    # #762: a dependency bot's update owes no deliverable and no hand-run sheet — the module's automated
+    # checks are its evidence, the approval stays —; a module the matrix asks it of (bot_sheet) still owes it.
+    bot = bot_update(root, fork, head) if modules else None
+    if bot:
+        owing = [folder for folder, found in modules.items() if any(
+            isinstance(data.get("module"), dict) and assurance.requires(data["module"].get("criticality"), "bot_sheet")
+            for data in found)]
+        reasons = [reason for reason in reasons if reason.split(" (", 1)[0] in owing]
+        warnings.append(f"[dependency update] every commit is by {bot}: " + (
+            f"no deliverable is owed, and the test sheet stays owed: {', '.join(owing)} "
+            f"{'is' if len(owing) == 1 else 'are'} critical" if owing else
+            "no deliverable and no hand-run test sheet are owed; the module's automated checks are its evidence")
+            + "; the approval stays (.nstack/handbook/05-workflow.md §7). A commit of anyone else ends it.")
     authorship = authors(root, base, head, os.environ.get("PR_AUTHOR", ""))
     # A commit whose tree is the head's is the head, for a sheet (D93): merging the default
     # branch into a pull request that already carried it changes a hash and no file.
@@ -1641,7 +1684,7 @@ def run(root: Path, base: str, body_file: Path | None = None, labels_given: str 
                              hands if isinstance(hands, set) else None, same_inputs(root, head, base, warnings.append),
                              delivered(body), None if isinstance(signed, dict) and signed["body"] else waits.append
                              ) if carried else []
-    if modules:
+    if modules and not bot:
         title = (os.environ.get("PR_TITLE", "") if title is None else title).strip()
         titles = [title, *_squash_subject(root, base, head)] if title else None
         check_cycle(root, body, labels, datetime.date.today(), fail, warnings.append, titles, base)
@@ -1668,6 +1711,7 @@ def run(root: Path, base: str, body_file: Path | None = None, labels_given: str 
 
     print(f"Modules touched : {len(modules)}" + "".join(f"\n  - {folder}" for folder in modules))
     print(f"Test sheet      : {'required' if reasons else 'not required'}"
+          + (" — a dependency bot's update" if bot and not reasons else "")
           + ("" if carried or not reasons else " — no carrier: forge none has no pull request. T1 to T5 "
              "judge a sheet filled in docs/pull_request_template.md — with its Deliverable line — passed by "
              "nstack attest --body-file <file>"))
