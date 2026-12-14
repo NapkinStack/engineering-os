@@ -179,7 +179,9 @@ and undone; what the run costs on a project with many pull requests.
       left open, one a person then closes as completed stays so, and no store is kept; two deliverables
       naming one issue, the one that took it keeps it, and when that one is cut, or names it no more,
       while another still planned names it, the issue stays closed and is **handed over** — a comment
-      links it to the new deliverable, the usual case of carried-over work under a new id; the close comes before the comment, so a close the forge refuses leaves nothing
+      links it to the new deliverable, its out-of-cycle holder told as on the close, the usual case of
+      carried-over work under a new id; only a close as completed is told apart from the board's: a
+      person who closes an issue again as duplicate or not planned has it read as the board's close; the close comes before the comment, so a close the forge refuses leaves nothing
       said taken, and the next run tries again, while a comment refused after the close is said (that
       issue then reads as a person's close); likewise the reopen comes before its comment, and no issue is
       reopened while another deliverable still planned takes it up; an issue taken off the list, or whose deliverable

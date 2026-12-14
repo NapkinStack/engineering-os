@@ -487,3 +487,48 @@ def test_two_live_deliverables_taking_one_issue_up_write_one_comment(taking):
     board.run(root, today=TODAY)
     board.run(root, today=TODAY)
     assert len(site.comments[40]) == 1 and site.issues[40]["state"] == "closed"
+
+
+def test_a_hand_over_tells_the_issue_s_out_of_cycle_holder(taking, monkeypatch):
+    from napkinstack import hold
+    root, site = taking
+    board.run(root, today=TODAY)
+    take(root, "D2", ["#40"], state="dropped")
+    take(root, "D1", ["#40"])
+    real = hold.read
+    monkeypatch.setattr(hold, "read", lambda root, name, ident: (
+        hold.Hold(event="claim", person="@alice") if ident == "issue-40" else real(root, name, ident)))
+    board.run(root, today=TODAY)
+    assert "held by @alice: the work goes on as D1 — nstack claim D1" in site.comments[40][-1]["body"]
+
+
+def test_a_refused_hand_over_is_said_and_tried_again(taking, capsys):
+    root, site = taking
+    board.run(root, today=TODAY)
+    take(root, "D2", ["#40"], state="dropped")
+    take(root, "D1", ["#40"])
+    site.comment_refused = True
+    capsys.readouterr()
+    board.run(root, today=TODAY)
+    out = capsys.readouterr().out
+    assert "#40 not linked to D1: the forge refused" in out and "linked #40" not in out
+    assert site.issues[40]["state"] == "closed"
+    site.comment_refused = False
+    board.run(root, today=TODAY)
+    assert "nstack:took D1" in site.comments[40][-1]["body"]
+
+
+def test_a_cut_deliverable_never_reopens_an_issue_another_one_took_last(taking):
+    """The issue's last marker is another deliverable's, which names it no more: it stays closed."""
+    root, site = taking
+    board.run(root, today=TODAY)  # D2 took #40
+    take(root, "D2", [])
+    take(root, "D1", ["#40"], state="dropped")
+    board.run(root, today=TODAY)
+    assert site.issues[40]["state"] == "closed"
+    assert not [c for c in site.comments[40] if "nstack:released" in c["body"]]
+
+
+def test_a_list_with_one_bad_reference_takes_no_issue_up(tmp_path):
+    framed(tmp_path, cycles={"03-the-window.md": cycle(deliverables=[deliverable(id="D2", issues=["#40", "40"])])})
+    assert by_key(board.desired(tmp_path, today=TODAY))["D2"].takes == []

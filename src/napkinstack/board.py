@@ -514,28 +514,27 @@ def _take(forge, call, item: Shown, shown: int | None, display: set[int], dry_ru
                  for found in TOOK.finditer(str(comment.get("body") or ""))]
         last, by = (marks[-1][1], marks[-1][2]) if marks else (None, None)
         board_closed = issue.get("state") == "closed" and issue.get("state_reason") in ("duplicate", "not_planned", None)
+        person = holder(number)
+        # A hold on the issue (D216) is not moved — the board writes no hold —: its holder is told.
+        moved = f"; it is held by {person}: the work goes on as {item.key} — nstack claim {item.key}" if person else ""
         if _live(item) and last == "took" and by != item.key and number not in taking.get(by, ()) and board_closed:
             # Handed over: the deliverable that took it is cut, or names it no more, and this one carries
             # the work on — the usual case, carried-over work under a new id. Already closed: linked only.
             if dry_run:
-                said.append(f"would link #{number} to {link} ({item.key}): {by}, which took it up, no longer does")
+                said.append(f"would link #{number} to {link} ({item.key}): {by}, which took it up, no longer does{moved}")
                 continue
             try:
                 call("POST", f"/issues/{number}/comments", {"body": (
                     f"Duplicate of {link} — now taken up by {item.key}, cycle {item.cycle}, after {by}: the work "
-                    f"is tracked there, from the cycle file. Reopened by a person, this issue is left open.\n\n"
+                    f"is tracked there, from the cycle file{moved}. Reopened by a person, this issue is left open.\n\n"
                     f"<!-- nstack:took {item.key} -->")})
             except Refused as error:
                 said.append(f"#{number} not linked to {item.key}: the forge refused ({error}) — the next run tries again")
                 continue
-            said.append(f"linked #{number} to {link} ({item.key}): {by}, which took it up, no longer does")
+            said.append(f"linked #{number} to {link} ({item.key}): {by}, which took it up, no longer does{moved}")
         elif _live(item) and last != "took":
             if issue.get("state") != "open":
                 continue  # closed by a person before the board took it: theirs
-            person = holder(number)
-            # A hold on the issue (D216) is not moved — the board writes no hold —: its holder is told.
-            moved = (f"; it is held by {person}: the work goes on as {item.key} — nstack claim {item.key}"
-                     if person else "")
             if dry_run:
                 said.append(f"would close #{number} as a duplicate of {link} ({item.key}){moved}")
                 continue
