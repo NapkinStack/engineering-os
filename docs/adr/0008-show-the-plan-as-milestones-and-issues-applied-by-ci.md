@@ -175,7 +175,10 @@ and undone; what the run costs on a project with many pull requests.
       left unfinished by its cycle's closure;
     - the board's comment carries a marker — `<!-- nstack:took D<n> -->`, `<!-- nstack:released D<n> -->`
       —, counted only from a writer of the plan (decision 5); the last one is its memory: once taken,
-      an issue a person reopens is left open, and no store is kept;
+      an issue a person reopens is left open, one a person then closes as completed stays so, and no
+      store is kept; the close comes before the comment, so a close the forge refuses leaves nothing
+      said taken, and the next run tries again; an issue taken off the list, or whose deliverable
+      leaves the cycle file, stays closed: a person reopens it;
     - only a person's issue is taken: a pull request, the display's own issue or an issue the forge
       does not give is said and left; an issue a person closed first stays as they closed it;
     - `--dry-run`, and the preview of a proposed cycle in its framing pull request, list every issue the

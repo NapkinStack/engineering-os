@@ -141,11 +141,13 @@ comments on that issue — *Duplicate of* the deliverable's issue, and who holds
 anyone, told to claim the deliverable — and closes it as a duplicate (*not planned* where the forge
 refuses that reason), once. It never closes one tied to a deliverable dropped or deferred, and reopens
 the one it closed, saying why, when the deliverable is dropped, deferred or left unfinished by its
-cycle. A person who reopens a taken issue is left alone. Only a person's open issue is taken: a pull
-request or the display's own issue is said and left. `nstack board --dry-run`, and the preview of a
-proposed cycle in its framing pull request, list every issue the board would close; `nstack plan`
-shows `takes #40` beside the deliverable. On a public repository the comment and the closing are
-public, on a stranger's issue too: the cycle file names it in a pull request the decider approves.
+cycle. A person who reopens a taken issue is left alone, and one they then close as completed stays
+closed. Taken off the list, or with its deliverable gone from the file, an issue stays closed: reopen
+it by hand. Only a person's open issue is taken: a pull request or the display's own issue is said
+and left. `nstack board --dry-run`, and the preview of a proposed cycle in its framing pull request,
+list every issue the board would close; `nstack plan` shows `takes #40` beside the deliverable. On a
+public repository the comment and the closing are public, on a stranger's issue too: the cycle file
+names it in a pull request the decider approves.
 A pull request whose description says `Closes #40` is harmless: at its merge the taken issue is
 already closed, as a duplicate of the deliverable.
 

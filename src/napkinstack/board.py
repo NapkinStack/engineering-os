@@ -311,8 +311,8 @@ def _preview(root: Path, today: datetime.date | None) -> None:
                 state = item.labels[-1].removeprefix("state: ") if item.labels else ""
                 print(f"  issue {item.title} — {state}" + (", shown closed" if item.state == "closed" else ""))
                 if _live(item):
-                    for number in item.takes:
-                        print(f"  would close #{number} as a duplicate of {item.key}'s issue (taken up)")
+                    for taken in item.takes:
+                        print(f"  would close #{taken} as a duplicate of {item.key}'s issue (taken up)")
     for line in said:
         if any(re.search(rf"\b{re.escape(key)}\b", line) for key in numbers | idents):
             print(f"  NOTE on acceptance: {line}")
@@ -510,16 +510,23 @@ def _take(forge, call, item: Shown, shown: int | None, display: set[int], dry_ru
             if dry_run:
                 said.append(f"would close #{number} as a duplicate of {link} ({item.key}){moved}")
                 continue
+            # Closed first: a close refused leaves no comment saying it was taken, and the next run tries again.
+            try:
+                try:
+                    call("PATCH", f"/issues/{number}", {"state": "closed", "state_reason": "duplicate"})
+                except Refused:  # a forge that knows no duplicate reason
+                    call("PATCH", f"/issues/{number}", {"state": "closed", "state_reason": "not_planned"})
+            except Refused as error:
+                said.append(f"#{number} not closed for {item.key}: the forge refused ({error}) — the next run tries again")
+                continue
             call("POST", f"/issues/{number}/comments", {"body": (
                 f"Duplicate of {link} — taken up by {item.key}, cycle {item.cycle}: the work is tracked there, "
                 f"from the cycle file{moved}. Reopened by a person, this issue is left open.\n\n"
                 f"<!-- nstack:took {item.key} -->")})
-            try:
-                call("PATCH", f"/issues/{number}", {"state": "closed", "state_reason": "duplicate"})
-            except Refused:  # a forge that knows no duplicate reason
-                call("PATCH", f"/issues/{number}", {"state": "closed", "state_reason": "not_planned"})
             said.append(f"closed #{number} as a duplicate of {link} ({item.key}){moved}")
-        elif not _live(item) and last == "took" and issue.get("state") == "closed":
+        elif (not _live(item) and last == "took" and issue.get("state") == "closed"
+              and issue.get("state_reason") in ("duplicate", "not_planned")):
+            # Closed another way — completed — a person closed it after reopening it: theirs.
             why = "dropped" if "state: dropped" in item.labels else "deferred" if "state: deferred" in item.labels \
                 else "left unfinished by its cycle"
             if dry_run:
