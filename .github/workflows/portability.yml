@@ -1,0 +1,55 @@
+name: Portability
+
+# The framework's suite on macOS and Windows, beside the Linux one that governance.yml
+# requires. Informative for now (continue-on-error): a job here fails without blocking a
+# merge, and its result shows what a Mac or a Windows machine would meet (D99 and D324 were
+# Mac bugs only a project saw). Made required by the repository's ruleset once stable.
+#
+# Windows runs the suite under Git Bash, the shell nstack's scripts assume there. Tests that
+# exercise Linux itself (bubblewrap, Landlock, FIFOs, Unix sockets, POSIX modes) are skipped
+# with their reason, not hidden.
+#
+# Security, verified by zizmor: a read-only token, actions pinned by SHA, no token left in
+# .git/config.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: portability-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  suite:
+    name: Platform tests (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+
+      - name: Dependencies
+        run: uv sync --locked
+
+      - name: Unit tests
+        run: uv run pytest -q -rs platform/tests
+
+      - name: Platform tests — every guardrail proves it can fail
+        if: ${{ !cancelled() }}
+        run: uv run bash platform/tests/run.sh
