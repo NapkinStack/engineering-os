@@ -48,8 +48,29 @@ jobs:
         run: uv sync --locked
 
       - name: Unit tests
-        run: uv run pytest -q -rs platform/tests
+        run: uv run pytest -q -rs --junitxml=pytest-report.xml platform/tests
 
       - name: Platform tests — every guardrail proves it can fail
         if: ${{ !cancelled() }}
-        run: uv run bash platform/tests/run.sh
+        run: uv run bash platform/tests/run.sh 2>&1 | tee run-report.log; exit "${PIPESTATUS[0]}"
+
+      # The failures as one annotation each run, readable from the checks API without the
+      # log archive: what fails on this OS, named, so a fix starts from the list.
+      - name: Failures, as annotations
+        if: ${{ failure() }}
+        run: |
+          uv run python - <<'PY'
+          import pathlib, xml.etree.ElementTree as ET
+          lines = []
+          report = pathlib.Path("pytest-report.xml")
+          if report.exists():
+              for case in ET.parse(report).iter("testcase"):
+                  for bad in list(case.iter("failure")) + list(case.iter("error")):
+                      message = (bad.get("message") or "").splitlines()[:1]
+                      lines.append(f"{case.get('classname')}::{case.get('name')} — {''.join(message)[:160]}")
+          log = pathlib.Path("run-report.log")
+          if log.exists():
+              lines += [l[:200] for l in log.read_text(errors="replace").splitlines() if "FAIL" in l]
+          body = "%0A".join(l.replace("%", "%25").replace("\r", "").replace("\n", " ") for l in lines[:120])
+          print(f"::error title=Failures on this OS ({len(lines)})::{body}")
+          PY
