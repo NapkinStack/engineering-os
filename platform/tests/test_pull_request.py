@@ -915,6 +915,25 @@ def test_k3_tells_a_ready_deliverable_to_move(tmp_path, capsys, monkeypatch):
     assert "WARNING [K3]" in output and "nstack claim" in output and "01-first.md" in output, output
 
 
+def test_k3_says_a_deliverables_line_is_not_read(tmp_path, capsys, monkeypatch):
+    """#768: `Deliverables: D1, D2` matched no `Deliverable:` line, so K3 said "no deliverable named"
+    and the lot's row check could not run; fixed, the next attest found T2. The form stays one: K3
+    names the line it does not read. Beside a `Deliverable:` line it is a warning — the ids it lists
+    would go unjudged; with no such line, nothing new is said."""
+    base, head = change(tmp_path)
+    assert check(tmp_path, base, head, "Deliverables: D1, D2", monkeypatch, deliverable_line=None) == 1
+    output = capsys.readouterr().out
+    assert "FAIL [K3] no deliverable named" in output and "'Deliverables: D1, D2' is not read" in output, output
+    assert "one \"Deliverable: D<n>\" line per deliverable" in output, output
+    assert check(tmp_path, base, head, "Deliverables: D2", monkeypatch) == 0
+    output = capsys.readouterr().out
+    assert "WARNING [K3] 'Deliverables: D2' is not read" in output, output
+    assert check(tmp_path, base, head, "A change.", monkeypatch) == 0
+    assert "Deliverables" not in capsys.readouterr().out
+    assert check(tmp_path, base, head, "", monkeypatch, deliverable_line=None) == 1
+    assert "is not read" not in capsys.readouterr().out
+
+
 def test_k3_on_a_fork_says_a_member_can_hold_it_for_the_author(tmp_path, capsys, monkeypatch):
     """#542: a hold is a branch pushed to the repository, which an outsider cannot do. A fork's pull
     request is told a member holds it for its author, and that unheld is acceptable; a member's keeps

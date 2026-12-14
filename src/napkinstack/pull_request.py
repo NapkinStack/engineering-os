@@ -93,6 +93,8 @@ CHARTER = plan.CHARTER.as_posix()  # docs/project/charter.md, as the diff names 
 
 LABEL = "out-of-cycle"
 DELIVERABLE = re.compile(r"^Deliverable:[ \t]*(D[1-9][0-9]*)\b", re.I | re.M)
+# The plural line a coordinator writes for a lot (#768): not read — one form, one reader —, but named.
+PLURAL = re.compile(r"^Deliverables[ \t]*:.*$", re.I | re.M)
 JUSTIFICATION = re.compile(r"^Out of cycle:[ \t]*(\S.*)$", re.I | re.M)
 
 COLUMNS = ("#", "given · when · then", "kind", "result", "evidence", "commit")
@@ -907,13 +909,18 @@ def check_cycle(root: Path, body: str, labels: set[str], today: datetime.date, f
     states = {str(item.get("id")): item.get("state") for item in items}
     # a deliverable of no module (a spike, a record) is its own home: it goes on its own, in no lot
     homes = {str(item.get("id")): item.get("module") if isinstance(item.get("module"), str) else None for item in items}
+    plural = [" ".join(line.split()) for line in PLURAL.findall(body)]
+    unread = (f"{', '.join(repr(line) for line in plural)} {'is' if len(plural) == 1 else 'are'} not read: "
+              "one \"Deliverable: D<n>\" line per deliverable, as the template and deliver write it") if plural else ""
     if not idents:
-        fail("K3", f"no deliverable named.\n      Action: \"Deliverable: D<n>\" in the description, "
-                   f"a deliverable of {path.name}."
+        fail("K3", f"no deliverable named" + (f"; {unread}" if unread else "") +
+                   f".\n      Action: \"Deliverable: D<n>\" in the description, a deliverable of {path.name}."
                    + ("" if labels else f"\n      This run read no label. If the pull request is out of cycle, it "
                       f"carries the {LABEL} label, put on the pull request: a run on a workstation reads it there "
                       f"with a token, or is given it with --labels {LABEL} (or PR_LABELS)."))
         return
+    if unread:  # the ids it lists would go unjudged beside the lines that are read
+        warn(f"[K3] {unread}.")
     size, where = lot_size(root, base)
     if where.startswith("default: ") and len(idents) <= size:  # said on every pull request, as P2 says its budget
         warn(f"[K3] lot_size is read as {size}, the {where}.\n      Action: nstack config lot_size <n>, a whole "
