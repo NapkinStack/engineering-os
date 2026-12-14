@@ -10,10 +10,14 @@ says one status and whose file another. These cases read the files themselves.
 from __future__ import annotations
 
 import re
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 REGISTER = ROOT / "docs/governance/workstreams.md"
+sys.path.insert(0, str(ROOT / "platform"))
+
+import register  # noqa: E402  the register with its fragments folded (D403)
 INDEXES = [ROOT / "docs/adr/README.md", ROOT / "docs/pdr/README.md"]
 
 
@@ -33,16 +37,27 @@ def rows(block: str) -> list[list[str]]:
     return found
 
 
-def test_every_defect_number_cited_has_its_row() -> None:
-    text = REGISTER.read_text(encoding="utf-8")
+def unresolved(text: str) -> list[str]:
     own = {cells[0] for cells in rows(text)}
-    cited = sorted(set(re.findall(r"\bD\d+\b", text)) - own, key=lambda d: int(d[1:]))
+    return sorted(set(re.findall(r"\bD\d+\b", text)) - own, key=lambda d: int(d[1:]))
+
+
+def test_every_defect_number_cited_has_its_row() -> None:
+    cited = unresolved(register.folded(ROOT))
     assert not cited, (f"{REGISTER.relative_to(ROOT)}: cited with no row of their own: {', '.join(cited)}. "
                        "Action: add each one's row to 'The record', or stop citing it.")
 
 
+def test_a_number_a_fragment_cites_resolves_to_a_row(tmp_path) -> None:
+    (tmp_path / "docs/governance/workstreams.d").mkdir(parents=True)
+    (tmp_path / "docs/governance/workstreams.md").write_text(REGISTER.read_text(encoding="utf-8"), encoding="utf-8")
+    (tmp_path / "docs/governance/workstreams.d/D99998.md").write_text(
+        "| D99998 | **Cites D99999** | Done |\n", encoding="utf-8")
+    assert unresolved(register.folded(tmp_path)) == ["D99999"]
+
+
 def test_every_open_row_is_in_the_table_of_open_work() -> None:
-    text = REGISTER.read_text(encoding="utf-8")
+    text = register.folded(ROOT)
     listed = " ".join(cells[0] for cells in rows(section(text, "Open")))
     missing = [cells[0] for cells in rows(section(text, "The record"))
                if len(cells) > 2 and re.match(r"\**Open\b", cells[2]) and not re.search(rf"\b{re.escape(cells[0])}\b", listed)]

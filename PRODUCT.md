@@ -153,7 +153,9 @@ what does not judge here:
 
 **"A module" reads "a workstream".** There is no `modules/` here. The unit of batch is the
 workstream listed in `docs/governance/workstreams.md`. One workstream, one pull request, one
-commit. Never two workstreams together.
+commit. Never two workstreams together. A pull request writes its row as a file of its own,
+`docs/governance/workstreams.d/D<n>.md`, never in the shared table: two pull requests open at
+once then never conflict on it; the version pull request folds the fragments in (D403).
 
 **A plan lives as long as its work.** A workstream that needs one writes it in
 `docs/governance/plans/`; when the work is merged the plan is deleted in the same pull request.
