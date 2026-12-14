@@ -34,10 +34,13 @@ class Taking(GitHub):
         self.comments: dict[int, list[dict]] = {}
         self.duplicate_refused = False
         self.close_refused = False
+        self.comment_refused = False
 
     def answer(self, method, path, query, body):
         if path.endswith("/comments"):
             number = int(path.split("/")[2])
+            if method == "POST" and self.comment_refused:
+                raise urllib.error.HTTPError(path, 500, "Server Error", {}, io.BytesIO(b"{}"))
             if method == "POST":
                 self.comments.setdefault(number, []).append(
                     {"body": body["body"], "author_association": "NONE",
@@ -278,3 +281,55 @@ def test_a_forge_refusing_every_close_leaves_no_comment_and_says_so(taking, caps
     board.run(root, today=TODAY)
     assert site.issues[40]["state"] == "open" and 40 not in site.comments
     assert "#40 not closed for D2: the forge refused" in capsys.readouterr().out
+
+
+def test_a_comment_refused_after_the_close_is_said(taking, capsys):
+    root, site = taking
+    site.comment_refused = True
+    board.run(root, today=TODAY)
+    assert site.issues[40]["state"] == "closed"
+    assert "closed #40 for D2, but the forge refused its comment" in capsys.readouterr().out
+
+
+def test_an_accepted_deliverable_keeps_the_issue_it_took_closed(taking):
+    root, site = taking
+    board.run(root, today=TODAY)
+    take(root, "D2", ["#40"], state="accepted")
+    board.run(root, today=TODAY)
+    assert site.issues[40]["state"] == "closed" and site.issues[40]["state_reason"] == "duplicate"
+
+
+def test_an_issue_closed_not_planned_by_the_fallback_is_given_back_when_cut(taking, capsys):
+    root, site = taking
+    site.duplicate_refused = True
+    board.run(root, today=TODAY)
+    take(root, "D2", ["#40"], state="dropped")
+    board.run(root, today=TODAY)
+    assert site.issues[40]["state"] == "open"
+
+
+def test_a_deliverable_cut_then_planned_again_takes_its_issue_again(taking):
+    root, site = taking
+    board.run(root, today=TODAY)
+    take(root, "D2", ["#40"], state="dropped")
+    board.run(root, today=TODAY)
+    take(root, "D2", ["#40"], state="ready")
+    board.run(root, today=TODAY)
+    assert site.issues[40]["state"] == "closed"
+    assert "nstack:took D2" in site.comments[40][-1]["body"]
+
+
+def test_a_proposed_cycle_s_preview_names_no_issue_for_a_dropped_deliverable(tmp_path, capsys):
+    framed(tmp_path, cycles={"04-next.md": cycle(status="proposed", deliverables=[
+        deliverable(id="D5", issues=["#40"], state="dropped")])})
+    board._preview(tmp_path, TODAY)
+    assert "would close #40" not in capsys.readouterr().out
+
+
+def test_a_forge_giving_no_close_reason_still_gets_the_issue_back(taking):
+    root, site = taking
+    board.run(root, today=TODAY)
+    del site.issues[40]["state_reason"]
+    take(root, "D2", ["#40"], state="dropped")
+    board.run(root, today=TODAY)
+    assert site.issues[40]["state"] == "open"

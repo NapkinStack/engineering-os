@@ -519,14 +519,20 @@ def _take(forge, call, item: Shown, shown: int | None, display: set[int], dry_ru
             except Refused as error:
                 said.append(f"#{number} not closed for {item.key}: the forge refused ({error}) — the next run tries again")
                 continue
-            call("POST", f"/issues/{number}/comments", {"body": (
-                f"Duplicate of {link} — taken up by {item.key}, cycle {item.cycle}: the work is tracked there, "
-                f"from the cycle file{moved}. Reopened by a person, this issue is left open.\n\n"
-                f"<!-- nstack:took {item.key} -->")})
+            try:
+                call("POST", f"/issues/{number}/comments", {"body": (
+                    f"Duplicate of {link} — taken up by {item.key}, cycle {item.cycle}: the work is tracked there, "
+                    f"from the cycle file{moved}. Reopened by a person, this issue is left open.\n\n"
+                    f"<!-- nstack:took {item.key} -->")})
+            except Refused as error:  # closed with no marker: from now on it reads as a person's close
+                said.append(f"closed #{number} for {item.key}, but the forge refused its comment ({error}): no link "
+                            f"is written, and cutting {item.key} will not reopen it — link the two by hand")
+                continue
             said.append(f"closed #{number} as a duplicate of {link} ({item.key}){moved}")
         elif (not _live(item) and last == "took" and issue.get("state") == "closed"
-              and issue.get("state_reason") in ("duplicate", "not_planned")):
-            # Closed another way — completed — a person closed it after reopening it: theirs.
+              and issue.get("state_reason") in ("duplicate", "not_planned", None)):
+            # Closed another way — completed — a person closed it after reopening it: theirs. A forge that
+            # gives no reason (None) is read as the board's close.
             why = "dropped" if "state: dropped" in item.labels else "deferred" if "state: deferred" in item.labels \
                 else "left unfinished by its cycle"
             if dry_run:
