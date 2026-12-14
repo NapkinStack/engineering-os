@@ -59,6 +59,7 @@ LIMIT = 7  # days without work before a hold is stale, unless the project's answ
 DAY = 86400
 TAKEABLE = {"ready", "in-progress"}
 ISSUES = "issues"  # the hold's namespace for issues, in place of a cycle's name
+_NOREPLY = re.compile(r"(?:\d+\+)?(?P<login>[^@<>\s]+)@users\.noreply\.github\.com", re.I)  # as pull_request.NOREPLY
 ISSUE = re.compile(r"(?:#|issue-)?([1-9][0-9]{0,8})", re.I)  # #12, 12 or issue-12: # starts a shell comment
 
 
@@ -236,9 +237,17 @@ def latest(sessions: list[str]) -> str:
     return f"{sessions[-1]}{earlier}" if sessions else ""
 
 
+def agents(found: Hold) -> list[str]:
+    """The agents a hold's events were committed as (#767): the GitHub App accounts among its identities —
+    `<slug>[bot]`, from their noreply address. A person's own address names no agent, and is not said."""
+    return sorted({match["login"] for identity in found.identities
+                   if (match := _NOREPLY.fullmatch(identity)) and match["login"].endswith("[bot]")})
+
+
 def said(found: Hold) -> str:
+    agent = f", agent {' and '.join(agents(found))}" if agents(found) else ""
     sessions = f", session {latest(found.sessions)}" if found.sessions else ""
-    return f"held by {found.person}{sessions}, since {when(found.since)}, last worked on {when(found.worked)}"
+    return f"held by {found.person}{agent}{sessions}, since {when(found.since)}, last worked on {when(found.worked)}"
 
 
 def _deliverable(root: Path, ident: str, name: str | None = None) -> tuple[str, str] | str:
@@ -806,83 +815,115 @@ def refresh(root: Path) -> int:
     return 0
 
 
-def show(root: Path) -> int:
-    """Who holds what in the accepted cycle, for `nstack plan`: said, never a failure."""
-    just_read = _fetched.pop(root, _NOT_READ)
-    _show_issues(root, just_read)
+def entry(ident: str, state: str, found: Hold, said_as: str) -> dict:
+    """One deliverable's or issue's hold as data, for `nstack plan --json`: what its line says."""
+    return {"id": ident, "state": state, "person": found.person or None, "agents": agents(found),
+            "sessions": list(found.sessions), "since": _iso(found.since), "last_worked": _iso(found.worked),
+            "said": said_as}
+
+
+def _iso(at: int) -> str | None:
+    return datetime.datetime.fromtimestamp(at, datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ") if at else None
+
+
+def holds(root: Path, just_read=_NOT_READ) -> dict | None:
+    """Who holds what in the accepted cycle, as data — `show` prints it, `nstack plan --json` gives it;
+    None when no cycle is accepted. `unread`: why the holds could not be read, else None."""
     cycle = plan.accepted_cycle(root)
     if cycle is None:
-        return 0
+        return None
     path, data = cycle
     days = limit(root)
+    found_all = {"cycle": path.stem, "remote": None, "stale_after_days": days, "unread": None, "held": 0, "stale": 0,
+                 "deliverables": [], "merged": [], "shallow": False, "empty_starts": []}
     try:
         name = fetch(root) if just_read is _NOT_READ else just_read
         if isinstance(name, Unreachable):
             raise name
     except Unreachable as error:
-        print(f"\nHolds in {path.stem}: holds not read — the remote cannot be read.\n      {error}")
-        return 0
-    lines, held, stale = [], 0, 0
+        found_all["unread"] = str(error)
+        return found_all
+    found_all["remote"] = name
     items = data.get("deliverables")
     read_merges = _read_merges(root, name, data, path)
     merges = read_merges.live
+    rows = found_all["deliverables"]
     for item in items if isinstance(items, list) else []:
         if not isinstance(item, dict):
             continue
         ident, state = str(item.get("id")), item.get("state")
         found = read(root, path.stem, ident)
         if found.recorded and plan.one_of(state, TAKEABLE):
-            lines.append(f"  {ident}  {_recorded_said(found)}" if _stands(root, name, path.stem, ident, found, read_merges)
-                         else f"  {ident}  free — delivered, then a merge it names was reverted: back in work")
+            if _stands(root, name, path.stem, ident, found, read_merges):
+                rows.append(entry(ident, "delivered", found, _recorded_said(found)))
+            else:
+                rows.append(entry(ident, "free", Hold(), "free — delivered, then a merge it names was reverted: back in work"))
             continue
         if not found.held and not plan.one_of(state, TAKEABLE):
             continue
         if not found.held:
-            lines.append(f"  {ident}  free")
+            rows.append(entry(ident, "free", Hold(), "free"))
         elif not plan.one_of(state, TAKEABLE):
-            lines.append(f"  {ident}  ended — {state}; was {said(found)}")
+            rows.append(entry(ident, "ended", found, f"ended — {state}; was {said(found)}"))
         elif time.time() >= found.worked + days * DAY:
-            held, stale = held + 1, stale + 1
-            lines.append(f"  {ident}  STALE — {said(found)}: its holder renews (nstack claim {ident}); "
-                         f"anyone else may nstack claim {ident} --take-over"
-                         + (f"; its work is merged: nstack deliver {ident} once its criteria hold" if ident in merges else ""))
+            found_all["held"], found_all["stale"] = found_all["held"] + 1, found_all["stale"] + 1
+            rows.append(entry(ident, "stale", found, f"STALE — {said(found)}: its holder renews (nstack claim {ident}); "
+                              f"anyone else may nstack claim {ident} --take-over"
+                              + (f"; its work is merged: nstack deliver {ident} once its criteria hold"
+                                 if ident in merges else "")))
         else:
-            held += 1
-            lines.append(f"  {ident}  {said(found)}")
-    where = f"from {name}" if name else "local only: no remote"
-    print(f"\nHolds in {path.stem}: {held} held, of which {stale} stale ({where}; stale after {days} days without work):")
-    print("\n".join(lines) or "  no ready deliverable")
-    merged = [] if _shallow(root) else _merged(path.stem, root, merges, items)
-    if merged:
+            found_all["held"] += 1
+            rows.append(entry(ident, "held", found, said(found)))
+    found_all["shallow"] = _shallow(root)
+    found_all["merged"] = [] if found_all["shallow"] else _merged(path.stem, root, merges, items)
+    found_all["empty_starts"] = _empty_starts(root, name, items if isinstance(items, list) else [])
+    return found_all
+
+
+def show(root: Path) -> int:
+    """Who holds what in the accepted cycle, for `nstack plan`: said, never a failure."""
+    just_read = _fetched.pop(root, _NOT_READ)
+    lines = [f"  #{one['id']}  {one['said']}" for one in issues(root, just_read)]
+    if lines:
+        print(f"\nIssues held ({len(lines)}):")
+        print("\n".join(lines))
+    found = holds(root, just_read)
+    if found is None:
+        return 0
+    if found["unread"]:
+        print(f"\nHolds in {found['cycle']}: holds not read — the remote cannot be read.\n      {found['unread']}")
+        return 0
+    where = f"from {found['remote']}" if found["remote"] else "local only: no remote"
+    print(f"\nHolds in {found['cycle']}: {found['held']} held, of which {found['stale']} stale ({where}; "
+          f"stale after {found['stale_after_days']} days without work):")
+    print("\n".join(f"  {one['id']}  {one['said']}" for one in found["deliverables"]) or "  no ready deliverable")
+    if found["merged"]:
         print("\nMerged, not recorded as delivered — read from commit titles, no approval checked; once every "
               "criterion holds: nstack deliver D<n> --held '#<pull request>':")
-        print("\n".join(merged))
-    if _shallow(root):
+        print("\n".join(found["merged"]))
+    if found["shallow"]:
         print("\nA shallow clone: merges not read, so what is merged is not said here.\n      Action: git fetch --unshallow.")
-    left = _empty_starts(root, name, items if isinstance(items, list) else [])
-    if left:
+    if found["empty_starts"]:
         print("\nEmpty start branches left — one empty commit each, nothing to lose; nstack plan --prune removes them:")
-        print("\n".join(left))
+        print("\n".join(found["empty_starts"]))
     return 0
 
 
-def _show_issues(root: Path, just_read) -> None:
-    """Who holds which issue: said when one is held, nothing otherwise."""
+def issues(root: Path, just_read=_NOT_READ) -> list[dict]:
+    """Each issue held, as data: none when the holds were not read (`holds` says why)."""
     if just_read is _NOT_READ or isinstance(just_read, Unreachable):
-        return  # `show` says what could not be read
+        return []
     base = f"{MIRROR}/hold/{ISSUES}/" if remote(root) else f"refs/heads/{PREFIX}/{ISSUES}/"
     names = _git(root, "for-each-ref", "--format=%(refname:lstrip=-1)", base).stdout.split()
     numbers = sorted((name.removeprefix("issue-") for name in names if re.fullmatch(r"issue-[0-9]+", name)), key=int)
-    days, lines = limit(root), []
+    days, found_all = limit(root), []
     for number in numbers:
         found = read(root, ISSUES, f"issue-{number}")
         if found.held:
             stale = time.time() >= found.worked + days * DAY
-            lines.append(f"  #{number}  " + ("STALE — " if stale else "") + said(found)
-                         + (f": anyone may nstack claim '#{number}' --take-over" if stale else ""))
-    if lines:
-        print(f"\nIssues held ({len(lines)}):")
-        print("\n".join(lines))
+            found_all.append(entry(number, "stale" if stale else "held", found, ("STALE — " if stale else "") + said(found)
+                                   + (f": anyone may nstack claim '#{number}' --take-over" if stale else "")))
+    return found_all
 
 
 def _empty_starts(root: Path, name: str | None, items: list) -> list[str]:

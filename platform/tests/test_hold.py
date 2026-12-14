@@ -6,6 +6,7 @@ fails (P5) and names itself (P6). Run by platform/tests/run.sh.
 from __future__ import annotations
 
 import datetime
+import json
 import os
 import re
 import subprocess
@@ -203,11 +204,11 @@ def test_a_hold_renewed_at_every_restart_says_its_current_session_and_counts_the
     assert f"the same agent identity {MARC} as session marc-2 (+1 earlier)" in out, out
     found = hold.read(last, "03-the-window", "D1")
     assert found.sessions == ["marc-1", "marc-2", "marc-3"], "the hold keeps every session"
-    assert hold.said(found).startswith("held by @alice, session marc-3 (+2 earlier), since "), hold.said(found)
+    assert hold.said(found).startswith("held by @alice, agent demo-marc[bot], session marc-3 (+2 earlier), since "), hold.said(found)
     assert "Hold-Previous: @alice (marc-1, marc-2)" in git(shared, "log", "-1", "--format=%B", REF), "the record keeps all"
     hold.show(last)
     shown = capsys.readouterr().out
-    assert "D1  held by @alice, session marc-3 (+2 earlier)" in shown and "marc-1" not in shown, shown
+    assert "D1  held by @alice, agent demo-marc[bot], session marc-3 (+2 earlier)" in shown and "marc-1" not in shown, shown
     earlier = clone(shared, "marc-1b")
     assert hold.claim(earlier, "D1", session="marc-1", person="@alice") == 0
     again = hold.read(earlier, "03-the-window", "D1")
@@ -3087,3 +3088,33 @@ def test_k5_judges_every_deliverable_of_a_lot(shared):
     pull_request.check_hold(clone(shared, "bob"), "Deliverable: D2\nDeliverable: D1", set(), AUTHORED,
                             lambda rule, message: failed.append((rule, message)), said.append)
     assert [rule for rule, _ in failed] == ["K5"] and "D1 is" in failed[0][1] and "@alice" in failed[0][1], failed
+
+
+def test_a_person_s_own_hold_names_no_agent(shared, capsys):
+    """#767: five agents of one person read as five opaque sessions; the hold already knows the App each
+    event was committed as. A person's own address is no agent and is not said."""
+    hold.claim(clone(shared, "alice"), "D1", session="alice-d1", person="@alice")
+    capsys.readouterr()
+    hold.show(clone(shared, "bob"))
+    assert "D1  held by @alice, session alice-d1, since " in capsys.readouterr().out, "no agent, nothing said"
+
+
+def test_plan_json_gives_what_plan_says_as_data(shared, capsys, monkeypatch):
+    """#767: `nstack plan --json`, so that a team's status page parses no text."""
+    from napkinstack import cli
+
+    as_agent(monkeypatch, MARC)
+    hold.claim(clone(shared, "marc"), "D1", session="marc-1", person="@alice")
+    capsys.readouterr()
+    bob = clone(shared, "bob")
+    args = cli.build_parser().parse_args(["plan", "--root", str(bob), "--json"])
+    code = args.func(args)
+    data = json.loads(capsys.readouterr().out)
+    assert data["schema"] == 1 and code == (0 if data["checks"]["passed"] else 1)
+    assert data["cycle"]["name"] == "03-the-window" and data["holds"]["cycle"] == "03-the-window"
+    held = {one["id"]: one for one in data["holds"]["deliverables"]}
+    assert held["D1"]["state"] == "held" and held["D1"]["person"] == "@alice", held
+    assert held["D1"]["agents"] == ["demo-marc[bot]"] and held["D1"]["sessions"] == ["marc-1"], held
+    assert held["D1"]["since"].endswith("Z") and held["D1"]["said"].startswith("held by @alice, agent demo-marc[bot]")
+    assert isinstance(data["needs_you"], list) or isinstance(data["needs_you_unknown"], str)
+    assert isinstance(data["issues"], list) and isinstance(data["project"], list)

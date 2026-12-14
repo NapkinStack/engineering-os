@@ -1,6 +1,6 @@
 # The commands
 
-<!-- Generated from the engine's parser by `python -m napkinstack.purpose`, on Python 3.13 (argparse lays usage lines differently across versions); never edit it here. -->
+<!-- Generated from the engine's parser by `python -m napkinstack.purpose`, on Python 3.14 (argparse lays usage lines differently across versions); never edit it here. -->
 
 What each `nstack` command is for, when to use it, and an example: the text of
 `nstack <command> --help`, for an agent that reads the project without running nstack. Where
@@ -160,23 +160,30 @@ Examples:
 ## `nstack plan`
 
 ```text
-usage: nstack plan [-h] [--root ROOT] [--prune]
+usage: nstack plan [-h] [--root ROOT] [--json] [--prune]
 
 Says first what needs a person, then the discovery, the charter and the cycles,
 the decisions due at a closure, the project across its cycles and who holds
-what. Use it at the start of a session and before choosing work. Not for the
-forge's view (use nstack board).
+what. Use it at the start of a session and before choosing work. A hold names
+its person, the agent (a GitHub App) its events were committed as, and its
+session. --json gives the same reading as data, for a team's own status page or
+script. Not for the forge's view (use nstack board).
 
 options:
   -h, --help   show this help message and exit
   --root ROOT  project root (default: the nearest folder holding .copier-answers.yml, this one or
                above; else the current folder)
+  --json       the same reading as one JSON object (schema 1, .nstack/handbook/project.md, *Who
+               holds a deliverable*), for a team's own status page or script — so that nothing
+               parses the text, which may change
   --prune      remove the empty start branches it names — one empty commit each — here and on the
                remote
 
 Examples:
   # what to do next, and who holds what
   nstack plan
+  # the same, as data a script reads
+  nstack plan --json | jq '.holds.deliverables[] | {id, state, agents}'
   # remove the empty start branches plan names
   nstack plan --prune
 ```
