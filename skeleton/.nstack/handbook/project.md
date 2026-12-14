@@ -146,6 +146,8 @@ request or the display's own issue is said and left. `nstack board --dry-run`, a
 proposed cycle in its framing pull request, list every issue the board would close; `nstack plan`
 shows `takes #40` beside the deliverable. On a public repository the comment and the closing are
 public, on a stranger's issue too: the cycle file names it in a pull request the decider approves.
+A pull request whose description says `Closes #40` is harmless: at its merge the taken issue is
+already closed, as a duplicate of the deliverable.
 
 ## The project across its cycles
 
