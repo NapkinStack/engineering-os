@@ -83,3 +83,13 @@ def test_a_module_holds_no_register_of_its_own(tmp_path, capsys):
     page = (folder / "README.md").read_text(encoding="utf-8")
     assert "`Scope: module billing`" in page, page
     assert "Scope: module billing" in output and "the project's docs/adr/" in output, output
+
+
+def test_a_new_module_s_next_steps_name_the_tooling_review_before_code(tmp_path):
+    """#764: the tooling review lists "a new module, whose nature may need a tool" among its events,
+    yet new-module's next steps went from the manifest to commands.check: an agent read no prompt to
+    look for a proven tool before writing its own. The step comes before the first file of code."""
+    steps = modules.next_steps(tmp_path, "web", "standard", True)
+    review = next(i for i, step in enumerate(steps) if ".nstack/playbooks/tooling-review.md" in step)
+    code = next(i for i, step in enumerate(steps) if step.startswith("Before its first file of code"))
+    assert review < code, steps
