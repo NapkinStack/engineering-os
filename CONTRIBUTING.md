@@ -89,8 +89,9 @@ or the first release carrying the fix — `nstack update --ref vX.Y.Z`.
 - **One workstream = one pull request**, never two together. In the issue and pull
   request templates, "the module" reads "the workstream".
 - **Current before the pull request**: merge `main` into the branch as the last thing before
-  opening it, and take the workstream's number in the register then — two branches that
-  each took the next number on the same morning conflict on that row (D98). A conflict that
+  opening it, and take the workstream's number then, after the highest of the register and of
+  its fragments waiting in `docs/governance/workstreams.d/` — two branches that each took the
+  next number on the same morning conflict on that file (D98, D403). A conflict that
   appears while the pull request waits is its author's to settle.
 - **Gone once merged**: the branch is deleted at the merge — the forge does it here (G16) —
   and so are the local branch and its worktree (D100).

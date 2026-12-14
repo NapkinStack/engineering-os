@@ -32,7 +32,7 @@ class Wrong(Exception):
 def fragments(root: Path) -> list[tuple[int, Path, str]]:
     """Each fragment's number, file and row, by number; README.md is the folder's own."""
     found = []
-    for path in sorted((root / FRAGMENTS).glob("*.md")) if (root / FRAGMENTS).is_dir() else []:
+    for path in sorted((root / FRAGMENTS).iterdir()) if (root / FRAGMENTS).is_dir() else []:
         if path.name == "README.md":
             continue
         name = NAME.fullmatch(path.name)
@@ -55,13 +55,21 @@ def folded(root: Path) -> str:
     if not pieces:
         return text
     lines = text.splitlines(keepends=True)
-    start = next(i for i, line in enumerate(lines) if line.rstrip("\n") == RECORD)
+    start = next((i for i, line in enumerate(lines) if line.rstrip("\n") == RECORD), None)
+    if start is None:
+        raise Wrong(f"{REGISTER.name} has no '{RECORD}' section — restore its heading, the rows fold under it")
     end = next((i for i in range(start + 1, len(lines)) if lines[i].startswith("#")), len(lines))
-    have = {match[1] for line in lines if (match := ROW.match(line))}
+    # The record's rows only, its sub-tables included: an open workstream's line in the Open table
+    # is written by hand beside its fragment, and is no row of the record.
+    whole = next((i for i in range(start + 1, len(lines)) if lines[i].startswith("## ")), len(lines))
+    have = {match[1] for line in lines[start:whole] if (match := ROW.match(line))}
     for number, path, _ in pieces:
         if f"D{number}" in have:
             raise Wrong(f"D{number} already has its row in {REGISTER.name} — {path.name} is folded already: delete it")
-    last = max(i for i in range(start, end) if ROW.match(lines[i]))
+    numbered = [i for i in range(start, end) if ROW.match(lines[i])]
+    if not numbered:
+        raise Wrong(f"{REGISTER.name} has no numbered row in '{RECORD}' — the fragments fold after its last one")
+    last = numbered[-1]
     rows = [row + "\n" for _, _, row in pieces]
     return "".join(lines[:last + 1] + rows + lines[last + 1:])
 

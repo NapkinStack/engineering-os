@@ -241,7 +241,8 @@ findings land. Solid line: a version; dotted: a finding.
 | `summit`, private | A real product, framed with the maintainer as decider | Beside the framework: a defect it meets is fixed here and proven there |
 
 **Open**: the table of open work in
-[`docs/governance/workstreams.md`](docs/governance/workstreams.md), the only list of it. Beyond that, usage
+[`docs/governance/workstreams.md`](docs/governance/workstreams.md), the only list of it (the
+record's rows written since the last version wait in `workstreams.d/` until it folds them). Beyond that, usage
 dictates: nothing is built before it has served once.
 
 **Where the past is**: what each version changed, in [`CHANGELOG.md`](CHANGELOG.md); why, in

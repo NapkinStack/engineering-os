@@ -75,6 +75,10 @@ def test_fold_keeps_the_folder_s_readme(tmp_path):
     ("D11.md", "D11 — eleven\n", "D11.md: one row, found 0"),
     ("D10.md", "| D10 | **Ten again** | Done |\n", "D10 already has its row in workstreams.md"),
     ("notes.md", "| D11 | x | Done |\n", "notes.md: a fragment is named D<n>.md"),
+    ("d11.md", "| D11 | x | Done |\n", "d11.md: a fragment is named D<n>.md"),
+    ("D011.md", "| D11 | x | Done |\n", "D011.md: a fragment is named D<n>.md"),
+    ("D11", "| D11 | x | Done |\n", "D11: a fragment is named D<n>.md"),
+    ("D11.txt", "| D11 | x | Done |\n", "D11.txt: a fragment is named D<n>.md"),
 ])
 def test_a_wrong_fragment_is_refused_naming_the_file_and_the_action(tmp_path, name, row, said):
     root = tree(tmp_path, {name: row})
@@ -104,3 +108,21 @@ def test_fold_runs_as_a_script(tmp_path):
                           capture_output=True, text=True)
     assert done.returncode == 0, done.stdout + done.stderr
     assert "folded 1 fragment" in done.stdout
+
+
+def test_an_open_workstream_s_fragment_folds_beside_its_line_in_the_open_table(tmp_path):
+    # D9 is listed in the Open table by hand; its record row comes as a fragment (#778's verifier).
+    root = tree(tmp_path, {"D9.md": "| D9 | **Nine** | **Open** |\n"})
+    lines = register.folded(root).splitlines()
+    assert lines[lines.index("| D10 | **Ten** | Done |") + 1] == "| D9 | **Nine** | **Open** |"
+
+
+@pytest.mark.parametrize("text, said", [
+    ("# Workstreams\n\n| D7 | x | Done |\n", "no '## The record' section"),
+    ("# Workstreams\n\n## The record\n\nnothing yet\n", "no numbered row in '## The record'"),
+])
+def test_a_register_with_no_place_for_the_rows_is_said(tmp_path, text, said):
+    root = tree(tmp_path, {"D11.md": "| D11 | x | Done |\n"})
+    (root / "docs/governance/workstreams.md").write_text(text, encoding="utf-8")
+    with pytest.raises(register.Wrong, match=said):
+        register.folded(root)
