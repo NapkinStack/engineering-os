@@ -29,7 +29,7 @@ verifier — or, where no sheet is owed, the reviewer — of another agent's cha
 a merge too (`git merge origin/main -m "<message>" -m "Agent-Session: <id>"`), carries the trailer `Agent-Session: <an identifier of this session>` in its last paragraph; as a verifier, you
 sign the sheet `Verifier: session <that identifier>`, and `pr-check` refuses one among the authors.
 
-**Hold.** As the author of a deliverable of the accepted cycle, take it before your first
+**Hold.** As the author of a deliverable of the accepted cycle — each of a lot's —, take it before your first
 change: `nstack claim D<n> --session <this session> --person <the person you work for>` — their
 forge handle, asked once, never git's user: agents sharing one identity would be one person.
 Held by someone else — another agent's session is someone else, even for your person, never your
@@ -82,7 +82,7 @@ test needed (a typo, a local rename): do it, run the local checks, summarise. No
 10. Sync         merge the default branch in before the pull request: a conflict is
                  its author's to settle, here; a number taken in sequence is taken now
 11. Summarise    done / verified / assumed / not verified / risks
-12. Close        once merged and each criterion held, nstack deliver D<n> --held '#<pull request>' --session <this session> (--merged <commit>: a merge its title does not name); its branch is gone: on the forge, here, its worktree — deliver removes the empty start branch its claim left
+12. Close        once merged and each criterion held, for each of a lot's, nstack deliver D<n> --held '#<pull request>' --session <this session> (--merged <commit>: a merge its title does not name); its branch is gone: on the forge, here, its worktree — deliver removes the empty start branch its claim left
 ```
 
 Steps 1 to 5 go in the pull request's description — its module, oracle and review budget —
