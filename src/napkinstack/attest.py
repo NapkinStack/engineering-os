@@ -1199,7 +1199,7 @@ def run(root: Path, base: str, body_file: Path | None, labels: str | None, accep
         where = f"pushed to {remote}" if pushed.returncode == 0 else f"NOT pushed to {remote}: {pushed.stderr.strip()}"
     print(f"Record of {commit[:12]}: attested: {passed} of {len(results)}"
           + (", waiting for the verifier's signature" if waits else "")
-          + f"; {where}; {_show(root, commit, passed, len(results), waiting=bool(waits))}.")
+          + f"; {where}; {_show(root, commit, passed, len(results), waiting=bool(waits) and passed + waits == len(results))}.")
     due = quarantine_due(root, record)
     for line in due:
         print(line)

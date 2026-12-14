@@ -735,10 +735,10 @@ def check_sheet(body: str, head: str, reasons: list[str], fail: Fail,
         fail("T2", f"Test sheet: columns missing: {', '.join(missing)}.\n"
                    f"      Expected: | {' | '.join(COLUMNS)} |")
         return []
-    # #761: rows written, every result empty, no signed sheet — the sheet waits for its verifier, which is
+    # #761: rows written, every result empty (blank or a dash), no signed sheet — the sheet waits for its verifier, which is
     # no fault: said once, the run waits (exit 3). Any row that does not read well is judged as ever.
     waiting = wait is not None and all(
-        not _split(row, len(header)) and not _result(row["result"])
+        not _split(row, len(header)) and (row["result"].strip() in EMPTY or not _result(row["result"]))
         and row["given · when · then"] not in EMPTY and not PLACEHOLDER.fullmatch(row["given · when · then"])
         and (row["kind"].lower() in KINDS or HUMAN_ONLY.fullmatch(row["kind"])) for row in rows)
     if not verifier:

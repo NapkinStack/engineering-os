@@ -134,6 +134,7 @@ def test_a_sheet_waiting_for_its_verifier_is_recorded_waiting_and_exits_3(tmp_pa
     assert "attested: 1 of 2, waiting for the verifier's signature" in out and shown["waiting"] is True, out
     monkeypatch.setattr(attest, "CHECKS", (*FAILING, WAITS[1]))
     assert attest.run(tmp_path, "HEAD", None, "") == 1  # a fault beside the wait: the run fails
+    assert shown["waiting"] is False, shown  # the verifier of #772: and shows failure, never pending
     capsys.readouterr()
     monkeypatch.setattr(attest, "CHECKS", (attest.Check("Other", (attest.Step("x", "x", "exit 3"),)),))
     assert attest.run(tmp_path, "HEAD", None, "") == 1

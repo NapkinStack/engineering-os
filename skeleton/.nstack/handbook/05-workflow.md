@@ -453,9 +453,9 @@ the lot with no row — every deliverable of a lot, whichever of its files asks 
 
 - **Written before the code**, from the acceptance criteria: it is part of the oracle.
 - **Waiting, not failing, until it is signed**: a sheet written and not yet run — every row's result
-  empty, and no signed sheet read — waits for its verifier. `nstack pr-check` and `nstack attest` say
-  `WAITING [T2]` and exit 3, the record holds that check waiting, and on GitHub `Test sheet and cycle`
-  shows **pending**, never failed. Any other finding of the run, or a row that does not read well (no
+  empty (blank or a dash), and no signed sheet read — waits for its verifier. `nstack pr-check` says
+  `WAITING [T2]`, `nstack attest` `WAITING [attest]`, both exit 3, the record holds that check waiting,
+  and on GitHub `Test sheet and cycle` shows **pending**, never failed — a fault beside it shows failure. Any other finding of the run, or a row that does not read well (no
   scenario, an unknown kind, one result filled), fails as ever; a signed sheet with an empty result is
   the verifier's to fill, a fault. From a fork, whose run may not write a status, a wait shows as a failure.
 - **Signed by the verifier in an object of their own**: the description is edited

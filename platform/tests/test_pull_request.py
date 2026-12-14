@@ -1781,13 +1781,16 @@ WRITTEN = (("S1", "Given an account, when the password is valid, then the dashbo
 
 
 @pytest.mark.parametrize("verifier", ["", "<@handle, or session and the agent session's identifier>",
-                                      "session verifier-7"])
+                                      "session verifier-7", "dashes"])
 def test_a_sheet_written_and_not_yet_run_waits_for_its_verifier(tmp_path, capsys, monkeypatch, verifier):
     """#761: a sheet written before the code, as §7 asks, failed T2 on every pull request until its
     verifier signed — red was the expected path, and a fault looked the same. Rows written, every
     result empty, no signed sheet: the run waits (exit 3), said once, never failed."""
     base, head = change(tmp_path, USER_FACING)
-    assert check(tmp_path, base, head, sheet(*WRITTEN, verifier=verifier), monkeypatch) == 3
+    rows = WRITTEN
+    if verifier == "dashes":  # the verifier of #772: a result written `—` is empty too
+        rows, verifier = tuple(row[:3] + ("—", "—", "-") for row in WRITTEN), ""
+    assert check(tmp_path, base, head, sheet(*rows, verifier=verifier), monkeypatch) == 3
     out = capsys.readouterr().out
     assert "WAITING [T2] the sheet awaits its verifier's signature: S1, S2 have no result yet" in out, out
     assert "FAIL" not in out and "Pull request rules: waiting for the verifier's signature." in out, out
