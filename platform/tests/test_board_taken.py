@@ -370,3 +370,120 @@ def test_a_proposed_cycle_s_preview_lists_every_issue_a_deliverable_takes_up(tmp
     board._preview(tmp_path, TODAY)
     out = capsys.readouterr().out
     assert "would close #40" in out and "would close #41" in out
+
+
+def test_a_person_s_reopen_is_left_alone_when_two_deliverables_take_the_issue_up(taking):
+    """B1: the memory is the issue's last marker, whichever deliverable wrote it."""
+    root, site = taking
+    take(root, "D1", ["#40"])
+    board.run(root, today=TODAY)
+    site.issues[40]["state"], site.issues[40]["state_reason"] = "open", "reopened"
+    before = len(site.calls)
+    board.run(root, today=TODAY)
+    assert site.issues[40]["state"] == "open"
+    assert not [call for call in site.calls[before:] if call[0] != "GET" and "/issues/40" in call[1]]
+
+
+def test_a_cut_deliverable_hands_its_issue_over_to_the_live_one_that_takes_it_up(taking, capsys):
+    """N1: carried-over work under a new id — the issue stays closed and links the live deliverable."""
+    root, site = taking
+    board.run(root, today=TODAY)
+    take(root, "D2", ["#40"], state="dropped")
+    take(root, "D1", ["#40"])
+    capsys.readouterr()
+    board.run(root, today=TODAY)
+    shown = display_number(site, "D1")
+    assert site.issues[40]["state"] == "closed"
+    assert f"Duplicate of #{shown}" in site.comments[40][-1]["body"]
+    assert "<!-- nstack:took D1 -->" in site.comments[40][-1]["body"]
+    assert f"linked #40 to #{shown} (D1): D2, which took it up, no longer does" in capsys.readouterr().out
+    before = len(site.calls)
+    board.run(root, today=TODAY)
+    assert not [call for call in site.calls[before:] if call[0] != "GET"]
+    take(root, "D1", ["#40"], state="dropped")
+    board.run(root, today=TODAY)
+    assert site.issues[40]["state"] == "open" and "nstack:released D1" in site.comments[40][-1]["body"]
+
+
+def test_a_hand_over_leaves_alone_an_issue_a_person_closed_as_completed(taking):
+    root, site = taking
+    board.run(root, today=TODAY)
+    site.issues[40]["state_reason"] = "completed"
+    take(root, "D2", ["#40"], state="dropped")
+    take(root, "D1", ["#40"])
+    before = len(site.comments[40])
+    board.run(root, today=TODAY)
+    assert len(site.comments[40]) == before
+
+
+def test_a_dry_run_lists_the_hand_over_and_writes_nothing(taking, capsys):
+    root, site = taking
+    board.run(root, today=TODAY)
+    take(root, "D2", ["#40"], state="dropped")
+    take(root, "D1", ["#40"])
+    before = len(site.comments[40])
+    capsys.readouterr()
+    board.run(root, dry_run=True, today=TODAY)
+    out = capsys.readouterr().out
+    assert "would link #40" in out and "linked #40" not in out and len(site.comments[40]) == before
+
+
+def test_holds_unread_keep_closed_what_a_live_deliverable_off_the_display_takes_up(taking, monkeypatch):
+    """N2: a live deliverable the failed holds fetch keeps off the display still keeps its issue closed."""
+    root, site = taking
+    take(root, "D1", ["#40"])
+    board.run(root, today=TODAY)  # D2 (first in the file) or D1 took it; both live
+    holder = site.comments[40][-1]["body"].split("nstack:took ")[1].split(" ")[0]
+    other = "D1" if holder == "D2" else "D2"
+    site.issues[display_number(site, other)]["state"] = "closed"
+    take(root, holder, ["#40"], state="dropped")
+    monkeypatch.setattr(board, "_holders", lambda root, idents: None)
+    board.run(root, today=TODAY)
+    assert site.issues[40]["state"] == "closed"
+
+
+def test_the_display_s_issue_of_a_deliverable_gone_from_the_file_is_never_taken(taking, capsys):
+    """M14: an issue carrying the display's marker is refused, even when its deliverable left the file."""
+    root, site = taking
+    site.issues[40] = {**person_issue(40), "body": "<!-- nstack:deliverable D9 -->",
+                       "author_association": "MEMBER"}
+    board.run(root, today=TODAY)  # the display closes its own orphan issue `not_planned`, never as taken
+    assert site.issues[40].get("state_reason") != "duplicate" and not site.comments.get(40)
+    assert "#40 not taken up by D2: a pull request or the display's own issue" in capsys.readouterr().out
+
+
+def test_a_dry_run_says_no_issue_closed_or_reopened(taking, capsys):
+    """M18/M19: a dry run's lines are only what it would do."""
+    root, site = taking
+    board.run(root, dry_run=True, today=TODAY)
+    out = capsys.readouterr().out
+    assert "would close #40" in out and "closed #40" not in out
+    board.run(root, today=TODAY)
+    take(root, "D2", ["#40"], state="dropped")
+    capsys.readouterr()
+    board.run(root, dry_run=True, today=TODAY)
+    out = capsys.readouterr().out
+    assert "would reopen #40" in out and "reopened #40" not in out
+
+
+def test_c4_refuses_a_list_with_one_bad_reference(tmp_path):
+    """M27: every reference is checked, not the first one only."""
+    framed(tmp_path, cycles={"03-the-window.md": cycle(deliverables=[deliverable(issues=["#40", "40"])])})
+    assert plan.run(tmp_path) == 1
+
+
+def test_c4_refuses_issues_left_empty(tmp_path):
+    """M30: `issues:` with no value is refused (the deliverable() helper drops a None value)."""
+    framed(tmp_path, cycles={"03-the-window.md": cycle(deliverables=[deliverable()])})
+    ident = plan.read_front_matter(tmp_path / CYCLE)[0]["deliverables"][0]["id"]
+    take(tmp_path, ident, None)
+    assert plan.run(tmp_path) == 1
+
+
+def test_two_live_deliverables_taking_one_issue_up_write_one_comment(taking):
+    """The one that took it keeps it: the other neither closes nor links it, run after run."""
+    root, site = taking
+    take(root, "D1", ["#40"])
+    board.run(root, today=TODAY)
+    board.run(root, today=TODAY)
+    assert len(site.comments[40]) == 1 and site.issues[40]["state"] == "closed"

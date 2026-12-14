@@ -261,6 +261,7 @@ def run(root: Path, dry_run: bool = False, today: datetime.date | None = None) -
         # issue a writer did not make is a person's, marker or not: never the display (#709).
         issues = [item for item in _pages(forge, "/issues?state=all")
                   if "pull_request" not in item and _by_a_writer(item)]
+        taking = _taking(shown)
         if holders is None:  # the records unread too: one failed fetch reopens nothing they closed
             # Closed only where every issue of the deliverable is: a second, open one made by two runs
             # at once is not a record the holds closed (D253).
@@ -274,7 +275,8 @@ def run(root: Path, dry_run: bool = False, today: datetime.date | None = None) -
             found = hold.read(root, hold.ISSUES, f"issue-{number}") if holders is not None else None
             return found.person if found and found.held else None
 
-        lines += _apply(forge, shown, milestones, issues, dry_run, keep_assignees=holders is None, holder=holder)
+        lines += _apply(forge, shown, milestones, issues, dry_run, keep_assignees=holders is None, holder=holder,
+                        taking=taking)
     except hold.Refused as error:
         limited = re.search(r"HTTP 429|rate limit", str(error), re.I)
         lines.append(f"not shown further: {error}" + (" — partially shown, the rest at the next run" if limited else ""))
@@ -334,7 +336,8 @@ def _tell(lines: list[str], head: str) -> None:
 
 
 def _apply(forge, shown: list[Shown], milestones: list[dict], issues: list[dict], dry_run: bool,
-           keep_assignees: bool = False, holder=lambda number: None) -> list[str]:
+           keep_assignees: bool = False, holder=lambda number: None,
+           taking: dict[str, set[int]] | None = None) -> list[str]:
     from napkinstack.hold import Refused, _call
 
     said: list[str] = []
@@ -456,10 +459,11 @@ def _apply(forge, shown: list[Shown], milestones: list[dict], issues: list[dict]
                     f"#{own_milestones[key].get('number')} shows it — delete #{extra.get('number')} on the forge: the "
                     "display's issues are on the first already")
 
-    # An issue a live deliverable takes up stays closed, whichever other deliverable is cut.
-    kept = {number for entry in shown if entry.kind == "deliverable" and _live(entry) for number in entry.takes}
+    # An issue a live deliverable takes up stays closed, whichever other deliverable is cut; read from
+    # every live deliverable, those a failed holds fetch keeps off the display included.
+    taking = taking if taking is not None else _taking(shown)
     for item in (entry for entry in shown if entry.kind == "deliverable" and entry.takes):
-        said += _take(forge, call, item, issue_of.get(item.key), set(issue_of.values()), dry_run, holder, kept)
+        said += _take(forge, call, item, issue_of.get(item.key), set(issue_of.values()), dry_run, holder, taking)
 
     wanted = {item.key for item in shown if item.kind == "deliverable"}
     for key, have in own_issues.items():
@@ -479,13 +483,20 @@ def _live(item: Shown) -> bool:
     return item.state == "open" or item.reason == "completed"
 
 
+def _taking(shown: list[Shown]) -> dict[str, set[int]]:
+    """The issues each live deliverable takes up, by deliverable."""
+    return {item.key: set(item.takes) for item in shown if item.kind == "deliverable" and _live(item)}
+
+
 def _take(forge, call, item: Shown, shown: int | None, display: set[int], dry_run: bool,
-          holder=lambda number: None, kept: set[int] = frozenset()) -> list[str]:
+          holder=lambda number: None, taking: dict[str, set[int]] | None = None) -> list[str]:
     """Close each issue a deliverable takes up as a duplicate of its issue, once, with a comment linking
     the two; reopen the ones it closed when the deliverable is cut (ADR-0008 decision 12, #776). Only a
-    person's open issue is taken; the board's last marker comment, by a writer, is the memory."""
+    person's open issue is taken; the board's last marker comment on the issue, by a writer and whichever
+    deliverable wrote it, is the memory: a person's reopening after any deliverable took it is left alone."""
     from napkinstack.hold import Refused, _call
 
+    taking = taking or {}
     said: list[str] = []
     link = f"#{shown}" if shown else f"{item.key}'s issue"
     for number in item.takes:
@@ -500,9 +511,25 @@ def _take(forge, call, item: Shown, shown: int | None, display: set[int], dry_ru
                         "never closed — name a person's issue in the cycle file")
             continue
         marks = [found for comment in _pages(forge, f"/issues/{number}/comments") if _by_a_writer(comment)
-                 for found in TOOK.finditer(str(comment.get("body") or "")) if found[2] == item.key]
-        last = marks[-1][1] if marks else None
-        if _live(item) and last != "took":
+                 for found in TOOK.finditer(str(comment.get("body") or ""))]
+        last, by = (marks[-1][1], marks[-1][2]) if marks else (None, None)
+        board_closed = issue.get("state") == "closed" and issue.get("state_reason") in ("duplicate", "not_planned", None)
+        if _live(item) and last == "took" and by != item.key and number not in taking.get(by, ()) and board_closed:
+            # Handed over: the deliverable that took it is cut, or names it no more, and this one carries
+            # the work on — the usual case, carried-over work under a new id. Already closed: linked only.
+            if dry_run:
+                said.append(f"would link #{number} to {link} ({item.key}): {by}, which took it up, no longer does")
+                continue
+            try:
+                call("POST", f"/issues/{number}/comments", {"body": (
+                    f"Duplicate of {link} — now taken up by {item.key}, cycle {item.cycle}, after {by}: the work "
+                    f"is tracked there, from the cycle file. Reopened by a person, this issue is left open.\n\n"
+                    f"<!-- nstack:took {item.key} -->")})
+            except Refused as error:
+                said.append(f"#{number} not linked to {item.key}: the forge refused ({error}) — the next run tries again")
+                continue
+            said.append(f"linked #{number} to {link} ({item.key}): {by}, which took it up, no longer does")
+        elif _live(item) and last != "took":
             if issue.get("state") != "open":
                 continue  # closed by a person before the board took it: theirs
             person = holder(number)
@@ -531,8 +558,8 @@ def _take(forge, call, item: Shown, shown: int | None, display: set[int], dry_ru
                             f"is written, and cutting {item.key} will not reopen it — link the two by hand")
                 continue
             said.append(f"closed #{number} as a duplicate of {link} ({item.key}){moved}")
-        elif (not _live(item) and last == "took" and issue.get("state") == "closed"
-              and issue.get("state_reason") in ("duplicate", "not_planned", None) and number not in kept):
+        elif (not _live(item) and last == "took" and by == item.key and board_closed
+              and not any(number in numbers for numbers in taking.values())):
             # Closed another way — completed — a person closed it after reopening it: theirs. A forge that
             # gives no reason (None) is read as the board's close.
             why = "dropped" if "state: dropped" in item.labels else "deferred" if "state: deferred" in item.labels \

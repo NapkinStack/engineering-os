@@ -141,8 +141,10 @@ closes that issue as a duplicate (*not planned* where the forge refuses that rea
 comments on it — *Duplicate of* the deliverable's issue, and who holds it out of cycle, if anyone,
 told to claim the deliverable. It never closes one tied to a deliverable dropped or deferred, and reopens
 the one it closed, saying why, when the deliverable is dropped, deferred or left unfinished by its
-cycle — never while another deliverable still planned takes it up. A person who reopens a taken issue is left alone, and one they then close as completed stays
-closed. Taken off the list, or with its deliverable gone from the file, an issue stays closed: reopen
+cycle — never while another deliverable still planned takes it up: then it stays closed and a
+comment hands it over to that deliverable, the usual case of work carried over under a new id. A
+person who reopens a taken issue is left alone, whichever deliverable took it, and one they then
+close as completed stays closed. Taken off the list, or with its deliverable gone from the file, an issue stays closed: reopen
 it by hand. Only a person's open issue is taken: a pull request or the display's own issue is said
 and left. `nstack board --dry-run`, and the preview of a proposed cycle in its framing pull request,
 list every issue the board would close; `nstack plan` shows `takes #40` beside the deliverable. On a

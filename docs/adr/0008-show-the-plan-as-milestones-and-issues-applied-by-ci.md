@@ -174,9 +174,12 @@ and undone; what the run costs on a project with many pull requests.
       it closed is **reopened**, with a comment saying why, when the deliverable is dropped, deferred or
       left unfinished by its cycle's closure;
     - the board's comment carries a marker — `<!-- nstack:took D<n> -->`, `<!-- nstack:released D<n> -->`
-      —, counted only from a writer of the plan (decision 5); the last one is its memory: once taken,
-      an issue a person reopens is left open, one a person then closes as completed stays so, and no
-      store is kept; the close comes before the comment, so a close the forge refuses leaves nothing
+      —, counted only from a writer of the plan (decision 5); the issue's last one, whichever
+      deliverable wrote it, is its memory: once taken, by any deliverable, an issue a person reopens is
+      left open, one a person then closes as completed stays so, and no store is kept; two deliverables
+      naming one issue, the one that took it keeps it, and when that one is cut, or names it no more,
+      while another still planned names it, the issue stays closed and is **handed over** — a comment
+      links it to the new deliverable, the usual case of carried-over work under a new id; the close comes before the comment, so a close the forge refuses leaves nothing
       said taken, and the next run tries again, while a comment refused after the close is said (that
       issue then reads as a person's close); likewise the reopen comes before its comment, and no issue is
       reopened while another deliverable still planned takes it up; an issue taken off the list, or whose deliverable
