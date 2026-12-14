@@ -1,21 +1,38 @@
 name: Portability
 
-# The framework's suite on macOS and Windows, beside the Linux one that governance.yml
-# requires. Informative for now (continue-on-error): a job here fails without blocking a
-# merge, and its result shows what a Mac or a Windows machine would meet (D99 and D324 were
-# Mac bugs only a project saw). Made required by the repository's ruleset once stable.
+# The framework's suite on macOS, beside the Linux one that governance.yml requires on every
+# pull request. macOS is where nstack's users often work (BSD tools, a long TMPDIR under
+# /var/folders), and two Mac bugs only a project saw (D99, D324) set this job.
 #
-# Windows runs the suite under Git Bash, the shell nstack's scripts assume there. Tests that
-# exercise Linux itself (bubblewrap, Landlock, FIFOs, Unix sockets, POSIX modes) are skipped
-# with their reason, not hidden.
+# Off the pull request's path, by the decider's choice (D401): the job takes 40 minutes
+# against Linux's 8, so a pull request never waits for it. It runs on each push to main,
+# every night, on demand, and on a pull request only when it touches what depends on the
+# operating system (the shell scripts, the platform test, the sandbox). A Mac regression is
+# seen within a day, not during review. Informative (continue-on-error): it blocks nothing.
+#
+# Windows is not tested: nstack's scripts and the projects' own assume bash, and no Windows
+# user is known. Windows runs nstack through WSL (README). Reopened when a real user needs it.
+#
+# Tests that exercise Linux itself (bubblewrap, Landlock, FIFOs, Unix sockets, POSIX modes)
+# are skipped with their reason, not hidden.
 #
 # Security, verified by zizmor: a read-only token, actions pinned by SHA, no token left in
 # .git/config.
 
 on:
-  pull_request:
   push:
     branches: [main]
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "**.sh"
+      - ".gitattributes"
+      - ".github/workflows/portability.yml"
+      - "src/napkinstack/agent.py"
+      - "src/napkinstack/attest.py"
+      - "platform/tests/test_sandboxed_tree.py"
 
 permissions:
   contents: read
@@ -32,10 +49,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, windows-latest]
-    defaults:
-      run:
-        shell: bash
+        os: [macos-latest]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
