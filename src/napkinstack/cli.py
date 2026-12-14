@@ -47,14 +47,17 @@ def _plan_json(root: Path) -> int:
     import io
 
     just_read: object
-    try:
-        just_read = hold.fetch(root)
-    except hold.Unreachable as error:
-        just_read = error
-    needs = plan.needs_you(root)
-    with contextlib.redirect_stdout(io.StringIO()) as said:
-        code = plan.run(root)
-    cycle = plan.accepted_cycle(root)
+    # Everything read on the way — a fetch's lines included — is said on stderr: stdout is the JSON alone.
+    with contextlib.redirect_stdout(sys.stderr):
+        try:
+            just_read = hold.fetch(root)
+        except hold.Unreachable as error:
+            just_read = error
+        needs = plan.needs_you(root)
+        with contextlib.redirect_stdout(io.StringIO()) as said:
+            code = plan.run(root)
+        cycle = plan.accepted_cycle(root)
+        found = {"holds": hold.holds(root, just_read), "issues": hold.issues(root, just_read)}
     print(json.dumps({
         "schema": 1,
         "stage": plan.stage(root),
@@ -63,8 +66,7 @@ def _plan_json(root: Path) -> int:
         "checks": {"passed": code == 0, "said": said.getvalue().strip()},
         "cycle": {"name": cycle[0].stem, "progress": plan.progress(root)} if cycle else None,
         "project": plan.project(root),
-        "holds": hold.holds(root, just_read),
-        "issues": hold.issues(root, just_read),
+        **found,
     }, indent=2, ensure_ascii=False))
     return code
 
@@ -471,13 +473,15 @@ def main(argv: list[str] | None = None) -> int:
                                                                                             or args.labels))):
         parser.error("attest: --void and --reason go together, and with no run: never with --again, "
                      "--body-file or --labels")
+    # A machine form (`plan --json`) keeps stdout for its data alone: what is said to a person goes to stderr.
+    said_to = sys.stderr if getattr(args, "json", False) else sys.stdout
     if args.command in JUDGES:
-        print(provenance.judged_by(args.root), flush=True)
+        print(provenance.judged_by(args.root), file=said_to, flush=True)
         if said := plan.stage_line(args.root):
-            print(said, flush=True)
+            print(said, file=said_to, flush=True)
     code = args.func(args)
     if code and args.command in JUDGES | {"attest"}:
         # Where a person reads what the codes and words above mean (D131).
         print("A rule's code is explained in .nstack/handbook/RULES.md; a word of the framework in "
-              ".nstack/handbook/glossary.md.", flush=True)
+              ".nstack/handbook/glossary.md.", file=said_to, flush=True)
     return code

@@ -875,8 +875,8 @@ def holds(root: Path, just_read=_NOT_READ) -> dict | None:
             found_all["held"] += 1
             rows.append(entry(ident, "held", found, said(found)))
     found_all["shallow"] = _shallow(root)
-    found_all["merged"] = [] if found_all["shallow"] else _merged(path.stem, root, merges, items)
-    found_all["empty_starts"] = _empty_starts(root, name, items if isinstance(items, list) else [])
+    found_all["merged"] = [] if found_all["shallow"] else [one.strip() for one in _merged(path.stem, root, merges, items)]
+    found_all["empty_starts"] = [one.strip() for one in _empty_starts(root, name, items if isinstance(items, list) else [])]
     return found_all
 
 
@@ -900,12 +900,12 @@ def show(root: Path) -> int:
     if found["merged"]:
         print("\nMerged, not recorded as delivered — read from commit titles, no approval checked; once every "
               "criterion holds: nstack deliver D<n> --held '#<pull request>':")
-        print("\n".join(found["merged"]))
+        print("\n".join(f"  {one}" for one in found["merged"]))
     if found["shallow"]:
         print("\nA shallow clone: merges not read, so what is merged is not said here.\n      Action: git fetch --unshallow.")
     if found["empty_starts"]:
         print("\nEmpty start branches left — one empty commit each, nothing to lose; nstack plan --prune removes them:")
-        print("\n".join(found["empty_starts"]))
+        print("\n".join(f"  {one}" for one in found["empty_starts"]))
     return 0
 
 
