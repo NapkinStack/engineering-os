@@ -1378,7 +1378,9 @@ echo "$INIT_OUT" | grep -F -- '- [ ] ' | sed 's/^ *//' | while IFS= read -r line
 done
 python3 - "$(echo "$INIT_OUT" | grep -F 'Required checks')" <<'EOF' || exit 1
 import re, sys, yaml
-jobs = {workflow: [job["name"] for job in yaml.safe_load(
+# A name that is an expression carries the required name as its last literal (#761).
+required = lambda name: re.findall(r"'([^']*)'", name)[-1] if "${{" in name else name
+jobs = {workflow: [required(job["name"]) for job in yaml.safe_load(
             open(f"skeleton/.github/workflows/{workflow}", encoding="utf-8"))["jobs"].values()]
         for workflow in ("governance.yml", "pull-request.yml", "module-checks.yml")}
 # Every job of the two rule workflows is required, and the module workflow's one job.

@@ -77,6 +77,7 @@ MACHINE_ROWS = {
     "Runbook present": "runbook",
     "Every scenario re-run at the head commit": "rerun_at_head",
     "A test passed only on retry fails the run": "flaky_refused",
+    "A dependency bot's update carries the test sheet": "bot_sheet",
 }
 CELLS = {"✔": True, "—": False, "if user-facing": "user_facing"}
 

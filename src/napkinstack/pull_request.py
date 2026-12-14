@@ -43,6 +43,7 @@ beyond its description: its manifest, AGENTS.md, README.md and docs/ (D24) — o
 moves its criticality or its user-facing surface, which is the decider's call (D184). A NapkinStack
 update or a documentation fix is neither delivery work nor a reason for a sheet.
 The out-of-cycle label lifts K1 to K3 and K5, visibly and countably (.nstack/handbook/10-measurement.md).
+A dependency bot's update (bot_update) is no delivery work: K1 to K5 are not run, said in one line.
 
 Usage :  nstack pr-check [--root ROOT] [--base BASE] [--body-file FILE] [--labels a,b]
 In CI :  PR_BODY, PR_LABELS, PR_HEAD_SHA and PR_AUTHOR come from the pull_request event;
@@ -93,6 +94,8 @@ CHARTER = plan.CHARTER.as_posix()  # docs/project/charter.md, as the diff names 
 
 LABEL = "out-of-cycle"
 DELIVERABLE = re.compile(r"^Deliverable:[ \t]*(D[1-9][0-9]*)\b", re.I | re.M)
+# The plural line a coordinator writes for a lot (#768): not read — one form, one reader —, but named.
+PLURAL = re.compile(r"^Deliverables[ \t]*:.*$", re.I | re.M)
 JUSTIFICATION = re.compile(r"^Out of cycle:[ \t]*(\S.*)$", re.I | re.M)
 
 COLUMNS = ("#", "given · when · then", "kind", "result", "evidence", "commit")
@@ -103,7 +106,10 @@ CELLS = "cells read"  # how many a row held
 PIPED = "a pipe in a code span"  # a bare |: the table ends the cell there, as GitHub does
 KINDS = {"automated", "explored"}
 RESULTS = {"passed", "failed", "not verified"}
-SECTION = re.compile(r"^##[ \t]+Test sheet[ \t]*$", re.I | re.M)
+# The heading may go on after a space, a dash, a colon or a parenthesis — `## Test sheet — D161, verified at
+# 82571cc` —, which a verifier writes as naturally as the bare one (#766); `## Test sheets` is another heading,
+# and so is `## Test sheet-like notes`: a hyphen goes on the heading only after a space.
+SECTION = re.compile(r"^##[ \t]+Test sheet(?:[ \t]*[—–:(][^\n]*|[ \t]+[^\n]*)?$", re.I | re.M)
 NEXT_SECTION = re.compile(r"^#{1,2}[ \t]", re.M)
 DELIMITER = re.compile(r"\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?")  # a table's line under its header
 VERIFIER = re.compile(r"^Verifier:[ \t]*(.*)$", re.I | re.M)
@@ -129,6 +135,7 @@ LOG = (f"%h%x1f%ae%x1f%ce%x1f%(trailers:key={SESSION_TRAILER},valueonly,separato
        "%x1f%(trailers:key=Co-authored-by,valueonly,separator=%x1d)%x1e")
 
 Fail = Callable[[str, str], None]
+WAITING = 3  # pr-check's exit when the only thing short is the verifier's signature (#761)
 
 
 def _git(root: Path, *args: str) -> subprocess.CompletedProcess[str]:
@@ -231,9 +238,19 @@ def _cells(line: str) -> list[str]:
 def read_sheet(body: str) -> tuple[str, list[str], list[dict[str, str]]]:
     """(verifier, header, filled rows) of the "Test sheet" section; empty when absent."""
     body = body.replace("\r\n", "\n")  # a comment written in a browser comes with CRLF
-    match = SECTION.search(body)
-    if not match:
+    # Since a heading may go on after the words (#766), a `## Test sheet — notes` beside the sheet is one
+    # too. The sheet is the first section holding a table and a Verifier line, else the first holding a
+    # table — an earlier run's unsigned table never hides the signed one —; a Verifier line written under
+    # its own heading, apart from the table, is still the sheet's.
+    read = [_read_section(body, match) for match in SECTION.finditer(body)]
+    if not read:
         return "", [], []
+    verifier, header, rows = next((one for one in read if one[0] and one[1]),
+                                  next((one for one in read if one[1]), read[0]))
+    return verifier or next((one[0] for one in read if one[0]), ""), header, rows
+
+
+def _read_section(body: str, match: re.Match) -> tuple[str, list[str], list[dict[str, str]]]:
     section = body[match.end():]
     if following := NEXT_SECTION.search(section):
         section = section[:following.start()]
@@ -275,7 +292,7 @@ def template_text(body: str) -> list[str]:
     each paragraph that is wholly one `<...>`, a heading marker or a bold label line set aside.
     HTML is not one: a tag or a comment has no space, starts with ! or /, or holds = or ". A fenced
     block is code, never the template's text; each placeholder is named once."""
-    if match := SECTION.search(body):
+    while match := SECTION.search(body):  # each, a `## Test sheet — notes` beside the sheet too (#766)
         rest = body[match.end():]
         following = NEXT_SECTION.search(rest)
         body = body[:match.start()] + (rest[following.start():] if following else "")
@@ -321,6 +338,55 @@ def authors(root: Path, base: str, head: str, opener: str) -> tuple[set[str], se
         elif _agent({m["login"].lower() for m in NOREPLY.finditer(f"{author} {committer}")}):
             unnamed.append(commit)
     return logins, sessions, unnamed
+
+
+def bot_update(root: Path, base: str, head: str, opener: str = "") -> str | None:
+    """The one dependency bot whose commits are all of this change, or None (#762): every commit's author
+    the same one of THIRD_PARTY_BOTS, committed by it or by the forge (a signed web-flow commit), co-authored
+    by no one else, whatever the address; the pull request opened by it when the forge says who opened it.
+    A commit's author and committer are written by whoever commits — from a fork too —, the opener is the
+    forge's own word: a bot's address forged in a fork's commits is no bot's update. A person's or an
+    agent's commit in it, two bots, or a merge other than the forge's own ends it; never the title."""
+    found: set[str] = set()
+    for record in _git(root, "log", f"--format={LOG}", f"{base}..{head}").stdout.split("\x1e"):
+        if not record.strip():
+            continue
+        _, author, committer, _, coauthors = record.strip("\n").split("\x1f")
+        login = (match["login"].lower() if (match := NOREPLY.fullmatch(author.strip())) else "")
+        by = committer.strip().lower()
+        if login not in THIRD_PARTY_BOTS or (by != FORGE_COMMITTER and by != author.strip().lower()):
+            if not (by == FORGE_COMMITTER and _forge_merge(root, record)):
+                return None
+            continue
+        if any(_coauthor(value) != login for value in coauthors.split("\x1d") if value.strip()):
+            return None
+        found.add(login)
+    if len(found) != 1 or (opener.strip() and opener.strip().lower() not in found):
+        return None
+    return next(iter(found))
+
+
+def _coauthor(value: str) -> str:
+    """The account a `Co-authored-by:` value names by its noreply address alone, or "" (any other address,
+    or a value carrying more than one)."""
+    found = re.findall(r"<([^<>]*)>", value)
+    if len(found) > 1:
+        return ""
+    address = found[0] if found else value
+    return match["login"].lower() if (match := NOREPLY.fullmatch(address.strip())) else ""
+
+
+def _forge_merge(root: Path, record: str) -> bool:
+    """The forge's own "Update branch" merge: two parents, committed by GitHub, its tree the one an
+    automatic merge of its parents writes — it brings the default branch in, and writes nothing of its own.
+    A merge that adds an edit, or one git cannot rebuild (a conflict resolved by hand), is not it."""
+    commit = record.strip("\n").split("\x1f")[0]
+    parents = _git(root, "rev-list", "--parents", "-n", "1", commit).stdout.split()[1:]
+    if len(parents) != 2:
+        return False
+    rebuilt = _git(root, "merge-tree", "--write-tree", *parents)
+    return rebuilt.returncode == 0 and rebuilt.stdout.split("\n", 1)[0].strip() == _git(
+        root, "rev-parse", f"{commit}^{{tree}}").stdout.strip()
 
 
 def _agent(logins: set[str]) -> bool:
@@ -699,10 +765,11 @@ def check_sheet(body: str, head: str, reasons: list[str], fail: Fail,
                 authorship: tuple[set[str], set[str], list[str]] = (set(), set(), []),
                 strict: bool = False, unchanged: Callable[[str], bool] = lambda commit: False,
                 hands: set[str] | None = None, same_inputs: Callable[[str], str | None] = lambda commit: "",
-                deliverables: Sequence[str] = ()) -> list[str]:
+                deliverables: Sequence[str] = (), wait: Callable[[str], None] | None = None) -> list[str]:
     """T1 to T5; returns the human-only scenarios, listed apart for the approver. `same_inputs` says why an
     automated row at another commit is not kept by its inputs (D223): None when it is, "" when there is
-    nothing to say (#491). `deliverables`: the description's, a lot's rows each saying theirs (#754)."""
+    nothing to say (#491). `deliverables`: the description's, a lot's rows each saying theirs (#754).
+    `wait`, given when no signed sheet is read: a sheet written and not yet run waits there (#761)."""
     verifier, header, rows = read_sheet(body)
     if reasons and not rows:
         fail("T1", "Test sheet missing: this pull request touches\n"
@@ -718,13 +785,26 @@ def check_sheet(body: str, head: str, reasons: list[str], fail: Fail,
         fail("T2", f"Test sheet: columns missing: {', '.join(missing)}.\n"
                    f"      Expected: | {' | '.join(COLUMNS)} |")
         return []
+    # #761: rows written, every result empty (blank, a dash or the template's placeholder), no signed sheet — the sheet waits for its verifier, which is
+    # no fault: said once, the run waits (exit 3). Any row that does not read well is judged as ever.
+    waiting = wait is not None and all(
+        not _split(row, len(header))
+        and (row["result"].strip() in EMPTY or _result(row["result"]) in EMPTY or PLACEHOLDER.fullmatch(row["result"].strip()))
+        and row["given · when · then"] not in EMPTY and not PLACEHOLDER.fullmatch(row["given · when · then"])
+        and (row["kind"].lower() in KINDS or HUMAN_ONLY.fullmatch(row["kind"])) for row in rows)
     if not verifier:
-        fail("T2", "Test sheet: no verifier named.\n      Action: \"Verifier: @<handle>\" or "
-                   "\"Verifier: session <id>\", someone other than the author of the change.")
+        if not waiting:
+            fail("T2", "Test sheet: no verifier named.\n      Action: \"Verifier: @<handle>\" or "
+                       "\"Verifier: session <id>\", someone other than the author of the change.")
     else:
         check_verifier(verifier, authorship, fail, hands)
     if len(deliverables) > 1:
         _check_lot_rows(rows, list(deliverables), fail)
+    if waiting and wait is not None:
+        wait(f"[T2] the sheet awaits its verifier's signature: {', '.join(row['#'] or '?' for row in rows)} "
+             f"{'has' if len(rows) == 1 else 'have'} no result yet.\n      Action: the verifier runs it and signs it "
+             "in a comment of their own (.nstack/playbooks/verification.md); posting it starts this check again.")
+        return []
     human_only, rerun, unconfirmed, why_rerun, read = [], [], [], [], []
     for row in rows:
         ident = row["#"] or "?"
@@ -894,13 +974,18 @@ def check_cycle(root: Path, body: str, labels: set[str], today: datetime.date, f
     states = {str(item.get("id")): item.get("state") for item in items}
     # a deliverable of no module (a spike, a record) is its own home: it goes on its own, in no lot
     homes = {str(item.get("id")): item.get("module") if isinstance(item.get("module"), str) else None for item in items}
+    plural = [" ".join(line.split()) for line in PLURAL.findall(body)]
+    unread = (f"{', '.join(repr(line) for line in plural)} {'is' if len(plural) == 1 else 'are'} not read: "
+              "one \"Deliverable: D<n>\" line per deliverable, as the template and nstack claim write it") if plural else ""
     if not idents:
-        fail("K3", f"no deliverable named.\n      Action: \"Deliverable: D<n>\" in the description, "
-                   f"a deliverable of {path.name}."
+        fail("K3", f"no deliverable named" + (f"; {unread}" if unread else "") +
+                   f".\n      Action: \"Deliverable: D<n>\" in the description, a deliverable of {path.name}."
                    + ("" if labels else f"\n      This run read no label. If the pull request is out of cycle, it "
                       f"carries the {LABEL} label, put on the pull request: a run on a workstation reads it there "
                       f"with a token, or is given it with --labels {LABEL} (or PR_LABELS)."))
         return
+    if unread:  # the ids it lists would go unjudged beside the lines that are read
+        warn(f"[K3] {unread}.")
     size, where = lot_size(root, base)
     if where.startswith("default: ") and len(idents) <= size:  # said on every pull request, as P2 says its budget
         warn(f"[K3] lot_size is read as {size}, the {where}.\n      Action: nstack config lot_size <n>, a whole "
@@ -1458,7 +1543,8 @@ def check_attested(root: Path, head: str, fail, warn=lambda message: None) -> st
     if os.environ.get("NSTACK_ATTESTING") == head:
         return "attested — this run is the record being made"
     if status_required(root):
-        if record is not None and (record.get("void") or not all(check["passed"] for check in record["checks"])
+        if record is not None and (record.get("void") or not all(check["passed"] or check.get("waiting")
+                                                                 for check in record["checks"])
                                    or any(attest.kept_from_voided(root, check, head) for check in record["checks"])):
             # The status is the last attest that could post one; a later run without a token is in the
             # notes only — said, since the forge's green may be an earlier record's.
@@ -1493,7 +1579,8 @@ def check_attested(root: Path, head: str, fail, warn=lambda message: None) -> st
         return "attested — the record of the head keeps a voided run"
     names = [check["name"] for check in record["checks"]]
     missing = [check.name for check in attest.CHECKS if check.name not in names]
-    failed = [check["name"] for check in record["checks"] if not check["passed"]]
+    # #761: a sheet that only waits for its verifier is no fault of the record: this run's T2 judges the sheet.
+    failed = [check["name"] for check in record["checks"] if not check["passed"] and not check.get("waiting")]
     if missing or failed:
         said = "; ".join(part for part in (f"missing: {', '.join(missing)}" if missing else "",
                                            f"failed: {', '.join(failed)}" if failed else "") if part)
@@ -1531,6 +1618,7 @@ def run(root: Path, base: str, body_file: Path | None = None, labels_given: str 
     labels, labels_from, refused = labels_for(root, head, given)
 
     failures: list[str] = []
+    waits: list[str] = []  # #761: the sheet waits for its verifier — no fault, exit WAITING
     warnings = charter_without_pdr(root, base, files) + cycle_left_proposed(root, files)
 
     def fail(rule: str, message: str) -> None:
@@ -1540,6 +1628,19 @@ def run(root: Path, base: str, body_file: Path | None = None, labels_given: str 
         fail("labels", refused)
 
     reasons = [reason for folder, found in modules.items() if (reason := sheet_reason(folder, found))]
+    # #762: a dependency bot's update owes no deliverable and no hand-run sheet — the module's automated
+    # checks are its evidence, the approval stays —; a module the matrix asks it of (bot_sheet) still owes it.
+    bot = bot_update(root, fork, head, os.environ.get("PR_AUTHOR", "")) if modules else None
+    if bot:
+        owing = [folder for folder, found in modules.items() if any(
+            isinstance(data.get("module"), dict) and assurance.requires(data["module"].get("criticality"), "bot_sheet")
+            for data in found)]
+        reasons = [reason for reason in reasons if reason.split(" (", 1)[0] in owing]
+        warnings.append(f"[dependency update] every commit is by {bot}: " + (
+            f"no deliverable is owed, and the test sheet stays owed: {', '.join(owing)} "
+            f"{'is' if len(owing) == 1 else 'are'} critical" if owing else
+            "no deliverable and no hand-run test sheet are owed; the module's automated checks are its evidence")
+            + "; the approval stays (.nstack/handbook/05-workflow.md §7). A commit of anyone else ends it.")
     authorship = authors(root, base, head, os.environ.get("PR_AUTHOR", ""))
     # A commit whose tree is the head's is the head, for a sheet (D93): merging the default
     # branch into a pull request that already carried it changes a hash and no file.
@@ -1601,8 +1702,9 @@ def run(root: Path, base: str, body_file: Path | None = None, labels_given: str 
     human_only = check_sheet(judged, head, reasons, fail, authorship, rerun_at_head(modules),
                              lambda commit: bool(tree_of(commit)) and tree_of(commit) == tree_of(head),
                              hands if isinstance(hands, set) else None, same_inputs(root, head, base, warnings.append),
-                             delivered(body)) if carried else []
-    if modules:
+                             delivered(body), None if isinstance(signed, dict) and signed["body"] else waits.append
+                             ) if carried else []
+    if modules and not bot:
         title = (os.environ.get("PR_TITLE", "") if title is None else title).strip()
         titles = [title, *_squash_subject(root, base, head)] if title else None
         check_cycle(root, body, labels, datetime.date.today(), fail, warnings.append, titles, base)
@@ -1629,6 +1731,7 @@ def run(root: Path, base: str, body_file: Path | None = None, labels_given: str 
 
     print(f"Modules touched : {len(modules)}" + "".join(f"\n  - {folder}" for folder in modules))
     print(f"Test sheet      : {'required' if reasons else 'not required'}"
+          + (" — a dependency bot's update" if bot and not reasons else "")
           + ("" if carried or not reasons else " — no carrier: forge none has no pull request. T1 to T5 "
              "judge a sheet filled in docs/pull_request_template.md — with its Deliverable line — passed by "
              "nstack attest --body-file <file>"))
@@ -1649,5 +1752,10 @@ def run(root: Path, base: str, body_file: Path | None = None, labels_given: str 
         print(f"FAIL {failure}")
     if failures:
         return 1
+    if waits:
+        for line in waits:
+            print(f"WAITING {line}")
+        print("Pull request rules: waiting for the verifier's signature.")
+        return WAITING
     print("Pull request rules: compliant.")
     return 0

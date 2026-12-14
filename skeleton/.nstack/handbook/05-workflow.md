@@ -392,6 +392,7 @@ satisfies teaches the alias, so that row is owed to a human.
 | Runbook present | machine | — | — | ✔ | ✔ |
 | Every scenario re-run at the head commit | machine | — | — | — | ✔ |
 | A test passed only on retry fails the run | machine | — | — | — | ✔ |
+| A dependency bot's update carries the test sheet | machine | — | — | — | ✔ |
 | Build | owed | ✔ | ✔ | ✔ | ✔ |
 | Integration tests | owed | — | per risk | ✔ | ✔ |
 | Security analysis | owed | — | ✔ | ✔ | ✔ |
@@ -452,6 +453,17 @@ the lot with no row — every deliverable of a lot, whichever of its files asks 
 | S8 | Given a real mailbox, when a reset is asked, then the email arrives | human only — no test mailbox | not verified | — | — | — |
 
 - **Written before the code**, from the acceptance criteria: it is part of the oracle.
+- **Waiting, not failing, until it is signed**: a sheet written and not yet run — every row's result
+  empty (blank, a dash or the template's placeholder), and no signed sheet read — waits for its
+  verifier. `nstack pr-check` says
+  `WAITING [T2]`, `nstack attest` `WAITING [attest]`, both exit 3, the record holds that check waiting,
+  and on GitHub `Test sheet and cycle` shows **pending**, never failed — a fault beside it shows failure. Any other finding of the run, or a row that does not read well (no
+  scenario, an unknown kind, one result filled), fails as ever; a signed sheet with an empty result is
+  the verifier's to fill, a fault. From a fork, whose run may not write a status, a wait shows as a failure.
+  A sheet carried where none is owed waits the same way, until signed or removed. Where the checks are
+  attested, a record whose sheet only waits is no fault of the record (A2): the run's own T2 judges
+  the sheet. Where the status `nstack / local checks` is required, it stays pending until
+  `nstack attest` runs again after the signature.
 - **Signed by the verifier in an object of their own**: the description is edited
   by the author and the verifier alike, and nothing serialises the two writes — an edit made from
   an older copy erased a verifier's filled sheet. The verifier posts the sheet, with their
@@ -487,6 +499,16 @@ the lot with no row — every deliverable of a lot, whichever of its files asks 
   automation that runs no session: Dependabot, Renovate and pre-commit.ci (`dependabot[bot]`,
   `renovate[bot]`, `pre-commit-ci[bot]`). Their accounts still count as authors of the change.
   `github-actions[bot]` is not among them: an agent run in a workflow commits as it.
+- **A dependency bot's update** — a pull request opened by one of these bots (when the forge says who opened
+  it), whose every commit is by that same bot, committed by it or by the forge, co-authored by no one else — owes **no deliverable**
+  and **no hand-run sheet**: the module's automated checks are its evidence, the approval stays, so a
+  major bump still meets a person. The matrix's row *A dependency bot's update carries the test sheet*
+  keeps the sheet owed at `critical`. `pr-check` says the exemption in one line, never silently, and runs
+  no cycle or hold rule (K1 to K5). A commit of a person, an agent or a second bot, another co-author, or a
+  merge other than the forge's own *Update branch* (one that writes nothing of its own) ends it — read
+  from the commits and the forge's opener, never the title: a bot's address written in a fork's commits
+  is not the bot. Where the checks are attested, the bot runs no `nstack attest`: a person still attests
+  its head, as for any pull request.
 - **No result without evidence**, tied to the commit tested. A new commit does not send the
   whole sheet back:
   - a commit whose files are exactly the head's **is** the head: a hash changed by a merge

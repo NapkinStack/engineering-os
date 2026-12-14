@@ -114,8 +114,8 @@ Run by `nstack pr-check`, which `nstack attest` runs too.
 
 | Code | Refuses | Why |
 |---|---|---|
-| `T1` | A change that owes a test sheet and carries none, or whose description lists a scenario the verifier's signed sheet (a comment or a review of their own) does not hold in the same words | `05-workflow.md` §7, *The test sheet* |
-| `T2` | A sheet with no verifier, a verifier who is an author, a person named verifier with no hand on the pull request — no signed sheet, no edit of its description, no review, no comment —, a row left empty, or a row with more cells than its header; in a lot, a row naming none of its deliverables (`D<n> — Given …` or a `Deliverable` column) or another, or a deliverable with no row | `05-workflow.md` §7, *The test sheet* |
+| `T1` | A change that owes a test sheet and carries none — a dependency bot's update owes none below `critical` —, or whose description lists a scenario the verifier's signed sheet (a comment or a review of their own) does not hold in the same words | `05-workflow.md` §7, *The test sheet* |
+| `T2` | A sheet with no verifier, a verifier who is an author, a person named verifier with no hand on the pull request — no signed sheet, no edit of its description, no review, no comment —, a row left empty, or a row with more cells than its header; in a lot, a row naming none of its deliverables (`D<n> — Given …` or a `Deliverable` column) or another, or a deliverable with no row. A sheet written and not yet run — every result empty, no signed sheet — is no fault: it waits (`WAITING [T2]`, exit 3, pending on GitHub), and an attested record whose sheet only waits is no A2 fault | `05-workflow.md` §7, *The test sheet* |
 | `T3` | A scenario passed with no evidence, or no commit it was verified on | `05-workflow.md` §7, *The test sheet* |
 | `T4` | Evidence older than the head commit | `05-workflow.md` §7, *The test sheet* |
 | `T5` | A scenario failed, or left not verified with no `human only — <reason>` | `05-workflow.md` §7, *The test sheet* |
@@ -131,7 +131,7 @@ in git; elsewhere a record is shown, and the forge's CI judges.
 | Code | Refuses | Why |
 |---|---|---|
 | `A1` | In a project whose checks are attested, a head commit with no record — read from the remote's notes, in CI too | `07-governance.md` §7 |
-| `A2` | A record of the head that misses a check the CI runs, or holds a failed one | `07-governance.md` §7 |
+| `A2` | A record of the head that misses a check the CI runs, or holds a failed one — a sheet that only waits for its verifier is none | `07-governance.md` §7 |
 
 ## R — the approvals a pull request carries
 
@@ -151,12 +151,13 @@ Run by `nstack pr-check`.
 
 These rules bound work inside a cycle. A project with no accepted charter is **unframed**:
 it has no cycle, K1 to K3 and K5 say nothing there, and every other rule applies.
+A dependency bot's update (`05-workflow.md` §7) is no delivery work: K1 to K5 say nothing there.
 
 | Code | Refuses | Why |
 |---|---|---|
 | `K1` | In a framed project, delivery work with no accepted cycle | `.nstack/handbook/project.md`, *What CI checks* |
 | `K2` | Delivery work from the cycle's end date — its first day over: the circuit breaker | `.nstack/handbook/project.md`, *What CI checks* |
-| `K3` | Delivery work that names no ready or in-progress deliverable — every `Deliverable:` line judged; a lot of more than `lot_size` deliverables (read at the base), or of more than one module —; or whose title — and, on GitHub, its one commit's subject when it has one — would not name each deliverable once squashed on the default branch: `D<n> — …` or `… (D<n>)`, a lot `… (D<n>, D<m>)`, and names none without its `Deliverable:` line (given as `PR_TITLE` or `--title`; with none, not checked); a deliverable of no module goes on its own; a deliverable already on record is warned of, never refused; an unreadable `lot_size` is said and read as the default | `.nstack/handbook/project.md`, *What CI checks* |
+| `K3` | Delivery work that names no ready or in-progress deliverable — every `Deliverable:` line judged; a lot of more than `lot_size` deliverables (read at the base), or of more than one module —; or whose title — and, on GitHub, its one commit's subject when it has one — would not name each deliverable once squashed on the default branch: `D<n> — …` or `… (D<n>)`, a lot `… (D<n>, D<m>)`, and names none without its `Deliverable:` line (given as `PR_TITLE` or `--title`; with none, not checked); a deliverable of no module goes on its own; a deliverable already on record is warned of, never refused; an unreadable `lot_size` is said and read as the default; a `Deliverables: D1, D2` line is not read, and is named — in the failure when no `Deliverable:` line is, else as a warning | `.nstack/handbook/project.md`, *What CI checks* |
 | `K4` | The out-of-cycle label with no justification | `.nstack/handbook/project.md`, *What CI checks* |
 | `K5` | Delivery work for a deliverable — any of a lot's — someone else holds — from none of the hold's sessions (a merge counts), nor its person's account | `.nstack/handbook/project.md`, *Who holds a deliverable* |
 

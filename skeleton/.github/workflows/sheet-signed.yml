@@ -69,7 +69,8 @@ jobs:
           echo "Test sheet and cycle, run $id, started again on $head: it reads the sheet signed now."
           # A pull request event may have started a newer run while the runs were read (#668): the
           # re-run's attempt cancels it in the concurrency group, and GitHub judges the required check
-          # on that newest run's suite, not on the attempt. Such a run ended cancelled is re-run in
+          # on that newest run's suite, not on the attempt — or, on a pull request from this repository,
+          # on the status the last run to judge wrote. Such a run ended cancelled is re-run in
           # its place — the latest wins — and watched in turn: a still newer one may be what it
           # cancels. One left running or passed is left to read the sheet; a failed read is no failure.
           for _ in $(seq 1 6); do

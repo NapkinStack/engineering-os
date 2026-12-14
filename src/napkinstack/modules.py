@@ -261,6 +261,9 @@ def next_steps(root: Path, name: str, criticality: str, user_facing: bool) -> li
              f"modules/{name}/AGENTS.md: what is specific to the module, never the kernel — from the "
              "decider's answers recorded in its creation ADR, each sentence cites its source "
              "(.nstack/handbook/04-ai-context.md §7)",
+             "Before choosing its stack: the tooling review (.nstack/playbooks/tooling-review.md) — the "
+             "proven tools for what the module must do, asked of the decider and searched for, before "
+             "any code of its own",
              "Before its first file of code: commands.check and commands.test for its stack — "
              "fitness (M7) requires them once the module holds more than its description"]
     if assurance.requires(criticality, "sheet", user_facing):

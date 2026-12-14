@@ -6,6 +6,7 @@ fails (P5) and names itself (P6). Run by platform/tests/run.sh.
 from __future__ import annotations
 
 import datetime
+import json
 import os
 import re
 import subprocess
@@ -915,6 +916,25 @@ def test_k3_tells_a_ready_deliverable_to_move(tmp_path, capsys, monkeypatch):
     assert "WARNING [K3]" in output and "nstack claim" in output and "01-first.md" in output, output
 
 
+def test_k3_says_a_deliverables_line_is_not_read(tmp_path, capsys, monkeypatch):
+    """#768: `Deliverables: D1, D2` matched no `Deliverable:` line, so K3 said "no deliverable named"
+    and the lot's row check could not run; fixed, the next attest found T2. The form stays one: K3
+    names the line it does not read. Beside a `Deliverable:` line it is a warning — the ids it lists
+    would go unjudged; with no such line, nothing new is said."""
+    base, head = change(tmp_path)
+    assert check(tmp_path, base, head, "Deliverables: D1, D2", monkeypatch, deliverable_line=None) == 1
+    output = capsys.readouterr().out
+    assert "FAIL [K3] no deliverable named" in output and "'Deliverables: D1, D2' is not read" in output, output
+    assert "one \"Deliverable: D<n>\" line per deliverable" in output, output
+    assert check(tmp_path, base, head, "Deliverables: D2", monkeypatch) == 0
+    output = capsys.readouterr().out
+    assert "WARNING [K3] 'Deliverables: D2' is not read" in output, output
+    assert check(tmp_path, base, head, "A change.", monkeypatch) == 0
+    assert "Deliverables" not in capsys.readouterr().out
+    assert check(tmp_path, base, head, "", monkeypatch, deliverable_line=None) == 1
+    assert "is not read" not in capsys.readouterr().out
+
+
 def test_k3_on_a_fork_says_a_member_can_hold_it_for_the_author(tmp_path, capsys, monkeypatch):
     """#542: a hold is a branch pushed to the repository, which an outsider cannot do. A fork's pull
     request is told a member holds it for its author, and that unheld is acceptable; a member's keeps
@@ -938,6 +958,55 @@ def test_ci_tells_pr_check_whether_the_pull_request_comes_from_a_fork():
     step = next(step for step in workflow["jobs"]["description"]["steps"] if "pr-check" in step.get("run", ""))
     assert step["env"]["PR_FROM_FORK"] == ("${{ github.event.pull_request.head.repo.full_name "
                                            "!= github.repository }}"), step["env"]
+
+
+def _judge_job() -> dict:
+    return yaml.safe_load((Path(__file__).parents[2] / "skeleton/.github/workflows/pull-request.yml")
+                          .read_text(encoding="utf-8"))["jobs"]["description"]
+
+
+@pytest.mark.parametrize(("code", "same", "state", "exit_code"), [
+    (0, "true", "success", 0), (3, "true", "pending", 0), (1, "true", "failure", 1),
+    (0, "false", None, 0), (3, "false", None, 3), (1, "false", None, 1)])
+def test_the_judge_writes_the_required_name_as_a_status_from_this_repository_only(
+        tmp_path, code, same, state, exit_code):
+    """#761: a job cannot stay pending, so on a pull request from this repository the job is the judge
+    and writes `Test sheet and cycle` as a status — pending while the sheet waits (pr-check's exit 3),
+    the job itself green then; from a fork, whose token cannot write a status, pr-check's code is the
+    job's, as before. Run here: the step's own script, nstack and curl stubbed."""
+    job = _judge_job()
+    step = next(step for step in job["steps"] if "pr-check" in step.get("run", ""))
+    stubs = tmp_path / "bin"
+    stubs.mkdir()
+    (stubs / "nstack").write_text(f"#!/bin/sh\nexit {code}\n")
+    (stubs / "curl").write_text(f'#!/bin/sh\nprintf "%s\\n" "$@" > {tmp_path}/curl\n')
+    for stub in stubs.iterdir():
+        stub.chmod(0o755)
+    env = {"PATH": f"{stubs}:{os.environ['PATH']}", "SAME_REPOSITORY": same, "GH_TOKEN": "t", "BASE_REF": "main",
+           "REPOSITORY": "o/r", "PR_HEAD_SHA": "abc", "RUN_URL": "u", "GITHUB_API_URL": "https://api.github.com"}
+    done = subprocess.run(["bash", "-e", "-c", step["run"]], env=env, capture_output=True, text=True)
+    assert done.returncode == exit_code, done
+    sent = (tmp_path / "curl").read_text() if (tmp_path / "curl").exists() else ""
+    if state is None:
+        assert not sent, sent
+    else:
+        body = json.loads(sent.split("-d\n", 1)[1])
+        assert (body["state"], body["context"]) == (state, "Test sheet and cycle"), body
+        assert "https://api.github.com/repos/o/r/statuses/abc" in sent, sent
+
+
+def test_the_judge_is_named_apart_from_the_required_name_only_where_it_writes_it():
+    """The required name is a status on a pull request from this repository, the job's own elsewhere —
+    a fork's run and a merge group, where the job is skipped and counts as passed. A first step writes
+    pending, so a run that stops before its verdict never leaves an earlier green on the same head."""
+    job = _judge_job()
+    name = " ".join(job["name"].split())
+    assert name == ("${{ github.event.pull_request.head.repo.full_name == github.repository "
+                    "&& 'Test sheet and cycle — judge' || 'Test sheet and cycle' }}"), name
+    assert job["permissions"]["statuses"] == "write" and job["permissions"]["contents"] == "read", job
+    first = job["steps"][0]
+    assert first["if"] == "github.event.pull_request.head.repo.full_name == github.repository", first
+    assert '\\"state\\":\\"pending\\"' in first["run"] and "Test sheet and cycle" in first["run"], first
 
 
 def test_ci_gives_pr_check_the_pull_request_s_number_and_a_read_token():
@@ -1072,6 +1141,49 @@ def test_a_sheet_signed_in_a_browser_s_crlf_is_read(tmp_path, monkeypatch):
     body = signed(PASSED)["body"].replace("\n", "\r\n")
     verifier, header, rows = pull_request.read_sheet(body)
     assert verifier and header[0] == "#" and [row["#"] for row in rows] == ["S1"]
+
+
+@pytest.mark.parametrize("heading", ["## Test sheet — D161 (#1582), verified at 82571cc3", "## Test sheet: D161",
+                                     "## Test sheet (D161, D162)", "## Test sheet - re-signed", "## test sheet   "])
+def test_a_sheet_heading_with_a_suffix_is_the_sheet_s(heading):
+    """#766: a verifier titled the signed sheet `## Test sheet — D161 …`; the comment was skipped, the
+    description's unsigned sheet judged, and T2 said "no verifier named" of a sheet that named one."""
+    body = signed(PASSED)["body"].replace("## Test sheet", heading, 1)
+    verifier, header, rows = pull_request.read_sheet(body)
+    assert verifier and header[0] == "#" and [row["#"] for row in rows] == ["S1"], body
+
+
+@pytest.mark.parametrize("heading", ["## Test sheets", "## Test sheetless notes", "### Test sheet",
+                                     "## Test sheet-like notes"])
+def test_a_heading_that_only_begins_with_the_words_is_not_the_sheet(heading):
+    body = signed(PASSED)["body"].replace("## Test sheet", heading, 1)
+    assert pull_request.read_sheet(body) == ("", [], [])
+
+
+def test_a_second_test_sheet_heading_beside_the_sheet_does_not_hide_it():
+    """#766's other side: a heading may go on, so `## Test sheet — notes` is a sheet heading too; the
+    first section holding a table is the sheet, before or after the notes."""
+    body = signed(PASSED)["body"]
+    notes = "## Test sheet — notes\n\nRe-signed after the rebase; nothing else moved.\n\n"
+    for text in (notes + body, body.replace("## Summary", notes + "## Summary")):
+        verifier, header, rows = pull_request.read_sheet(text)
+        assert verifier and [row["#"] for row in rows] == ["S1"], text
+    assert pull_request.template_text(notes + "<a placeholder left>\n\n" + body) == []
+    # the verifier of #769: notes after the sheet, holding a placeholder, are set aside too
+    assert pull_request.template_text(body + "\n\n" + notes + "<a placeholder left>\n") == [], body
+
+
+def test_the_signed_section_wins_and_a_verifier_line_apart_is_kept():
+    """The verifier of #769: a table-less heading holding the Verifier line lost it, and an earlier run's
+    unsigned table beat the signed one."""
+    body = signed(PASSED)["body"]
+    table = body[body.index("| #"):body.index("\n\n## Summary")]
+    apart = f"## Test sheet — D161\n\nVerifier: session v\n\n## Test sheet — rows\n\n{table}\n"
+    assert pull_request.read_sheet(apart)[0] == "session v" and pull_request.read_sheet(apart)[2]
+    old = table.replace("| S1 |", "| S0 |")
+    earlier = f"## Test sheet (previous run)\n\n{old}\n\n{body}"
+    verifier, header, rows = pull_request.read_sheet(earlier)
+    assert verifier and [row["#"] for row in rows] == ["S1"], earlier
 
 
 def test_the_verifier_named_is_the_signed_sheet_s_not_the_description_s(tmp_path, monkeypatch, capsys):
@@ -1662,3 +1774,54 @@ def test_t2_a_lot_s_sheet_signed_in_a_comment_is_judged_by_the_description_s_del
     monkeypatch.setattr(pull_request, "traces", lambda path: {"alice", "dana"})
     check(tmp_path, base, head, "No sheet here.", monkeypatch, deliverable_line="Deliverable: D1\nDeliverable: D2")
     assert "D2 has no scenario in the sheet" in capsys.readouterr().out
+
+
+WRITTEN = (("S1", "Given an account, when the password is valid, then the dashboard", "automated", "", "", ""),
+           ("S2", "Given the form, when it is submitted, then the page confirms", "explored", "", "", ""))
+
+
+@pytest.mark.parametrize("verifier", ["", "<@handle, or session and the agent session's identifier>",
+                                      "session verifier-7", "dashes", "template", "human only"])
+def test_a_sheet_written_and_not_yet_run_waits_for_its_verifier(tmp_path, capsys, monkeypatch, verifier):
+    """#761: a sheet written before the code, as §7 asks, failed T2 on every pull request until its
+    verifier signed — red was the expected path, and a fault looked the same. Rows written, every
+    result empty, no signed sheet: the run waits (exit 3), said once, never failed."""
+    base, head = change(tmp_path, USER_FACING)
+    rows = WRITTEN
+    if verifier == "dashes":  # the verifier of #772: a result written `—` is empty too
+        rows, verifier = tuple(row[:3] + (dash, "—", "-") for row, dash in zip(WRITTEN, ("—", "*—*"))), ""
+    if verifier == "template":  # the verifier of #772: the template's Result placeholder left as it is
+        rows, verifier = tuple(row[:3] + ("<passed · failed · not verified>", "", "") for row in WRITTEN), ""
+    if verifier == "human only":  # a human-only row waits as an automated one does
+        rows, verifier = (WRITTEN[0], WRITTEN[1][:2] + ("human only — needs a phone",) + WRITTEN[1][3:]), ""
+    assert check(tmp_path, base, head, sheet(*rows, verifier=verifier), monkeypatch) == 3
+    out = capsys.readouterr().out
+    assert "WAITING [T2] the sheet awaits its verifier's signature: S1, S2 have no result yet" in out, out
+    assert "FAIL" not in out and "Pull request rules: waiting for the verifier's signature." in out, out
+
+
+def test_waiting_is_never_a_fault_s_cover(tmp_path, capsys, monkeypatch):
+    """Waiting covers only a sheet whose every result is empty: one result filled, a row with no
+    scenario, a bad kind, or any other finding of the run is a fault, and the run fails."""
+    base, head = change(tmp_path, USER_FACING)
+    filled = (WRITTEN[0][:3] + ("passed", "https://ci.example/run/1", head[:7]), WRITTEN[1])
+    no_scenario = (WRITTEN[0], ("S2", "—", "explored", "", "", ""))
+    bad_kind = (WRITTEN[0], ("S2", "Given x, when y, then z", "by eye", "", "", ""))
+    template_scenario = (WRITTEN[0], ("S2", "<Given …, when …, then …>", "automated", "", "", ""))
+    split = (WRITTEN[0], ("S2", "Given x, when y, then z", "explored", "", "a | b", ""))
+    for rows in (filled, no_scenario, bad_kind, template_scenario, split):
+        assert check(tmp_path, base, head, sheet(*rows), monkeypatch) == 1
+        out = capsys.readouterr().out
+        assert "WAITING" not in out and "FAIL [T2]" in out, out
+    assert check(tmp_path, base, head, sheet(*WRITTEN), monkeypatch, deliverable_line=None) == 1
+    out = capsys.readouterr().out
+    assert "FAIL [K3]" in out and "Pull request rules: waiting" not in out, out
+
+
+def test_a_signed_sheet_with_no_result_is_a_fault_not_a_wait(tmp_path, monkeypatch, capsys):
+    """The verifier signed: an empty result in the signed sheet is theirs to fill, not a wait."""
+    base, head = change(tmp_path, USER_FACING)
+    answer = signed(PASSED, head=head)
+    answer["body"] = sheet(*WRITTEN, verifier="@dana")
+    result, out = signed_check(tmp_path, base, head, monkeypatch, sheet(*WRITTEN), answer, capsys)
+    assert result == 1 and "WAITING" not in out and "result ''" in out, out

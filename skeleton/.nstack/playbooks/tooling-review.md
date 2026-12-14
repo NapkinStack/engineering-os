@@ -47,7 +47,8 @@ tool: that is a person's gesture, outside your session.
 - **Replayed** on events the project already has, starting from the last run's decisions — the
   profile's rows, their records — and what was measured since:
   - a cycle's closure, where it is offered among the decisions due (`framing.md`);
-  - a new module, whose nature may need a tool: a first interface, a first API;
+  - a new module, whose nature may need a tool: a first interface, a first API (`nstack new-module`
+    names this review among its next steps, before the first file of code);
   - a measured friction: a module's checks failing or slow, a session's cost;
   - a tool's success criterion reached or missed, read at a closure (C10);
   - the decider's request.

@@ -108,8 +108,9 @@ PURPOSE: dict[str, tuple[str, tuple[tuple[str, str], ...]]] = {
                      (("a new contract", "nstack new-contract orders"),)),
     "pr-check": ("Checks a pull request as CI does: the test sheet, the cycle it belongs to, the attested "
                  "checks, the approvals and the title. Use it on a description "
-                 "before pushing it. Not for running the checks themselves (use nstack attest), nor the "
-                 "scope (use nstack pr-scope).",
+                 "before pushing it. Not for running the checks (use nstack attest), nor the "
+                 "scope (use nstack pr-scope). Exit 3: only the verifier's signature on a sheet not yet run "
+                 "is short — waiting. A dependency bot's update owes no deliverable, nor a sheet below critical.",
                  (("a description written in a file", "nstack pr-check --base origin/main --body-file pr.md --title 'D12 — web: login'"),)),
     "landed": ("Records what reached this branch outside a pull request; it never refuses. CI "
                "runs it after a push to the default branch. Use it by hand to read a span.",
@@ -117,7 +118,7 @@ PURPOSE: dict[str, tuple[str, tuple[tuple[str, str], ...]]] = {
     "attest": ("Runs the CI's checks here, on a clean head, and records the run on the commit in git, where "
                "the project's checks are attested; checks a run passed are kept while what they "
                "read is unchanged, and a test flaky on two commits in a month is said due for quarantine. Use it before pushing a pull request's head. Not for one module's tests "
-               "(use nstack test).",
+               "(use nstack test). Exit 3: only the sheet waits, for its verifier's signature.",
                (("the head of this branch", "nstack attest --base origin/main --body-file pr.md"),
                 ("something outside the tree changed: run everything", "nstack attest --base origin/main --body-file pr.md --again"),
                 ("a record known unsound", "nstack attest --void abc123 --reason 'ran on a dirty tree'"))),

@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import base64
 import json
+import re
 import os
 import signal
 import subprocess
@@ -43,8 +44,11 @@ def pull_request_jobs() -> dict[str, list[str]]:
         if "pull_request" not in triggers:
             continue
         for job in workflow["jobs"].values():
-            runs = [step["run"] for step in job["steps"] if "run" in step and "install-engine" not in step["run"]]
-            jobs[job["name"]] = runs
+            runs = [step["run"] for step in job["steps"] if "run" in step and "install-engine" not in step["run"]
+                    and not ("/statuses/" in step["run"] and "nstack" not in step["run"])]  # #761: pending first
+            # #761: a name that is an expression carries the required name as its last literal
+            name = job["name"]
+            jobs[re.findall(r"'([^']*)'", name)[-1] if "${{" in name else name] = runs
     return jobs
 
 
@@ -107,6 +111,64 @@ def test_a_failed_check_is_recorded_failed_and_every_check_still_runs(tmp_path, 
     assert [(c["name"], c["passed"]) for c in record["checks"]] == [("Fails", False), ("Passes", True)]
     assert "broken" in record["checks"][0]["steps"][0]["output"]
     assert "FAIL [attest] Fails" in capsys.readouterr().out
+
+
+WAITS = (attest.Check("Passes", (attest.Step("echo", "say it", "echo all good"),)),
+         attest.Check(attest.SHEET_CHECK, (attest.Step("nstack pr-check", "Test sheet and cycle", "exit 3"),)))
+
+
+def test_a_sheet_waiting_for_its_verifier_is_recorded_waiting_and_exits_3(tmp_path, monkeypatch, capsys):
+    """#761: pr-check's third outcome, read by attest: recorded not passed and waiting, said WAITING,
+    exit 3 — and shown pending, never failure, where a status is written. Another check's 3 fails."""
+    head = project(tmp_path)
+    monkeypatch.setattr(attest, "CHECKS", WAITS)
+    shown = {}
+    monkeypatch.setattr(attest, "_show", lambda root, commit, passed, total, voided=None, waiting=False:
+                        shown.update(passed=passed, total=total, waiting=waiting) or "shown")
+    assert attest.run(tmp_path, "HEAD", None, "") == attest.WAITING
+    [record] = records(tmp_path, head)
+    assert [(c["name"], c["passed"], c.get("waiting")) for c in record["checks"]] == [
+        ("Passes", True, None), ("Test sheet and cycle", False, True)]
+    out = capsys.readouterr().out
+    assert "WAITING [attest] Test sheet and cycle: the verifier's signature" in out and "FAIL" not in out, out
+    assert "attested: 1 of 2, waiting for the verifier's signature" in out and shown["waiting"] is True, out
+    monkeypatch.setattr(attest, "CHECKS", (*FAILING, WAITS[1]))
+    assert attest.run(tmp_path, "HEAD", None, "") == 1  # a fault beside the wait: the run fails
+    assert shown["waiting"] is False, shown  # the verifier of #772: and shows failure, never pending
+    capsys.readouterr()
+    monkeypatch.setattr(attest, "CHECKS", (attest.Check("Other", (attest.Step("x", "x", "exit 3"),)),))
+    assert attest.run(tmp_path, "HEAD", None, "") == 1
+    assert "FAIL [attest] Other" in capsys.readouterr().out
+    # The verifier of #772: the sheet's own check failing is a fault, even beside a step that waits.
+    for steps in (("exit 1",), ("exit 3", "exit 1")):
+        sheet = attest.Check(attest.SHEET_CHECK, tuple(attest.Step("s", "s", command) for command in steps))
+        monkeypatch.setattr(attest, "CHECKS", (WAITS[0], sheet))
+        assert attest.run(tmp_path, "HEAD", None, "") == 1, steps
+        out = capsys.readouterr().out
+        assert "FAIL [attest] Test sheet and cycle" in out and "WAITING" not in out, out
+        assert shown["waiting"] is False and not records(tmp_path, head)[-1]["checks"][1].get("waiting"), steps
+
+
+def test_waiting_is_shown_pending_on_github(monkeypatch):
+    from napkinstack import hold
+
+    sent = {}
+
+    class Answer:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+    monkeypatch.setattr(hold, "_forge", lambda root, remote: ("https://api.github.com", "o/r", "t"))
+    monkeypatch.setattr(attest, "_remote", lambda root: "origin")
+    monkeypatch.setattr(attest.urllib.request, "urlopen",
+                        lambda request, timeout: sent.update(json.loads(request.data)) or Answer())
+    attest._show(Path("."), "abc", 4, 5, waiting=True)
+    assert sent["state"] == "pending" and sent["description"].startswith("awaiting the verifier's signature"), sent
+    attest._show(Path("."), "abc", 4, 5)
+    assert sent["state"] == "failure"
 
 
 def test_a_second_run_is_a_second_line_and_the_latest_is_the_record(tmp_path, monkeypatch):
@@ -1746,3 +1808,27 @@ def test_a_root_markdown_symbolic_link_stays_an_input(tmp_path):
     os.symlink("uv.lock", root / "x.md")
     git(root, "commit", "-q", "-am", "relink")
     assert before and attest.inputs(root, base) != before
+
+
+def _waiting_record(failing: str | None = None) -> dict:
+    checks = [{"name": check.name, "passed": check.name != failing} for check in attest.CHECKS
+              if check.name != attest.SHEET_CHECK]
+    return {"checks": [*checks, {"name": attest.SHEET_CHECK, "passed": False, "waiting": True}],
+            "by": "test <test@example.invalid>", "at": "2026-12-14T00:00:00Z"}
+
+
+@pytest.mark.parametrize("required", [False, True])
+def test_a_record_waiting_for_the_verifier_is_no_a2_fault(tmp_path, monkeypatch, capsys, required):
+    """The verifier of #772: a record whose sheet only waits failed A2 where the status is not required —
+    red, where 05-workflow §7 says pending. The run's own T2 judges the sheet; the record's wait is none."""
+    base, _ = change(tmp_path, "attested")
+    monkeypatch.setattr(attest, "latest", lambda root, head: _waiting_record())
+    monkeypatch.setattr(pull_request, "status_required", lambda root: required)
+    _, out = judged(tmp_path, base, monkeypatch, capsys)
+    assert "[A2]" not in out, out
+    other = next(check.name for check in attest.CHECKS if check.name != attest.SHEET_CHECK)
+    monkeypatch.setattr(attest, "latest", lambda root, head: _waiting_record(failing=other))
+    _, out = judged(tmp_path, base, monkeypatch, capsys)
+    assert "[A2]" in out, "a fault beside the wait is said"
+    if not required:
+        assert f"(failed: {other})" in out, out
