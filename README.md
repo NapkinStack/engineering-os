@@ -67,6 +67,11 @@ uv tool install napkinstack --with-executables-from pre-commit   # prerequisites
 nstack init my-project
 ```
 
+**Supported systems: Linux and macOS.** Every pull request runs the suite on Linux; macOS runs
+it on each change of the default branch, every night, and on the pull requests that touch the
+shell scripts or the sandbox. On Windows, run nstack inside WSL: its scripts, and the
+projects' own, assume bash, and the suite does not run on native Windows.
+
 To try it without installing anything, or to install it from this repository instead of the
 registry — always pinned to a release tag:
 

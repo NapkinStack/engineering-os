@@ -66,13 +66,21 @@ def test_an_ignored_stub_is_named(tmp_path, stub):
     assert attest.unwritable(root) == [".mcp.json"]
 
 
-def test_a_fifo_or_a_socket_a_tool_left_is_no_sandbox_s(tmp_path):
+@pytest.mark.skipif(not hasattr(os, "mkfifo"), reason="FIFOs and Unix sockets are POSIX")
+def test_a_fifo_or_a_socket_a_tool_left_is_no_sandbox_s(tmp_path, monkeypatch):
     import socket
 
     root = _repo(tmp_path)
     os.mkfifo(root / ".github/dev.fifo")
-    with socket.socket(socket.AF_UNIX) as sock:
-        sock.bind(str(root / "dev.sock"))
+    # Bound by a relative path: a socket's path holds at most 104 to 108 bytes, and a long
+    # TMPDIR (a sandbox's, a Mac's /var/folders/…) passes that limit.
+    monkeypatch.chdir(root)
+    try:
+        sock = socket.socket(socket.AF_UNIX)
+        sock.bind("dev.sock")
+    except PermissionError:  # a sandbox's seccomp filter may refuse Unix sockets, or binding one
+        pytest.skip("this environment forbids Unix sockets")
+    with sock:
         assert attest.unwritable(root) == []
 
 
