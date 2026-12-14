@@ -1789,7 +1789,7 @@ def test_a_sheet_written_and_not_yet_run_waits_for_its_verifier(tmp_path, capsys
     base, head = change(tmp_path, USER_FACING)
     rows = WRITTEN
     if verifier == "dashes":  # the verifier of #772: a result written `—` is empty too
-        rows, verifier = tuple(row[:3] + ("—", "—", "-") for row in WRITTEN), ""
+        rows, verifier = tuple(row[:3] + (dash, "—", "-") for row, dash in zip(WRITTEN, ("—", "*—*"))), ""
     assert check(tmp_path, base, head, sheet(*rows, verifier=verifier), monkeypatch) == 3
     out = capsys.readouterr().out
     assert "WAITING [T2] the sheet awaits its verifier's signature: S1, S2 have no result yet" in out, out

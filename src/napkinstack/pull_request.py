@@ -738,7 +738,7 @@ def check_sheet(body: str, head: str, reasons: list[str], fail: Fail,
     # #761: rows written, every result empty (blank or a dash), no signed sheet — the sheet waits for its verifier, which is
     # no fault: said once, the run waits (exit 3). Any row that does not read well is judged as ever.
     waiting = wait is not None and all(
-        not _split(row, len(header)) and (row["result"].strip() in EMPTY or not _result(row["result"]))
+        not _split(row, len(header)) and (row["result"].strip() in EMPTY or _result(row["result"]) in EMPTY)
         and row["given · when · then"] not in EMPTY and not PLACEHOLDER.fullmatch(row["given · when · then"])
         and (row["kind"].lower() in KINDS or HUMAN_ONLY.fullmatch(row["kind"])) for row in rows)
     if not verifier:
@@ -1492,7 +1492,8 @@ def check_attested(root: Path, head: str, fail, warn=lambda message: None) -> st
     if os.environ.get("NSTACK_ATTESTING") == head:
         return "attested — this run is the record being made"
     if status_required(root):
-        if record is not None and (record.get("void") or not all(check["passed"] for check in record["checks"])
+        if record is not None and (record.get("void") or not all(check["passed"] or check.get("waiting")
+                                                                 for check in record["checks"])
                                    or any(attest.kept_from_voided(root, check, head) for check in record["checks"])):
             # The status is the last attest that could post one; a later run without a token is in the
             # notes only — said, since the forge's green may be an earlier record's.
@@ -1527,7 +1528,8 @@ def check_attested(root: Path, head: str, fail, warn=lambda message: None) -> st
         return "attested — the record of the head keeps a voided run"
     names = [check["name"] for check in record["checks"]]
     missing = [check.name for check in attest.CHECKS if check.name not in names]
-    failed = [check["name"] for check in record["checks"] if not check["passed"]]
+    # #761: a sheet that only waits for its verifier is no fault of the record: this run's T2 judges the sheet.
+    failed = [check["name"] for check in record["checks"] if not check["passed"] and not check.get("waiting")]
     if missing or failed:
         said = "; ".join(part for part in (f"missing: {', '.join(missing)}" if missing else "",
                                            f"failed: {', '.join(failed)}" if failed else "") if part)

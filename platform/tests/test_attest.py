@@ -1800,3 +1800,27 @@ def test_a_root_markdown_symbolic_link_stays_an_input(tmp_path):
     os.symlink("uv.lock", root / "x.md")
     git(root, "commit", "-q", "-am", "relink")
     assert before and attest.inputs(root, base) != before
+
+
+def _waiting_record(failing: str | None = None) -> dict:
+    checks = [{"name": check.name, "passed": check.name != failing} for check in attest.CHECKS
+              if check.name != attest.SHEET_CHECK]
+    return {"checks": [*checks, {"name": attest.SHEET_CHECK, "passed": False, "waiting": True}],
+            "by": "test <test@example.invalid>", "at": "2026-12-14T00:00:00Z"}
+
+
+@pytest.mark.parametrize("required", [False, True])
+def test_a_record_waiting_for_the_verifier_is_no_a2_fault(tmp_path, monkeypatch, capsys, required):
+    """The verifier of #772: a record whose sheet only waits failed A2 where the status is not required —
+    red, where 05-workflow §7 says pending. The run's own T2 judges the sheet; the record's wait is none."""
+    base, _ = change(tmp_path, "attested")
+    monkeypatch.setattr(attest, "latest", lambda root, head: _waiting_record())
+    monkeypatch.setattr(pull_request, "status_required", lambda root: required)
+    _, out = judged(tmp_path, base, monkeypatch, capsys)
+    assert "[A2]" not in out, out
+    other = next(check.name for check in attest.CHECKS if check.name != attest.SHEET_CHECK)
+    monkeypatch.setattr(attest, "latest", lambda root, head: _waiting_record(failing=other))
+    _, out = judged(tmp_path, base, monkeypatch, capsys)
+    assert "[A2]" in out, "a fault beside the wait is said"
+    if not required:
+        assert f"(failed: {other})" in out, out
