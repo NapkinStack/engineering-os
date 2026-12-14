@@ -75,7 +75,11 @@ def test_a_fifo_or_a_socket_a_tool_left_is_no_sandbox_s(tmp_path, monkeypatch):
     # Bound by a relative path: a socket's path holds at most 104 to 108 bytes, and a long
     # TMPDIR (a sandbox's, a Mac's /var/folders/…) passes that limit.
     monkeypatch.chdir(root)
-    with socket.socket(socket.AF_UNIX) as sock:
+    try:
+        sock = socket.socket(socket.AF_UNIX)
+    except PermissionError:  # a sandbox's seccomp filter may refuse Unix sockets outright
+        pytest.skip("this environment forbids Unix sockets")
+    with sock:
         sock.bind("dev.sock")
         assert attest.unwritable(root) == []
 
