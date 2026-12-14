@@ -139,6 +139,14 @@ def test_a_sheet_waiting_for_its_verifier_is_recorded_waiting_and_exits_3(tmp_pa
     monkeypatch.setattr(attest, "CHECKS", (attest.Check("Other", (attest.Step("x", "x", "exit 3"),)),))
     assert attest.run(tmp_path, "HEAD", None, "") == 1
     assert "FAIL [attest] Other" in capsys.readouterr().out
+    # The verifier of #772: the sheet's own check failing is a fault, even beside a step that waits.
+    for steps in (("exit 1",), ("exit 3", "exit 1")):
+        sheet = attest.Check(attest.SHEET_CHECK, tuple(attest.Step("s", "s", command) for command in steps))
+        monkeypatch.setattr(attest, "CHECKS", (WAITS[0], sheet))
+        assert attest.run(tmp_path, "HEAD", None, "") == 1, steps
+        out = capsys.readouterr().out
+        assert "FAIL [attest] Test sheet and cycle" in out and "WAITING" not in out, out
+        assert shown["waiting"] is False and not records(tmp_path, head)[-1]["checks"][1].get("waiting"), steps
 
 
 def test_waiting_is_shown_pending_on_github(monkeypatch):
