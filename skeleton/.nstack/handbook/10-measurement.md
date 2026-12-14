@@ -76,7 +76,8 @@ degrading quietly — well before incidents go up.
 
 ### Out-of-cycle PR rate
 
-The share of delivery pull requests carrying the `out-of-cycle` label. Low: the cycles
+The share of delivery pull requests carrying the `out-of-cycle` label. A dependency bot's update
+(`05-workflow.md` §7) is maintenance, not delivery: counted apart, never in this share. Low: the cycles
 bound the work. Rising: either incidents are rising, or the framing no longer matches what
 the team really does — re-frame.
 
