@@ -1724,3 +1724,45 @@ def test_t2_a_lot_s_sheet_signed_in_a_comment_is_judged_by_the_description_s_del
     monkeypatch.setattr(pull_request, "traces", lambda path: {"alice", "dana"})
     check(tmp_path, base, head, "No sheet here.", monkeypatch, deliverable_line="Deliverable: D1\nDeliverable: D2")
     assert "D2 has no scenario in the sheet" in capsys.readouterr().out
+
+
+WRITTEN = (("S1", "Given an account, when the password is valid, then the dashboard", "automated", "", "", ""),
+           ("S2", "Given the form, when it is submitted, then the page confirms", "explored", "", "", ""))
+
+
+@pytest.mark.parametrize("verifier", ["", "<@handle, or session and the agent session's identifier>",
+                                      "session verifier-7"])
+def test_a_sheet_written_and_not_yet_run_waits_for_its_verifier(tmp_path, capsys, monkeypatch, verifier):
+    """#761: a sheet written before the code, as §7 asks, failed T2 on every pull request until its
+    verifier signed — red was the expected path, and a fault looked the same. Rows written, every
+    result empty, no signed sheet: the run waits (exit 3), said once, never failed."""
+    base, head = change(tmp_path, USER_FACING)
+    assert check(tmp_path, base, head, sheet(*WRITTEN, verifier=verifier), monkeypatch) == 3
+    out = capsys.readouterr().out
+    assert "WAITING [T2] the sheet awaits its verifier's signature: S1, S2 have no result yet" in out, out
+    assert "FAIL" not in out and "Pull request rules: waiting for the verifier's signature." in out, out
+
+
+def test_waiting_is_never_a_fault_s_cover(tmp_path, capsys, monkeypatch):
+    """Waiting covers only a sheet whose every result is empty: one result filled, a row with no
+    scenario, a bad kind, or any other finding of the run is a fault, and the run fails."""
+    base, head = change(tmp_path, USER_FACING)
+    filled = (WRITTEN[0][:3] + ("passed", "https://ci.example/run/1", head[:7]), WRITTEN[1])
+    no_scenario = (WRITTEN[0], ("S2", "—", "explored", "", "", ""))
+    bad_kind = (WRITTEN[0], ("S2", "Given x, when y, then z", "by eye", "", "", ""))
+    for rows in (filled, no_scenario, bad_kind):
+        assert check(tmp_path, base, head, sheet(*rows), monkeypatch) == 1
+        out = capsys.readouterr().out
+        assert "WAITING" not in out and "FAIL [T2]" in out, out
+    assert check(tmp_path, base, head, sheet(*WRITTEN), monkeypatch, deliverable_line=None) == 1
+    out = capsys.readouterr().out
+    assert "FAIL [K3]" in out and "Pull request rules: waiting" not in out, out
+
+
+def test_a_signed_sheet_with_no_result_is_a_fault_not_a_wait(tmp_path, monkeypatch, capsys):
+    """The verifier signed: an empty result in the signed sheet is theirs to fill, not a wait."""
+    base, head = change(tmp_path, USER_FACING)
+    answer = signed(PASSED, head=head)
+    answer["body"] = sheet(*WRITTEN, verifier="@dana")
+    result, out = signed_check(tmp_path, base, head, monkeypatch, sheet(*WRITTEN), answer, capsys)
+    assert result == 1 and "WAITING" not in out and "result ''" in out, out
