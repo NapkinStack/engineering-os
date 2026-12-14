@@ -79,7 +79,13 @@ def test_fold_keeps_the_folder_s_readme(tmp_path):
     ("D011.md", "| D11 | x | Done |\n", "D011.md: a fragment is named D<n>.md"),
     ("D11", "| D11 | x | Done |\n", "D11: a fragment is named D<n>.md"),
     ("D11.txt", "| D11 | x | Done |\n", "D11.txt: a fragment is named D<n>.md"),
+    ("D11.md~", "| D11 | x | Done |\n", "D11.md~: a fragment is named D<n>.md"),
+    ("D11.md", "| **D11** | x | Done |\n", "D11.md holds the row of no D<n>"),
+    ("D11.md", "| D11x | x | Done |\n", "D11.md holds the row of no D<n>"),
+    ("D11.md", "| # | What | Status |\n|---|---|---|\n| D11 | x | Done |\n", "D11.md: one row, found 3"),
+    ("D1.md", "| D1 | **One again** | Done |\n", "D1 already has its row in workstreams.md"),
 ])
+
 def test_a_wrong_fragment_is_refused_naming_the_file_and_the_action(tmp_path, name, row, said):
     root = tree(tmp_path, {name: row})
     with pytest.raises(register.Wrong, match=said):
@@ -125,4 +131,11 @@ def test_a_register_with_no_place_for_the_rows_is_said(tmp_path, text, said):
     root = tree(tmp_path, {"D11.md": "| D11 | x | Done |\n"})
     (root / "docs/governance/workstreams.md").write_text(text, encoding="utf-8")
     with pytest.raises(register.Wrong, match=said):
+        register.folded(root)
+
+
+def test_a_folder_in_the_fragments_is_refused_as_misnamed(tmp_path):
+    root = tree(tmp_path, {})
+    (root / "docs/governance/workstreams.d/D11.md").mkdir()
+    with pytest.raises(register.Wrong, match="D11.md: a fragment is named D<n>.md"):
         register.folded(root)

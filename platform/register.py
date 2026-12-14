@@ -36,7 +36,7 @@ def fragments(root: Path) -> list[tuple[int, Path, str]]:
         if path.name == "README.md":
             continue
         name = NAME.fullmatch(path.name)
-        if not name:
+        if not name or not path.is_file():
             raise Wrong(f"{path.name}: a fragment is named D<n>.md, after the row it holds — rename it")
         rows = [line for line in path.read_text(encoding="utf-8").splitlines() if line.startswith("|")]
         if len(rows) != 1:
