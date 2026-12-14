@@ -18,7 +18,8 @@ request run leaves the record to it (D221): notes start no run, a status is an e
 A record is *attested*, never *checked*: it makes a claim traceable, not true.
 
 Usage :  nstack attest [--root ROOT] [--base BASE] [--body-file FILE] [--labels a,b] [--accept-identity]
-Output:  0 when every check passed, 1 otherwise — the record is written either way.
+Output:  0 when every check passed, 3 when the only one short waits for the verifier's signature
+         (pending on GitHub), 1 otherwise — the record is written either way.
 """
 
 from __future__ import annotations
@@ -44,6 +45,8 @@ from napkinstack import provenance
 NOTES = "nstack/checks"
 RECORD = "attested-checks/v1"
 CONTEXT = "nstack / local checks"
+SHEET_CHECK = "Test sheet and cycle"
+WAITING = 3  # pr-check's exit when the only thing short is the verifier's signature (#761)
 KEPT = 64 * 1024  # bytes of a step's output kept in the record; the whole is hashed
 
 
@@ -84,7 +87,7 @@ CHECKS: tuple[Check, ...] = (
              '{ cat "$NSTACK_BODY"; git log --format=%B "$NSTACK_BASE..HEAD"; } > "$NSTACK_TMP/said.txt" '
              '&& pre-commit run no-session-link --hook-stage commit-msg --commit-msg-filename "$NSTACK_TMP/said.txt"'),
     )),
-    Check("Test sheet and cycle", (
+    Check(SHEET_CHECK, (
         Step("nstack pr-check", "Test sheet and cycle",
              'nstack pr-check --root . --base "$NSTACK_BASE" --body-file "$NSTACK_BODY"'),)),
     Check("Module checks", (
@@ -371,7 +374,7 @@ def _session(root: Path, commit: str) -> str | None:
     return trailers.strip().splitlines()[0] if trailers.strip() else None
 
 
-def _show(root: Path, commit: str, passed: int, total: int, voided: str | None = None) -> str:
+def _show(root: Path, commit: str, passed: int, total: int, voided: str | None = None, waiting: bool = False) -> str:
     """The forge's display, when there is one and a token: never a judgement, a view of the record."""
     from napkinstack import hold  # the one reading of the project's GitHub
 
@@ -379,8 +382,12 @@ def _show(root: Path, commit: str, passed: int, total: int, voided: str | None =
     if forge is None:
         return hold.unshown(root)
     api, repo, token = forge
-    body = json.dumps({"state": "success" if passed == total and voided is None else "failure", "context": CONTEXT,
+    # #761: waiting for the verifier is pending, never failure — what remains is a person's act, not a fault
+    state = ("success" if passed == total and voided is None else
+             "pending" if waiting and voided is None else "failure")
+    body = json.dumps({"state": state, "context": CONTEXT,
                        "description": f"voided: {voided}"[:140] if voided is not None
+                       else f"awaiting the verifier's signature; attested: {passed} of {total}" if state == "pending"
                        else f"attested: {passed} of {total}"}).encode()
     request = urllib.request.Request(f"{api}/repos/{repo}/statuses/{commit}", data=body, method="POST",
                                      headers={"Accept": "application/vnd.github+json",
@@ -1134,9 +1141,15 @@ def run(root: Path, base: str, body_file: Path | None, labels: str | None, accep
                                   "sha256": hashlib.sha256(output.encode("utf-8", "replace")).hexdigest()})
                     outputs.append(output)
                 passed = all(step["exit"] == 0 for step in steps)
+                # #761: pr-check's third outcome — the sheet waits for its verifier's signature — is no fault;
+                # recorded as not passed, and said as waiting. Only pr-check's exit means it: another
+                # command's 3 is a failure.
+                waiting = (not passed and check.name == SHEET_CHECK
+                           and all(step["exit"] in (0, WAITING) for step in steps))
                 results.append({"name": check.name, "passed": passed, "steps": steps,
+                                **({"waiting": True} if waiting else {}),
                                 **({"inputs": digest} if check.kept and digest else {})})
-                failed = "; ".join(f"{s['label']} exited {s['exit']}" for s in steps if s["exit"])
+                failed = "" if waiting else "; ".join(f"{s['label']} exited {s['exit']}" for s in steps if s["exit"])
                 # D358 (#696): a kept check's pass says it ran, so that a landing's cost is read, not timed.
                 ran = f": run in full — {_why_run(again, digest, base_commit, origin)}" if check.kept else ""
                 if held:
@@ -1144,8 +1157,9 @@ def run(root: Path, base: str, body_file: Path | None, labels: str | None, accep
                     ran += (f": {len(held)} of {len(check.steps)} steps kept from the record of {first} — same commit, "
                             "base, engine and person; "
                             + ", ".join(s.label for s in check.steps if s.label not in held) + " run")
-                print(f"FAIL [attest] {check.name}: {failed}" if failed else f"ok   [attest] {check.name}{ran}",
-                      flush=True)
+                print(f"FAIL [attest] {check.name}: {failed}" if failed else
+                      f"WAITING [attest] {check.name}: the verifier's signature" if waiting else
+                      f"ok   [attest] {check.name}{ran}", flush=True)
                 for step, whole in zip(steps, outputs):
                     if step["exit"]:
                         print("\n".join(f"       {line}" for line in why(whole)), flush=True)
@@ -1178,15 +1192,18 @@ def run(root: Path, base: str, body_file: Path | None, labels: str | None, accep
     subprocess.run(["git", "notes", f"--ref={NOTES}", "add", "--force", "--file=-", commit], cwd=root,
                    input=lines, text=True, capture_output=True, check=True)
     passed = sum(1 for result in results if result["passed"])
+    waits = sum(1 for result in results if result.get("waiting"))
     where = "local only: no remote"
     if remote is not None:
         pushed = _git(root, "push", "--quiet", remote, f"refs/notes/{NOTES}", check=False)
         where = f"pushed to {remote}" if pushed.returncode == 0 else f"NOT pushed to {remote}: {pushed.stderr.strip()}"
-    print(f"Record of {commit[:12]}: attested: {passed} of {len(results)}; {where}; {_show(root, commit, passed, len(results))}.")
+    print(f"Record of {commit[:12]}: attested: {passed} of {len(results)}"
+          + (", waiting for the verifier's signature" if waits else "")
+          + f"; {where}; {_show(root, commit, passed, len(results), waiting=bool(waits))}.")
     due = quarantine_due(root, record)
     for line in due:
         print(line)
     if due:
         print("      Action: quarantine each in its module's MANIFEST.yaml — evidence.quarantined: {test, issue, owner, "
               "until}, until within 30 days — or fix it (.nstack/playbooks/tests.md §5).")
-    return 0 if passed == len(results) else 1
+    return 0 if passed == len(results) else WAITING if passed + waits == len(results) else 1

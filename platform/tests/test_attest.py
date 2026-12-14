@@ -109,6 +109,55 @@ def test_a_failed_check_is_recorded_failed_and_every_check_still_runs(tmp_path, 
     assert "FAIL [attest] Fails" in capsys.readouterr().out
 
 
+WAITS = (attest.Check("Passes", (attest.Step("echo", "say it", "echo all good"),)),
+         attest.Check(attest.SHEET_CHECK, (attest.Step("nstack pr-check", "Test sheet and cycle", "exit 3"),)))
+
+
+def test_a_sheet_waiting_for_its_verifier_is_recorded_waiting_and_exits_3(tmp_path, monkeypatch, capsys):
+    """#761: pr-check's third outcome, read by attest: recorded not passed and waiting, said WAITING,
+    exit 3 — and shown pending, never failure, where a status is written. Another check's 3 fails."""
+    head = project(tmp_path)
+    monkeypatch.setattr(attest, "CHECKS", WAITS)
+    shown = {}
+    monkeypatch.setattr(attest, "_show", lambda root, commit, passed, total, voided=None, waiting=False:
+                        shown.update(passed=passed, total=total, waiting=waiting) or "shown")
+    assert attest.run(tmp_path, "HEAD", None, "") == attest.WAITING
+    [record] = records(tmp_path, head)
+    assert [(c["name"], c["passed"], c.get("waiting")) for c in record["checks"]] == [
+        ("Passes", True, None), ("Test sheet and cycle", False, True)]
+    out = capsys.readouterr().out
+    assert "WAITING [attest] Test sheet and cycle: the verifier's signature" in out and "FAIL" not in out, out
+    assert "attested: 1 of 2, waiting for the verifier's signature" in out and shown["waiting"] is True, out
+    monkeypatch.setattr(attest, "CHECKS", (*FAILING, WAITS[1]))
+    assert attest.run(tmp_path, "HEAD", None, "") == 1  # a fault beside the wait: the run fails
+    capsys.readouterr()
+    monkeypatch.setattr(attest, "CHECKS", (attest.Check("Other", (attest.Step("x", "x", "exit 3"),)),))
+    assert attest.run(tmp_path, "HEAD", None, "") == 1
+    assert "FAIL [attest] Other" in capsys.readouterr().out
+
+
+def test_waiting_is_shown_pending_on_github(monkeypatch):
+    from napkinstack import hold
+
+    sent = {}
+
+    class Answer:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+    monkeypatch.setattr(hold, "_forge", lambda root, remote: ("https://api.github.com", "o/r", "t"))
+    monkeypatch.setattr(attest, "_remote", lambda root: "origin")
+    monkeypatch.setattr(attest.urllib.request, "urlopen",
+                        lambda request, timeout: sent.update(json.loads(request.data)) or Answer())
+    attest._show(Path("."), "abc", 4, 5, waiting=True)
+    assert sent["state"] == "pending" and sent["description"].startswith("awaiting the verifier's signature"), sent
+    attest._show(Path("."), "abc", 4, 5)
+    assert sent["state"] == "failure"
+
+
 def test_a_second_run_is_a_second_line_and_the_latest_is_the_record(tmp_path, monkeypatch):
     head = project(tmp_path)
     monkeypatch.setattr(attest, "CHECKS", FAILING)
