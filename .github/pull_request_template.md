@@ -2,8 +2,10 @@
 
 ## Workstream
 
-<Its number and its row in `docs/governance/workstreams.md` — the number taken when the branch
-is brought current with `main` (D98). One workstream, one pull request.>
+<Its number and its row, written as its own file `docs/governance/workstreams.d/D<n>.md` (D403)
+— the number taken when the branch is brought current with `main`, after the highest of the register
+and of `workstreams.d/` (D98). One workstream, one pull
+request.>
 
 ## What it changes
 

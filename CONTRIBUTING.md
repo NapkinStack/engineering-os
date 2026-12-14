@@ -44,7 +44,7 @@ The sections below are the detail.
 
 ```mermaid
 flowchart LR
-    C["Workstream<br/>workstreams.md"]:::tracking --> P["A plan, when the work<br/>needs one — deleted at the merge"]:::tracking
+    C["Workstream<br/>workstreams.d/D&lt;n&gt;.md"]:::tracking --> P["A plan, when the work<br/>needs one — deleted at the merge"]:::tracking
     P --> T["A failing test<br/>platform/tests/run.sh"]:::code
     T --> I["Implementation<br/>test green"]:::code
     I --> V["Verifications<br/>hooks · fitness · fresh clone"]:::code
@@ -89,8 +89,9 @@ or the first release carrying the fix — `nstack update --ref vX.Y.Z`.
 - **One workstream = one pull request**, never two together. In the issue and pull
   request templates, "the module" reads "the workstream".
 - **Current before the pull request**: merge `main` into the branch as the last thing before
-  opening it, and take the workstream's number in the register then — two branches that
-  each took the next number on the same morning conflict on that row (D98). A conflict that
+  opening it, and take the workstream's number then, after the highest of the register and of
+  its fragments waiting in `docs/governance/workstreams.d/` — two branches that each took the
+  next number on the same morning conflict on that file (D98, D403). A conflict that
   appears while the pull request waits is its author's to settle.
 - **Gone once merged**: the branch is deleted at the merge — the forge does it here (G16) —
   and so are the local branch and its worktree (D100).
@@ -152,8 +153,10 @@ blue: PyPI. Decision: [ADR-0002](docs/adr/0002-distribute-napkinstack-on-pypi.md
    paragraph when taking it costs more than reading it; `release.yml` refuses to publish a
    version whose section is missing. In the same pull request, the front page's status line
    and its two install lines name the new version: `README.md` is the registry's page, frozen
-   at the tag, and the oracle refuses another version there. A maintainer approves it, then
-   it merges.
+   at the tag, and the oracle refuses another version there. The register's fragments are
+   folded in the same pull request: `uv run python platform/register.py fold` moves each
+   `docs/governance/workstreams.d/D<n>.md` into `docs/governance/workstreams.md` (D403). A
+   maintainer approves it, then it merges.
 2. With a maintainer's explicit consent, the agent tags the merged commit —
    `git tag -a vX.Y.Z -m "NapkinStack vX.Y.Z" <commit>` — and pushes it under its App.
 3. Approve the deployment in GitHub Actions ("Review deployments").
