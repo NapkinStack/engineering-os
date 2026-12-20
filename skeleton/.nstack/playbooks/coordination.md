@@ -123,9 +123,10 @@ both see.
 ## Never
 
 - Author a change you also verify, or approve your own work.
-- Start a session under the identity of a peer that judges your work (`nstack agent run`, `nstack
-  agent token`): its approval would be yours. Ask the person to start it
-  (`pause-and-resume.md`, *Tell your person*).
+- Put anything of your own into the session of a peer that judges your work. It starts through
+  its own fixed command, versioned in the project (its role, its note), and with the brief above,
+  never with a prompt you wrote. Never mint its token (`nstack agent token`) or act under its
+  identity: its approval would be yours.
 - Claim a deliverable for another agent, or move another agent's hold.
 - Push to another author's branch, or fix its code yourself: send the finding back.
 - Decide for the decider: a scope, an appetite, a stop.

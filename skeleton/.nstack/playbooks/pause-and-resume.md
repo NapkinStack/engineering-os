@@ -55,9 +55,9 @@ task:
 next one. At a boundary past the budget, or at any boundary when none is written, say it in one
 sentence — the boundary reached, what a restart buys (less paid per turn, a sharper reading), and
 the gesture: you write the note and stop, they open a new session and say "resume from the note". If they go on, go on: it is their
-call. A coordinator that asks for a peer's restart gives the person the peer's brief with it
-(`nstack agent brief`, `coordination.md`), and never starts the session itself under the
-identity of a peer that judges its work. With no budget written, propose its line for `docs/project/rules/pause-and-resume.md` once
+call. A coordinator that restarts a peer, or asks the person to, uses the peer's own fixed start
+command, versioned in the project, and its brief (`nstack agent brief`, `coordination.md`):
+nothing it wrote about the work the peer judges goes in. With no budget written, propose its line for `docs/project/rules/pause-and-resume.md` once
 in the session, with what the tool's window is; the decider's word writes it, "none" included.
 Your tool may show how full its context is (a status line, `/status`, `/context`); a reminder
 that reads it is an agent-side tool, added by a tooling review against a measured cost
