@@ -814,10 +814,12 @@ def _claude_settings(name: str, sockets: bool = False) -> Path:
     """Claude Code's settings of the agent's own, added to the person's (D199): their sandbox, when
     on, cuts the forge — the agent's git and gh go nowhere — and lets it write nowhere outside its
     clone, gh's folder included. This opens the agent's hosts, that folder and a cache of its own
-    where builds and tests write (D212); Unix sockets only on the project's answer. It never turns
+    where builds and tests write (D212); Unix sockets only on the project's answer. It denies reading
+    each sibling agent's key and gh folder, never their caches (D406, #780). It never turns
     the sandbox off, nor touches a hook or a permission of theirs. In the file, it owns
-    `sandbox.network`, `sandbox.filesystem.allowWrite` and the `env` keys it sets, laid again at
-    each run; any other key — `model`, `effortLevel`, a hook — is the person's and kept (D299, #561)."""
+    `sandbox.network`, `sandbox.filesystem.allowWrite`, the `denyRead` entries under the agents'
+    folder and the `env` keys it sets, laid again at each run; any other key — `model`,
+    `effortLevel`, a hook — is the person's and kept (D299, #561)."""
     folder = home() / name
     cache = folder / "cache"
     cache.mkdir(parents=True, exist_ok=True)
@@ -843,7 +845,14 @@ def _claude_settings(name: str, sockets: bool = False) -> Path:
     settings = read
     sandbox = settings["sandbox"] = _mapping(settings.get("sandbox"))
     sandbox["network"] = network  # whole: a socket answer turned to no drops allowAllUnixSockets
-    sandbox["filesystem"] = {**_mapping(sandbox.get("filesystem")), "allowWrite": [str(folder / "gh"), str(cache)]}
+    filesystem = _mapping(sandbox.get("filesystem"))
+    # its siblings' keys and gh folders, never their caches, where a coordinator reads a resume note (D406, #780)
+    siblings = [str(path.parent / part) for path in sorted(home().glob("*/key.pem")) if path.parent.name != name
+                for part in ("key.pem", "gh")]
+    kept = [entry for entry in filesystem.get("denyRead") or [] if isinstance(entry, str)
+            and not entry.startswith(str(home()) + os.sep)]  # an entry under the agents' folder is nstack's
+    sandbox["filesystem"] = {**filesystem, "allowWrite": [str(folder / "gh"), str(cache)],
+                             **({"denyRead": kept + siblings} if kept or siblings else {})}
     settings["env"] = {**_mapping(settings.get("env")), **env}
     path.write_text(json.dumps(settings, indent=2) + "\n", encoding="utf-8")
     return path
@@ -1104,8 +1113,9 @@ def run(name: str, command: list[str], repos: list[str] | None = None) -> int:
             command = [command[0], "--settings", str(_claude_settings(name, sockets)), *command[1:]]
             _say(f"  - claude: --settings {home() / name / 'claude-settings.json'}, added to yours: your sandbox, "
                  "if on, lets it reach the forge and write its gh folder and its cache "
-                 f"({home() / name / 'cache'}), nothing more. Laid again at each run: sandbox.network, "
-                 "sandbox.filesystem.allowWrite and its env keys; your other keys there (model, effortLevel...) "
+                 f"({home() / name / 'cache'}), and denies reading the other agents' keys and gh folders, nothing "
+                 "more. Laid again at each run: sandbox.network, sandbox.filesystem.allowWrite, the denyRead entries "
+                 "under the agents' folder and its env keys; your other keys there (model, effortLevel...) "
                  "are kept.", sys.stderr)
             if sockets:
                 _say("  - Unix sockets: open (agent_sockets), for audio, display and bus tests: a socket such as "

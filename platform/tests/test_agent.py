@@ -831,6 +831,31 @@ def test_uv_and_pre_commit_keep_the_person_s_warm_caches(forge, project, monkeyp
     assert env["XDG_CACHE_HOME"] == str(Path(os.environ["NSTACK_AGENTS_HOME"]) / "scout" / "cache")
 
 
+def test_an_agent_s_sandbox_denies_reading_its_siblings_keys_never_their_notes(forge, project):
+    """D406, #780: on one OS user every agent's session could open every sibling's key.pem and mint
+    its tokens. The settings run lays deny reading each sibling's key and gh folder; the agent's own
+    key stays readable (its shim and credential helper mint from it), and a sibling's cache — where a
+    coordinator reads its resume note — stays readable. The person's own entries are kept."""
+    assert agent.add(project, "scout", browser=Browser()) == 0
+    agents = Path(os.environ["NSTACK_AGENTS_HOME"])
+    for sibling in ("checker", "lander"):
+        (agents / sibling / "gh").mkdir(parents=True)
+        (agents / sibling / "cache").mkdir()
+        (agents / sibling / "key.pem").write_text("k", encoding="utf-8")
+        (agents / sibling / "cache" / f"handoff-{sibling}.md").write_text("note", encoding="utf-8")
+    path = agent._claude_settings("scout")
+    settings = json.loads(path.read_text())
+    denied = settings["sandbox"]["filesystem"]["denyRead"]
+    assert sorted(denied) == sorted(str(agents / s / f) for s in ("checker", "lander") for f in ("key.pem", "gh")), denied
+    assert not any(entry.startswith(str(agents / "scout")) for entry in denied), "its own key must stay readable"
+    assert not any("cache" in entry for entry in denied), "a peer's resume note must stay readable"
+    settings["sandbox"]["filesystem"]["denyRead"].append("secrets/")  # the person's: kept
+    path.write_text(json.dumps(settings))
+    (agents / "lander" / "key.pem").unlink()  # an agent removed: no longer denied
+    again = json.loads(agent._claude_settings("scout").read_text())["sandbox"]["filesystem"]["denyRead"]
+    assert sorted(again) == sorted([str(agents / "checker" / "key.pem"), str(agents / "checker" / "gh"), "secrets/"]), again
+
+
 def test_the_person_s_keys_in_the_agent_s_settings_survive_a_run(forge, project, capsys):
     """D299, #561: run lays its own keys again and keeps the person's — model and effort set in the
     agent's file were lost at each start, and the agents ran on the person's own for a night."""
