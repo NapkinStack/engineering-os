@@ -47,6 +47,7 @@ nstack runs, `--help` says the same for the version this project pins.
 | [`nstack agent add`](#nstack-agent-add) | creates the agent's App and its clone — a person's command, two clicks |
 | [`nstack agent run`](#nstack-agent-run) | starts a command as the agent, in its clone, with none of your credentials |
 | [`nstack agent token`](#nstack-agent-token) | prints a token of the agent's App, for the repositories it is installed on, valid one hour |
+| [`nstack agent brief`](#nstack-agent-brief) | the brief a coordinator gives a peer's session, in closed fields only |
 | [`nstack agent status`](#nstack-agent-status) | who this agent is — App, repository, clone, gh, hooks — or this project's agents |
 | [`nstack agent credential`](#nstack-agent-credential) | git's credential helper, set in the agent's clone |
 | [`nstack init`](#nstack-init) | creates a new project from the skeleton |
@@ -1015,7 +1016,7 @@ Examples:
 ## `nstack agent`
 
 ```text
-usage: nstack agent [-h] {add,run,token,status,credential} ...
+usage: nstack agent [-h] {add,run,token,brief,status,credential} ...
 
 An agent's identity: its own GitHub App and a clone that commits as it and runs
 the project's hooks, with none of a person's credentials. Use it to give an
@@ -1023,11 +1024,12 @@ agent its own forge identity: a person adds it once, then it runs through
 nstack agent run.
 
 positional arguments:
-  {add,run,token,status,credential}
+  {add,run,token,brief,status,credential}
     add                 creates the agent's App and its clone — a person's command, two clicks
     run                 starts a command as the agent, in its clone, with none of your credentials
     token               prints a token of the agent's App, for the repositories it is installed
                         on, valid one hour
+    brief               the brief a coordinator gives a peer's session, in closed fields only
     status              who this agent is — App, repository, clone, gh, hooks — or this project's
                         agents
     credential          git's credential helper, set in the agent's clone
@@ -1115,6 +1117,38 @@ options:
 Examples:
   # a token for scout
   nstack agent token scout
+```
+
+## `nstack agent brief`
+
+```text
+usage: nstack agent brief [-h] --role {author,verifier,reviewer} --target #N|D<n>
+                          [--expertise MODULE] [--root ROOT]
+                          name
+
+Prints a peer's brief in closed fields: agent, role, target (a pull request or
+a deliverable, never text) and expertise (the project's modules), with no free
+field. Use it whenever you start a peer's session, a verifier's above all. An
+opinion, a shortcut in method or urgency would steer its reading where nobody
+sees it: say those in a comment others can contest.
+
+positional arguments:
+  name                  the peer's agent name, one of this project's agents
+
+options:
+  -h, --help            show this help message and exit
+  --role {author,verifier,reviewer}
+                        what the peer does on the target
+  --target #N|D<n>      the pull request's number, as #12, or the deliverable's id, never text
+  --expertise MODULE    a module of this project the peer judges as; repeat it for several
+                        (default: a deliverable's module in the accepted cycle)
+  --root ROOT           project root (default: found from here)
+
+Examples:
+  # the brief of a verifier for pull request 812
+  nstack agent brief checker --role verifier --target '#812'
+  # an author on deliverable D4, its module by default
+  nstack agent brief scout --role author --target D4
 ```
 
 ## `nstack agent status`

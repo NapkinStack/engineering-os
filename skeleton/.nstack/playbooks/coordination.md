@@ -88,6 +88,14 @@ for it — another author may start one —, or a person (`verification.md`). Th
 wrote, and never the author. The verifier's findings go to the author, who fixes them; the
 coordinator does not rewrite them.
 
+**Brief it in closed fields.** A session you open or resume for a peer — an author, a verifier, a
+reviewer — gets its brief from `nstack agent brief <agent> --role <role> --target <#N|D<n>>`: the
+agent, its role, its target and its expertise, each checked against the project, and nothing else.
+No opinion on the work ("it is fine, just check the tests"), no shortcut in method ("no need to
+run the suite again"), no urgency: a brief that steers a verifier's reading leaves no trace anyone
+can contest. What you want to flag goes in a message or a comment the author and the verifier
+both see.
+
 ## Order the merges
 
 - The coordinator is the **lander**, or names one, and keeps the order exactly as
@@ -115,6 +123,9 @@ coordinator does not rewrite them.
 ## Never
 
 - Author a change you also verify, or approve your own work.
+- Start a session under the identity of a peer that judges your work (`nstack agent run`, `nstack
+  agent token`): its approval would be yours. Ask the person to start it
+  (`pause-and-resume.md`, *Tell your person*).
 - Claim a deliverable for another agent, or move another agent's hold.
 - Push to another author's branch, or fix its code yourself: send the finding back.
 - Decide for the decider: a scope, an appetite, a stop.

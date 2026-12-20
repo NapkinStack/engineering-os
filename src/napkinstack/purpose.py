@@ -196,6 +196,12 @@ PURPOSE: dict[str, tuple[str, tuple[tuple[str, str], ...]]] = {
                     "narrowed by --repo, the agent's and those alone), valid one hour. Use it when a "
                     "tool outside git and gh needs the agent's forge access.",
                     (("a token for scout", "nstack agent token scout"),)),
+    "agent brief": ("Prints a peer's brief in closed fields: agent, role, target (a pull request or a deliverable, "
+                    "never text) and expertise (the project's modules), with no free field. Use it whenever you "
+                    "start a peer's session, a verifier's above all. An opinion, a shortcut in method or urgency "
+                    "would steer its reading where nobody sees it: say those in a comment others can contest.",
+                    (("the brief of a verifier for pull request 812", "nstack agent brief checker --role verifier --target '#812'"),
+                     ("an author on deliverable D4, its module by default", "nstack agent brief scout --role author --target D4"))),
     "agent status": ("Says who this agent is — its App, repository, clone, gh and hooks, and an engine its files "
                      "call that is gone — or, for a person, this project's agents. Use it at the start of an agent's session, or to see which agents "
                      "exist.",

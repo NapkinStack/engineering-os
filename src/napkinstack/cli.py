@@ -87,6 +87,12 @@ def _add(sub, name: str, help_: str, func) -> argparse.ArgumentParser:
     return parser
 
 
+def _brief():
+    from napkinstack import brief  # reads the cycle and the modules: loaded only for its own command
+
+    return brief
+
+
 def _feedback():
     from napkinstack import feedback  # reads the project's answers: loaded only for its own commands
 
@@ -343,6 +349,17 @@ def build_parser() -> argparse.ArgumentParser:
     tk = ags.add_parser("token", help="prints a token of the agent's App, for the repositories it is installed on, valid one hour")
     tk.add_argument("name", help="the agent's name")
     tk.set_defaults(func=lambda a: agent.token(a.name))
+    bf = ags.add_parser("brief", help="the brief a coordinator gives a peer's session, in closed fields only")
+    bf.add_argument("name", help="the peer's agent name, one of this project's agents")
+    bf.add_argument("--role", required=True, choices=["author", "verifier", "reviewer"],
+                    help="what the peer does on the target")
+    bf.add_argument("--target", required=True, metavar="#N|D<n>",
+                    help="the pull request's number, as #12, or the deliverable's id, never text")
+    bf.add_argument("--expertise", action="append", metavar="MODULE",
+                    help="a module of this project the peer judges as; repeat it for several "
+                         "(default: a deliverable's module in the accepted cycle)")
+    bf.add_argument("--root", type=_root, default=_here(), help="project root (default: found from here)")
+    bf.set_defaults(func=lambda a: _brief().brief(a.root, a.name, a.role, a.target, a.expertise))
     st = ags.add_parser("status", help="who this agent is — App, repository, clone, gh, hooks — or this project's agents")
     st.add_argument("name", nargs="?", help="an agent's name (default: this session's agent, NSTACK_AGENT)")
     st.add_argument("--root", type=_root, default=_here(), help="project root (default: found from here)")
