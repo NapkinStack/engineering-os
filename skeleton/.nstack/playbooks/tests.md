@@ -112,7 +112,9 @@ the lock:
 
 - **waits, and says for whom** — a second check queues behind the first, never dropped;
 - **lets go when it ends, killed too** — a lock held by an open file, as `flock` takes it, is
-  released by the system with the process;
+  released by the system with the process that holds it: the wrapper alone, never the command,
+  for a daemon the command starts — a session bus, a sound or display server — inherits its open
+  files and would hold the lock long after it; killed, the wrapper stops its command first;
 - **never waits for itself** — a locked command that runs another under the same name finds it
   already held (a variable it sets) and runs without it: re-entering its own lock is a deadlock.
 
@@ -124,13 +126,20 @@ held=LOCK_HELD_$(printf %s "$name" | tr -c 'A-Za-z0-9_' _)
 [ -n "$(printenv "$held")" ] && exec "$@"   # the caller holds it: never wait for yourself
 export "$held=1"
 lock="${XDG_RUNTIME_DIR:-${TMPDIR:-/tmp}}/$(printf %s "$name" | tr / _)-$(id -u).lock"
-exec 9>>"$lock"                             # the lock is this open file: it goes with the process
+exec 9>>"$lock"                             # the lock is this open file, held by this shell
 if ! flock -n 9; then
   echo "waiting for the $name lock, held by: $(cat "$lock")" >&2
   flock 9
 fi
 echo "$$ $*" > "$lock"                      # whom the next one waits for
-exec "$@"
+exec 3<&0                                   # a command run in the background reads no input otherwise
+"$@" 0<&3 3<&- 9>&- &                       # never the lock: what the command starts cannot keep it
+child=$!
+trap 'kill -TERM "$child" 2>/dev/null' TERM INT HUP   # killed, the wrapper stops its command
+while :; do
+  wait "$child"; code=$?
+  kill -0 "$child" 2>/dev/null || exit "$code"   # its own exit code, once it has ended
+done
 ```
 
 ---

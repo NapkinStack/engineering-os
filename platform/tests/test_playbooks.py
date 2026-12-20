@@ -402,6 +402,31 @@ def test_a_heavy_check_runs_under_the_project_s_named_lock(tmp_path):
     finally:
         release.touch()
         holder.wait(timeout=10)
+    # D405, #784: a daemon the command starts never holds the lock once the command has ended
+    pidfile = tmp_path / "daemon.pid"
+    daemon = subprocess.run([locked, name, "sh", "-c", f"setsid sleep 30 </dev/null >/dev/null 2>&1 & echo $! > {pidfile}"],
+                            env=env, timeout=10)
+    assert daemon.returncode == 0
+    try:
+        assert subprocess.run([locked, name, "true"], env=env, timeout=5).returncode == 0
+    except subprocess.TimeoutExpired:
+        pytest.fail("a daemon the locked command started kept the lock after the command ended")
+    finally:
+        os.kill(int(pidfile.read_text()), 15)
+    # Killed by its pid, as `timeout` does, the wrapper stops its command and lets the lock go
+    marker = tmp_path / "still-running"
+    wrapper = subprocess.Popen([locked, name, "sh", "-c", f"touch {ready}.2; sleep 3; touch {marker}"], env=env)
+    deadline = time.monotonic() + 10
+    while not Path(f"{ready}.2").exists() and time.monotonic() < deadline:
+        time.sleep(0.05)
+    wrapper.terminate()
+    assert wrapper.wait(timeout=5) != 0, "a killed wrapper reported success"
+    assert subprocess.run([locked, name, "true"], env=env, timeout=5).returncode == 0
+    time.sleep(3.5)
+    assert not marker.exists(), "the wrapper was killed and its command ran on, out of the lock"
+    # The command keeps the caller's standard input: a check that reads it still gets it
+    fed = subprocess.run([locked, name, "cat"], env=env, input="fed\n", capture_output=True, text=True, timeout=10)
+    assert fed.stdout == "fed\n", fed
 
 
 def test_rehearsal_2_s_stage_5_names_what_to_check_and_what_the_test_asks() -> None:
