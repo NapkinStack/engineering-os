@@ -501,3 +501,100 @@ def test_a_ref_with_no_ancestor_on_the_remote_is_read_by_its_branch(tmp_path):
                                  "PRE_COMMIT_REMOTE_NAME": "nowhere", "PRE_COMMIT_REMOTE_BRANCH": "refs/heads/solo"},
                             timeout=60)
     assert result.returncode == 1 and "Agent-Session git does not read" in result.stdout, result.stdout
+
+
+# --- the fitness before a push judges the commit pushed, never the working tree --------------------
+# Downstream, 2026-12-21: a push was judged on the files checked out, not on the ref it sent. A fault
+# left uncommitted refused a clean commit; a fix left uncommitted let a faulty one through; and a
+# branch pushed from another checked out was judged as that other branch.
+
+def _judging(tmp_path: Path) -> tuple[Path, dict]:
+    """A project in git, clean, and an `nstack` that logs each check with the root it was given and
+    refuses a root holding FAULT."""
+    bin_ = tmp_path / "bin"
+    bin_.mkdir()
+    (bin_ / "nstack").write_text(f"""#!/bin/sh
+if [ "$1" = --version ]; then echo "nstack 0.30.0"; exit 0; fi
+echo "$1 $3" >> "{tmp_path}/checks"
+if [ -e "$3/FAULT" ]; then echo "FAIL [H1] FAULT in $3"; exit 1; fi
+""", encoding="utf-8")
+    (bin_ / "nstack").chmod(0o755)
+    config = tmp_path / "gitconfig"
+    config.write_text("[user]\n\tname = p\n\temail = p@example.org\n", encoding="utf-8")
+    env = {**os.environ, "GIT_CONFIG_GLOBAL": str(config), "GIT_CONFIG_NOSYSTEM": "1",
+           "PATH": f"{bin_}:/usr/bin:/bin"}
+    for name in ("NSTACK_AGENT", "GIT_AUTHOR_NAME", "GIT_AUTHOR_EMAIL", "GIT_COMMITTER_NAME", "GIT_COMMITTER_EMAIL"):
+        env.pop(name, None)
+    project = tmp_path / "project"
+    (project / ".nstack").mkdir(parents=True)
+    for script in (ROOT / "skeleton" / ".nstack").glob("*.sh"):
+        (project / ".nstack" / script.name).write_bytes(script.read_bytes())
+    (project / ".copier-answers.yml").write_text("_commit: v0.30.0\n", encoding="utf-8")
+    subprocess.run(["git", "init", "-q", "-b", "main"], cwd=project, check=True, env=env)
+    subprocess.run(["git", "add", "-A"], cwd=project, check=True, env=env)
+    subprocess.run(["git", "commit", "-q", "-m", "clean"], cwd=project, check=True, env=env)
+    return project, env
+
+
+def _git(project: Path, env: dict, *args: str) -> str:
+    return subprocess.run(["git", *args], cwd=project, check=True, capture_output=True, text=True,
+                          env=env).stdout.strip()
+
+
+def _pushing(project: Path, env: dict, ref: str = "HEAD") -> subprocess.CompletedProcess:
+    """The hook as pre-commit runs it for `git push origin <ref>`: TO_REF is the local sha pushed."""
+    return subprocess.run(["sh", "-c", _entry()], cwd=project, capture_output=True, text=True, timeout=60,
+                          env={**env, "PRE_COMMIT_TO_REF": _git(project, env, "rev-parse", ref),
+                               "PRE_COMMIT_REMOTE_BRANCH": "refs/heads/d1-work"})
+
+
+def test_a_fault_left_uncommitted_never_refuses_a_clean_commit(tmp_path):
+    project, env = _judging(tmp_path)
+    (project / "FAULT").write_text("not committed\n", encoding="utf-8")
+    result = _pushing(project, env)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert (project / "FAULT").exists(), "the working tree is left as it was"
+
+
+def test_a_fix_left_uncommitted_never_lets_a_faulty_commit_through(tmp_path):
+    project, env = _judging(tmp_path)
+    (project / "FAULT").write_text("committed\n", encoding="utf-8")
+    _git(project, env, "add", "FAULT")
+    _git(project, env, "commit", "-q", "-m", "a fault")
+    (project / "FAULT").unlink()
+    result = _pushing(project, env)
+    assert result.returncode == 1 and "FAIL [H1]" in result.stdout, result.stdout + result.stderr
+    assert not (project / "FAULT").exists(), "the working tree is left as it was"
+
+
+def test_a_branch_pushed_from_another_checked_out_is_judged_as_itself(tmp_path):
+    project, env = _judging(tmp_path)
+    _git(project, env, "switch", "-q", "-c", "faulty")
+    (project / "FAULT").write_text("committed\n", encoding="utf-8")
+    _git(project, env, "add", "FAULT")
+    _git(project, env, "commit", "-q", "-m", "a fault")
+    _git(project, env, "switch", "-q", "main")
+    assert _pushing(project, env, "faulty").returncode == 1
+    assert _pushing(project, env, "main").returncode == 0
+
+
+def test_the_version_the_commit_pushed_records_is_the_one_compared(tmp_path):
+    project, env = _judging(tmp_path)
+    (project / ".copier-answers.yml").write_text("_commit: v0.31.0\n", encoding="utf-8")
+    _git(project, env, "commit", "-q", "-am", "update to v0.31.0")
+    (project / ".copier-answers.yml").write_text("_commit: v0.30.0\n", encoding="utf-8")
+    result = _pushing(project, env)
+    assert result.returncode == 1 and "the project is on v0.31.0." in result.stdout, result.stdout + result.stderr
+
+
+def test_a_clean_tree_at_the_commit_pushed_is_judged_in_place_and_nothing_is_left(tmp_path):
+    project, env = _judging(tmp_path)
+    (project / "FAULT").write_text("not committed\n", encoding="utf-8")
+    assert _pushing(project, env).returncode == 0
+    (project / "FAULT").unlink()
+    (tmp_path / "checks").unlink()
+    assert _pushing(project, env).returncode == 0
+    assert (tmp_path / "checks").read_text(encoding="utf-8").split() == [
+        "manifests", ".", "boundaries", ".", "plan", ".", "hygiene", "."]
+    assert _git(project, env, "worktree", "list", "--porcelain").count("worktree ") == 1, "a worktree left"
+    assert _git(project, env, "status", "--porcelain") == "", "a file left in the project"

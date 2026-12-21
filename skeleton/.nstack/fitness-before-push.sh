@@ -128,7 +128,30 @@ fi
 
 command -v nstack >/dev/null 2>&1 || { echo "nstack is not installed: CI judges"; exit 0; }
 
-RECORDED=$([ -f .copier-answers.yml ] && tr -d '\r' < .copier-answers.yml |
+# The commit pushed is judged, never the working tree: a fault left uncommitted refuses no clean
+# commit, a fix left uncommitted lets no faulty one through, and a branch pushed from another one
+# checked out is judged as itself. A clean tree at that commit is judged in place; any other, through
+# a detached worktree of the commit in the clone's own git folder, removed on every exit. Outside git,
+# the folder is judged, as before.
+JUDGED=.
+PUSHED_COMMIT=$(git rev-parse --verify --quiet "$TIP^{commit}" 2>/dev/null) || PUSHED_COMMIT=""
+if [ -n "$PUSHED_COMMIT" ] && { [ "$PUSHED_COMMIT" != "$(git rev-parse --verify --quiet HEAD)" ] ||
+    [ -n "$(git status --porcelain 2>/dev/null)" ]; }; then
+  COMMON=$(cd "$(git rev-parse --git-common-dir)" && pwd)
+  JUDGED="$COMMON/nstack/pushed-$$"
+  trap 'git worktree remove --force "$JUDGED" >/dev/null 2>&1; rm -rf "$JUDGED"; git worktree prune' EXIT
+  trap 'exit 1' HUP INT TERM
+  mkdir -p "$COMMON/nstack"
+  if ! git worktree add --quiet --detach "$JUDGED" "$PUSHED_COMMIT" >/dev/null 2>&1; then
+    echo "FAIL [nstack] The commit pushed, $(git rev-parse --short "$PUSHED_COMMIT"), could not be checked out"
+    echo "      apart to be judged ($JUDGED): the files here are not what is pushed."
+    echo "      Action: commit or stash what is not committed, check out the branch pushed, then push again."
+    exit 1
+  fi
+  echo "Judged: the commit pushed, $(git rev-parse --short "$PUSHED_COMMIT"), not the working tree."
+fi
+
+RECORDED=$([ -f "$JUDGED/.copier-answers.yml" ] && tr -d '\r' < "$JUDGED/.copier-answers.yml" |
   sed -n "s/^_commit: *['\"]\{0,1\}\(v[0-9]*\.[0-9]*\.[0-9]*\(-[0-9]*-g[0-9a-f]*\)\{0,1\}\)['\"]\{0,1\} *$/\1/p")
 WANTED=${RECORDED%%-*}
 WANTED=${WANTED#v}
@@ -144,5 +167,5 @@ if [ -n "$WANTED" ] && [ -n "$HERE" ] && awk -v here="$HERE" -v wanted="$WANTED"
 fi
 
 for check in manifests boundaries plan hygiene; do
-  nstack "$check" --root . || exit 1
+  nstack "$check" --root "$JUDGED" || exit 1
 done
