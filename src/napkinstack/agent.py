@@ -123,6 +123,23 @@ def _app_token(app: dict) -> str:
     return jwt.encode({"iat": now - 60, "exp": now + 540, "iss": str(app["id"])}, key, algorithm="RS256")
 
 
+def _signs(app: dict, out=None) -> bool:
+    """Whether this session can sign with the App's key; if not, says it. A sandbox shows a denied file as
+    missing, empty or refused (D406). An App that exists gets no new key from `nstack agent add`."""
+    import jwt
+
+    try:
+        _app_token(app)
+    except (OSError, ValueError, TypeError, AttributeError, jwt.PyJWTError):  # the last three: no plain private key
+        _say(f"FAIL [agent] the key of {app['name']} cannot be used here: {home() / app['name'] / 'key.pem'}\n"
+             "      Action: from another agent's session this is meant, its settings deny it: a person runs the command "
+             "in a terminal of their own. There too? The file is refused, missing or damaged: give it back to your "
+             f"user (mode 600), or, on {_web()}/apps/{app['slug']}, App settings, Generate a private key, and save it "
+             "there.", out)
+        return False
+    return True
+
+
 def _load(name: str) -> dict | None:
     path = home() / name / "app.json"
     return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else None
@@ -151,6 +168,8 @@ def mint(name: str, out=None, preflight: bool = False) -> str | None:
     if app is None:
         _say(f"FAIL [agent] no agent named {name} on this workstation.\n"
              f"      Action: a person runs nstack agent add {name} at the project's root.", out)
+        return None
+    if not _signs(app, out):
         return None
     if not app.get("installation"):
         status, installation = _installation(app)
@@ -638,6 +657,8 @@ def add(root: Path, name: str, mine: bool = False, workflows: bool = False, clon
              + (" The organisation's owner approves the request: this waits for it." if mine else ""))
         browser(install)
     else:
+        if not _signs(app):
+            return 1
         status, installation = _installation(app)
         if not installation:
             install = f"{_web()}/apps/{app['slug']}/installations/new"
@@ -814,10 +835,12 @@ def _claude_settings(name: str, sockets: bool = False) -> Path:
     """Claude Code's settings of the agent's own, added to the person's (D199): their sandbox, when
     on, cuts the forge — the agent's git and gh go nowhere — and lets it write nowhere outside its
     clone, gh's folder included. This opens the agent's hosts, that folder and a cache of its own
-    where builds and tests write (D212); Unix sockets only on the project's answer. It never turns
-    the sandbox off, nor touches a hook or a permission of theirs. In the file, it owns
-    `sandbox.network`, `sandbox.filesystem.allowWrite` and the `env` keys it sets, laid again at
-    each run; any other key — `model`, `effortLevel`, a hook — is the person's and kept (D299, #561)."""
+    where builds and tests write (D212); Unix sockets only on the project's answer. It denies reading
+    each sibling agent's key and gh folder, never their caches (D406, #780). It never turns
+    the sandbox off, nor touches a hook or a permission rule of theirs elsewhere. In the file, it owns
+    `sandbox.network`, `sandbox.filesystem.allowWrite`, the `Read` denials under the agents'
+    folder (`permissions.deny`) and the `env` keys it sets, laid again at each run; any other key — `model`,
+    `effortLevel`, a hook — is the person's and kept (D299, #561)."""
     folder = home() / name
     cache = folder / "cache"
     cache.mkdir(parents=True, exist_ok=True)
@@ -844,6 +867,25 @@ def _claude_settings(name: str, sockets: bool = False) -> Path:
     sandbox = settings["sandbox"] = _mapping(settings.get("sandbox"))
     sandbox["network"] = network  # whole: a socket answer turned to no drops allowAllUnixSockets
     sandbox["filesystem"] = {**_mapping(sandbox.get("filesystem")), "allowWrite": [str(folder / "gh"), str(cache)]}
+    # Its siblings' keys and gh folders, never their caches, where a coordinator reads a resume note (D406,
+    # #780). As Read rules, which bind the tool's file tools and its sandbox both: denyRead binds the
+    # sandbox's commands alone. `//` is the filesystem's root in a rule.
+    agents = Path(os.path.abspath(home()))
+    owned = f"Read(/{agents}{os.sep}"
+    given = settings.get("permissions", {})
+    permissions = _mapping(given)
+    deny = permissions.get("deny", [])
+    if not isinstance(given, dict) or not isinstance(deny, list):  # as above: never lost in silence
+        path.replace(path.with_name(path.name + ".bak"))
+        _say(f"  - claude: permissions in {path} was not in the tool's form (an object, deny a list): what was not "
+             f"is left out; yours is in {path.name}.bak, to copy back.", sys.stderr)
+        deny = deny if isinstance(deny, list) else []
+        settings.pop("permissions")
+    deny = [rule for rule in deny if not (isinstance(rule, str) and rule.startswith(owned))]
+    deny += [f"{owned}{path.parent.name}/{part})" for path in sorted(agents.glob("*/key.pem"))
+             if path.parent.name != name for part in ("key.pem", "gh/**")]
+    if deny or permissions:
+        settings["permissions"] = {**permissions, "deny": deny}
     settings["env"] = {**_mapping(settings.get("env")), **env}
     path.write_text(json.dumps(settings, indent=2) + "\n", encoding="utf-8")
     return path
@@ -1098,14 +1140,16 @@ def run(name: str, command: list[str], repos: list[str] | None = None) -> int:
             _say(said, sys.stderr)
         if any(arg == "--settings" or arg.startswith("--settings=") for arg in command[1:]):
             _say(f"  - claude: your --settings is kept; if your sandbox is on, its sandbox.network.allowedDomains "
-                 f"needs {', '.join(_hosts())}.", sys.stderr)
+                 f"needs {', '.join(_hosts())}. nstack adds none of its own: the other agents' keys and gh folders stay "
+                 "readable, unless yours deny them.", sys.stderr)
         else:
             sockets = _sockets(Path(app["clone"]))
             command = [command[0], "--settings", str(_claude_settings(name, sockets)), *command[1:]]
             _say(f"  - claude: --settings {home() / name / 'claude-settings.json'}, added to yours: your sandbox, "
                  "if on, lets it reach the forge and write its gh folder and its cache "
-                 f"({home() / name / 'cache'}), nothing more. Laid again at each run: sandbox.network, "
-                 "sandbox.filesystem.allowWrite and its env keys; your other keys there (model, effortLevel...) "
+                 f"({home() / name / 'cache'}), and denies reading the other agents' keys and gh folders, nothing "
+                 "more. Laid again at each run: sandbox.network, sandbox.filesystem.allowWrite, the Read denials "
+                 "under the agents' folder and its env keys; your other keys there (model, effortLevel...) "
                  "are kept.", sys.stderr)
             if sockets:
                 _say("  - Unix sockets: open (agent_sockets), for audio, display and bus tests: a socket such as "
