@@ -22,7 +22,10 @@
 #   fetch pruned it — is not read: what it holds is no part of a push, unless named, then it is read;
 # - a commit GitHub made (committer GitHub <noreply@github.com>: a merge, Update branch) is not counted:
 #   it was public the moment it was made, and this check guards against publishing by accident.
-#   Another forge's merges are not recognised: they are counted, and git fetch clears them.
+#   Another forge's merges are not recognised: they are counted, and git fetch clears them;
+# - on a ref the push does not name, another agent's commit — author and committer both a GitHub App's
+#   noreply address — is not counted: neither names a person or a machine (#787). Read on every ref, as
+#   before, are those two alone: not a Co-authored-by line, not who made a tag.
 # What a fetch brought — the remote-tracking branches, the attested records fetched beside them,
 # and what nstack claim fetched
 # under refs/nstack-remote/ (the default branch, holds, work branches) — is the remote's already (#484).
@@ -47,21 +50,43 @@ if [ -n "${NSTACK_AGENT:-}" ]; then
   PUSHED=${PRE_COMMIT_TO_REF:-${PRE_COMMIT_LOCAL_BRANCH:-}}  # a first push from a root names no TO_REF
   GONE=$(git for-each-ref --format='%(upstream:track) %(refname:lstrip=2)' refs/heads 2>/dev/null |
     sed -n 's/^\[gone\] /--exclude=/p')
-  foreign() {
-    # shellcheck disable=SC2086 # SCOPE and GONE are lists of options, split on purpose
-    git log --format='%ae%x09%ce%x09%an%x09%cn' ${SCOPE:+$GONE} $SCOPE ${PUSHED:+"$PUSHED"} \
+  # <bots: yes or empty> <revisions…>: the commits the remote does not hold that are not the agent's
+  others_of() {
+    bots=$1; shift
+    git log --format='%ae%x09%ce%x09%an%x09%cn%x09%H' "$@" \
         --not --remotes --glob='refs/nstack-remote/*' --glob='refs/notes/nstack-remote/*' ${FROM:+"$FROM"} 2>/dev/null |
-      awk -F '\t' -v me="$MINE" -v name="$NAME" \
-        '!($2 == "noreply@github.com" && $4 == "GitHub") && ($1 != me || $2 != me || $3 != name || $4 != name)' |
-      wc -l | tr -d ' '
+      awk -F '\t' -v me="$MINE" -v name="$NAME" -v bots="$bots" '
+        function bot(mail, who) { return mail ~ /^[0-9]+\+[A-Za-z0-9-]+\[bot\]@users\.noreply\.github\.com$/ &&
+          substr(mail, index(mail, "+") + 1) == who "@users.noreply.github.com" }
+        $2 == "noreply@github.com" && $4 == "GitHub" { next }
+        bots && bot($1, $3) && bot($2, $4) { next }
+        $1 != me || $2 != me || $3 != name || $4 != name { print $5 }'
   }
-  COUNT=$(foreign)
+  # On the ref pushed, any other identity counts. On the other refs, read only in case the push carries
+  # them too, another agent's commit does not: its App's name and noreply address are no person's.
+  beside() {
+    # shellcheck disable=SC2086 # SCOPE and GONE are lists of options, split on purpose
+    [ -z "$SCOPE" ] || others_of yes $GONE $SCOPE "^$PUSHED"
+  }
+  foreign() {
+    if [ -n "$PUSHED" ]; then
+      others_of "" "$PUSHED"
+      beside
+    else
+      # shellcheck disable=SC2086
+      others_of "" ${SCOPE:+$GONE} $SCOPE
+    fi
+  }
+  counted() { printf '%s' "$FOREIGN" | grep -c . ; }
+  FOREIGN=$(foreign)
+  COUNT=$(counted)
   FETCHED=""
   if [ "${COUNT:-0}" -gt 0 ] && GIT_TERMINAL_PROMPT=0 GIT_SSH_COMMAND="${GIT_SSH_COMMAND:-ssh} -o BatchMode=yes" \
       git fetch --quiet --no-tags --no-write-fetch-head "${PRE_COMMIT_REMOTE_NAME:-origin}" \
       "+HEAD:refs/nstack-remote/base" </dev/null >/dev/null 2>&1; then
     FETCHED=yes
-    COUNT=$(foreign)
+    FOREIGN=$(foreign)
+    COUNT=$(counted)
   fi
   if [ "${COUNT:-0}" -gt 0 ]; then
     echo "FAIL [nstack] ${COUNT} commit(s) the remote does not hold yet are not agent ${NSTACK_AGENT}'s identity"
@@ -75,6 +100,21 @@ if [ -n "${NSTACK_AGENT:-}" ]; then
       echo "      default branch already; a merge on another branch of the forge: git fetch, then push again."
     else
       echo "      (a merge made on the forge) are never re-signed either: git fetch, then push again."
+    fi
+    # The other refs that hold one, the ref pushed apart: a push of several names the first alone.
+    HOLDING=""
+    [ -z "$PUSHED" ] || HOLDING=$(beside | tail -n 1000 | sed 's/^/--contains=/')
+    if [ -n "$HOLDING" ]; then
+      # The oldest thousand, since a command line has a limit: a ref left out is named at the next push.
+      # shellcheck disable=SC2086 # one option a commit, split on purpose; a branch gone is not read
+      BESIDE=$({ git for-each-ref $HOLDING refs/heads --format='%(if:equals=[gone])%(upstream:track)%(then)%(else)branch %(refname:lstrip=2)%(if)%(worktreepath)%(then) (checked out)%(end)%(end)'
+        git for-each-ref $HOLDING refs/tags --format='tag %(refname:lstrip=2)'; } | sed '/^$/d; s/$/, /' | tr -d '\n')
+      echo "      On refs this push does not name: ${BESIDE%, }. All are read, for a push of several"
+      echo "      refs shows this hook the first alone. Set one aside, its commits kept — a branch, a tag"
+      echo "      (a branch checked out: git switch --detach there first):"
+      echo "        git update-ref refs/parked/heads/<name> refs/heads/<name> '' && git branch -D <name>"
+      echo "        git update-ref refs/parked/tags/<name> refs/tags/<name> '' && git tag -d <name>"
+      echo "      Refused, that name is set aside already: give another under refs/parked/."
     fi
     echo "      Why: .nstack/handbook/INSTALL.md, *The agent commits as the App*."
     exit 1
@@ -128,7 +168,35 @@ fi
 
 command -v nstack >/dev/null 2>&1 || { echo "nstack is not installed: CI judges"; exit 0; }
 
-RECORDED=$([ -f .copier-answers.yml ] && tr -d '\r' < .copier-answers.yml |
+# The commit pushed is judged, never the working tree: a fault left uncommitted refuses no clean
+# commit, a fix left uncommitted lets no faulty one through, and a branch pushed from another one
+# checked out is judged as itself. A clean tree at that commit is judged in place; any other, through
+# a detached worktree of the commit in the clone's own git folder, made with the project's hooks off
+# and removed when the script ends or is stopped. Where git cannot make it (an agent tool's sandbox
+# keeps .git/worktrees read-only), the files here are judged and the script says so: CI judges the
+# commit. Outside git, the folder is judged. A commit's hooks are handed the index being committed:
+# kept, the checkout made apart would be written over what a person staged.
+unset GIT_INDEX_FILE
+JUDGED=.
+PUSHED_COMMIT=$(git rev-parse --verify --quiet "$TIP^{commit}" 2>/dev/null) || PUSHED_COMMIT=""
+if [ -n "$PUSHED_COMMIT" ] && { [ "$PUSHED_COMMIT" != "$(git rev-parse --verify --quiet HEAD)" ] ||
+    [ -n "$(git status --porcelain 2>/dev/null)" ]; }; then
+  APART=""
+  # no `git worktree prune`: it would forget a worktree of the person's whose drive is not mounted
+  trap '[ -z "$APART" ] || { git worktree remove --force "$APART" >/dev/null 2>&1; rm -rf "$APART"; }' EXIT
+  trap 'exit 1' HUP INT TERM
+  OWN=$(CDPATH="" cd "$(git rev-parse --git-common-dir)" && pwd)/nstack
+  if mkdir -p "$OWN" 2>/dev/null && APART=$(mktemp -d "$OWN/pushed-XXXXXX" 2>/dev/null) &&
+      git -c core.hooksPath=/dev/null worktree add --quiet --detach "$APART" "$PUSHED_COMMIT" >/dev/null 2>&1; then
+    JUDGED=$APART
+    echo "Judged: the commit pushed, $(git rev-parse --short "$PUSHED_COMMIT"), not the working tree."
+  else
+    echo "Judged: the files here, not the commit pushed, $(git rev-parse --short "$PUSHED_COMMIT"): git could not"
+    echo "        check it out apart, as in an agent tool's sandbox. CI judges the commit."
+  fi
+fi
+
+RECORDED=$([ -f "$JUDGED/.copier-answers.yml" ] && tr -d '\r' < "$JUDGED/.copier-answers.yml" |
   sed -n "s/^_commit: *['\"]\{0,1\}\(v[0-9]*\.[0-9]*\.[0-9]*\(-[0-9]*-g[0-9a-f]*\)\{0,1\}\)['\"]\{0,1\} *$/\1/p")
 WANTED=${RECORDED%%-*}
 WANTED=${WANTED#v}
@@ -144,5 +212,5 @@ if [ -n "$WANTED" ] && [ -n "$HERE" ] && awk -v here="$HERE" -v wanted="$WANTED"
 fi
 
 for check in manifests boundaries plan hygiene; do
-  nstack "$check" --root . || exit 1
+  nstack "$check" --root "$JUDGED" || exit 1
 done
