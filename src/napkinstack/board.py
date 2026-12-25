@@ -129,10 +129,13 @@ def desired(root: Path, holders: dict[str, str] | None = None, pulls: dict[str, 
     # identifiers may restart at D1 each cycle. Any identifier used twice otherwise is two deliverables.
     twice = {ident for ident, numbers in seen.items()
              if len(set(numbers)) < len(numbers) or len(titles[ident]) > 1 or any((number, ident) in kept for number in numbers[:-1])}
-    said += [f"{ident} not shown: its identifier is used in cycles {', '.join(seen[ident])}"
-             + (" under several titles: carried over, it keeps the same title;" if len(titles[ident]) > 1
-                else ", one of which accepted it or still runs:") + " other work takes an identifier of its own"
-             for ident in sorted(twice)]
+    for ident in sorted(twice):
+        within = sorted({number for number in seen[ident] if seen[ident].count(number) > 1}, key=int)
+        why = (f"twice or more in cycle {', '.join(within)}:" if within
+               else f"in cycles {', '.join(seen[ident])}"
+               + (" under several titles: carried over, it keeps the same title;" if len(titles[ident]) > 1
+                  else ", one of which accepted it or still runs:"))
+        said.append(f"{ident} not shown: its identifier is used {why} other work takes an identifier of its own")
     shown: list[Shown] = []
     for number, files in sorted(cycles.items()):
         if len(files) > 1:
