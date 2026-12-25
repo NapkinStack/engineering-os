@@ -89,7 +89,7 @@ def test_a_merge_whose_link_the_forge_lost_is_read_from_the_pull_request_it_name
     link lost —, and W1 failed on it at every later push. The pull request the subject names says
     which commit it merged: when it is this one, the commit arrived through it."""
     _, base = repository(tmp_path)
-    head = commit(tmp_path, "PDR-0006: the product is named Kitokey (#645)")
+    head = commit(tmp_path, "PDR-0006: the product is named Example (#645)")
     assert landed.run(tmp_path, f"{base}..{head}", Forge({}, merged={645: head})) == 0, capsys.readouterr().out
     assert "arrived through pull request #645, which merged it" in capsys.readouterr().out
 

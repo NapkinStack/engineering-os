@@ -15,12 +15,13 @@
 
 ## User problem
 
-Projects built on nstack report their frictions upstream — kitokey for months, briefed since
-2026-12-11 — under a protocol written nowhere in the framework: one issue per friction, who is
-blocked, evidence with versions, what happens if nothing is done, a proposal labelled as such. Each
-agent improvises the format, the versions, the duplicate search and the leak check; a project the
-maintainers do not pilot has no way to report at all. On 2026-11-14 kitokey's notes found five of
-ten frictions already solved upstream, and a real address was caught by hand before posting.
+Projects built on nstack report their frictions upstream — one real project, private, for months,
+another since 2026-12-11 — under a protocol written nowhere in the framework: one issue per
+friction, who is blocked, evidence with versions, what happens if nothing is done, a proposal
+labelled as such. Each agent improvises the format, the versions, the duplicate search and the leak
+check; a project the maintainers do not pilot has no way to report at all. On 2026-11-14 the first
+one's notes found five of ten frictions already solved upstream, and a real address was caught by
+hand before posting.
 
 ## Goal
 
@@ -91,7 +92,7 @@ leaves, or has said once that reports go alone (an opt-in, as for a crash report
 
 ## Success criterion
 
-By **2027-01-31**, kitokey and briefed file their next frictions through `nstack feedback`, with no
+By **2027-01-31**, these two projects file their next frictions through `nstack feedback`, with no
 report leaking a project's name and none a duplicate the search listed.
 
 ## Removal condition

@@ -203,7 +203,7 @@ AUTHORSHIP = {
         {"GIT_AUTHOR_EMAIL": "49699333+dependabot[bot]@users.noreply.github.com"}, "", "@dependabot", "alice",
         "the verifier @dependabot is an author", 1),
     "another App's commit naming no session (D339)": (
-        {"GIT_AUTHOR_EMAIL": "356216031+kitokey-sam[bot]@users.noreply.github.com"}, "", "session verifier-7",
+        {"GIT_AUTHOR_EMAIL": "12345678+another-agent[bot]@users.noreply.github.com"}, "", "session verifier-7",
         "alice", "an agent's commits name no session", 1),
     "a workflow's commit naming no session (D339)": (
         {"GIT_AUTHOR_EMAIL": "41898282+github-actions[bot]@users.noreply.github.com"}, "", "session verifier-7",

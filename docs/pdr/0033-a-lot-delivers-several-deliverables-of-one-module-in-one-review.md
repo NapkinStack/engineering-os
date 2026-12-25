@@ -5,7 +5,9 @@
   from #755 and #751: the decider's direction (several deliverables of one module in one pull
   request), then, after an audit of a project's last 80 merged pull requests, option A alone. Decision 2
   amended D393: a deliverable already on record is warned of, as built, and one of no module goes
-  on its own
+  on its own. Amended 2026-12-25 (D429, #759), by the decider: the trial ends before its date, lots
+  are kept and `lot_size` stays 4 by default, on a first reading that settles one measure of the four
+  (*First reading*)
 - **Date**: 2026-12-12
 - **Decision makers**: NapkinStack maintainers (`@NapkinStack/maintainers`)
 - **Modules affected**: `nstack pr-check` (K3, K5), a setting `lot_size`, `nstack deliver` and
@@ -98,10 +100,30 @@ pull requests of the same modules in the same period:
 How it is observed: from the forge's pull requests and the holds' history, counted by a script the
 project keeps, not from lines written by hand.
 
+### First reading, 2026-12-25
+
+On the project that trials it, merges from 2026-12-13 to 2026-12-25: 18 lots (54 deliverables)
+against 53 single pull requests (36 deliverables).
+
+| Measure | Lots | Single pull requests | What it says |
+|---|---|---|---|
+| Hold to record, median | 10.7 h | 28.6 h | 63% less: the threshold of 20% is met |
+| Last commit to merge, per deliverable | 16.4 min | 39.5 min | Less, but an indirect reading of the lock; per pull request the two are equal (41.1 and 39.5 min) |
+| Findings per 100 changed lines | 0.24 | 0.25 | Not settled: 5 pull requests read on each side |
+| Defects after merge | 1 | 4 | Too early: no revert, a median exposure of 10.5 days for the lots and 4.9 for the others, where the criterion counts 30 |
+
+**Limits**: the coordinator chooses what is grouped, so the two sides are not alike; the deliverables
+of one lot are not independent; the count was made once and replayed by nobody.
+
+The criterion as a whole is therefore not shown to be met: keeping the lots is the decider's
+judgment. One reading is left: the defects, after **2027-01-24**, when the last of these merges is
+30 days old.
+
 ## Removal condition
 
-If the lots miss the criterion — no faster, or reviews diluted, or more defects — `lot_size`
-defaults to 1 and the playbook section goes; K3 and K5 keep judging every line.
+If the reading left shows more defects per deliverable in the lots, the question goes back to the
+decider. Should the lots then be dropped, `lot_size` defaults to 1 and the playbook section goes; K3
+and K5 keep judging every line.
 
 ## Risks and mitigations
 
