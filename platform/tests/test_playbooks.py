@@ -359,7 +359,9 @@ def test_the_loading_order_skips_what_does_not_exist_yet():
 def test_a_heavy_check_runs_under_the_project_s_named_lock(tmp_path):
     import os
     import shutil
+    import signal
     import subprocess
+    import sys
     import time
 
     tests = (SKELETON / "playbooks/tests.md").read_text(encoding="utf-8")
@@ -427,6 +429,29 @@ def test_a_heavy_check_runs_under_the_project_s_named_lock(tmp_path):
     # The command keeps the caller's standard input: a check that reads it still gets it
     fed = subprocess.run([locked, name, "cat"], env=env, input="fed\n", capture_output=True, text=True, timeout=10)
     assert fed.stdout == "fed\n", fed
+    # A shell starts a background command with INT and QUIT ignored, and what it starts inherits that:
+    # Ctrl-C, or a test that interrupts its own program, would reach nothing
+    asked = "import signal as s; print(*(s.getsignal(x) is not s.SIG_IGN for x in (s.SIGINT, s.SIGQUIT)))"
+    heard = subprocess.run([locked, name, sys.executable, "-c", asked], env=env, capture_output=True, text=True, timeout=10)
+    alone = subprocess.run([sys.executable, "-c", asked], env=env, capture_output=True, text=True, timeout=10)
+    assert heard.stdout == alone.stdout != "", f"the locked command ignores INT or QUIT: {heard}"
+    # The caller's other open files reach the command: bats writes its report on descriptor 3
+    report = tmp_path / "report"
+    subprocess.run(["sh", "-c", f'"$0" {name} sh -c "echo ok >&3" 3> {report}', str(locked)], env=env, timeout=10, check=True)
+    assert report.read_text() == "ok\n"
+    # Stopped, a command may take its time: the lock is held until it has ended, and its code is given.
+    # An INT is the terminal's, sent to the command too: the wrapper adds nothing to it, and waits
+    for number, (sent, expected) in enumerate(((signal.SIGTERM, 7), (signal.SIGHUP, 7), (signal.SIGINT, 0))):
+        up, ended = tmp_path / f"up{number}", tmp_path / f"ended{number}"
+        slow = subprocess.Popen([locked, name, "sh", "-c", f"trap 'sleep 1; touch {ended}; exit 7' TERM; touch {up}; "
+                                 f"n=0; while [ $n -lt 30 ]; do sleep 0.05; n=$((n+1)); done; touch {ended}"], env=env)
+        deadline = time.monotonic() + 10
+        while not up.exists() and time.monotonic() < deadline:
+            time.sleep(0.02)
+        slow.send_signal(sent)
+        assert subprocess.run([locked, name, "test", "-e", ended], env=env, timeout=10,
+                              stderr=subprocess.DEVNULL).returncode == 0, f"{sent.name}: the lock went before the command"
+        assert slow.wait(timeout=5) == expected, sent.name
 
 
 def test_rehearsal_2_s_stage_5_names_what_to_check_and_what_the_test_asks() -> None:
