@@ -97,7 +97,8 @@ def test_an_update_stopped_on_a_conflict_names_the_same_steps(old, monkeypatch, 
     out = capsys.readouterr().out
     assert "conflicts with the project's adaptations" in out and "After the merge: on each other workstation" in out, out
     # D427: the new engine comes once the files are resolved, its script among them, and before the command that needs it
-    order = ["keep the right version between", "bash .nstack/install-engine.sh — the engine at", "nstack skills", "git commit"]
+    laid = project._answers(old).get("_commit")
+    order = ["keep the right version between", f"bash .nstack/install-engine.sh — the engine at {laid}, which", "nstack skills", "git commit"]
     assert [out.index(step) for step in order] == sorted(out.index(step) for step in order), out
 
 
@@ -108,6 +109,7 @@ def test_an_update_whose_commit_is_refused_names_the_same_steps(old, monkeypatch
     assert project.update(old, "HEAD") == 1
     out = capsys.readouterr().out
     assert "the commit was refused" in out, out
+    assert f"install-engine.sh — the engine at {project._answers(old).get('_commit')}, unless" in out, out
     assert out.index("git commit") < out.index("Before nstack attest or the push") < out.index("After the merge: "), out
 
 
