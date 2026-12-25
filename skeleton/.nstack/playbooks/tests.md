@@ -114,8 +114,9 @@ the lock:
 - **lets go when it ends, killed too** — a lock held by an open file, as `flock` takes it, is
   released by the system with the process that holds it: the wrapper alone, never the command,
   for a daemon the command starts — a session bus, a sound or display server — inherits its open
-  files and would hold the lock long after it; killed, the wrapper stops its command first, and
-  lets go once it has ended;
+  files and would hold the lock long after it; stopped (TERM, HUP), the wrapper stops its command
+  first, and lets go once it has ended; a KILL reaches the wrapper alone and its command runs on
+  out of the lock, so kill the process group;
 - **never waits for itself** — a locked command that runs another under the same name finds it
   already held (a variable it sets) and runs without it: re-entering its own lock is a deadlock.
 
