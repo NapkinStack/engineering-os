@@ -112,25 +112,40 @@ the lock:
 
 - **waits, and says for whom** — a second check queues behind the first, never dropped;
 - **lets go when it ends, killed too** — a lock held by an open file, as `flock` takes it, is
-  released by the system with the process;
+  released by the system with the process that holds it: the wrapper alone, never the command,
+  for a daemon the command starts — a session bus, a sound or display server — inherits its open
+  files and would hold the lock long after it; stopped (TERM, HUP), the wrapper stops its command
+  first, and lets go once it has ended; a KILL reaches the wrapper alone and its command runs on
+  out of the lock, so kill the process group;
 - **never waits for itself** — a locked command that runs another under the same name finds it
   already held (a variable it sets) and runs without it: re-entering its own lock is a deadlock.
 
 ```sh
-#!/bin/sh
+#!/usr/bin/env bash
 # scripts/locked.sh <name> <command…> — e.g. commands.test: scripts/locked.sh browser npm test
 name=$1; shift
 held=LOCK_HELD_$(printf %s "$name" | tr -c 'A-Za-z0-9_' _)
 [ -n "$(printenv "$held")" ] && exec "$@"   # the caller holds it: never wait for yourself
 export "$held=1"
 lock="${XDG_RUNTIME_DIR:-${TMPDIR:-/tmp}}/$(printf %s "$name" | tr / _)-$(id -u).lock"
-exec 9>>"$lock"                             # the lock is this open file: it goes with the process
+exec 9>>"$lock"                             # the lock is this open file, held by this shell
 if ! flock -n 9; then
   echo "waiting for the $name lock, held by: $(cat "$lock")" >&2
   flock 9
 fi
 echo "$$ $*" > "$lock"                      # whom the next one waits for
-exec "$@"
+child= stopped= interrupted=
+trap 'stopped=1; kill -TERM $child 2>/dev/null' TERM HUP   # killed, the wrapper stops its command
+trap 'interrupted=1' INT                    # Ctrl-C reaches the command by itself: wait for its end
+# In the background a command would read no input and ignore Ctrl-C; never the lock (9) in its hands
+{ trap - INT QUIT; exec "$@"; } <&0 9>&- &
+child=$!
+[ -z "$stopped" ] || kill -TERM "$child" 2>/dev/null       # stopped before its command had a pid
+while kill -0 "$child" 2>/dev/null; do wait "$child"; done # a signal ends a wait, not the command
+wait "$child"; code=$?                      # its own exit code
+# Ended by Ctrl-C, die of it too: a script that calls the wrapper then stops there
+[ -z "$interrupted" ] || [ "$code" -ne 130 ] || { trap - INT; kill -INT $$; }
+exit "$code"
 ```
 
 ---
