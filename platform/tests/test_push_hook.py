@@ -695,3 +695,40 @@ def test_what_was_judged_is_shown_on_a_push_that_passes(tmp_path):
                             cwd=project, capture_output=True, text=True, timeout=60,
                             env={**env, "PRE_COMMIT_HOME": str(tmp_path / "pre-commit")})
     assert result.returncode == 0 and "Judged: the commit pushed" in result.stdout, result.stdout + result.stderr
+
+
+@pytest.mark.parametrize("where", ["the clone", "a linked worktree"])
+def test_a_push_from_a_commit_s_hook_leaves_what_a_person_staged(tmp_path, where):
+    """Git hands a commit's hooks the index it commits, GIT_INDEX_FILE: a post-commit hook that pushes
+    would have the commit judged apart written over it, and what was staged lost."""
+    project, env = _judging(tmp_path)
+    for name in ("a", "c"):
+        (project / name).write_text("one\n", encoding="utf-8")
+    _git(project, env, "add", "-A")
+    _git(project, env, "commit", "-q", "-m", "files")
+    here = project
+    if where == "a linked worktree":
+        here = tmp_path / "linked"
+        _git(project, env, "worktree", "add", "-q", "-b", "side", str(here))
+    hook = project / ".git" / "hooks" / "post-commit"
+    hook.parent.mkdir(exist_ok=True)
+    hook.write_text(f'#!/bin/sh\nPRE_COMMIT_TO_REF=$(git rev-parse HEAD) sh .nstack/fitness-before-push.sh > "{tmp_path}/said" 2>&1\n',
+                    encoding="utf-8")
+    hook.chmod(0o755)
+    (here / "a").write_text("staged\n", encoding="utf-8")
+    _git(here, env, "add", "a")
+    (here / "c").write_text("two\n", encoding="utf-8")
+    _git(here, env, "commit", "-q", "-m", "c alone", "--", "c")
+    said = (tmp_path / "said").read_text(encoding="utf-8")
+    assert "Judged: the commit pushed" in said, said
+    assert _git(here, env, "status", "--porcelain") == "M  a", "what was staged is still staged, and nothing else"
+
+
+def test_a_cdpath_of_the_person_s_never_moves_the_commit_judged_apart(tmp_path):
+    project, env = _judging(tmp_path)
+    (tmp_path / "elsewhere" / ".git").mkdir(parents=True)
+    _dirty(project)
+    result = _pushing(project, {**env, "CDPATH": str(tmp_path / "elsewhere")})
+    assert result.returncode == 0 and "Judged: the commit pushed" in result.stdout, result.stdout + result.stderr
+    assert not (tmp_path / "elsewhere" / ".git" / "nstack").exists(), "a folder left in another repository"
+    assert Path((tmp_path / "checks").read_text(encoding="utf-8").split()[1]).parent == project / ".git" / "nstack"
