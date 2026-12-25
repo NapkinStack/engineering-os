@@ -154,6 +154,18 @@ def _installation(app: dict) -> tuple[int, int | None]:
     return status, (data or {}).get("id") if status == 200 and isinstance(data, dict) else None
 
 
+def _unanswered(app: dict, status: int, out=None) -> bool:
+    """Whether the forge failed to answer, network or server, and says it: that tells nothing of the App
+    or its repository, so no advice on either (D416, #800)."""
+    if 0 < status < 500:
+        return False
+    _say(f"FAIL [agent] the forge gave no answer{f' but HTTP {status}' if status else ''} at {_api()}, asked about "
+         f"{app['slug']} on {app['repo']}.\n"
+         "      Action: try again in a moment. If it lasts, check this machine's network, its proxy or the "
+         "sandbox it runs in, then the forge's status page.", out)
+    return True
+
+
 def _narrowed() -> list[str] | None:
     """The repositories this run narrows its tokens to, beside the agent's own; None: not narrowed."""
     said = os.environ.get(REPOS)
@@ -177,6 +189,8 @@ def mint(name: str, out=None, preflight: bool = False) -> str | None:
             _say("  - not checked: the forge is unreachable — the agent's tokens are minted when it reaches it.", sys.stderr)
             return ""
         if not installation:
+            if _unanswered(app, status, out):
+                return None
             _say(f"FAIL [agent] the App {app['slug']} is not installed on {app['repo']} (HTTP {status}).\n"
                  f"      Action: a person runs nstack agent add {name} again, and installs it.", out)
             return None
@@ -203,6 +217,8 @@ def mint(name: str, out=None, preflight: bool = False) -> str | None:
         _say("  - not checked: the forge is unreachable — the agent's tokens are minted when it reaches it.", sys.stderr)
         return ""
     if not token:
+        if _unanswered(app, status, out):
+            return None
         origin = ""
         if app.get("clone"):
             try:
@@ -661,6 +677,8 @@ def add(root: Path, name: str, mine: bool = False, workflows: bool = False, clon
             return 1
         status, installation = _installation(app)
         if not installation:
+            if _unanswered(app, status):
+                return 1
             install = f"{_web()}/apps/{app['slug']}/installations/new"
             _say(f"App {app['slug']} exists; not installed on {repo} yet. Opening {install}.")
             browser(install)
@@ -673,6 +691,8 @@ def add(root: Path, name: str, mine: bool = False, workflows: bool = False, clon
             break
         time.sleep(POLL)
     if not installation:
+        if _unanswered(app, status):
+            return 1
         _say(f"FAIL [agent] App {app['slug']} not installed on {repo} (HTTP {status}).\n"
              f"      Action: install it on {_web()}/apps/{app['slug']}/installations/new — or have the owner of "
              f"{owner} approve its request — then run nstack agent add {name} again: the App is kept.")

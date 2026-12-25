@@ -633,6 +633,56 @@ def test_a_run_against_an_unreachable_forge_starts_and_says_it_checked_nothing(f
     assert "not checked: the forge is unreachable" in done.stdout + done.stderr
 
 
+def _silent(monkeypatch) -> None:
+    with socket.socket() as closed:
+        closed.bind(("127.0.0.1", 0))
+        port = closed.getsockname()[1]
+    monkeypatch.setenv("GITHUB_API_URL", f"http://127.0.0.1:{port}")
+
+
+@pytest.mark.parametrize("installed", [True, False], ids=["its token", "its installation"])
+def test_a_forge_that_gives_no_answer_is_never_a_moved_repository_nor_a_removed_app(
+        forge, project, monkeypatch, capsys, installed):
+    """D416, #800: git's helper named the installation when the network was down for a few seconds."""
+    assert agent.add(project, "scout", browser=Browser()) == 0
+    if not installed:
+        app = agent._load("scout")
+        del app["installation"]
+        agent._save(app)
+    _silent(monkeypatch)
+    capsys.readouterr()
+    assert agent.mint("scout") is None
+    said = capsys.readouterr().out
+    assert "FAIL [agent] the forge gave no answer" in said and "try again" in said, said
+    assert "still installed" not in said and "another owner" not in said and "not installed" not in said, said
+
+
+@pytest.mark.parametrize("status", [500, 503])
+def test_a_forge_in_failure_is_said_with_its_status_and_a_refusal_keeps_its_advice(
+        forge, project, monkeypatch, capsys, status):
+    assert agent.add(project, "scout", browser=Browser()) == 0
+    monkeypatch.setattr(agent, "_scoped", lambda app, narrowed=None: (status, None))
+    capsys.readouterr()
+    assert agent.mint("scout") is None
+    said = capsys.readouterr().out
+    assert f"HTTP {status}" in said and "try again" in said and "still installed" not in said, said
+    for refused in (403, 404):
+        monkeypatch.setattr(agent, "_scoped", lambda app, narrowed=None, refused=refused: (refused, None))
+        assert agent.mint("scout") is None
+        said = capsys.readouterr().out
+        assert f"(HTTP {refused})" in said and "still installed on acme/demo" in said, said
+
+
+def test_adding_an_agent_again_while_the_forge_is_silent_opens_no_installation_page(forge, project, monkeypatch, capsys):
+    assert agent.add(project, "scout", browser=Browser()) == 0
+    _silent(monkeypatch)
+    capsys.readouterr()
+    opened = []
+    assert agent.add(project, "scout", browser=opened.append) == 1
+    said = capsys.readouterr().out
+    assert "the forge gave no answer" in said and "not installed" not in said and opened == [], (said, opened)
+
+
 def test_an_unnarrowed_run_whose_app_was_uninstalled_fails_before_it_starts(forge, project):
     assert agent.add(project, "scout", browser=Browser()) == 0
     Forge.installed = False
