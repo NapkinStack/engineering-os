@@ -131,24 +131,26 @@ command -v nstack >/dev/null 2>&1 || { echo "nstack is not installed: CI judges"
 # The commit pushed is judged, never the working tree: a fault left uncommitted refuses no clean
 # commit, a fix left uncommitted lets no faulty one through, and a branch pushed from another one
 # checked out is judged as itself. A clean tree at that commit is judged in place; any other, through
-# a detached worktree of the commit in the clone's own git folder, removed on every exit. Outside git,
-# the folder is judged, as before.
+# a detached worktree of the commit in the clone's own git folder, made with the project's hooks off
+# and removed when the script ends or is stopped. Where git cannot make it (an agent tool's sandbox
+# keeps .git/worktrees read-only), the files here are judged and the script says so: CI judges the
+# commit. Outside git, the folder is judged.
 JUDGED=.
 PUSHED_COMMIT=$(git rev-parse --verify --quiet "$TIP^{commit}" 2>/dev/null) || PUSHED_COMMIT=""
 if [ -n "$PUSHED_COMMIT" ] && { [ "$PUSHED_COMMIT" != "$(git rev-parse --verify --quiet HEAD)" ] ||
     [ -n "$(git status --porcelain 2>/dev/null)" ]; }; then
-  COMMON=$(cd "$(git rev-parse --git-common-dir)" && pwd)
-  JUDGED="$COMMON/nstack/pushed-$$"
-  trap 'git worktree remove --force "$JUDGED" >/dev/null 2>&1; rm -rf "$JUDGED"; git worktree prune' EXIT
+  APART="$(cd "$(git rev-parse --git-common-dir)" && pwd)/nstack/pushed-$$"
+  # no `git worktree prune`: it would forget a worktree of the person's whose drive is not mounted
+  trap 'git worktree remove --force "$APART" >/dev/null 2>&1; rm -rf "$APART"' EXIT
   trap 'exit 1' HUP INT TERM
-  mkdir -p "$COMMON/nstack"
-  if ! git worktree add --quiet --detach "$JUDGED" "$PUSHED_COMMIT" >/dev/null 2>&1; then
-    echo "FAIL [nstack] The commit pushed, $(git rev-parse --short "$PUSHED_COMMIT"), could not be checked out"
-    echo "      apart to be judged ($JUDGED): the files here are not what is pushed."
-    echo "      Action: commit or stash what is not committed, check out the branch pushed, then push again."
-    exit 1
+  if mkdir -p "${APART%/*}" 2>/dev/null &&
+      git -c core.hooksPath=/dev/null worktree add --quiet --detach "$APART" "$PUSHED_COMMIT" >/dev/null 2>&1; then
+    JUDGED=$APART
+    echo "Judged: the commit pushed, $(git rev-parse --short "$PUSHED_COMMIT"), not the working tree."
+  else
+    echo "Judged: the files here, not the commit pushed, $(git rev-parse --short "$PUSHED_COMMIT"): git could not"
+    echo "        check it out apart, as in an agent tool's sandbox. CI judges the commit."
   fi
-  echo "Judged: the commit pushed, $(git rev-parse --short "$PUSHED_COMMIT"), not the working tree."
 fi
 
 RECORDED=$([ -f "$JUDGED/.copier-answers.yml" ] && tr -d '\r' < "$JUDGED/.copier-answers.yml" |

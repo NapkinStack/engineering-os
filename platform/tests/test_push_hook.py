@@ -656,6 +656,8 @@ def test_a_push_from_a_linked_worktree_leaves_the_clone_and_its_worktrees_as_the
     result = _pushing(linked, {**env, "GIT_DIR": str(project / ".git" / "worktrees" / "linked")})
     assert result.returncode == 0 and "Judged: the commit pushed" in result.stdout, result.stdout + result.stderr
     assert _git(project, env, "worktree", "list", "--porcelain") == before
+    judged = (tmp_path / "checks").read_text(encoding="utf-8").split()[1]
+    assert Path(judged).parent == project / ".git" / "nstack", "apart in the clone's own git folder"
     assert _left(project) == ["attest"]
 
 
