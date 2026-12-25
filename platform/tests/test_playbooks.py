@@ -487,6 +487,14 @@ def test_a_heavy_check_runs_under_the_project_s_named_lock(tmp_path):
     assert (closed.returncode, closed.stdout) == (0, "ran\n"), closed
 
 
+def test_a_cycle_names_no_one_who_takes_a_deliverable() -> None:
+    """D409 (#782): a framer gave each lot an owner in the cycle file; the holds contradicted it within a day."""
+    framing = " ".join((SKELETON / "playbooks/framing.md").read_text(encoding="utf-8").split())
+    form = " ".join((SKELETON / "forms/cycle.md").read_text(encoding="utf-8").split())
+    for text in (framing, form):
+        assert "never who takes a deliverable" in text and "`nstack claim`" in text, text[:80]
+
+
 def test_rehearsal_2_s_stage_5_names_what_to_check_and_what_the_test_asks() -> None:
     """D373, rehearsal 2 in place, 2026-12-11: the route in place set no responsibility and no
     module map; "only what nothing else states" named no file, and the draft repeated the product's
@@ -573,3 +581,18 @@ def test_the_example_start_command_runs_the_default_branch_s_script_with_the_cal
     (clone / "docs/project/open-peer.sh").write_text("echo mine\n", encoding="utf-8")
     result = run(call, clone, input="typed\n")
     assert (result.returncode, result.stdout) == (0, "peer lina\ntyped\nend\n"), result.stderr
+
+
+def test_delegating_says_when_what_to_brief_and_that_a_report_is_a_claim() -> None:
+    """D410, #783. A delegate knows its brief alone, and its report was relayed as a fact."""
+    context = stage((SKELETON / "handbook/04-ai-context.md").read_text(encoding="utf-8"), "5. Multiple agents")
+    flat = " ".join(context.split())
+    for lesson in ("**Delegating: fit, brief, check.**", "goes to the lightest agent that can do it",
+                   "Whoever delegated opens the evidence", "**Not for whoever verifies or reviews a change**",
+                   "it knows nothing else", "what is already ruled out",
+                   "A report is a claim", "never approved by the one who wrote it"):
+        assert lesson in flat, lesson
+    audit = " ".join(stage((SKELETON / "playbooks/ux.md").read_text(encoding="utf-8"), "An audit by fresh eyes").split())
+    for lesson in ("did not build", "seen on the screen before it is reported", "from one screen to the next",
+                   "an automated check"):
+        assert lesson in audit, lesson

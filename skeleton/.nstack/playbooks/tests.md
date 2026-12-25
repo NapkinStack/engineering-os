@@ -19,7 +19,7 @@ flowchart TD
     B -->|Yes| U["UNIT TEST<br/>fast, numerous, edge cases"]
     B -->|No| C{"Does it cross a<br/>module boundary?"}
 
-    C -->|Yes| CT["CONTRACT TEST<br/>on both sides"]
+    C -->|Yes| CT["CONTRACT TEST<br/>on both sides,<br/>each in its own module"]
     C -->|No| D{"Does it depend on<br/>real infrastructure?"}
 
     D -->|Yes| I["INTEGRATION TEST<br/>targeted, minimal scope"]
