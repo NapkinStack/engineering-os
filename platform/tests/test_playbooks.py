@@ -404,6 +404,14 @@ def test_a_heavy_check_runs_under_the_project_s_named_lock(tmp_path):
         holder.wait(timeout=10)
 
 
+def test_a_cycle_names_no_one_who_takes_a_deliverable() -> None:
+    """D409 (#782): a framer gave each lot an owner in the cycle file; the holds contradicted it within a day."""
+    framing = " ".join((SKELETON / "playbooks/framing.md").read_text(encoding="utf-8").split())
+    form = " ".join((SKELETON / "forms/cycle.md").read_text(encoding="utf-8").split())
+    for text in (framing, form):
+        assert "never who takes a deliverable" in text and "`nstack claim`" in text, text[:80]
+
+
 def test_rehearsal_2_s_stage_5_names_what_to_check_and_what_the_test_asks() -> None:
     """D373, rehearsal 2 in place, 2026-12-11: the route in place set no responsibility and no
     module map; "only what nothing else states" named no file, and the draft repeated the product's

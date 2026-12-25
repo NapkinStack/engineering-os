@@ -117,7 +117,10 @@ on.
 4. **Modules** — name each deliverable's module; a spike run outside the code — a sign-up
    form, interviews, a measure whose product is a record and not shipped code, even about one
    module — has none (`module: null`): no merge carries it, so `nstack deliver` has nothing to read. Propose a new module only against the tree of
-   `.nstack/handbook/02-modules.md` §3: one module is often enough to start.
+   `.nstack/handbook/02-modules.md` §3: one module is often enough to start. The cycle file says
+   what is delivered and where, never who takes a deliverable: that is a hold, taken with
+   `nstack claim` and changed at each hand-over (`.nstack/handbook/project.md`, *Who holds a
+   deliverable*); a name written here is stale by the first one.
 5. **Appetite** — ask the decider how many weeks they **want** to spend, not how long it
    will take — in days for a cycle shorter than a week, such as an engagement whose date an outside
    party sets (`appetite_days`), never rounded up to a week nobody agreed to. When the deliverables
