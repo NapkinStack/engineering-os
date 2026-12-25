@@ -381,7 +381,37 @@ def _named(cell: str) -> tuple[set[str], bool]:
     return idents, bool(cell[found.end():].strip(" ,"))
 
 
-def _rows(root: Path, path: Path, done: set[str], delivered: set[str]) -> list[str] | None:
+def cycles(root: Path) -> list[dict]:
+    """Every cycle file as data, for `nstack plan --json` (#794): what its form defines and nothing
+    computed for a display. A deliverable's state is the one `progress` counts, *delivered* read from
+    the records included. What a file does not say, or says in another form than asked, is null."""
+    def text(value) -> str | None:
+        return value if isinstance(value, str) else None
+
+    def day(value) -> str | None:
+        found = as_date(value)
+        return found.isoformat() if found else None
+
+    said = []
+    for path in cycle_files(root):
+        data = read_front_matter(path)[0] or {}
+        body = FRONT_MATTER.sub("", path.read_text(encoding="utf-8", errors="replace"), count=1)
+        title, number = re.search(r"^#[ \t]+(.+?)[ \t]*$", body, re.M), re.match(r"\d+", path.stem)
+        delivered, items = delivered_in(root, path, data), data.get("deliverables")
+        said.append({
+            "number": int(number[0]) if number else None, "name": path.stem, "title": title[1] if title else None,
+            **{key: text(data.get(key)) for key in ("goal", "status")},
+            **{key: day(data.get(key)) for key in ("start", "end", "ended_on")}, "outcome": text(data.get("outcome")),
+            "deliverables": [{
+                "id": text(item.get("id")), "title": text(item.get("title")), "module": text(item.get("module")),
+                "state": "delivered" if item.get("id") is not None and str(item["id"]) in delivered else text(item.get("state")),
+                "acceptance": [line for line in listed if isinstance(line, str)]
+                if isinstance(listed := item.get("acceptance"), list) else [listed] if isinstance(listed, str) else [],
+                "takes": taken(item)} for item in (items if isinstance(items, list) else []) if isinstance(item, dict)]})
+    return said
+
+
+def _rows(root: Path, path: Path, done: set[str], delivered: set[str], whole: bool = False) -> list[str] | None:
     """The cycle's *What needs a person*; None when it has none. A row goes when each deliverable it names
     is accepted, deferred or dropped; or delivered, a plain row whose text names what the record answers
     with. A row saying more than its ids (`D66, trial`), or whose gesture no record answers, stays: a
@@ -426,7 +456,7 @@ def _rows(root: Path, path: Path, done: set[str], delivered: set[str]) -> list[s
                        for one in hold.read(root, path.stem, ident).criteria for answer in one.split()[1:]}
             if answers and any(re.search(rf"{re.escape(answer)}\b", gesture) for answer in answers):
                 continue
-        if len(gesture) > GESTURE:
+        if len(gesture) > GESTURE and not whole:
             gesture = gesture[:GESTURE].rstrip() + f"… ({path.name})"
         lines.append(f"{cells[0]} — {cells[1]}: {gesture}")
     unread = re.sub(r"^<.*?>[ \t]*$", "", section, flags=re.S | re.M).strip()
@@ -435,10 +465,10 @@ def _rows(root: Path, path: Path, done: set[str], delivered: set[str]) -> list[s
     return lines
 
 
-def needs_you(root: Path, today: datetime.date | None = None) -> list[str] | str | None:
+def needs_you(root: Path, today: datetime.date | None = None, whole: bool = False) -> list[str] | str | None:
     """What a person must do, and only that (PDR-0022): each line a gesture nobody else may make. A string
     when it cannot be said, never *nothing*: a false *nothing* costs more than any list. None outside a
-    framed project with no charter waiting."""
+    framed project with no charter waiting. A long gesture is cut for the terminal, never when `whole`."""
     today = today or datetime.date.today()
     current = stage(root)
     if current == UNFRAMED and (root / CHARTER).is_file():
@@ -479,7 +509,7 @@ def needs_you(root: Path, today: datetime.date | None = None) -> list[str] | str
                 lines.append(f"{entry['module']}: the quarantine of {entry['test']!r} is past due since {entry['until']} "
                              f"({entry['owner'] or 'no owner'}, {entry['issue'] or 'no issue'}): fixed and removed, or "
                              "renewed, before the cycle closes")
-        rows = _rows(root, path, done, delivered)
+        rows = _rows(root, path, done, delivered, whole)
         if rows is None:
             return f"{path.stem} has no *What needs a person*: add it (.nstack/forms/cycle.md)"
         lines += rows
