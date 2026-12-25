@@ -84,9 +84,36 @@ deliverables' branches stay empty: once the lot lands, `nstack plan` names them 
 ## Name the verifier of each change
 
 Each change that owes a test sheet gets a verifier who did not write it: a session started fresh
-for it — another author may start one —, or a person (`verification.md`). The coordinator names it, never itself for a change it
-wrote, and never the author. The verifier's findings go to the author, who fixes them; the
-coordinator does not rewrite them.
+for it — another author may start one —, or a person (`verification.md`). The coordinator names it on
+the pull request — its account: an agent's App, a person's handle — or, with no forge, in the file
+that carries the test sheet; never itself for a change it wrote, and never the author. The
+verifier's findings go to the author, who fixes them; the coordinator does not rewrite them.
+
+**Whoever opens a verifier's session never steers it** — coordinator or author: what is said there,
+nobody else sees. No opinion ("it is fine, just check the tests"), no shortcut in method, no urgency.
+What you want to flag goes where the author and the verifier both read it and can contest it: the
+pull request, or, with no forge, the file that carries the test sheet.
+
+**A coordinator opens or resumes a verifier's or a reviewer's session only with that peer's fixed
+start command**, for any change it coordinates, its own or not. Otherwise it asks the person to open
+it. That command:
+
+- is named in `docs/project/rules/coordination.md` and kept where only a person approves a change,
+  `approval: agent` included: under `docs/`, for one;
+- takes one argument, the peer's name: no prompt, no note of yours, no variable. The peer's model and
+  effort are the person's choice, in the command or in the agent's own settings: a lesser one is a
+  shortcut in method. The peer finds its work by itself (`verification.md`, *Your posture*);
+- runs as the default branch holds it, never as your working copy does, and from a file: piped into a
+  shell, it would leave the peer's tool with no terminal and the rest of the script for a prompt.
+  For example:
+
+  ```bash
+  git fetch origin && S=$(mktemp) && git show origin/main:docs/project/open-peer.sh > "$S" && sh "$S" <peer>
+  ```
+
+When it fails because your session may not read the peer's key, ask the person; never turn a sandbox
+off to make it work. What separates two agents, and what does not: `.nstack/handbook/07-governance.md`
+§7, *Where another agent approves*.
 
 ## Order the merges
 
@@ -115,8 +142,11 @@ coordinator does not rewrite them.
 ## Never
 
 - Author a change you also verify, or approve your own work.
+- Open a verifier's or a reviewer's session otherwise than through its fixed start command, or put
+  anything of your own into it (*Name the verifier*). Never mint its token (`nstack agent token`) or
+  act under its identity: its approval would be yours.
 - Claim a deliverable for another agent, or move another agent's hold.
 - Push to another author's branch, or fix its code yourself: send the finding back.
 - Decide for the decider: a scope, an appetite, a stop.
-- Add a channel, a file or a tool to coordinate: the holds, the pull requests, `nstack plan` and
+- Add a channel, a file or a tool to coordinate, the start command above apart: the holds, the pull requests, `nstack plan` and
   the forge already say who does what.

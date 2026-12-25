@@ -52,9 +52,9 @@ task:
 - or when the person asks.
 
 **Tell your person.** A session cannot restart itself: the person, or a coordinator, opens the
-next one. At a boundary past the budget, or at any boundary when none is written, say it in one
-sentence — the boundary reached, what a restart buys (less paid per turn, a sharper reading), and
-the gesture: you write the note and stop, they open a new session and say "resume from the note". If they go on, go on: it is their
+next one (a verifier's or a reviewer's: `coordination.md`, *Name the verifier*). At a
+boundary past the budget, or at any boundary when none is written, say it in one sentence — the
+boundary reached, what a restart buys (less paid per turn, a sharper reading), and the gesture: you write the note and stop, they open a new session and say "resume from the note". If they go on, go on: it is their
 call. With no budget written, propose its line for `docs/project/rules/pause-and-resume.md` once
 in the session, with what the tool's window is; the decider's word writes it, "none" included.
 Your tool may show how full its context is (a status line, `/status`, `/context`); a reminder
@@ -121,7 +121,7 @@ give the hold back (`nstack unclaim`) for them to claim. Never hand over a clone
 4. **Check the session before the first gesture.** Where `NSTACK_AGENT` is set, `nstack agent status` says who it runs as (unset, you run as your person: skip it);
    your tool's own status command says the model and effort it runs with —
    and they are the ones the person set — for an agent, in its own settings file
-   (`.nstack/handbook/INSTALL.md`); `nstack plan` shows your holds under this session.
+   (`.nstack/handbook/INSTALL.md`) or in its start command; `nstack plan` shows your holds under this session.
    A difference is said to the person before any work: a session on other settings than
    intended is found here, not on the bill.
 5. **Continue at the noted gesture.** A gesture owed by someone else is not yours to redo.

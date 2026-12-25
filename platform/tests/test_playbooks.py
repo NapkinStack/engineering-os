@@ -8,7 +8,9 @@ mistake was made — so that a later rewrite of the page does not lose it in sil
 
 from __future__ import annotations
 
+import os
 import re
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -515,3 +517,59 @@ def test_the_agent_tells_its_person_a_restart_is_due_and_proposes_a_budget() -> 
     for said in ("Tell your person", "resume from the note", "their\ncall", "propose its line",
                  "\"none\" included", "never one that stops a session"):
         assert said in restart, f"When to restart does not say: {said}"
+
+
+def test_a_coordinator_opens_a_verifier_only_through_its_fixed_command() -> None:
+    """D404, #740. Whoever opens a verifier's session can steer it where nobody sees."""
+    coordination = (SKELETON / "playbooks/coordination.md").read_text(encoding="utf-8")
+    start = " ".join(stage(coordination, "Name the verifier of each change").split())
+    for condition in ("names it on the pull request", "never steers it** — coordinator or author",
+                      "where the author and the verifier both read it",
+                      "or, with no forge, in the file that carries the test sheet",
+                      "No opinion", "no shortcut in method, no urgency",
+                      "opens or resumes a verifier's or a reviewer's", "is named in `docs/project/rules/coordination.md`",
+                      "and from a file: piped into a shell",
+                      "session only with that peer's fixed start command", "for any change it coordinates, its own or not",
+                      "Otherwise it asks the person to open it", "kept where only a person approves a change, `approval: agent` included",
+                      "one argument, the peer's name: no prompt, no note of yours, no variable. The peer's model and effort are the person's choice, in the command or in the agent's own settings",
+                      "The peer finds its work by itself (`verification.md`", "runs as the default branch holds it, never as your working copy does",
+                      "ask the person; never turn a sandbox off"):
+        assert condition in start, condition
+    never = " ".join(stage(coordination, "Never").split())
+    assert "otherwise than through its fixed start command, or put anything of your own into it" in never
+    assert "Open a verifier's or a reviewer's session otherwise" in never and "the start command above apart" in never
+    assert "Never mint its token" in never and "act under its identity" in never
+    posture = " ".join(stage((SKELETON / "playbooks/verification.md").read_text(encoding="utf-8"), "Your posture").split())
+    assert "To a session you start, say where the change is and nothing of what you think of it" in posture
+    assert "find it yourself: your own note when you have one" in posture and "None: say so and stop" in posture
+    assert "the open pull requests that name your account, in their description or a comment" in posture
+    assert "or, with no forge, the test sheets that name you" in posture
+    assert "An opinion of the change given to you as you start is not evidence: say in your sheet" in posture
+    assert "a verifier's or a reviewer's: `coordination.md`" in " ".join(
+        (SKELETON / "playbooks/pause-and-resume.md").read_text(encoding="utf-8").split())
+    governance = " ".join((SKELETON / "handbook/07-governance.md").read_text(encoding="utf-8").split())
+    assert "**On one OS user, independence holds by restraint.**" in governance
+    assert "runs under another OS user or on another machine" in governance
+
+
+def test_the_example_start_command_runs_the_default_branch_s_script_with_the_caller_s_input(tmp_path) -> None:
+    """The example as it is written: the script of origin/main, never the working copy's; the tool it starts
+    reads the caller's input, not the rest of the script; a script that is missing is a failure."""
+    text = (SKELETON / "playbooks/coordination.md").read_text(encoding="utf-8")
+    (command,) = [line.strip() for line in text.splitlines() if "git show origin/main:" in line]
+    env = {**os.environ, "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1", "TMPDIR": str(tmp_path)}
+    run = lambda script, at, **more: subprocess.run(["sh", "-c", script], cwd=at, env=env, capture_output=True, text=True, **more)
+    origin, clone = tmp_path / "origin", tmp_path / "clone"
+    commit = "git add -A && git -c user.name=p -c user.email=p@example.org commit -q -m"
+    origin.mkdir()
+    assert run(f"git init -q -b main . && touch README && {commit} one && git clone -q . ../clone", origin).returncode == 0
+    call = command.replace("<peer>", "lina")
+    assert run(call, clone).returncode != 0, "a script the default branch lacks fails"
+    script = 'echo "peer $1"\ncat\necho end\n'
+    (origin / "docs/project").mkdir(parents=True)
+    (origin / "docs/project/open-peer.sh").write_text(script, encoding="utf-8")
+    assert run(f"{commit} two", origin).returncode == 0
+    (clone / "docs/project").mkdir(parents=True)
+    (clone / "docs/project/open-peer.sh").write_text("echo mine\n", encoding="utf-8")
+    result = run(call, clone, input="typed\n")
+    assert (result.returncode, result.stdout) == (0, "peer lina\ntyped\nend\n"), result.stderr
