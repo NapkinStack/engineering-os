@@ -603,7 +603,11 @@ def _modules(path: Path, root: Path, commit: str) -> list[dict]:
         lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
     except OSError:
         return []  # nothing said: a check of another kind, or a project whose script predates it
-    not_run = {found["module"] for found in evidence_of(root, commit) if found["audit"].get("verdict") == "not run"}
+    from napkinstack import modules
+
+    # By folder, never by name: another checkout nested here (a worktree) has a module of the same name.
+    skipped = {found["folder"] for found in evidence_of(root, commit) if found["audit"].get("verdict") == "not run"}
+    not_run = {one["name"] for one in modules.listing(root) or [] if f"{one['folder']}/.evidence/e2e" in skipped}
     return [{"name": name, "passed": passed == "1", "seconds": int(seconds), **({"e2e": "not run"} if name in not_run else {})}
             for name, passed, seconds in (line.split("\t") for line in lines if line.count("\t") == 2)
             if name and passed in ("0", "1") and re.fullmatch(r"[0-9]{1,9}", seconds)]
@@ -611,9 +615,9 @@ def _modules(path: Path, root: Path, commit: str) -> list[dict]:
 
 def _say_modules(check: dict) -> None:
     """Under a passed check, what each module took and whose end-to-end run did not run (D424, D425); on a kept
-    one, which spent nothing, the second alone. A record is read from notes anyone may push: only what reads is said."""
+    one, which spent nothing, the second alone. A record is read from notes anyone may push: `modules` may be anything."""
     listed = check.get("modules")
-    read = [one for one in (listed if isinstance(listed, list) else []) if isinstance(one, dict)]
+    read = listed if isinstance(listed, list) else []  # a kept list holds mappings alone (`_unspent`)
     took = " · ".join(f"{one['name']} {one['seconds']} s" for one in read if "seconds" in one)
     not_run = ", ".join(str(one.get("name")) for one in read if one.get("e2e") == "not run")
     if took or not_run:

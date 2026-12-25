@@ -3507,6 +3507,28 @@ def test_a_deliverable_waits_until_the_one_before_it_is_delivered(shared, capsys
     assert _waits(alice)["D2"] == ["D1"], "back in work, waited for again"
 
 
+def test_a_hold_does_not_release_what_waits_for_it_and_an_ended_one_waits_for_nothing(shared, capsys):
+    """D423: held is not delivered; a deliverable dropped while held has nothing left to start. Named twice, said once."""
+    alice = _d2_after_d1(shared)
+    path = alice / "docs/project/cycles/03-the-window.md"
+
+    def rewritten(old: str, new: str) -> None:
+        text = path.read_text(encoding="utf-8")
+        assert text.count(old) == 1, text
+        path.write_text(text.replace(old, new), encoding="utf-8")
+        git(alice, "commit", "-q", "-am", f"{old} becomes {new}")
+        git(alice, "push", "-q", "origin", "HEAD:main")
+
+    rewritten("after: [D1]", "after: [D1, D1]")
+    assert hold.claim(alice, "D1", session="s", person="@alice") == 0
+    assert hold.claim(alice, "D2", session="s", person="@alice") == 0
+    git(alice, "switch", "-q", "main")
+    assert _waits(alice) == {"D1": [], "D2": ["D1"]}
+    rewritten("state: ready\n    after", "state: dropped\n    after")
+    [ended] = [one for one in hold.holds(alice)["deliverables"] if one["id"] == "D2"]
+    assert (ended["state"], ended["waits_for"]) == ("ended", []), ended
+
+
 def test_a_delivered_deliverable_waits_for_nothing(shared):
     alice = _d2_after_d1(shared)
     hold.claim(alice, "D2", session="s", person="@alice")

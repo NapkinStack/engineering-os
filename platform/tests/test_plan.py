@@ -161,7 +161,8 @@ def test_a_deliverable_with_no_executable_criterion_is_told_where_it_belongs(tmp
     ({"D1": "D2"}, "deliverable D1: after 'D2', expected a list"),
     ({"D1": ["D9"]}, "deliverable D1: after D9, and this cycle has no such deliverable"),
     ({"D2": ["D2"]}, "after in a loop: D2 → D2"),
-    ({"D1": ["D3"], "D2": ["D1"], "D3": ["D2"]}, "after in a loop: "),
+    ({"D1": ["D3"], "D2": ["D1"], "D3": ["D2"]}, "after in a loop: D1 → D3 → D2 → D1, each waiting for the next"),
+    ({"D1": ["the first"]}, "deliverable D1: after ['the first'], expected a list"),
     ({"D1": ["D2", "D3"], "D2": ["D3"], "D3": []}, None),  # a later one is no fault: the file's order says nothing
 ])
 def test_what_a_deliverable_waits_for_is_judged(tmp_path, capsys, after, said):

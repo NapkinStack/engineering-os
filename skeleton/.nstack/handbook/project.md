@@ -235,9 +235,9 @@ the GitHub App account its events were committed as, so that five agents of one 
 A person's own address names no agent, and nothing is said.
 
 **What waits for what.** A deliverable that cannot start before another of its cycle names it in the
-cycle file — `after: [D1]`. `nstack plan` shows `after D1` beside it until D1 is accepted or
-delivered, read from the current cycle and its records, and again if D1's merge is reverted; one
-dropped or deferred is shown as such. It refuses no claim: it tells a person or an agent choosing
+cycle file — `after: [D1]`. `nstack plan` shows `after D1` beside each
+one ready or held until D1 is accepted or delivered, read from the current cycle and its records,
+and again if D1's merge is reverted; one dropped or deferred is shown as such. It refuses no claim: it tells a person or an agent choosing
 the next deliverable which ones are really free to start.
 
 `nstack plan --json` gives the same reading as one JSON object, for a team's own status page or

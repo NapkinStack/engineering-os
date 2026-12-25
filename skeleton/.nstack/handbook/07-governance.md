@@ -331,8 +331,9 @@ project's records (`docs/project/`, `docs/adr/`, `docs/pdr/`) and the Markdown f
 repository's root — while the
 digest of what they read is unchanged, for 7 days and 20 default-branch commits at most. The record also says,
 under *Module checks*, each module's result and its seconds (`modules`: `name`, `passed`, `seconds`, the last absent
-when the check is kept, and `e2e: "not run"` where the module's end-to-end run said it cannot run here), shown under the
-check's line by `nstack attest`, so that what a slow module costs is read from the notes (`git notes --ref=nstack/checks show <commit>`), never timed by hand. A record
+when the check is kept, and `e2e: "not run"` where the module's end-to-end run said it cannot run here).
+`nstack attest` shows them under the check's line when it passes, so that what a slow module costs is
+never timed by hand; the notes keep it (`git notes --ref=nstack/checks show <commit>`). A record
 known to be unsound — two runs that shared what a run must not share, a tool found lying — is
 voided: `nstack attest --void <commit> --reason "<why>"` adds a line naming who, why and every
 run the commit's note holds. None of them is a record afterwards, nor kept from — on its commit, or
@@ -377,9 +378,11 @@ is left out of the record and required at the forge instead, and both gates hold
 2. **The forge runs it on every pull request.** `Module checks` already does, on each changed module.
    A project that switched that workflow off gives the run a job of its own, on `pull_request` and
    `merge_group`, with no `paths` filter — a filtered workflow leaves its required check pending
-   for ever — and no `if:` on the job, since a skipped job counts as passed: the job's own step reads
-   `nstack modules --root . --changed-since "$BASE" --with-contract-sides`, runs `nstack e2e <module>`
-   when it lists the module, and says so when it does not.
+   for ever — and no `if:` on the job, since a skipped job counts as passed. The job checks out the
+   whole history (`fetch-depth: 0`) and installs the engine (`bash .nstack/install-engine.sh`), as
+   `.github/workflows/module-checks.yml` does. Its own step then reads
+   `nstack modules --root . --changed-since "$BASE" --with-contract-sides`: when the module is listed
+   it runs `nstack bootstrap <module>` then `nstack e2e <module>`, and when it is not it says so.
 3. **The ruleset requires that check**, from GitHub Actions as its source, with the branch up to date
    before merging.
 

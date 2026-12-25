@@ -37,7 +37,8 @@ deliverables:
 
 One section per deliverable, under its identifier: a session reads the front matter and its
 own deliverable's section, never the others. What binds goes here — why it waits for
-another (which one is `after`, above), what it depends on outside the cycle, its decisions and their links, never who takes a deliverable (a hold says it: `nstack claim`);
+another (which one is `after`, above), what it depends on outside the cycle, its decisions and
+their links, never who takes a deliverable (a hold says it: `nstack claim`);
 what was tried, what it cost and what was refuted goes to the project's log issue (`.nstack/handbook/06-decisions.md` §9).
 
 ### D1
