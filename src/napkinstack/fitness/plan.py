@@ -612,7 +612,7 @@ def _check_deliverables(path: Path, deliverables, fail) -> None:
         if "after" in item and not (isinstance(item["after"], list) and all(
                 isinstance(ref, str) and DELIVERABLE_ID.fullmatch(ref) for ref in item["after"])):
             fail("C4", path, f"deliverable {where}: after {item['after']!r}, expected a list of the deliverables of this "
-                             "cycle it waits for: after: [D1]")
+                             "cycle it waits for, such as after: [D1, D2]")
         state = item.get("state")
         if not one_of(state, DELIVERABLE_STATES):
             fail("C4", path, f"deliverable {where}: state '{state}', expected one of {sorted(DELIVERABLE_STATES)}")
