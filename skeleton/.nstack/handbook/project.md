@@ -244,18 +244,18 @@ they cannot be said, or null); `checks` (`passed`, and `said`, the findings' tex
 `{id, title, module, state, acceptance, takes}` — the state `nstack plan` counts, `delivered` read
 from the records; `acceptance` one entry per criterion, in its order; null where the file says
 nothing readable, such as a criterion holding `: ` and written without quotes); `project` (its
-lines); `holds` (null with no accepted cycle, else `cycle`, `remote`, `stale_after_days`, `unread` —
-why the holds were not read, or null —, `differs` — that this checkout's cycle is not the default
-branch's, which the holds follow, or null —, `held`, `stale`, `deliverables`, `merged` and
-`empty_starts` — each a line as the text says it —, `shallow`); `issues`. Each of
-`holds.deliverables` and `issues` is `{id, state, person, agents, sessions, since, last_worked,
-said}` — `id` a string for a deliverable (`D3`), a number for an issue (`40`); `person` null when
-free —, `state` one of `free`, `held`, `stale`, `ended`, `delivered`, times in UTC
-(`2026-12-14T08:00:00Z`); one of `holds.deliverables` also has `takes`, the issue numbers its
-`issues:` names (`[40]`, or `[]`), and `merges`, its merges since the cycle started, reverted ones
-left out, each `{commit, pull_request}` — the number the commit's title gives, or null —, null when
-they cannot be read (a shallow clone, a cycle with no start). The exit is the plan's checks', as
-without `--json`.
+lines); `holds` (null with no accepted cycle, here or on the default branch, else `cycle`, `remote`,
+`stale_after_days`, `unread` — why the holds were not read, or null —, `differs` — why this
+checkout's cycle is not the default branch's, which the holds follow when it has one, or null —,
+`held`, `stale`, `deliverables`, `merged` and `empty_starts` — each a line as the text says it —,
+`shallow`); `issues`. Each of `holds.deliverables` and `issues` is `{id, state, person, agents,
+sessions, since, last_worked, said}` — `id` a string for a deliverable (`D3`), a number for an issue
+(`40`); `person` null when free —, `state` one of `free`, `held`, `stale`, `ended`, `delivered`,
+times in UTC (`2026-12-14T08:00:00Z`); one of `holds.deliverables` also has `takes`, the issue
+numbers its `issues:` names (`[40]`, or `[]`), and `merges`, its merges since the cycle started,
+reverted ones left out, each `{commit, pull_request}` — the number the commit's title gives, or null
+—, null when they cannot be read (a shallow clone, a cycle with no start). The exit is the plan's
+checks', as without `--json`.
 
 An empty branch its claim started for another title of the same id — an earlier cycle's `D30` —
 is never this deliverable's work: the claim makes its own beside it. Nor is a `d30-…` branch titled

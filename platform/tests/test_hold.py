@@ -3294,15 +3294,15 @@ def test_plan_judges_the_holds_by_the_default_branch_s_cycle_as_claim_does(share
     assert hold.claim(planner, "D2", session="s", person="@zed") == 0
     found = hold.holds(late)
     assert {one["id"]: one["state"] for one in found["deliverables"]} == {"D1": "free", "D2": "held"}, found
-    assert "origin's default branch" in found["differs"] and found["held"] == 1
+    assert "follow the cycle on origin's default branch" in found["differs"] and found["held"] == 1
     capsys.readouterr()
     hold.show(late)
     out = capsys.readouterr().out
-    assert found["differs"] in " ".join(out.split()) and "git pull" in out, out
+    assert f"NOTE: {found['differs']}." in out, out
     git(late, "pull", "-q", "origin", "main")
     assert hold.holds(late)["differs"] is None
     hold.show(late)
-    assert "differs" not in capsys.readouterr().out
+    assert "NOTE" not in capsys.readouterr().out
 
 
 def test_plan_reads_the_checkout_s_cycle_where_the_default_branch_has_none_or_cannot_be_read(shared, tmp_path):
@@ -3315,7 +3315,8 @@ def test_plan_reads_the_checkout_s_cycle_where_the_default_branch_has_none_or_ca
     git(alice, "push", "-q", "origin", "main")
     path.write_text(text, encoding="utf-8")
     found = hold.holds(alice)
-    assert found["cycle"] == "03-the-window" and found["differs"], found
+    assert found["cycle"] == "03-the-window" and "nothing in it can be claimed" in found["differs"], found
+    assert hold.claim(alice, "D1", session="s", person="@alice") == 1
     git(alice, "remote", "set-url", "origin", str(tmp_path / "gone.git"))
     found = hold.holds(alice)
     assert found["unread"] and found["differs"] is None
@@ -3352,3 +3353,61 @@ def test_plan_json_says_merges_not_read_as_null_never_as_none(shared):
     git(alice, "commit", "-q", "-am", "no start")
     git(alice, "push", "-q", "origin", "main")
     assert hold.holds(alice)["deliverables"][0]["merges"] is None
+
+
+def test_plan_follows_the_default_branch_s_cycle_where_the_checkout_has_none_or_another(shared):
+    """D418: the next cycle, accepted on the default branch, is the one a deliverable is claimed from."""
+    late, planner = clone(shared, "late"), clone(shared, "planner")
+    folder = planner / "docs/project/cycles"
+    text = (folder / "03-the-window.md").read_text(encoding="utf-8")
+    (folder / "03-the-window.md").write_text(text.replace("status: accepted", "status: closed"), encoding="utf-8")
+    (folder / "04-next.md").write_text(text, encoding="utf-8")
+    git(planner, "add", "-A")
+    git(planner, "commit", "-q", "-m", "cycle 04")
+    git(planner, "push", "-q", "origin", "main")
+    found = hold.holds(late)
+    assert found["cycle"] == "04-next" and found["differs"], found
+    git(late, "rm", "-q", "docs/project/cycles/03-the-window.md")
+    found = hold.holds(late)
+    assert found["cycle"] == "04-next" and found["differs"] and found["deliverables"][0]["state"] == "free"
+    assert hold.claim(late, "D1", session="s", person="@alice") == 0
+
+
+def test_a_late_checkout_prunes_the_empty_starts_plan_names(shared, capsys):
+    """D418: plan named a branch by one cycle, and --prune looked for it by another."""
+    alice, late = clone(shared, "alice"), clone(shared, "late")
+    hold.claim(alice, "D1", session="s", person="@alice")
+    finished(shared, alice, "deferred")
+    assert "d1-resume" in " ".join(hold.holds(late)["empty_starts"])
+    capsys.readouterr()
+    assert hold.prune_starts(late) == 0
+    assert "removed (origin)" in capsys.readouterr().out
+    assert hold.holds(late)["empty_starts"] == []
+
+
+def test_one_merge_named_for_two_deliverables_is_given_on_both(shared):
+    """D418: the last one won, and the other said it had no merge."""
+    alice = clone(shared, "alice")
+    _ready_d2(alice)
+    git(alice, "push", "-q", "origin", "main")
+    landed(alice, "nothing named (#7)")
+    sha = git(alice, "rev-parse", "HEAD")
+    hold.fetch(alice)
+    for ident in ("D1", "D2"):
+        tip = hold._event(alice, None, ident, "deliver", "@alice", "s", criteria=["1 #7"], merged=[f"{sha} #7"])
+        assert hold._record(alice, "origin", "03-the-window", ident, tip)[0]
+    rows = {one["id"]: one for one in hold.holds(alice)["deliverables"]}
+    assert {one["state"] for one in rows.values()} == {"delivered"}, rows
+    assert rows["D1"]["merges"] == rows["D2"]["merges"] == [{"commit": sha, "pull_request": 7}]
+
+
+def test_a_named_merge_reverted_takes_the_record_down_where_the_checkout_lacks_the_cycle(shared):
+    alice = clone(shared, "alice")
+    landed(alice, "nothing named (#7)")
+    sha = git(alice, "rev-parse", "HEAD")
+    hold.claim(alice, "D1", session="s", person="@alice")
+    assert hold.deliver(alice, "D1", ["#7"], session="s", person="@alice", merged=[sha[:9]]) == 0
+    landed(alice, f'Revert "nothing named (#7)"\n\nThis reverts commit {sha}.')
+    late = clone(shared, "late")
+    git(late, "rm", "-q", "docs/project/cycles/03-the-window.md")
+    assert hold.holds(late)["deliverables"][0]["state"] == "free"
