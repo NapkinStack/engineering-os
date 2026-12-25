@@ -401,7 +401,8 @@ def test_a_new_version_across_two_modules_has_an_order_each_step_passes(tmp_path
 
 @pytest.mark.parametrize("line", ['"""Its functions, read from invoices.py and run here."""\n',
                                   "# the fixtures come from invoices.json\n",
-                                  'Q = "SELECT * FROM invoices.items"\n'])
+                                  'Q = "SELECT * FROM invoices.items"\n',
+                                  'Q = "SELECT * FROM invoices.invoices_old"\n'])
 def test_a_table_s_name_followed_by_a_dot_and_a_word_is_not_that_table(tmp_path, capsys, line):
     """B5: `invoices.py` is a file, `invoices.items` a table of the schema `invoices`; neither is the
     table `invoices` another module owns."""
