@@ -12,6 +12,8 @@ from __future__ import annotations
 
 import os
 import subprocess
+import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -21,12 +23,16 @@ ROOT = Path(__file__).resolve().parents[2]
 CONFIG = ROOT / "skeleton" / ".pre-commit-config.yaml"
 
 
-def _entry() -> str:
+def _declared() -> dict:
     for repo in yaml.safe_load(CONFIG.read_text(encoding="utf-8"))["repos"]:
         for hook in repo["hooks"]:
             if hook["id"] == "nstack-fitness":
-                return hook["entry"]
+                return hook
     raise AssertionError("no nstack-fitness hook")
+
+
+def _entry() -> str:
+    return _declared()["entry"]
 
 
 def _push(tmp_path: Path, engine: str | None, commit: str, branch: str = "refs/heads/d1-work") \
@@ -200,6 +206,145 @@ def test_a_push_of_several_refs_is_read_whole(tmp_path):
                     "-m", "made up"], cwd=project, check=True, env=env)
     subprocess.run(["git", "switch", "-q", "-"], cwd=project, check=True, env=env)
     assert _hook(project, env).returncode == 1
+
+
+BOT = {"GIT_AUTHOR_NAME": "demo-lina[bot]", "GIT_AUTHOR_EMAIL": "9002+demo-lina[bot]@users.noreply.github.com",
+       "GIT_COMMITTER_NAME": "demo-lina[bot]", "GIT_COMMITTER_EMAIL": "9002+demo-lina[bot]@users.noreply.github.com"}
+
+
+def _beside(project: Path, env: dict, identity: dict) -> None:
+    """Another local branch, never pushed, holding one commit of `identity`; the agent's own on the current one."""
+    run = lambda *args, extra=None: subprocess.run(["git", *args], cwd=project, check=True, env={**env, **(extra or {})})
+    run("switch", "-q", "-c", "taken-over")
+    run("commit", "-q", "--allow-empty", "-m", "another's", extra=identity)
+    run("switch", "-q", "-")
+    run("commit", "-q", "--allow-empty", "-m", "mine")
+
+
+def test_another_agent_s_commit_on_a_branch_not_pushed_never_refuses_the_push(tmp_path):
+    """D413 (#787): an integrator kept another agent's commit on a branch of its own, and could push nothing
+    else. A bot's noreply address publishes no person and no machine."""
+    project, env = _repo(tmp_path)
+    _beside(project, env, BOT)
+    assert "identity" not in _hook(project, env).stdout
+
+
+def test_another_agent_s_commit_on_the_ref_pushed_is_refused(tmp_path):
+    project, env = _repo(tmp_path)
+    subprocess.run(["git", "commit", "-q", "--allow-empty", "-m", "another's"], cwd=project, check=True, env={**env, **BOT})
+    result = _hook(project, env)
+    assert result.returncode == 1 and "FAIL [nstack] 1 commit(s)" in result.stdout, result.stdout
+    assert "does not name" not in result.stdout, result.stdout
+
+
+def test_a_commit_of_the_ref_pushed_is_counted_once(tmp_path):
+    """The ref pushed is a local branch too: read as named, never a second time beside the others."""
+    project, env = _repo(tmp_path)
+    subprocess.run(["git", "switch", "-q", "-c", "d1-work"], cwd=project, check=True, env=env)
+    subprocess.run(["git", "commit", "-q", "--allow-empty", "-m", "a person's"], cwd=project, check=True,
+                   env={**env, "GIT_AUTHOR_NAME": "p", "GIT_AUTHOR_EMAIL": "p@host.example"})
+    said = _hook(project, env).stdout
+    assert "FAIL [nstack] 1 commit(s)" in said and "does not name" not in said, said
+
+
+@pytest.mark.parametrize("own", [{"GIT_COMMITTER_NAME": "p", "GIT_COMMITTER_EMAIL": "p@host.example"},
+                                 {"GIT_AUTHOR_EMAIL": "p@host.example"}, {"GIT_AUTHOR_NAME": "Real Name"},
+                                 {"GIT_COMMITTER_NAME": "Real Name"}])
+def test_a_person_s_trace_on_another_branch_is_refused_and_the_branch_named(tmp_path, own):
+    project, env = _repo(tmp_path)
+    _beside(project, env, {**BOT, **own})
+    result = _hook(project, env)
+    assert result.returncode == 1 and "p@host.example" not in result.stdout and "Real Name" not in result.stdout, result.stdout
+    assert "On refs this push does not name: branch taken-over." in result.stdout, result.stdout
+    assert "git update-ref refs/parked/heads/<name> refs/heads/<name> ''" in " ".join(result.stdout.split()), result.stdout
+    # what it says to do works, and rewrites nothing
+    tip = subprocess.run(["git", "rev-parse", "taken-over"], cwd=project, env=env, capture_output=True, text=True).stdout
+    for command in (["update-ref", "refs/parked/heads/taken-over", "refs/heads/taken-over", ""], ["branch", "-q", "-D", "taken-over"]):
+        subprocess.run(["git", *command], cwd=project, env=env, check=True)
+    assert "identity" not in _hook(project, env).stdout
+    assert subprocess.run(["git", "rev-parse", "refs/parked/heads/taken-over"], cwd=project, env=env, capture_output=True,
+                          text=True).stdout == tip
+
+
+@pytest.mark.parametrize("address, name", [
+    ("real.person+[bot]@users.noreply.github.com", "[bot]"),
+    ("real.person+demo-lina[bot]@users.noreply.github.com", "demo-lina[bot]"),
+    ("real.person9+demo-lina[bot]@users.noreply.github.com", "demo-lina[bot]"),
+    ("9002+real-person@users.noreply.github.com", "real-person"),
+    ("9002+demo-lina[bot]@users.noreply.github.com", "Real Name[bot]"),
+    ("demo-lina[bot]@host.example", "demo-lina[bot]"),
+])
+def test_only_an_app_s_own_address_and_name_are_passed_over_on_another_branch(tmp_path, address, name):
+    project, env = _repo(tmp_path)
+    _beside(project, env, {"GIT_AUTHOR_NAME": name, "GIT_AUTHOR_EMAIL": address,
+                           "GIT_COMMITTER_NAME": name, "GIT_COMMITTER_EMAIL": address})
+    assert _hook(project, env).returncode == 1
+
+
+def test_a_tag_and_a_branch_checked_out_are_named_with_what_sets_them_aside(tmp_path):
+    """The commands said are run as they are said: a tag is no branch, and git deletes no branch checked out."""
+    project, env = _repo(tmp_path)
+    run = lambda *args, at=project: subprocess.run(["git", *args], cwd=at, check=True, env=env, capture_output=True)
+    _beside(project, env, {"GIT_AUTHOR_NAME": "p", "GIT_AUTHOR_EMAIL": "p@host.example"})
+    run("tag", "-a", "-m", "kept", "v1", "taken-over")
+    run("worktree", "add", "-q", str(tmp_path / "linked"), "taken-over")
+    said = " ".join(_hook(project, env).stdout.split())
+    assert "On refs this push does not name: branch taken-over (checked out), tag v1." in said, said
+    assert "git update-ref refs/parked/heads/<name> refs/heads/<name> '' && git branch -D <name>" in said, said
+    assert "git update-ref refs/parked/tags/<name> refs/tags/<name> '' && git tag -d <name>" in said, said
+    assert "checked out: git switch --detach there first" in said, said
+    run("switch", "-q", "--detach", at=tmp_path / "linked")
+    run("update-ref", "refs/parked/heads/taken-over", "refs/heads/taken-over")
+    run("branch", "-D", "taken-over")
+    run("update-ref", "refs/parked/tags/v1", "refs/tags/v1")
+    run("tag", "-d", "v1")
+    said = _hook(project, env).stdout
+    assert "taken-over" not in said and "v1" not in said, said
+
+
+def _said_commands(said: str, kind: str, name: str) -> str:
+    """The command line the refusal prints for a branch or a tag, its name put in: run as it is said."""
+    (line,) = [line for line in said.splitlines() if line.strip().startswith("git update-ref") and f"refs/{kind}/" in line]
+    return line.strip().replace("<name>", name)
+
+
+def test_the_commands_said_never_lose_a_commit_set_aside_before(tmp_path):
+    """A branch and a tag of one name, then a second branch of that name: each keeps its own commit."""
+    project, env = _repo(tmp_path)
+    run = lambda *args: subprocess.run(["git", *args], cwd=project, check=True, env=env, capture_output=True, text=True).stdout.strip()
+    sh = lambda command: subprocess.run(["sh", "-c", command], cwd=project, env=env, capture_output=True, text=True).returncode
+    person = {"GIT_AUTHOR_NAME": "p", "GIT_AUTHOR_EMAIL": "p@host.example"}
+    _beside(project, env, person)
+    run("branch", "-m", "taken-over", "v1")
+    run("tag", "v1", run("-c", "user.email=p@host.example", "commit-tree", "-m", "tagged", "HEAD^{tree}"))
+    branch, tag = run("rev-parse", "refs/heads/v1"), run("rev-parse", "refs/tags/v1")
+    said = _hook(project, env).stdout
+    assert sh(_said_commands(said, "heads", "v1")) == 0 and sh(_said_commands(said, "tags", "v1")) == 0, said
+    assert {branch, tag} <= set(run("for-each-ref", "--format=%(objectname)", "refs/parked").split())
+    run("branch", "v1", tag)
+    assert sh(_said_commands(said, "heads", "v1")) != 0, "a name already set aside is never written over"
+    assert run("rev-parse", "refs/heads/v1") == tag and branch in run("for-each-ref", "--format=%(objectname)", "refs/parked")
+
+
+def test_very_many_commits_beside_still_have_their_branch_named(tmp_path):
+    """More than one command line holds: named all the same."""
+    project, env = _repo(tmp_path)
+    commits = "".join(f"commit refs/heads/many\ncommitter p <p@host.example> {n} +0000\ndata 1\nx\n" for n in range(1, 40001))
+    subprocess.run(["git", "fast-import", "--quiet"], cwd=project, check=True, env=env, input=commits, text=True)
+    said = _hook(project, env).stdout
+    assert "On refs this push does not name: branch many." in said, said
+
+
+def test_a_branch_gone_from_the_forge_is_not_named(tmp_path):
+    """Not read, so not to be set aside, even when it holds the commit another branch is refused for."""
+    project, env = _repo(tmp_path)
+    run = lambda *args: subprocess.run(["git", *args], cwd=project, check=True, env=env, capture_output=True)
+    _beside(project, env, {"GIT_AUTHOR_NAME": "p", "GIT_AUTHOR_EMAIL": "p@host.example"})
+    run("branch", "merged", "taken-over")
+    run("config", "branch.merged.remote", "origin")
+    run("config", "branch.merged.merge", "refs/heads/deleted")
+    said = _hook(project, env).stdout
+    assert "On refs this push does not name: branch taken-over." in said, said
 
 
 def test_records_fetched_from_the_remote_are_its_own_never_the_agent_s_to_push(tmp_path):
@@ -501,3 +646,228 @@ def test_a_ref_with_no_ancestor_on_the_remote_is_read_by_its_branch(tmp_path):
                                  "PRE_COMMIT_REMOTE_NAME": "nowhere", "PRE_COMMIT_REMOTE_BRANCH": "refs/heads/solo"},
                             timeout=60)
     assert result.returncode == 1 and "Agent-Session git does not read" in result.stdout, result.stdout
+
+
+# --- the fitness before a push judges the commit pushed, never the working tree --------------------
+# Downstream, 2026-12-21: a push was judged on the files checked out, not on the ref it sent. A fault
+# left uncommitted refused a clean commit; a fix left uncommitted let a faulty one through; and a
+# branch pushed from another checked out was judged as that other branch.
+
+def _judging(tmp_path: Path) -> tuple[Path, dict]:
+    """A project in git, clean, and an `nstack` that logs each check with the root it was given and
+    refuses a root holding FAULT."""
+    bin_ = tmp_path / "bin"
+    bin_.mkdir()
+    (bin_ / "nstack").write_text(f"""#!/bin/sh
+if [ "$1" = --version ]; then echo "nstack 0.30.0"; exit 0; fi
+echo "$1 $3" >> "{tmp_path}/checks"
+if [ -e "$3/FAULT" ]; then echo "FAIL [H1] FAULT in $3"; exit 1; fi
+""", encoding="utf-8")
+    (bin_ / "nstack").chmod(0o755)
+    config = tmp_path / "gitconfig"
+    config.write_text("[user]\n\tname = p\n\temail = p@example.org\n", encoding="utf-8")
+    env = {**os.environ, "GIT_CONFIG_GLOBAL": str(config), "GIT_CONFIG_NOSYSTEM": "1",
+           "PATH": f"{bin_}:/usr/bin:/bin"}
+    for name in ("NSTACK_AGENT", "GIT_AUTHOR_NAME", "GIT_AUTHOR_EMAIL", "GIT_COMMITTER_NAME", "GIT_COMMITTER_EMAIL"):
+        env.pop(name, None)
+    project = tmp_path / "project"
+    (project / ".nstack").mkdir(parents=True)
+    for script in (ROOT / "skeleton" / ".nstack").glob("*.sh"):
+        (project / ".nstack" / script.name).write_bytes(script.read_bytes())
+    (project / ".copier-answers.yml").write_text("_commit: v0.30.0\n", encoding="utf-8")
+    subprocess.run(["git", "init", "-q", "-b", "main"], cwd=project, check=True, env=env)
+    subprocess.run(["git", "add", "-A"], cwd=project, check=True, env=env)
+    subprocess.run(["git", "commit", "-q", "-m", "clean"], cwd=project, check=True, env=env)
+    return project, env
+
+
+def _git(project: Path, env: dict, *args: str) -> str:
+    return subprocess.run(["git", *args], cwd=project, check=True, capture_output=True, text=True,
+                          env=env).stdout.strip()
+
+
+def _pushing(project: Path, env: dict, ref: str = "HEAD") -> subprocess.CompletedProcess:
+    """The hook as pre-commit runs it for `git push origin <ref>`: TO_REF is the local sha pushed."""
+    return subprocess.run(["sh", "-c", _entry()], cwd=project, capture_output=True, text=True, timeout=60,
+                          env={**env, "PRE_COMMIT_TO_REF": _git(project, env, "rev-parse", ref),
+                               "PRE_COMMIT_REMOTE_BRANCH": "refs/heads/d1-work"})
+
+
+def test_a_fault_left_uncommitted_never_refuses_a_clean_commit(tmp_path):
+    project, env = _judging(tmp_path)
+    (project / "FAULT").write_text("not committed\n", encoding="utf-8")
+    result = _pushing(project, env)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert (project / "FAULT").exists(), "the working tree is left as it was"
+
+
+def test_a_fix_left_uncommitted_never_lets_a_faulty_commit_through(tmp_path):
+    project, env = _judging(tmp_path)
+    (project / "FAULT").write_text("committed\n", encoding="utf-8")
+    _git(project, env, "add", "FAULT")
+    _git(project, env, "commit", "-q", "-m", "a fault")
+    (project / "FAULT").unlink()
+    result = _pushing(project, env)
+    assert result.returncode == 1 and "FAIL [H1]" in result.stdout, result.stdout + result.stderr
+    assert not (project / "FAULT").exists(), "the working tree is left as it was"
+
+
+def test_a_branch_pushed_from_another_checked_out_is_judged_as_itself(tmp_path):
+    project, env = _judging(tmp_path)
+    _git(project, env, "switch", "-q", "-c", "faulty")
+    (project / "FAULT").write_text("committed\n", encoding="utf-8")
+    _git(project, env, "add", "FAULT")
+    _git(project, env, "commit", "-q", "-m", "a fault")
+    _git(project, env, "switch", "-q", "main")
+    assert _pushing(project, env, "faulty").returncode == 1
+    assert _pushing(project, env, "main").returncode == 0
+
+
+def test_the_version_the_commit_pushed_records_is_the_one_compared(tmp_path):
+    project, env = _judging(tmp_path)
+    (project / ".copier-answers.yml").write_text("_commit: v0.31.0\n", encoding="utf-8")
+    _git(project, env, "commit", "-q", "-am", "update to v0.31.0")
+    (project / ".copier-answers.yml").write_text("_commit: v0.30.0\n", encoding="utf-8")
+    result = _pushing(project, env)
+    assert result.returncode == 1 and "the project is on v0.31.0." in result.stdout, result.stdout + result.stderr
+
+
+def test_a_clean_tree_at_the_commit_pushed_is_judged_in_place_and_nothing_is_left(tmp_path):
+    project, env = _judging(tmp_path)
+    (project / "FAULT").write_text("not committed\n", encoding="utf-8")
+    assert _pushing(project, env).returncode == 0
+    (project / "FAULT").unlink()
+    (tmp_path / "checks").unlink()
+    assert _pushing(project, env).returncode == 0
+    assert (tmp_path / "checks").read_text(encoding="utf-8").split() == [
+        "manifests", ".", "boundaries", ".", "plan", ".", "hygiene", "."]
+    assert _git(project, env, "worktree", "list", "--porcelain").count("worktree ") == 1, "a worktree left"
+    assert _git(project, env, "status", "--porcelain") == "", "a file left in the project"
+
+
+def _dirty(project: Path) -> None:
+    (project / "draft").write_text("not committed\n", encoding="utf-8")
+
+
+def _left(project: Path) -> list[str]:
+    folder = project / ".git" / "nstack"
+    return sorted(path.name for path in folder.iterdir()) if folder.is_dir() else []
+
+
+def test_where_git_makes_no_worktree_the_files_here_are_judged_and_the_hook_says_so(tmp_path):
+    """An agent tool's sandbox keeps `.git/worktrees` read-only (`playbooks/verification.md`): a push
+    beside a file left uncommitted is judged as it was before D408, never refused for that file."""
+    project, env = _judging(tmp_path)
+    _dirty(project)
+    (project / ".git" / "worktrees").write_text("no folder can be made here\n", encoding="utf-8")
+    result = _pushing(project, env)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "Judged: the files here, not the commit pushed" in result.stdout, result.stdout
+    assert "CI judges the commit" in result.stdout and "Judged: the commit pushed" not in result.stdout
+    assert (tmp_path / "checks").read_text(encoding="utf-8").split()[1] == "."
+    assert (project / "draft").exists() and (project / ".git" / "HEAD").exists(), "the clone is left as it was"
+    assert _left(project) == []
+    (project / "FAULT").write_text("not committed\n", encoding="utf-8")
+    assert _pushing(project, env).returncode == 1, "judged in place, the files here count"
+
+
+def test_no_hook_of_the_project_runs_on_the_commit_judged_apart(tmp_path):
+    project, env = _judging(tmp_path)
+    for name in ("post-checkout", "post-index-change"):
+        hook = project / ".git" / "hooks" / name
+        hook.parent.mkdir(exist_ok=True)
+        hook.write_text(f'#!/bin/sh\ncase "$PWD" in */nstack/pushed*) echo {name} >> "{tmp_path}/ran";; esac\n',
+                        encoding="utf-8")
+        hook.chmod(0o755)
+    _dirty(project)
+    result = _pushing(project, env)
+    assert result.returncode == 0 and "Judged: the commit pushed" in result.stdout, result.stdout + result.stderr
+    assert not (tmp_path / "ran").exists(), (tmp_path / "ran").read_text(encoding="utf-8")
+
+
+def test_a_push_from_a_linked_worktree_leaves_the_clone_and_its_worktrees_as_they_were(tmp_path):
+    """Git hands the hook of a linked worktree its GIT_DIR. A worktree whose folder is away (a drive not
+    mounted) keeps its registration."""
+    project, env = _judging(tmp_path)
+    _git(project, env, "worktree", "add", "-q", "-b", "away", str(tmp_path / "away"))
+    (tmp_path / "away").rename(tmp_path / "unmounted")
+    linked = tmp_path / "linked"
+    _git(project, env, "worktree", "add", "-q", "-b", "side", str(linked))
+    (project / ".git" / "nstack").mkdir(exist_ok=True)
+    (project / ".git" / "nstack" / "attest").write_text("kept\n", encoding="utf-8")
+    _dirty(linked)
+    before = _git(project, env, "worktree", "list", "--porcelain")
+    result = _pushing(linked, {**env, "GIT_DIR": str(project / ".git" / "worktrees" / "linked")})
+    assert result.returncode == 0 and "Judged: the commit pushed" in result.stdout, result.stdout + result.stderr
+    assert _git(project, env, "worktree", "list", "--porcelain") == before
+    judged = (tmp_path / "checks").read_text(encoding="utf-8").split()[1]
+    assert Path(judged).parent == project / ".git" / "nstack", "apart in the clone's own git folder"
+    assert _left(project) == ["attest"]
+
+
+def test_a_push_stopped_removes_the_commit_it_judged_apart(tmp_path):
+    project, env = _judging(tmp_path)
+    _dirty(project)
+    stub = tmp_path / "bin" / "nstack"
+    stub.write_text(stub.read_text(encoding="utf-8") + f'touch "{tmp_path}/judging"; sleep 1\n', encoding="utf-8")
+    script = subprocess.Popen(["sh", ".nstack/fitness-before-push.sh"], cwd=project, stdout=subprocess.DEVNULL,
+                              env={**env, "PRE_COMMIT_TO_REF": _git(project, env, "rev-parse", "HEAD")})
+    deadline = time.monotonic() + 10
+    while not (tmp_path / "judging").exists() and time.monotonic() < deadline:
+        time.sleep(0.02)
+    assert len(_left(project)) == 1, "the commit, while it is judged"
+    script.terminate()
+    assert script.wait(timeout=10) != 0
+    assert _left(project) == [] and _git(project, env, "worktree", "list", "--porcelain").count("worktree ") == 1
+
+
+def test_what_was_judged_is_shown_on_a_push_that_passes(tmp_path):
+    """pre-commit hides what a hook that passes says, unless the hook asks: a push judged on the files
+    here would then look like one judged on its commit."""
+    project, env = _judging(tmp_path)
+    (project / ".pre-commit-config.yaml").write_text(
+        yaml.safe_dump({"repos": [{"repo": "local", "hooks": [_declared()]}]}), encoding="utf-8")
+    _git(project, env, "add", "-A")
+    _git(project, env, "commit", "-q", "-m", "hook")
+    _dirty(project)
+    result = subprocess.run([sys.executable, "-m", "pre_commit", "run", "--all-files", "--hook-stage", "pre-push"],
+                            cwd=project, capture_output=True, text=True, timeout=60,
+                            env={**env, "PRE_COMMIT_HOME": str(tmp_path / "pre-commit")})
+    assert result.returncode == 0 and "Judged: the commit pushed" in result.stdout, result.stdout + result.stderr
+
+
+@pytest.mark.parametrize("where", ["the clone", "a linked worktree"])
+def test_a_push_from_a_commit_s_hook_leaves_what_a_person_staged(tmp_path, where):
+    """Git hands a commit's hooks the index it commits, GIT_INDEX_FILE: a post-commit hook that pushes
+    would have the commit judged apart written over it, and what was staged lost."""
+    project, env = _judging(tmp_path)
+    for name in ("a", "c"):
+        (project / name).write_text("one\n", encoding="utf-8")
+    _git(project, env, "add", "-A")
+    _git(project, env, "commit", "-q", "-m", "files")
+    here = project
+    if where == "a linked worktree":
+        here = tmp_path / "linked"
+        _git(project, env, "worktree", "add", "-q", "-b", "side", str(here))
+    hook = project / ".git" / "hooks" / "post-commit"
+    hook.parent.mkdir(exist_ok=True)
+    hook.write_text(f'#!/bin/sh\nPRE_COMMIT_TO_REF=$(git rev-parse HEAD) sh .nstack/fitness-before-push.sh > "{tmp_path}/said" 2>&1\n',
+                    encoding="utf-8")
+    hook.chmod(0o755)
+    (here / "a").write_text("staged\n", encoding="utf-8")
+    _git(here, env, "add", "a")
+    (here / "c").write_text("two\n", encoding="utf-8")
+    _git(here, env, "commit", "-q", "-m", "c alone", "--", "c")
+    said = (tmp_path / "said").read_text(encoding="utf-8")
+    assert "Judged: the commit pushed" in said, said
+    assert _git(here, env, "status", "--porcelain") == "M  a", "what was staged is still staged, and nothing else"
+
+
+def test_a_cdpath_of_the_person_s_never_moves_the_commit_judged_apart(tmp_path):
+    project, env = _judging(tmp_path)
+    (tmp_path / "elsewhere" / ".git").mkdir(parents=True)
+    _dirty(project)
+    result = _pushing(project, {**env, "CDPATH": str(tmp_path / "elsewhere")})
+    assert result.returncode == 0 and "Judged: the commit pushed" in result.stdout, result.stdout + result.stderr
+    assert not (tmp_path / "elsewhere" / ".git" / "nstack").exists(), "a folder left in another repository"
+    assert Path((tmp_path / "checks").read_text(encoding="utf-8").split()[1]).parent == project / ".git" / "nstack"
