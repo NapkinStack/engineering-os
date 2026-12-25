@@ -409,7 +409,10 @@ settings close that door, and they only hold together:
    git configuration out of its environment; a sandbox, a container or a dedicated system user
    keeps it out of their files. The agent's tool still reads the person's own configuration — its
    sandbox, hooks and permissions: for Claude Code, the command adds settings of the agent's own
-   that open the forge to its sandbox, nothing else. A person's hook that refuses `gh`, against
+   that open the forge to its sandbox and deny reading the other agents' keys and `gh` folders
+   on the workstation, nothing else. It is a barrier for a session that honours it, not a
+   separation: a tool that reads no such setting opens them, and so does a shell command with the
+   sandbox off; independence then holds by restraint. A person's hook that refuses `gh`, against
    their own account, lets an agent's session through on one test only — its `gh` is the App's:
    `[[ -n "${NSTACK_AGENT:-}" && "$(command -v gh)" == "$(dirname "$GH_CONFIG_DIR")/bin/gh" ]] && exit 0`
    — the agent's `gh` folder sits beside its shim, wherever the agents' folder is.
