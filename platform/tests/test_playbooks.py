@@ -434,3 +434,19 @@ def test_the_agent_tells_its_person_a_restart_is_due_and_proposes_a_budget() -> 
     for said in ("Tell your person", "resume from the note", "their\ncall", "propose its line",
                  "\"none\" included", "never one that stops a session"):
         assert said in restart, f"When to restart does not say: {said}"
+
+
+def test_a_coordinator_starts_a_judging_peer_only_through_its_fixed_command() -> None:
+    """D404, #740. Whoever pilots a verifier can steer it where nobody sees: in its start command."""
+    coordination = (SKELETON / "playbooks/coordination.md").read_text(encoding="utf-8")
+    start = " ".join(stage(coordination, "Name the verifier of each change").split())
+    for condition in ("read from the default branch", "a person approved", "one argument, the peer's name",
+                      "no prompt, no variable that changes the judgment", "on the pull request, where the author",
+                      "a discipline, not a barrier"):
+        assert condition in start, condition
+    never = " ".join(stage(coordination, "Never").split())
+    assert "otherwise than through its fixed start command" in never and "Never mint its token" in never
+    pause = " ".join((SKELETON / "playbooks/pause-and-resume.md").read_text(encoding="utf-8").split())
+    assert "only through that peer's fixed start command" in pause
+    governance = " ".join((SKELETON / "handbook/07-governance.md").read_text(encoding="utf-8").split())
+    assert "**On one OS user, independence holds by restraint.**" in governance

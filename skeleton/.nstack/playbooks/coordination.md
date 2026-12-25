@@ -88,13 +88,21 @@ for it — another author may start one —, or a person (`verification.md`). Th
 wrote, and never the author. The verifier's findings go to the author, who fixes them; the
 coordinator does not rewrite them.
 
-**Brief it in closed fields.** A session you open or resume for a peer — an author, a verifier, a
-reviewer — gets its brief from `nstack agent brief <agent> --role <role> --target <#N|D<n>>`: the
-agent, its role, its target and its expertise, each checked against the project, and nothing else.
-No opinion on the work ("it is fine, just check the tests"), no shortcut in method ("no need to
-run the suite again"), no urgency: a brief that steers a verifier's reading leaves no trace anyone
-can contest. What you want to flag goes in a message or a comment the author and the verifier
-both see.
+**Start a judging peer through its fixed command, or ask the person.** A coordinator may open or
+resume the session of a peer that judges its work — a verifier, a reviewer — only with that peer's
+fixed start command:
+
+- the command is a file of the project, read from the default branch, that a person approved: never
+  a version of it on a branch you can write;
+- it takes one argument, the peer's name: no prompt, no variable that changes the judgment. The
+  peer finds its work by itself, in its own note and in the pull requests that wait for it;
+- nothing you think of the work reaches the peer that way: no opinion ("it is fine, just check the
+  tests"), no shortcut in method, no urgency. What you want to flag goes
+  on the pull request, where the author and the verifier both read it and can contest it.
+
+With no such command, ask the person to open the session. This is a discipline, not a barrier: on
+one OS user nothing stops a coordinator from doing otherwise (`.nstack/handbook/07-governance.md`
+§7, *Where another agent approves*).
 
 ## Order the merges
 
@@ -123,10 +131,9 @@ both see.
 ## Never
 
 - Author a change you also verify, or approve your own work.
-- Put anything of your own into the session of a peer that judges your work. It starts through
-  its own fixed command, versioned in the project (its role, its note), and with the brief above,
-  never with a prompt you wrote. Never mint its token (`nstack agent token`) or act under its
-  identity: its approval would be yours.
+- Start a peer that judges your work otherwise than through its fixed start command (*Name the
+  verifier*), or put anything of your own into its session. Never mint its token (`nstack agent
+  token`) or act under its identity: its approval would be yours.
 - Claim a deliverable for another agent, or move another agent's hold.
 - Push to another author's branch, or fix its code yourself: send the finding back.
 - Decide for the decider: a scope, an appetite, a stop.
