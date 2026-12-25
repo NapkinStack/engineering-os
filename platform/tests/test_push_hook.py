@@ -250,19 +250,20 @@ def test_a_person_s_trace_on_another_branch_is_refused_and_the_branch_named(tmp_
     result = _hook(project, env)
     assert result.returncode == 1 and "p@host.example" not in result.stdout and "Real Name" not in result.stdout, result.stdout
     assert "On refs this push does not name: branch taken-over." in result.stdout, result.stdout
-    assert "git update-ref refs/parked/<name> refs/heads/<name>" in " ".join(result.stdout.split()), result.stdout
+    assert "git update-ref refs/parked/heads/<name> refs/heads/<name> ''" in " ".join(result.stdout.split()), result.stdout
     # what it says to do works, and rewrites nothing
     tip = subprocess.run(["git", "rev-parse", "taken-over"], cwd=project, env=env, capture_output=True, text=True).stdout
-    for command in (["update-ref", "refs/parked/taken-over", "taken-over"], ["branch", "-q", "-D", "taken-over"]):
+    for command in (["update-ref", "refs/parked/heads/taken-over", "refs/heads/taken-over", ""], ["branch", "-q", "-D", "taken-over"]):
         subprocess.run(["git", *command], cwd=project, env=env, check=True)
     assert "identity" not in _hook(project, env).stdout
-    assert subprocess.run(["git", "rev-parse", "refs/parked/taken-over"], cwd=project, env=env, capture_output=True,
+    assert subprocess.run(["git", "rev-parse", "refs/parked/heads/taken-over"], cwd=project, env=env, capture_output=True,
                           text=True).stdout == tip
 
 
 @pytest.mark.parametrize("address, name", [
     ("real.person+[bot]@users.noreply.github.com", "[bot]"),
     ("real.person+demo-lina[bot]@users.noreply.github.com", "demo-lina[bot]"),
+    ("real.person9+demo-lina[bot]@users.noreply.github.com", "demo-lina[bot]"),
     ("9002+real-person@users.noreply.github.com", "real-person"),
     ("9002+demo-lina[bot]@users.noreply.github.com", "Real Name[bot]"),
     ("demo-lina[bot]@host.example", "demo-lina[bot]"),
@@ -283,16 +284,49 @@ def test_a_tag_and_a_branch_checked_out_are_named_with_what_sets_them_aside(tmp_
     run("worktree", "add", "-q", str(tmp_path / "linked"), "taken-over")
     said = " ".join(_hook(project, env).stdout.split())
     assert "On refs this push does not name: branch taken-over (checked out), tag v1." in said, said
-    assert "git update-ref refs/parked/<name> refs/heads/<name>, then git branch -D <name>" in said, said
-    assert "git update-ref refs/parked/<name> refs/tags/<name>, then git tag -d <name>" in said, said
+    assert "git update-ref refs/parked/heads/<name> refs/heads/<name> '' && git branch -D <name>" in said, said
+    assert "git update-ref refs/parked/tags/<name> refs/tags/<name> '' && git tag -d <name>" in said, said
     assert "checked out: git switch --detach there first" in said, said
     run("switch", "-q", "--detach", at=tmp_path / "linked")
-    run("update-ref", "refs/parked/taken-over", "refs/heads/taken-over")
+    run("update-ref", "refs/parked/heads/taken-over", "refs/heads/taken-over")
     run("branch", "-D", "taken-over")
-    run("update-ref", "refs/parked/v1", "refs/tags/v1")
+    run("update-ref", "refs/parked/tags/v1", "refs/tags/v1")
     run("tag", "-d", "v1")
     said = _hook(project, env).stdout
     assert "taken-over" not in said and "v1" not in said, said
+
+
+def _said_commands(said: str, kind: str, name: str) -> str:
+    """The command line the refusal prints for a branch or a tag, its name put in: run as it is said."""
+    (line,) = [line for line in said.splitlines() if line.strip().startswith("git update-ref") and f"refs/{kind}/" in line]
+    return line.strip().replace("<name>", name)
+
+
+def test_the_commands_said_never_lose_a_commit_set_aside_before(tmp_path):
+    """A branch and a tag of one name, then a second branch of that name: each keeps its own commit."""
+    project, env = _repo(tmp_path)
+    run = lambda *args: subprocess.run(["git", *args], cwd=project, check=True, env=env, capture_output=True, text=True).stdout.strip()
+    sh = lambda command: subprocess.run(["sh", "-c", command], cwd=project, env=env, capture_output=True, text=True).returncode
+    person = {"GIT_AUTHOR_NAME": "p", "GIT_AUTHOR_EMAIL": "p@host.example"}
+    _beside(project, env, person)
+    run("branch", "-m", "taken-over", "v1")
+    run("tag", "v1", run("-c", "user.email=p@host.example", "commit-tree", "-m", "tagged", "HEAD^{tree}"))
+    branch, tag = run("rev-parse", "refs/heads/v1"), run("rev-parse", "refs/tags/v1")
+    said = _hook(project, env).stdout
+    assert sh(_said_commands(said, "heads", "v1")) == 0 and sh(_said_commands(said, "tags", "v1")) == 0, said
+    assert {branch, tag} <= set(run("for-each-ref", "--format=%(objectname)", "refs/parked").split())
+    run("branch", "v1", tag)
+    assert sh(_said_commands(said, "heads", "v1")) != 0, "a name already set aside is never written over"
+    assert run("rev-parse", "refs/heads/v1") == tag and branch in run("for-each-ref", "--format=%(objectname)", "refs/parked")
+
+
+def test_very_many_commits_beside_still_have_their_branch_named(tmp_path):
+    """More than one command line holds: named all the same."""
+    project, env = _repo(tmp_path)
+    commits = "".join(f"commit refs/heads/many\ncommitter p <p@host.example> {n} +0000\ndata 1\nx\n" for n in range(1, 40001))
+    subprocess.run(["git", "fast-import", "--quiet"], cwd=project, check=True, env=env, input=commits, text=True)
+    said = _hook(project, env).stdout
+    assert "On refs this push does not name: branch many." in said, said
 
 
 def test_a_branch_gone_from_the_forge_is_not_named(tmp_path):
