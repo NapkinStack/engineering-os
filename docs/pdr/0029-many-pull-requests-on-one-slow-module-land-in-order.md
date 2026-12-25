@@ -5,7 +5,8 @@
 
 - **Status**: Accepted (2026-12-08, on the decider's word), from #627; the independent analysis is
   posted there, with the pilot's measurements and the trust-model analysis (§0, §2.1, §6). The four
-  questions answered, the fourth amended by the decider (§3.3), last section
+  questions answered, the fourth amended by the decider (§3.3), last section.
+  **Amended 2026-12-25 (D426): built up to stage 3; stages 4 to 7 are not built** (*Build stages*)
 - **Date**: 2026-12-08
 - **Decision makers**: NapkinStack maintainers (`@NapkinStack/maintainers`)
 - **Modules affected**: `nstack attest` (record fields, kept steps, train), `pr-check` (A2, T4),
@@ -262,6 +263,10 @@ while one is past due — the closure fails until the entry is renewed, with a n
 debt stops the cycle's end, not the work. The runner skips a quarantined test;
 nstack cannot see that, and says so in `tests.md` §5.
 
+*Amended 2026-12-25 (D426)*: `nstack runs` is not built. `nstack attest` alone says a quarantine due;
+one past its `until` is said by `nstack fitness` (M14, a warning), by `nstack plan`'s *Needs you* and by the
+cycle's closure (C12, a failure).
+
 3.4 **`critical` refuses the retry**: a new machine row of the §7 matrix, *A test passed only on retry
 fails the run*, ✔ at `critical` only. `nstack e2e` fails a `critical` module whose run wrote a name to
 `flaky.txt` (Playwright's `--fail-on-flaky-tests`, Gradle's `failOnPassedAfterRetry`).
@@ -286,7 +291,8 @@ names"; amended there):
 from a file `check-modules.sh` writes, never from the `::group::` lines, which a module's own output may print. Flaky
 names stay in the audits, `evidence` in the record. Stage 4 keeps its gate: only these two facts, a module's result and its
 seconds, come before it, relayed as the decider's word on 2026-12-25; their approval of the pull request
-that carries D415 confirms it. The other fields and `nstack runs` wait for stage 3's gate.
+that carries D415 confirms it. The other fields and `nstack runs` wait for stage 3's gate
+(amended the same day, D426: they are not built).
 
 4.2 **`nstack runs [--module M] [--days 30] [--json]`**, read-only, from the notes (fetched first), forge-free.
 Per module, separated:
@@ -512,16 +518,47 @@ Each stage ships alone, tests seen red first (P5), every user-visible behaviour 
 same pull request; delivered files never cite this repository's record ids. A stage starts only when the
 previous one's gate is met.
 
+*Amended 2026-12-25 (D426)*: **stages 4 to 7 are not built** — `nstack runs`, `nstack land`, the trains; §1's
+commands, §4 but its `modules` field (D415), and §5 stay above as the design a reopening would start from. Stages 0 to 3
+are shipped and stay, and the merge order holds as text (`05-workflow.md` §4).
+
+The pilot's records were read on 2026-12-25, on its one slow module: 71 pull requests merged before stages 0 to 2
+(2026-11-30 to 12-09), 80 after stage 3 (2026-12-12 to 12-25). [M]
+
+| Full runs | Before (71) | After (80) |
+|---|---|---|
+| per merged pull request, on all its heads | 1.85 | 1.68 (the last 30: 1.40) |
+| on the merged head alone | 1.06 | 1.02 |
+| due to a re-read of the sheet | 0 | 0 |
+
+- **An order would save little.** After stage 3, 6 of the 134 full runs (4 %) were due to the default branch moving and
+  nothing else, 14 (10 %) at most.
+- **What costs is the red run.** 37 of the 54 runs beyond a pull request's first follow a red one: neither an order nor a
+  train answers it.
+- **A train would save little either.** Simulated on the 80 pull requests, as an upper bound: 1 run saved of 134 at the
+  red rate observed (28 %), 17 at 5 %.
+- **What the market does** — none recommended, none required. GitHub's queue, GitLab's trains and Zuul test each change
+  once, so save no run; Mergify, Trunk and [Aviator](https://docs.aviator.co/mergequeue/concepts/batching) test several together, on
+  checks that run in CI (read again 2026-12-25). [V]
+- **Not claimed**: that the stages shipped lowered the cost. The fall from 1.85 to 1.68 is not significant (95 %
+  interval of the fall: -0.18 to 0.53), and the team's practice changed in the same weeks. The "≈ 2.0 per merged head,
+  the second mostly a re-read" above probably counted the runs kept, which cost nothing [inferred].
+- **Limit**: one pilot, one person or agent landing at a time. A project with no forge and several landers may differ.
+
+**What reopens stages 4 to 7**, one condition, on any project: over 30 consecutive merges on a module whose checks take
+5 minutes or more, at least 0.3 green full run per pull request played again with no change of its own. The project
+reads it with its own script, on its notes; nstack ships nothing for it.
+
 | # | Stage | Red-first tests | Gate before release (on a clone) | Gate to start the next |
 |---|---|---|---|---|
 | 0 | `merge_group` compatibility, the queue + `nstack / local checks` gap | done in D346 | a live queue on an organisation clone: entries pass; whether a squash queue lands the tested SHA [U] | shipped (v0.38.0) |
 | 1 | **Text**: the order held by whoever lands (by hand), verify at turn, the re-sign rules, mutants in-diff, the bounded-retry rule (§2.1, §3.1, §3.5) | none (text); the oracle's doc checks | a fresh agent session, given the handbook alone, lands three pull requests in order | — |
 | 2 | **The cheap re-read**: kept steps (§2.2) | each step kept on same commit/base/engine/person; not kept on another person, another label set, `--again`, a void; the session-link step and pr-check always run | on a clone with a 5-minute fake module: the re-read ≤ 60 s; the record's `kept_from` per step | the pilot measures the re-read time on its slow module |
 | 3 | **Flaky names and quarantine** (§3.2–3.4): `flaky.txt` → audit → record; M14; the `critical` row | a pass on retry named, green; a double failure red; `critical` red on a flaky name; M14 each missing field, too far a date; the second flake said; a past-due entry warned on the module's pull request, in *Needs you*, and the cycle's closure red until it is renewed or removed | a module whose runner retries (pytest `--reruns 1`) on a clone: names reach the record and `nstack runs` | names on every pass-on-retry of the pilot for one week |
-| 4 | **History** (§4): record fields, `nstack runs`, the suggestion | fields written (`modules` already is, D415), kept runs without `seconds`; development vs landing split; partial old records said; the Dorfman line at given q | `nstack runs` on the pilot's notes reproduces #627's hand figures (≈ 14 % up to date, ≈ 0 landing defects, ≈ 8 % of pull requests with a landing flake) | baseline measured: full runs per merged head |
-| 5 | **`nstack land`**: order, lanes, turns, lapse, G20 scope, the pre-push check's scope (§1) | two writers race and one is refused; conflict rule (module, consumed, shared barrier); lapse; an author's push after `enter` sends the entry back; a fork's head: the author's gesture printed; a push of the order read alone; a merge outside the order said; forge none | two agents landing four pull requests on one module and two on another on a clone: no double update, ≤ 1.3 full runs per merge, lanes in parallel | the pilot: full runs per merged head ≤ 1.2 over 30 merges |
-| 6 | **Train, fast-forward** (§5.1–5.4, 5.5 first bullet, 5.7–5.9) | step trees equal a member's own update (fork from an older base, a rename, a conflict excluded, overlap excluded); push refused when main moved, rebuilt and kept by digest; a red tip one by one; flaky tip once; window ± ; `critical` refused; `trains: off` lands one | forge `none` clone: 3 members, tip green, main = S3; a defect in B, then a flake, counted against the model; K3/`deliver` read each step | built only when a project's `nstack runs` shows the §5.8 condition on a lane for two weeks |
-| 7 | **Train through the forge** (§5.5 second bullet, §5.6) | `kept_train` accepted only with the tip record, step and digest; refused for a voided tip, a stale one, a different digest, `critical`; T4 row citing a tip | GitHub clone with G13, G22 strict, status required: members land in turn, each attest ≤ 3 min; a train stopped after member 1 said by `land` and `doctor` | the same project, 20 trains |
+| 4 | *Not built (D426).* **History** (§4): record fields, `nstack runs`, the suggestion | fields written (`modules` already is, D415), kept runs without `seconds`; development vs landing split; partial old records said; the Dorfman line at given q | `nstack runs` on the pilot's notes reproduces #627's hand figures (≈ 14 % up to date, ≈ 0 landing defects, ≈ 8 % of pull requests with a landing flake) | baseline measured: full runs per merged head |
+| 5 | *Not built (D426).* **`nstack land`**: order, lanes, turns, lapse, G20 scope, the pre-push check's scope (§1) | two writers race and one is refused; conflict rule (module, consumed, shared barrier); lapse; an author's push after `enter` sends the entry back; a fork's head: the author's gesture printed; a push of the order read alone; a merge outside the order said; forge none | two agents landing four pull requests on one module and two on another on a clone: no double update, ≤ 1.3 full runs per merge, lanes in parallel | the pilot: full runs per merged head ≤ 1.2 over 30 merges |
+| 6 | *Not built (D426).* **Train, fast-forward** (§5.1–5.4, 5.5 first bullet, 5.7–5.9) | step trees equal a member's own update (fork from an older base, a rename, a conflict excluded, overlap excluded); push refused when main moved, rebuilt and kept by digest; a red tip one by one; flaky tip once; window ± ; `critical` refused; `trains: off` lands one | forge `none` clone: 3 members, tip green, main = S3; a defect in B, then a flake, counted against the model; K3/`deliver` read each step | built only when a project's `nstack runs` shows the §5.8 condition on a lane for two weeks |
+| 7 | *Not built (D426).* **Train through the forge** (§5.5 second bullet, §5.6) | `kept_train` accepted only with the tip record, step and digest; refused for a voided tip, a stale one, a different digest, `critical`; T4 row citing a tip | GitHub clone with G13, G22 strict, status required: members land in turn, each attest ≤ 3 min; a train stopped after member 1 said by `land` and `doctor` | the same project, 20 trains |
 
 ---
 
@@ -535,20 +572,24 @@ is named in its record, and no default-branch red is traced to two changes lande
 And, for trains, before **2027-06-30**, on any project that turns them on: over 20 trains on one lane, full
 runs per merged pull request ≤ 0.7, with no defect found on the default branch traced to an untested step.
 
-How it is observed: `nstack runs` over the period, on the project's notes; the default branch's history for
-reds and reverts.
+*Amended 2026-12-25 (D426)*: the 1.2 is not relaxed, and it counts **the full runs per merged pull request, on all its
+heads**: 1.68 on 2026-12-25, 1.40 on the last 30. On the merged head alone it was met before any stage (1.06), and would
+judge nothing. The re-read's 60 seconds is timed by whoever makes one: no record holds its duration. The trains'
+criterion falls with their stages.
 
-If the criterion is not met: stages 1–5 are adjusted from what `nstack runs` shows; trains, if their criterion
-is missed, are removed (§Removal condition) and the answer kept off.
+How it is observed: the project's own script over the period, on its notes, each commit mapped to its pull request;
+the default branch's history for reds and reverts.
+
+If the criterion is not met: stages 1 to 3 are adjusted from what the script shows, the red runs first. Stages 4 to 7
+reopen on their own condition alone (*Build stages*).
 
 <!-- Read at <cycle>'s closure, <YYYY-MM-DD>: met | missed | superseded -->
 
 ## Removal condition
 
-- `nstack land` is removed if, by 2027-06-30, no project uses it on more than 20 merges, or if a forge-neutral
-  merge queue that answers attested entries becomes available to every forge nstack supports.
-- Trains are removed if no project turns `trains` on within six months of stage 6, or if their criterion is
-  missed.
+*Amended 2026-12-25 (D426)*: the conditions of `nstack land` and of the trains fall with their stages; nothing of
+them exists to remove.
+
 - The kept steps (§2.2) are removed if a record ever stands for a step whose declared reads were wrong (it
   then runs every time).
 
@@ -573,7 +614,7 @@ is missed, are removed (§Removal condition) and the answer kept off.
 ## What is not built
 
 A queue service, bot or daemon; a watcher or attester of GitHub's or GitLab's queue; speculative per-entry
-builds; bisection (reopened only if a project measures q ≤ 5 % with a backlog over four times serial
+builds; bisection, a part of the trains (once they are reopened, and only if a project measures q ≤ 5 % with a backlog over four times serial
 capacity); an engine-level re-run of a failed check; a parser of each runner's report (the plain
 `flaky.txt` is the contract); a probabilistic ordering model (Uber); auto-merge on a forge; the digest lookup
 across all notes for depth-1 pipelining (analysis §4 iv, optional, only if idle time between merges is

@@ -36,9 +36,9 @@ held and recorded on its own.
 - A new planning unit: the deliverable stays the unit of acceptance — its criteria, its hold, the
   decider's acceptance.
 - A lot across modules: one module per pull request stays (P1).
-- Trains (PDR-0029 §5, stage 6): a train pools the run and keeps one review per deliverable,
-  isolating a red member; a lot pools both and gives that isolation up. Stage 6 stays gated on
-  stage 4's evidence.
+- Trains (PDR-0029 §5, stage 6, not built since D426): a train pools the run and keeps one review per deliverable,
+  isolating a red member; a lot pools both and gives that isolation up. Stage 6
+  reopens on PDR-0029's own condition.
 - One deliverable over several pull requests: unchanged — each merge names it, and `deliver`
   records it once every criterion is held.
 
