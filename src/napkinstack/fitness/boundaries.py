@@ -59,6 +59,10 @@ SOURCE_SUFFIXES = {
     ".rb", ".php", ".cs", ".swift", ".scala", ".ex", ".exs",
 }
 QUOTED_SPECIFIER = {".ts", ".tsx", ".js", ".jsx", ".go"}  # the word after `import` is a binding (D260)
+# A JavaScript or TypeScript module statement, over several lines or one: `import … from "events"` names a
+# package, never the table `events` (D421). A query stands in a string or a call, which none of it holds.
+MODULE_STATEMENT = re.compile(r"^[ \t]*(?:import|export)\b[\w\s$*{},]*\bfrom\s*(['\"])[^'\"\n]+\1", re.MULTILINE)
+MODULE_STATEMENT_IN = {".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs", ".vue", ".svelte", ".astro"}
 SKIP_DIRS = {"node_modules", "dist", "build", "target", "vendor", ".git",
              "__pycache__", ".venv", "venv", "coverage", "generated"}
 IMPORT_HINTS = re.compile(
@@ -408,6 +412,8 @@ def check_code(root: Path, modules: dict[str, dict]) -> dict[str, set[str]]:
             continue
         for relative, lines in read_files(mod):
             text = "\n".join(lines).lower()
+            if Path(relative).suffix in MODULE_STATEMENT_IN:
+                text = MODULE_STATEMENT.sub("", text)
             for table, owner in others_tables.items():
                 # a dot and a word after it name a file (`invoices.py`) or a table of the schema
                 # `invoices`, never the table itself, unless that word is its name (`invoices.invoices`)

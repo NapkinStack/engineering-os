@@ -469,6 +469,37 @@ def test_a_query_beside_an_import_of_the_same_name_is_still_seen(tmp_path, capsy
     expect(boundaries.run(tmp_path), capsys.readouterr().out, "B5", True)
 
 
+JS_IMPORTS = ['import { EventEmitter } from "events";\n', "import * as e from 'events'\n", "export * from 'events';\n",
+              'import {\n  once,\n  on,\n} from "events";\n', 'import type { E } from "events/types";\n',
+              'import def, { on as $on } from "events";\n']
+
+
+@pytest.mark.parametrize("line", JS_IMPORTS)
+@pytest.mark.parametrize("name", ["src/app.ts", "src/app.mjs", "src/App.vue"])
+def test_a_javascript_import_is_not_a_table_of_the_same_name(tmp_path, capsys, name, line):
+    """D421 (#809): a package or a Node built-in, `events`, was read as another module's table."""
+    write_module(tmp_path, "audit", degrade(data={"owns": ["events"]}))
+    write_module(tmp_path, "customers", CUSTOMERS, {name: line})
+    assert boundaries.run(tmp_path) == 0, capsys.readouterr().out
+
+
+@pytest.mark.parametrize("line", ["const q = 'SELECT * FROM \"events\"';\n", 'export const q = `SELECT * FROM "events"`;\n',
+                                  'export const q =\n  `select id\n  from "events"`;\n',
+                                  'import { on } from "events";\nconst q = `SELECT * FROM events`;\n',
+                                  'import sql from "./sql";\nexport default sql`SELECT * FROM "events"`;\n',
+                                  'import "./setup"\nconst q = sql`\n  SELECT * FROM "events"`\n'])
+def test_a_query_in_a_javascript_file_is_still_seen_beside_its_imports(tmp_path, capsys, line):
+    write_module(tmp_path, "audit", degrade(data={"owns": ["events"]}))
+    write_module(tmp_path, "customers", CUSTOMERS, {"src/app.ts": line})
+    expect(boundaries.run(tmp_path), capsys.readouterr().out, "B5", True)
+
+
+def test_the_words_of_an_import_in_another_language_s_file_are_no_exemption(tmp_path, capsys):
+    write_module(tmp_path, "audit", degrade(data={"owns": ["events"]}))
+    write_module(tmp_path, "customers", CUSTOMERS, {"load.sql": 'EXPORT rows FROM "events";\n'})
+    expect(boundaries.run(tmp_path), capsys.readouterr().out, "B5", True)
+
+
 def test_the_refusal_of_a_table_read_says_what_to_do_and_no_manifest_promises_an_exception(tmp_path, capsys):
     """D420: the template offered `data.shared`, "any exception requires a named ADR", which nothing read."""
     write_module(tmp_path, "billing", degrade(data={"owns": ["invoices"]}))
