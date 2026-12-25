@@ -3295,7 +3295,7 @@ def test_plan_judges_the_holds_by_the_default_branch_s_cycle_as_claim_does(share
     found = hold.holds(late)
     assert {one["id"]: one["state"] for one in found["deliverables"]} == {"D1": "free", "D2": "held"}, found
     assert "follow the cycle on origin's default branch" in found["differs"] and found["held"] == 1
-    assert "merge that branch here before nstack deliver" in found["differs"], found["differs"]
+    assert "merge the default branch here before nstack deliver" in found["differs"], found["differs"]
     capsys.readouterr()
     hold.show(late)
     out = capsys.readouterr().out
