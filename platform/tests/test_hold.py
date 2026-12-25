@@ -3594,6 +3594,17 @@ def test_unclaim_and_renew_from_a_checkout_that_lacks_the_cycle(shared, capsys):
     assert hold.release(late, "D1", session="s", person="@alice") == 0, capsys.readouterr().out
 
 
+def test_unclaim_where_the_checkout_s_cycle_is_not_accepted_yet(shared, capsys):
+    """D422: only an ended cycle ends its holds; one still proposed here was accepted since."""
+    late = clone(shared, "late")
+    path = late / "docs/project/cycles/03-the-window.md"
+    path.write_text(path.read_text(encoding="utf-8").replace("status: accepted", "status: proposed"), encoding="utf-8")
+    git(late, "commit", "-q", "-am", "as it was")
+    assert hold.claim(late, "D1", session="s", person="@alice") == 0
+    assert hold.release(late, "D1", session="s", person="@alice") == 0, capsys.readouterr().out
+    assert not hold.read(late, "03-the-window", "D1").held
+
+
 def test_deliver_falls_back_on_the_checkout_s_cycle_where_the_default_branch_has_none(shared, capsys):
     """D422: the default branch closed its cycle and the checkout still holds it: the checkout's is read, as plan does."""
     alice, planner = clone(shared, "alice"), clone(shared, "planner")
@@ -3606,16 +3617,19 @@ def test_deliver_falls_back_on_the_checkout_s_cycle_where_the_default_branch_has
     assert hold.deliver(alice, "D1", ["#9"], session="s", person="@alice") == 0, capsys.readouterr().out
 
 
-def test_unclaim_from_a_checkout_behind_never_takes_an_earlier_cycle_s_hold_for_this_one(shared, capsys):
+@pytest.mark.parametrize("knows_it_closed", [True, False])
+def test_unclaim_from_a_checkout_behind_never_takes_an_earlier_cycle_s_hold_for_this_one(shared, capsys, knows_it_closed):
     """D422: identifiers start again at each cycle; an old hold left open hid the live one, said ended."""
     alice = clone(shared, "alice")
     assert hold.claim(alice, "D1", session="old", person="@alice") == 0
     git(alice, "switch", "-q", "main")
+    late = clone(shared, "late")
     path = alice / "docs/project/cycles/03-the-window.md"
     path.write_text(path.read_text(encoding="utf-8").replace("status: accepted", "status: closed"), encoding="utf-8")
     git(alice, "commit", "-q", "-am", "closed")
     git(alice, "push", "-q", "origin", "main")
-    late = clone(shared, "late")
+    if knows_it_closed:
+        git(late, "pull", "-q", "origin", "main")
     (alice / "docs/project/cycles/04-the-next.md").write_text(CYCLE, encoding="utf-8")
     git(alice, "add", "-A")
     git(alice, "commit", "-q", "-m", "the next cycle")

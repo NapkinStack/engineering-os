@@ -756,10 +756,9 @@ def release(root: Path, ident: str, session: str | None = None, person: str | No
     except Unreachable as error:
         print(f"FAIL [hold] the remote cannot be read.\n      {error}{_then(error, 'check it, then again.')}")
         return 1
-    # The checkout's cycle, else the default branch's a claim was taken in (D422), unless the hold ended with its own.
-    here = None if number else plan.accepted_cycle(root)
-    cycle = None if number else here or _cycle_held(root, name)
-    if cycle and not here and any(path.name == cycle[0].name and plan.one_of(
+    # The cycle a claim is taken in, the default branch's (D422), unless this checkout says it ended.
+    cycle = None if number else _cycle_held(root, name)
+    if cycle and any(path.name == cycle[0].name and plan.one_of(
             (plan.read_front_matter(path)[0] or {}).get("status"), plan.OUTCOMES) for path in plan.cycle_files(root)):
         cycle = None
     stem = ISSUES if number else (cycle[0].stem if cycle else None)
