@@ -216,7 +216,9 @@ def create_contract(root: Path, name: str, owner: str | None = None) -> int:
     steps = [f"contracts/{name}/v1/README.md: what it promises, what it carries, an example",
              f"The producer's MANIFEST.yaml: a `provides` entry for contracts/{name}/v1",
              "Each consumer's MANIFEST.yaml: a `consumes` entry, with the version it reads",
-             "contracts/tests/: the contract's tests, run on both sides (.nstack/handbook/03-contracts.md §5)",
+             "Each side's contract test, in its own module: what the producer makes, code or file, honours the "
+             "contract; the consumer uses only what it promises. contracts/tests/ judges the documents alone "
+             "(.nstack/handbook/03-contracts.md §5)",
              "Before the contract's first schema or test: commands.check and commands.test in "
              "contracts/MANIFEST.yaml — fitness (M7) asks for them once the module holds more than pages",
              "nstack fitness"]
