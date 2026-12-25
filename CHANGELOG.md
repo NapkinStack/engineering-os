@@ -22,6 +22,65 @@ a patch.
 
 ---
 
+## v0.50.0 — 2026-12-25
+
+D414 and D420: B5 sees another module's table named with its schema and quoted, and its failure says
+what to do. D412 and D418: `nstack plan --json` gives the cycles and each deliverable's merges as
+data, and `nstack plan` judges the holds by the default branch's cycle, as `claim` does. D415: a
+record says each module's result and seconds. D416: a forge that gives no answer is said as such.
+D409, D410 and D417 are texts: who takes a deliverable, how to delegate, where a contract's tests
+live. D419 corrects a reason the board gave.
+
+A minor: a module that reads, quoted, a table its owner declares with its schema now fails B5, and so
+does one that reads any other module's table with escaped quotes in a string (D414). In the hour of a
+release, uv's index cache may not see it yet: add `--refresh` to `uv tool install`, or `--no-cache` to
+`uvx`.
+
+**In the engine**
+
+- **B5** reads a table declared with its schema (`public.invoices`) whichever part is quoted, and a
+  table whose quotes are escaped in a string. Python's `from invoices import total` is no longer read
+  as a table (D414). Its failure has an Action: read the table through a contract its owner provides,
+  or reword a line that names no table (D420).
+- **`nstack plan --json`**, still schema 1, gains `cycles`, every cycle file with its deliverables,
+  and in `holds`: `differs`, and `merges` for each deliverable. `needs_you` gives each gesture whole;
+  the terminal still cuts it (D412, D418).
+- **`nstack plan`** and `--prune` judge the holds by the default branch's accepted cycle. A NOTE says
+  when this checkout has another or none, and what to do before `nstack deliver` (D418).
+- **`nstack attest`**: the record's *Module checks* carries `modules`, each with its name, its result
+  and its whole seconds; a kept check has no seconds (D415).
+- **`nstack agent`**, git's helper and the `gh` shim: no answer, an HTTP 5xx or a 429 is said as *the
+  forge gave no answer*, never as a removed App or a moved repository. Exit codes do not change (D416).
+- **`nstack board`** says that an identifier is used twice or more in one cycle, in place of saying
+  that one of those cycles accepted it or still runs (D419).
+- **`nstack new-contract`** sends each side's contract test to its own module (D417). The module and
+  contracts templates no longer hold `data.shared`, which nothing read (D420).
+
+**In your project**
+
+- **`.nstack/check-modules.sh`** writes each module's result and seconds where `nstack attest` asks
+  (D415).
+- **`03-contracts.md`** §5 and `playbooks/tests.md` §1: each side's contract test lives in its own
+  module; `contracts/tests/` judges the documents alone (D417).
+- **`04-ai-context.md`** §5 says when to delegate, what to brief, and that a report is a claim;
+  `playbooks/ux.md` and its closing checklist ask that a new screen or a reworked journey whose test
+  sheet is due be audited by a session that did not build it (D410).
+- **`playbooks/framing.md`** and the cycle form: a cycle never names who takes a deliverable, a hold
+  does (D409).
+- **`project.md`**, `07-governance.md` and `08-quality.md` describe the above.
+
+**Migration.** Where B5 turns red, read the data through its owner's contract; B5 has no exception
+to declare. Where only a comment or a message matches, reword it. Where your queries name a schema,
+add that name to the owner's `data.owns` (`public.invoices`): no check says it is missing (D414). By
+hand, since `nstack update` leaves them alone: move the tests in `contracts/tests/` that read a
+module's code or files into that module, added there first, then removed (D417); and drop `shared:`
+from your module manifests, which exempts nothing (D420). An existing `contracts/AGENTS.md` keeps its
+old line on contract tests: say there that each side's test is in its own module (D417). A script that
+reads `nstack plan --json` may now find, on a checkout behind the default branch, `holds` where `cycle`
+is null, or a `holds.cycle` other than `cycle.name`; and `needs_you` lines whose gesture is no longer
+cut at 160 characters (D412, D418). The first `nstack attest` after the update runs the modules'
+checks in full once (D415).
+
 ## v0.49.0 — 2026-12-25
 
 D408: the fitness before a push judges the commit pushed, not the working tree. D406: an agent's
