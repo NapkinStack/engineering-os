@@ -162,6 +162,21 @@ Use several agents **only** when the benefit is clear:
 Do not multiply agents for a simple task: the cost of coordinating and synthesising soon
 exceeds the gain.
 
+**Delegating: fit, brief, check.** A delegate is any agent started for one part of a task.
+
+- **Fit.** A lookup or a wide read goes to the lightest agent that can do it; framing, judging
+  and review go to one as capable as the question is hard. An edit of a few lines, or a search
+  whose target is known, is done where it is: the delegate would first have to learn the context.
+- **Brief.** The delegate works from its brief; unless the tool hands it the conversation, it
+  knows nothing else. The brief says the goal, what is already ruled out, the files and
+  sources to start from, what not to touch, and the report expected: its length, and
+  `file:line` or a link behind each finding. **Not for whoever verifies or reviews a change**:
+  they are told where it is and nothing of what you think of it (`verification.md`, and
+  `coordination.md`, *Name the verifier*).
+- **Check.** A report is a claim, not a result. Whoever delegated opens the evidence of what they
+  are about to act on, before relaying or merging it. A draft is challenged by another session,
+  never approved by the one who wrote it.
+
 **Consistency rule.** The agents share the same sources of truth, the same contracts and
 the same decision formats. They **never** each invent their own conventions. Typical
 roles: Architect, Product, Software Engineer, QA, Security, UX/UI, DevOps/SRE, Reviewer,

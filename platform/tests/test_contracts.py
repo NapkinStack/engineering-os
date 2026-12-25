@@ -82,3 +82,16 @@ def test_a_contract_with_a_schema_asks_the_module_for_its_commands(tmp_path, cap
     capsys.readouterr()
     assert manifests.run(tmp_path) == 1
     assert "[M7] contracts" in capsys.readouterr().out
+
+
+def test_each_side_s_contract_test_is_sent_to_its_own_module(tmp_path, capsys) -> None:
+    """D417, #803: sent to contracts/tests/, a provider's test never ran when the provider changed alone."""
+    project(tmp_path)
+    cli.main(["new-contract", "session-audio", "--root", str(tmp_path)])
+    printed = " ".join(capsys.readouterr().out.split())
+    manifest = " ".join((tmp_path / "contracts/MANIFEST.yaml").read_text(encoding="utf-8").replace("#", " ").split())
+    agents = " ".join((tmp_path / "contracts/AGENTS.md").read_text(encoding="utf-8").split())
+    handbook = " ".join((ROOT / "skeleton/.nstack/handbook/03-contracts.md").read_text(encoding="utf-8").split())
+    for text in (printed, manifest, agents, handbook):
+        assert "in its own module" in text and "documents alone" in text, text
+        assert "run on both sides" not in text, text
