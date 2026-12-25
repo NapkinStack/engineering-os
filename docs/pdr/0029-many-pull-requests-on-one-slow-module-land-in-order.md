@@ -515,16 +515,33 @@ previous one's gate is met.
 
 *Amended 2026-12-25 (D426)*: **stages 4 to 7 are not built** — `nstack runs`, `nstack land`, the trains; §1's
 commands, §4 but its `modules` field (D415), and §5 stay below as the design a reopening would start from. Stages 0 to 3
-are shipped: they answer the two largest costs measured, the second attest that re-read a signed sheet and the re-runs of
-a flaky scenario, and the merge order holds as text (`05-workflow.md` §4).
+are shipped and stay, and the merge order holds as text (`05-workflow.md` §4).
 
-- **Why.** Stage 4's gate has no date. Stage 6's is circular: it waits for `nstack runs`. "Full runs per merged head"
-  cannot be read from the notes alone, without the forge. One project measured the problem, and three commands would be
-  kept for all. What stages 2 and 3 saved since is not measured yet.
-- **The success criterion of 2027-03-31 stays**, read by the project's own script over its notes, where each module's
-  result and seconds are.
-- **What reopens it**: a project that follows the written order measures more than 1.5 full runs per merged head over 30
-  consecutive merges, or a second project asks for the history.
+The pilot's records were read on 2026-12-25, on its one slow module: 71 pull requests merged before stages 0 to 2
+(2026-11-30 to 12-09), 80 after stage 3 (2026-12-12 to 12-25). [M]
+
+| Full runs | Before (71) | After (80) |
+|---|---|---|
+| per merged pull request, on all its heads | 1.85 | 1.68 (the last 30: 1.40) |
+| on the merged head alone | 1.06 | 1.02 |
+| due to a re-read of the sheet | 0 | 0 |
+
+- **An order would save little.** After stage 3, 6 of the 134 full runs (4 %) were due to the default branch moving and
+  nothing else, 14 (10 %) at most.
+- **What costs is the red run.** 37 of the 54 runs beyond a pull request's first follow a red one: neither an order nor a
+  train answers it.
+- **A train would save little either.** Simulated on the 80 pull requests, as an upper bound: 1 run saved of 134 at the
+  red rate observed (28 %), 17 at 5 %.
+- **A market tool exists for who needs one.** GitHub's queue, GitLab's trains and Zuul test each change once, so save no
+  run; Mergify, Trunk and [Aviator](https://docs.aviator.co/mergequeue/concepts/batching) test several together, on
+  checks that run in CI (read again 2026-12-25). [V]
+- **Not claimed**: that the stages shipped lowered the cost. The fall from 1.85 to 1.68 is not significant (95 %
+  interval of the fall: -0.18 to 0.53), and the team's practice changed in the same weeks. The "≈ 2.0 per merged head,
+  the second mostly a re-read" above probably counted the runs kept, which cost nothing [inferred].
+- **Limit**: one pilot, one person or agent landing at a time. A project with no forge and several landers may differ.
+
+**What reopens stages 4 to 7**: over 30 consecutive merges on a slow module, at least 0.3 green full run per pull request
+played again with no change of its own; or a second project, with no forge or with several landers, that shows the need.
 
 | # | Stage | Red-first tests | Gate before release (on a clone) | Gate to start the next |
 |---|---|---|---|---|
@@ -549,11 +566,15 @@ is named in its record, and no default-branch red is traced to two changes lande
 And, for trains, before **2027-06-30**, on any project that turns them on: over 20 trains on one lane, full
 runs per merged pull request ≤ 0.7, with no defect found on the default branch traced to an untested step.
 
-How it is observed (amended 2026-12-25, D426): the project's own script over the period, on its notes; the default branch's history for
-reds and reverts.
+*Amended 2026-12-25 (D426)*: the 1.2 is not relaxed, and it counts **the full runs per merged pull request, on all its
+heads**: 1.68 on 2026-12-25, 1.40 on the last 30. On the merged head alone it was met before any stage (1.06), and would
+judge nothing. The trains' criterion falls with their stages.
 
-If the criterion is not met: stages 1 to 3 are adjusted from what the script shows, and stages 4 and 5 are
-reconsidered. The trains' criterion falls with their stages (D426).
+How it is observed: the project's own script over the period, on its notes, each commit mapped to its pull request;
+the default branch's history for reds and reverts.
+
+If the criterion is not met: stages 1 to 3 are adjusted from what the script shows, the red runs first. Stages 4 to 7
+reopen on their own condition alone (*Build stages*).
 
 <!-- Read at <cycle>'s closure, <YYYY-MM-DD>: met | missed | superseded -->
 
