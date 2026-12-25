@@ -285,8 +285,8 @@ names"; amended there):
 *Amended 2026-12-25 (D415)*: `modules` is written ahead of the rest of this stage, as `{name, passed, seconds}`. It comes
 from a file `check-modules.sh` writes, never from the `::group::` lines, which a module's own output may print. Flaky
 names stay in the audits, `evidence` in the record. Stage 4 keeps its gate: only these two facts, a module's result and its
-seconds, come before it, as decided on 2026-12-25 and approved with D415's pull request. The other fields and `nstack runs`
-wait for stage 3's gate.
+seconds, come before it, relayed as the decider's word on 2026-12-25; their approval of D415's pull request confirms it. The
+other fields and `nstack runs` wait for stage 3's gate.
 
 4.2 **`nstack runs [--module M] [--days 30] [--json]`**, read-only, from the notes (fetched first), forge-free.
 Per module, separated:
