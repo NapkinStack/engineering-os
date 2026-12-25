@@ -123,6 +123,23 @@ def _app_token(app: dict) -> str:
     return jwt.encode({"iat": now - 60, "exp": now + 540, "iss": str(app["id"])}, key, algorithm="RS256")
 
 
+def _signs(app: dict, out=None) -> bool:
+    """Whether this session can sign with the App's key; if not, says it. A sandbox shows a denied file as
+    missing, empty or refused (D406). An App that exists gets no new key from `nstack agent add`."""
+    import jwt
+
+    try:
+        _app_token(app)
+    except (OSError, ValueError, jwt.PyJWTError):
+        _say(f"FAIL [agent] the key of {app['name']} cannot be used here: {home() / app['name'] / 'key.pem'}\n"
+             "      Action: from another agent's session this is meant, its settings deny it: a person runs the command "
+             "in a terminal of their own. There too? The file is refused, missing or damaged: give it back to your "
+             f"user (mode 600), or, on {_web()}/apps/{app['slug']}, App settings, Generate a private key, and save it "
+             "there.", out)
+        return False
+    return True
+
+
 def _load(name: str) -> dict | None:
     path = home() / name / "app.json"
     return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else None
@@ -152,15 +169,7 @@ def mint(name: str, out=None, preflight: bool = False) -> str | None:
         _say(f"FAIL [agent] no agent named {name} on this workstation.\n"
              f"      Action: a person runs nstack agent add {name} at the project's root.", out)
         return None
-    key = home() / name / "key.pem"
-    try:
-        held = key.read_text(encoding="utf-8").strip()
-    except (OSError, ValueError):
-        held = ""
-    if not held:  # a sandbox shows a denied file as missing, empty or refused
-        _say(f"FAIL [agent] the key of {name} cannot be read here: {key}\n"
-             "      Action: from another agent's session this is meant, its settings deny it: a person runs the "
-             f"command in a terminal of their own. There too? nstack agent add {name} makes the key again.", out)
+    if not _signs(app, out):
         return None
     if not app.get("installation"):
         status, installation = _installation(app)
@@ -648,6 +657,8 @@ def add(root: Path, name: str, mine: bool = False, workflows: bool = False, clon
              + (" The organisation's owner approves the request: this waits for it." if mine else ""))
         browser(install)
     else:
+        if not _signs(app):
+            return 1
         status, installation = _installation(app)
         if not installation:
             install = f"{_web()}/apps/{app['slug']}/installations/new"
