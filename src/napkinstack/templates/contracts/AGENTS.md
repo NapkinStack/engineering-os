@@ -10,7 +10,7 @@ Defines and versions the interface contracts between modules.
 - Every deprecated version carries a `removal_date`. Without a date, the pull request is
   refused.
 - A breaking change goes through **4 pull requests** (expand/contract), never one.
-- A version a module consumes, or marked stable, changes only with the merged `compat`
+- A version a module consumes, or marked stable or deprecated, changes only with the merged `compat`
   command's approval (V1).
 - Each side's contract test is **in its own module**, producer and consumer: a change to a
   module runs that module's checks, not these. `tests/` here judges the documents alone.
