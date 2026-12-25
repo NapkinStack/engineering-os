@@ -23,7 +23,7 @@ ROOT = Path(__file__).resolve().parents[2]
 CONFIG = ROOT / "skeleton" / ".pre-commit-config.yaml"
 
 
-def _hook() -> dict:
+def _declared() -> dict:
     for repo in yaml.safe_load(CONFIG.read_text(encoding="utf-8"))["repos"]:
         for hook in repo["hooks"]:
             if hook["id"] == "nstack-fitness":
@@ -32,7 +32,7 @@ def _hook() -> dict:
 
 
 def _entry() -> str:
-    return _hook()["entry"]
+    return _declared()["entry"]
 
 
 def _push(tmp_path: Path, engine: str | None, commit: str, branch: str = "refs/heads/d1-work") \
@@ -687,7 +687,7 @@ def test_what_was_judged_is_shown_on_a_push_that_passes(tmp_path):
     here would then look like one judged on its commit."""
     project, env = _judging(tmp_path)
     (project / ".pre-commit-config.yaml").write_text(
-        yaml.safe_dump({"repos": [{"repo": "local", "hooks": [_hook()]}]}), encoding="utf-8")
+        yaml.safe_dump({"repos": [{"repo": "local", "hooks": [_declared()]}]}), encoding="utf-8")
     _git(project, env, "add", "-A")
     _git(project, env, "commit", "-q", "-m", "hook")
     _dirty(project)
