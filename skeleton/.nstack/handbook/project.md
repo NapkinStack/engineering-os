@@ -278,7 +278,8 @@ events; the remote takes the first of two claims and refuses the second. The cyc
 is the one on that remote's default branch, whatever this checkout holds. `nstack plan` lists the
 holds, and `--prune` the empty branches, by that same cycle, and a NOTE says when this checkout's is
 another; the cycle and its progress, `needs_you` and `cycles` stay the checkout's. `nstack deliver`
-reads that same cycle too, its criteria and the issues it names included. A remote that is
+reads the default branch's cycle too, its criteria and the issues it names included: an acceptance issue
+counts once the line naming it is merged there. A remote that is
 somebody's clone — a `git clone --shared` of a working clone — is refused: a hold pushed there is
 nobody else's. A local hub, bare or a working tree cloned from nowhere, stays a shared remote. A hold's last work is
 its newest event or commit on a branch `d30-…`; with none for `hold_days` (an answer of the

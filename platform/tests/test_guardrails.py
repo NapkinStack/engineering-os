@@ -471,7 +471,8 @@ def test_a_query_beside_an_import_of_the_same_name_is_still_seen(tmp_path, capsy
 
 JS_IMPORTS = ['import { EventEmitter } from "events";\n', "import * as e from 'events'\n", "export * from 'events';\n",
               'import {\n  once,\n  on,\n} from "events";\n', 'import type { E } from "events/types";\n',
-              'import def, { on as $on } from "events";\n']
+              'import def, { on as $on } from "events";\n', 'const first = 1;\n  import { on } from "events";\n',
+              'import {\n  on, // the listener\n  /* once only */ once,\n} from "events";\n']
 
 
 @pytest.mark.parametrize("line", JS_IMPORTS)
