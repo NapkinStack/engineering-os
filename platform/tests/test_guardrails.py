@@ -426,6 +426,24 @@ def test_another_module_s_table_is_still_seen_before_a_full_stop(tmp_path, capsy
     expect(boundaries.run(tmp_path), capsys.readouterr().out, "B5", True)
 
 
+@pytest.mark.parametrize("table", ["public.invoices", '"public"."invoices"', "[dbo].[invoices]", "`shop`.`invoices`",
+                                   'public."invoices"', "invoices.invoices"])
+def test_another_module_s_table_is_seen_with_its_schema(tmp_path, capsys, table):
+    """#788: `FROM public.invoices` reaches the table as `FROM invoices` does."""
+    write_module(tmp_path, "billing", degrade(data={"owns": ["invoices"], "shared": []}))
+    write_module(tmp_path, "customers", CUSTOMERS, {"src/run.sql": f"SELECT * FROM {table} WHERE paid;\n"})
+    expect(boundaries.run(tmp_path), capsys.readouterr().out, "B5", True)
+
+
+@pytest.mark.parametrize("line", ["from customers.invoices import total\n", "from invoices import total\n",
+                                  "from customers.invoices.lines import total\n",
+                                  'Q = "SELECT * FROM public.invoices_old"\n'])
+def test_an_import_or_another_table_of_the_schema_is_not_that_table(tmp_path, capsys, line):
+    write_module(tmp_path, "billing", degrade(data={"owns": ["invoices"], "shared": []}))
+    write_module(tmp_path, "customers", CUSTOMERS, {"src/run.py": line})
+    assert boundaries.run(tmp_path) == 0, capsys.readouterr().out
+
+
 @pytest.mark.parametrize("line", ["import platform\n", "import platform as host\n",
                                   "from platform import release\n", "  import json, logging\n"])
 def test_a_python_import_of_the_standard_library_is_not_a_module_of_the_same_name(tmp_path, capsys, line):
