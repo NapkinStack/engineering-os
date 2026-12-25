@@ -361,7 +361,9 @@ the forge — on github.com, the host of a run's logs too — and write its `gh`
 sandbox's proxy — nothing more. It denies the agent reading every other agent's `key.pem` and
 `gh` folder on this workstation, so that neither its file tools nor a sandboxed command
 opens them to mint a sibling's tokens — with your sandbox off, a command still can; their `cache`
-folders, where a coordinator reads a resume note, stay readable. It never turns the sandbox off, and settings your organisation
+folders, where a coordinator reads a resume note, stay readable. With such a denial in place, Claude Code
+may ignore the write paths that the repository's own `.claude` settings open: put a path the
+agent needs in your own settings. It never turns the sandbox off, and settings your organisation
 manages still win over it. So that the agent builds and tests there, it also opens a cache of the
 agent's own (`~/.config/nstack/agents/scout/cache`, its `XDG_CACHE_HOME`) — uv and pre-commit keep
 your warm caches, `UV_CACHE_DIR` and `PRE_COMMIT_HOME`, since the sandbox opens no package index;
