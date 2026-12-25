@@ -418,6 +418,8 @@ settings close that door, and they only hold together:
    their own account, lets an agent's session through on one test only — its `gh` is the App's:
    `[[ -n "${NSTACK_AGENT:-}" && "$(command -v gh)" == "$(dirname "$GH_CONFIG_DIR")/bin/gh" ]] && exit 0`
    — the agent's `gh` folder sits beside its shim, wherever the agents' folder is.
+   Where git or `gh` says *the forge gave no answer*, the network or the forge failed, not the App:
+   try again before touching its installation.
    Inside that sandbox the agent writes its clone, `.git/config` excepted, and a cache of its own
    (`XDG_CACHE_HOME`; uv and pre-commit keep the person's); a build writing elsewhere, such as
    Cargo's `~/.cargo`, needs the person to add that folder to their sandbox's `allowWrite`. It

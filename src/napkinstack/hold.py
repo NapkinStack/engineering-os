@@ -836,7 +836,8 @@ def _cycle_held(root: Path, name: str | None) -> tuple[Path, dict, str | None] |
         same_cycle = here and (here[0].name, here[1]) == (there[0].name, there[1])
         return root / there[0], there[1], None if same_cycle else (
             f"the holds follow the cycle on {name}'s default branch, and this checkout's is not the same: "
-            "it is behind, or changes the cycle in a branch not merged yet")
+            "it is behind, or changes the cycle in a branch not merged yet; merge that branch here before nstack deliver, "
+            "which reads this checkout's cycle")
     return here and (*here, f"{name}'s default branch has no accepted cycle: this one is the checkout's own, which is "
                      "behind, or not merged there yet; nothing in it can be claimed" if name else None)
 

@@ -477,6 +477,7 @@ def test_the_refusal_of_a_table_read_says_what_to_do_and_no_manifest_promises_an
     code, said = boundaries.run(tmp_path), capsys.readouterr().out
     expect(code, said, "B5", True)
     assert "Action: read it through a contract 'billing' provides" in said
+    assert "or reword the line if it names no table" in said
     for template in (Path(boundaries.__file__).parents[1] / "templates").glob("*/MANIFEST.yaml"):
         assert "shared:" not in template.read_text(encoding="utf-8"), template
 
