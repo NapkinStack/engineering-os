@@ -3319,7 +3319,7 @@ def test_plan_reads_the_checkout_s_cycle_where_the_default_branch_has_none_or_ca
     assert hold.claim(alice, "D1", session="s", person="@alice") == 1
     git(alice, "remote", "set-url", "origin", str(tmp_path / "gone.git"))
     found = hold.holds(alice)
-    assert found["unread"] and found["differs"] is None
+    assert found["unread"] and found["differs"] is None and found["deliverables"] == []
 
 
 def test_plan_json_gives_each_deliverable_s_merges(shared, capsys):
@@ -3411,3 +3411,23 @@ def test_a_named_merge_reverted_takes_the_record_down_where_the_checkout_lacks_t
     late = clone(shared, "late")
     git(late, "rm", "-q", "docs/project/cycles/03-the-window.md")
     assert hold.holds(late)["deliverables"][0]["state"] == "free"
+
+
+def test_a_checkout_behind_a_closed_cycle_is_said_behind_never_to_be_merged(shared):
+    """D418: between a closure and the next cycle, the default branch has none accepted."""
+    late, planner = clone(shared, "late"), clone(shared, "planner")
+    path = planner / "docs/project/cycles/03-the-window.md"
+    path.write_text(path.read_text(encoding="utf-8").replace("status: accepted", "status: closed"), encoding="utf-8")
+    git(planner, "commit", "-q", "-am", "closed")
+    git(planner, "push", "-q", "origin", "main")
+    said = hold.holds(late)["differs"]
+    assert "no accepted cycle" in said and "behind, or not merged there yet" in said, said
+
+
+def test_merges_are_null_where_no_main_line_is_found(shared):
+    """D418: with no remote the line read is `main`; under another name nothing was read, and [] said none."""
+    alice = clone(shared, "alice")
+    git(alice, "remote", "remove", "origin")
+    assert hold.holds(alice)["deliverables"][0]["merges"] == []
+    git(alice, "branch", "-m", "main", "trunk")
+    assert hold.holds(alice)["deliverables"][0]["merges"] is None

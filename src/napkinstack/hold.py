@@ -835,10 +835,10 @@ def _cycle_held(root: Path, name: str | None) -> tuple[Path, dict, str | None] |
     if there:
         same_cycle = here and (here[0].name, here[1]) == (there[0].name, there[1])
         return root / there[0], there[1], None if same_cycle else (
-            f"the holds follow the cycle on {name}'s default branch, and this checkout has another: "
+            f"the holds follow the cycle on {name}'s default branch, and this checkout's is not the same: "
             "it is behind, or changes the cycle in a branch not merged yet")
-    return here and (*here, f"{name}'s default branch has no accepted cycle: this one is the checkout's own, and "
-                     "nothing in it can be claimed until it is merged there" if name else None)
+    return here and (*here, f"{name}'s default branch has no accepted cycle: this one is the checkout's own, which is "
+                     "behind, or not merged there yet; nothing in it can be claimed" if name else None)
 
 
 def holds(root: Path, just_read=_NOT_READ) -> dict | None:
@@ -902,7 +902,9 @@ def holds(root: Path, just_read=_NOT_READ) -> dict | None:
     takes = {str(item.get("id")): plan.taken(item) for item in (items if isinstance(items, list) else [])
              if isinstance(item, dict)}
     found_all["shallow"] = _shallow(root)
-    known = not found_all["shallow"] and plan.as_date(data.get("start")) is not None
+    line = f"{MIRROR}/base" if name else "refs/heads/main"  # the one `_read_merges` reads
+    known = (not found_all["shallow"] and plan.as_date(data.get("start")) is not None
+             and _git(root, "rev-parse", "--verify", "--quiet", line).returncode == 0)
     for row in rows:
         row["takes"] = takes.get(row["id"], [])
         row["merges"] = [{"commit": sha, "pull_request": int(pull) if pull else None}

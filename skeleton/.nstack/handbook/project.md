@@ -254,8 +254,8 @@ sessions, since, last_worked, said}` — `id` a string for a deliverable (`D3`),
 times in UTC (`2026-12-14T08:00:00Z`); one of `holds.deliverables` also has `takes`, the issue
 numbers its `issues:` names (`[40]`, or `[]`), and `merges`, its merges since the cycle started,
 reverted ones left out, each `{commit, pull_request}` — the number the commit's title gives, or null
-—, null when they cannot be read (a shallow clone, a cycle with no start). The exit is the plan's
-checks', as without `--json`.
+—, null when they cannot be read (a shallow clone, a cycle with no start, no remote and no branch
+`main`). The exit is the plan's checks', as without `--json`.
 
 An empty branch its claim started for another title of the same id — an earlier cycle's `D30` —
 is never this deliverable's work: the claim makes its own beside it. Nor is a `d30-…` branch titled
