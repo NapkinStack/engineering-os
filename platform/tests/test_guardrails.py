@@ -426,6 +426,49 @@ def test_another_module_s_table_is_still_seen_before_a_full_stop(tmp_path, capsy
     expect(boundaries.run(tmp_path), capsys.readouterr().out, "B5", True)
 
 
+@pytest.mark.parametrize("table", ["public.invoices", '"public"."invoices"', "[public].[invoices]", "`public`.`invoices`",
+                                   'public."invoices"', "PUBLIC.Invoices",
+                                   r'\"public\".\"invoices\"'])
+def test_a_table_declared_with_its_schema_is_seen_however_it_is_quoted(tmp_path, capsys, table):
+    """D414, #788: the owner says which schema; the reader's text alone cannot."""
+    write_module(tmp_path, "billing", degrade(data={"owns": ["public.invoices"], "shared": []}))
+    write_module(tmp_path, "customers", CUSTOMERS, {"src/run.sql": f"SELECT * FROM {table} WHERE paid;\n"})
+    expect(boundaries.run(tmp_path), capsys.readouterr().out, "B5", True)
+
+
+@pytest.mark.parametrize("line", ['Q = "SELECT * FROM stripe.invoices"\n', 'Q = "SELECT * FROM public.invoices_old"\n',
+                                  'Q = """SELECT * FROM "public"."lines" """\n', 'Q = "JOIN o.invoices i"\n',
+                                  "yield from self.invoices()\n", 'Q = "SELECT * FROM publicXinvoices"\n',
+                                  "from public.invoices import total\n"])
+def test_a_table_declared_with_its_schema_is_no_other_schema_s(tmp_path, capsys, line):
+    write_module(tmp_path, "billing", degrade(data={"owns": ["public.invoices"], "shared": []}))
+    write_module(tmp_path, "customers", CUSTOMERS, {"src/run.py": line})
+    assert boundaries.run(tmp_path) == 0, capsys.readouterr().out
+
+
+@pytest.mark.parametrize("line", ["from invoices import total\n", "    from  invoices  import (total)\n",
+                                  "from invoices\timport total\n"])
+def test_a_python_import_is_not_a_table_of_the_same_name(tmp_path, capsys, line):
+    write_module(tmp_path, "billing", degrade(data={"owns": ["invoices"], "shared": []}))
+    write_module(tmp_path, "customers", CUSTOMERS, {"src/run.py": line})
+    assert boundaries.run(tmp_path) == 0, capsys.readouterr().out
+
+
+@pytest.mark.parametrize("line", ["ALTER TABLE invoices IMPORT TABLESPACE;\n", "SELECT * FROM invoices important;\n",
+                                  'String q = "SELECT * FROM \\"invoices\\"";\n'])
+def test_a_query_that_only_looks_like_an_import_or_escapes_its_quotes_is_seen(tmp_path, capsys, line):
+    write_module(tmp_path, "billing", degrade(data={"owns": ["invoices"], "shared": []}))
+    write_module(tmp_path, "customers", CUSTOMERS, {"src/Run.java": line})
+    expect(boundaries.run(tmp_path), capsys.readouterr().out, "B5", True)
+
+
+def test_a_query_beside_an_import_of_the_same_name_is_still_seen(tmp_path, capsys):
+    write_module(tmp_path, "billing", degrade(data={"owns": ["invoices"], "shared": []}))
+    write_module(tmp_path, "customers", CUSTOMERS,
+                 {"src/run.py": 'from invoices import total\nQ = """\nSELECT * FROM invoices\nimport"""\n'})
+    expect(boundaries.run(tmp_path), capsys.readouterr().out, "B5", True)
+
+
 @pytest.mark.parametrize("line", ["import platform\n", "import platform as host\n",
                                   "from platform import release\n", "  import json, logging\n"])
 def test_a_python_import_of_the_standard_library_is_not_a_module_of_the_same_name(tmp_path, capsys, line):
