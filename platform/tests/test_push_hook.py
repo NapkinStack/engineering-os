@@ -249,8 +249,8 @@ def test_a_person_s_trace_on_another_branch_is_refused_and_the_branch_named(tmp_
     _beside(project, env, {**BOT, **own})
     result = _hook(project, env)
     assert result.returncode == 1 and "p@host.example" not in result.stdout and "Real Name" not in result.stdout, result.stdout
-    assert "On a branch this push does not name: taken-over." in result.stdout, result.stdout
-    assert "git update-ref refs/parked/<branch> <branch>" in " ".join(result.stdout.split()), result.stdout
+    assert "On refs this push does not name: branch taken-over." in result.stdout, result.stdout
+    assert "git update-ref refs/parked/<name> refs/heads/<name>" in " ".join(result.stdout.split()), result.stdout
     # what it says to do works, and rewrites nothing
     tip = subprocess.run(["git", "rev-parse", "taken-over"], cwd=project, env=env, capture_output=True, text=True).stdout
     for command in (["update-ref", "refs/parked/taken-over", "taken-over"], ["branch", "-q", "-D", "taken-over"]):
@@ -258,6 +258,52 @@ def test_a_person_s_trace_on_another_branch_is_refused_and_the_branch_named(tmp_
     assert "identity" not in _hook(project, env).stdout
     assert subprocess.run(["git", "rev-parse", "refs/parked/taken-over"], cwd=project, env=env, capture_output=True,
                           text=True).stdout == tip
+
+
+@pytest.mark.parametrize("address, name", [
+    ("real.person+[bot]@users.noreply.github.com", "[bot]"),
+    ("9002+real-person@users.noreply.github.com", "real-person"),
+    ("9002+demo-lina[bot]@users.noreply.github.com", "Real Name[bot]"),
+    ("demo-lina[bot]@host.example", "demo-lina[bot]"),
+])
+def test_only_an_app_s_own_address_and_name_are_passed_over_on_another_branch(tmp_path, address, name):
+    project, env = _repo(tmp_path)
+    _beside(project, env, {"GIT_AUTHOR_NAME": name, "GIT_AUTHOR_EMAIL": address,
+                           "GIT_COMMITTER_NAME": name, "GIT_COMMITTER_EMAIL": address})
+    assert _hook(project, env).returncode == 1
+
+
+def test_a_tag_and_a_branch_checked_out_are_named_with_what_sets_them_aside(tmp_path):
+    """The commands said are run as they are said: a tag is no branch, and git deletes no branch checked out."""
+    project, env = _repo(tmp_path)
+    run = lambda *args, at=project: subprocess.run(["git", *args], cwd=at, check=True, env=env, capture_output=True)
+    _beside(project, env, {"GIT_AUTHOR_NAME": "p", "GIT_AUTHOR_EMAIL": "p@host.example"})
+    run("tag", "-a", "-m", "kept", "v1", "taken-over")
+    run("worktree", "add", "-q", str(tmp_path / "linked"), "taken-over")
+    said = " ".join(_hook(project, env).stdout.split())
+    assert "On refs this push does not name: branch taken-over (checked out), tag v1." in said, said
+    assert "git update-ref refs/parked/<name> refs/heads/<name>, then git branch -D <name>" in said, said
+    assert "git update-ref refs/parked/<name> refs/tags/<name>, then git tag -d <name>" in said, said
+    assert "checked out: git switch --detach there first" in said, said
+    run("switch", "-q", "--detach", at=tmp_path / "linked")
+    run("update-ref", "refs/parked/taken-over", "refs/heads/taken-over")
+    run("branch", "-D", "taken-over")
+    run("update-ref", "refs/parked/v1", "refs/tags/v1")
+    run("tag", "-d", "v1")
+    said = _hook(project, env).stdout
+    assert "taken-over" not in said and "v1" not in said, said
+
+
+def test_a_branch_gone_from_the_forge_is_not_named(tmp_path):
+    """Not read, so not to be set aside, even when it holds the commit another branch is refused for."""
+    project, env = _repo(tmp_path)
+    run = lambda *args: subprocess.run(["git", *args], cwd=project, check=True, env=env, capture_output=True)
+    _beside(project, env, {"GIT_AUTHOR_NAME": "p", "GIT_AUTHOR_EMAIL": "p@host.example"})
+    run("branch", "merged", "taken-over")
+    run("config", "branch.merged.remote", "origin")
+    run("config", "branch.merged.merge", "refs/heads/deleted")
+    said = _hook(project, env).stdout
+    assert "On refs this push does not name: branch taken-over." in said, said
 
 
 def test_records_fetched_from_the_remote_are_its_own_never_the_agent_s_to_push(tmp_path):
