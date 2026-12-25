@@ -21,6 +21,7 @@ import datetime
 import os
 import re
 import time
+import unicodedata
 import urllib.parse
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -90,13 +91,17 @@ def _reason(state: str) -> str:
     return "completed" if state in DONE_STATES else "not_planned"
 
 
+def _same(title: str) -> str:
+    """A title as two are compared: whole, whatever its script, but for its case and spaces."""
+    return " ".join(unicodedata.normalize("NFKC", title).casefold().split())
+
+
 def desired(root: Path, holders: dict[str, str] | None = None, pulls: dict[str, list[int]] | None = None,
             today: datetime.date | None = None, delivered: set[str] | None = None,
             statuses: set[str] = SHOWN) -> tuple[list[Shown], list[str]]:
     """The display the cycle files call for, and what cannot be shown and why. `holders`:
     deliverable identifier to the hold's person; `pulls`: identifier to the pull requests whose
     description names it."""
-    from napkinstack.hold import slug
     holders, pulls, delivered = holders or {}, pulls or {}, delivered or set()
     cycles: dict[str, list[tuple[Path, dict]]] = {}
     for path in plan.cycle_files(root):
@@ -107,26 +112,26 @@ def desired(root: Path, holders: dict[str, str] | None = None, pulls: dict[str, 
     said = [f"cycle {number} not shown: {len(files)} cycle files carry its number "
             f"({', '.join(path.name for path, _ in files)})" for number, files in cycles.items() if len(files) > 1]
     seen: dict[str, list[str]] = {}
-    kept: set[tuple[str, str]] = set()  # (cycle, identifier) that cycle is not done with, or accepted
+    kept: set[tuple[str, str]] = set()  # (cycle, identifier) that cycle accepted, or still runs
     titles: dict[str, set[str]] = {}
     for number, files in sorted(cycles.items(), key=lambda entry: int(entry[0])):
         items = files[0][1].get("deliverables") if len(files) == 1 else None
         for item in items if isinstance(items, list) else []:
             if isinstance(item, dict) and item.get("id"):
                 seen.setdefault(str(item["id"]), []).append(number)
-                titles.setdefault(str(item["id"]), set()).add(slug(str(item.get("title") or "")))
+                titles.setdefault(str(item["id"]), set()).add(_same(str(item.get("title") or "")))
                 # A preview: the running cycle is closed by the time the proposed one is accepted (C5).
                 over = files[0][1].get("status") in ("closed", "stopped") or "proposed" in statuses
-                left = over or plan.one_of(item.get("state"), ("deferred", "dropped"))
-                if plan.one_of(item.get("state"), DONE_STATES) or not left:
+                if plan.one_of(item.get("state"), DONE_STATES) or not over:
                     kept.add((number, str(item["id"])))
     # Left unaccepted by its earlier cycles, a deliverable comes back under its id (framing.md §4): shown in
-    # the latest, its issue moved there (D411, #793). Under another title it is other work, as for a claim's
-    # branch: identifiers may restart at D1 each cycle. Any identifier used twice otherwise is two deliverables.
+    # the latest, its issue moved there (D411, #793). Under another title it is other work:
+    # identifiers may restart at D1 each cycle. Any identifier used twice otherwise is two deliverables.
     twice = {ident for ident, numbers in seen.items()
              if len(set(numbers)) < len(numbers) or len(titles[ident]) > 1 or any((number, ident) in kept for number in numbers[:-1])}
     said += [f"{ident} not shown: its identifier is used in cycles {', '.join(seen[ident])}"
-             + (" under several titles; carried over, it keeps the same title" if len(titles[ident]) > 1 else "")
+             + (" under several titles: carried over, it keeps the same title;" if len(titles[ident]) > 1
+                else ", one of which accepted it or still runs:") + " other work takes an identifier of its own"
              for ident in sorted(twice)]
     shown: list[Shown] = []
     for number, files in sorted(cycles.items()):
