@@ -114,6 +114,23 @@ The development machine is not representative.
 
 ---
 
+## An audit by fresh eyes
+
+For a new screen or a reworked journey, before its test sheet is signed: whoever built it no
+longer sees what it asks of a user. A session that did not build it goes through the running
+interface, given the accepted drawing, the design system and this playbook, never the builder's
+reasons. The verifier of the test sheet can be that session.
+
+- It reports, apart: what **blocks** a user, what **departs** from the drawing or the design
+  system, what falls short of the **convention** — naming the product or the guide it compares with.
+- Each finding is **seen on the screen before it is reported**: an agent's audit also names
+  problems that are not there.
+- An agent misses most what changes **from one screen to the next**. It walks the journey end to
+  end, and what it could not judge goes under `NOT VERIFIED`, for a person.
+- A defect found a second time gets **an automated check**, not a second fix by hand.
+
+---
+
 ## Closing checklist
 
 - [ ] The 8 states handled, or explicitly out of scope
@@ -124,5 +141,6 @@ The development machine is not representative.
 - [ ] Tested at a real mobile width
 - [ ] Visual feedback on every action
 - [ ] No component reinvented
+- [ ] A new screen or reworked journey audited by a session that did not build it
 - [ ] The test sheet covers the 8 states, or states which are out of scope (`verification.md`)
 - [ ] Whatever could not be verified appears under `NOT VERIFIED` in the summary

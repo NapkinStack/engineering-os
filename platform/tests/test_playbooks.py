@@ -434,3 +434,16 @@ def test_the_agent_tells_its_person_a_restart_is_due_and_proposes_a_budget() -> 
     for said in ("Tell your person", "resume from the note", "their\ncall", "propose its line",
                  "\"none\" included", "never one that stops a session"):
         assert said in restart, f"When to restart does not say: {said}"
+
+
+def test_delegating_says_when_what_to_brief_and_that_a_report_is_a_claim() -> None:
+    """D410, #783. A delegate knows its brief alone, and its report was relayed as a fact."""
+    context = stage((SKELETON / "handbook/04-ai-context.md").read_text(encoding="utf-8"), "5. Multiple agents")
+    flat = " ".join(context.split())
+    for lesson in ("**Delegating: fit, brief, check.**", "it knows nothing else", "what is already ruled out",
+                   "A report is a claim", "never approved by the one who wrote it"):
+        assert lesson in flat, lesson
+    audit = " ".join(stage((SKELETON / "playbooks/ux.md").read_text(encoding="utf-8"), "An audit by fresh eyes").split())
+    for lesson in ("did not build", "seen on the screen before it is reported", "from one screen to the next",
+                   "an automated check"):
+        assert lesson in audit, lesson
