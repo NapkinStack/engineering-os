@@ -409,11 +409,11 @@ def check_code(root: Path, modules: dict[str, dict]) -> dict[str, set[str]]:
         for relative, lines in read_files(mod):
             text = "\n".join(lines).lower()
             for table, owner in others_tables.items():
-                # a dot and a word after it name a file (`invoices.py`) or a table of the schema
-                # `invoices`, never the table itself, unless that word is its name (`invoices.invoices`)
+                # Its schema may come before it (`public.invoices`). A dot and a word after it name a file
+                # (`invoices.py`) or another table of the schema `invoices`; `import`, a Python module.
                 written = re.escape(table.lower())
-                if re.search(rf"\b(from|join|into|update|table)\s+[\"'`\[]?{written}\b(?!\.(?!{written}\b)\w)",
-                             text):
+                if re.search(rf"\b(from|join|into|update|table)\s+([\"'`\[]?\w+[\"'`\]]?\.)?[\"'`\[]?{written}\b"
+                             r"(?!\.\w|\s+import\b)", text):
                     fail("B5", str(mod["path"].relative_to(root) / relative),
                          f"'{name}' accesses table '{table}' owned by '{owner}'. "
                          f"Coupling through the database (.nstack/handbook/08-quality.md §8).")
