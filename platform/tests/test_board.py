@@ -354,6 +354,115 @@ def test_an_identifier_used_in_two_cycles_is_said_and_not_shown(tmp_path):
     assert any(line.startswith("D2 not shown: its identifier is used in cycles 02, 03") for line in said)
 
 
+@pytest.mark.parametrize("before, left, shown_in", [
+    ("closed", "deferred", "03"), ("stopped", "ready", "03"), ("closed", "ready", "03"), ("closed", "dropped", "03"),
+    ("closed", "accepted", None)])
+def test_a_deliverable_carried_over_under_its_id_is_shown_in_its_latest_cycle(tmp_path, before, left, shown_in):
+    """D411 (#793): framing.md §4 brings a deferred deliverable back under its id, and the board then
+    hid it — a cycle's milestone lacked two of its deliverables. One accepted already is a true duplicate."""
+    from test_plan import write
+    root = project(tmp_path)
+    ended = {"outcome": "completed"} if before == "closed" else {"outcome": "reframed"}
+    write(root, "cycles/02-before.md", cycle(status=before, ended_on="2026-10-01", **ended,
+                                             deliverables=[deliverable(id="D2", state=left, title="Export")]))
+    shown, said = board.desired(root, today=TODAY)
+    found = [item for item in shown if item.key == "D2"]
+    assert [item.cycle for item in found] == ([shown_in] if shown_in else []), said
+    assert any(line.startswith("D2 not shown") for line in said) == (shown_in is None), said
+    if found:
+        assert (found[0].title, found[0].state) == ("D2 — Export", "open")
+
+
+@pytest.mark.parametrize("left", ["deferred", "dropped", "ready"])
+def test_an_identifier_given_to_other_work_never_takes_the_earlier_one_s_issue(forge, capsys, left):
+    """Many projects restart their identifiers at D1 each cycle: under another title it is other work."""
+    from test_plan import write
+    root, site = forge
+    write(root, "cycles/02-before.md", cycle(status="closed", outcome="completed", ended_on="2026-10-01",
+                                             deliverables=[deliverable(id="D2", state=left, title="Import")]))
+    shown, said = board.desired(root, today=TODAY)
+    assert "D2" not in {item.key for item in shown}
+    (line,) = [line for line in said if line.startswith("D2 not shown")]
+    assert "cycles 02, 03" in line and "same title" in line, line
+
+
+@pytest.mark.parametrize("before, now, same", [
+    ("請求書の出力", "顧客の取り込み", False),
+    ("Let the customer export the monthly report as PDF", "Let the customer export the monthly report as a spreadsheet by mail", False),
+    ("Port the parser to C", "Port the parser to C++", False),
+    ("Export the  report", "export the report", True)])
+def test_a_title_is_compared_whole_in_any_script_but_for_case_and_spaces(tmp_path, before, now, same):
+    root = project(tmp_path, **{
+        "02-before.md": cycle(status="closed", outcome="completed", ended_on="2026-10-01",
+                              deliverables=[deliverable(id="D2", state="deferred", title=before)]),
+        "03-now.md": cycle(start=datetime.date(2026, 10, 17), deliverables=[deliverable(id="D2", state="ready", title=now)])})
+    assert ("D2" in {item.key for item in board.desired(root, today=TODAY)[0]}) == same
+
+
+def test_a_deliverable_of_a_cycle_still_running_is_not_carried_over(tmp_path):
+    root = project(tmp_path, **{
+        "02-still.md": cycle(start=datetime.date(2026, 10, 1), deliverables=[deliverable(id="D2", state="ready")]),
+        "03-now.md": cycle(start=datetime.date(2026, 10, 17), deliverables=[deliverable(id="D2", state="ready")])})
+    shown, said = board.desired(root, today=TODAY)
+    assert "D2" not in {item.key for item in shown}
+    (line,) = [line for line in said if line.startswith("D2 not shown")]
+    assert "other work takes an identifier of its own" in line, line
+
+
+def test_one_accepted_in_an_older_cycle_is_not_shown_though_the_last_deferred_it(tmp_path):
+    root = project(tmp_path, **{
+        f"0{number}-c.md": cycle(status="closed", outcome="completed", ended_on="2026-10-01",
+                                 deliverables=[deliverable(id="D2", state=state)])
+        for number, state in ((1, "accepted"), (2, "deferred"))},
+        **{"03-now.md": cycle(start=datetime.date(2026, 10, 17), deliverables=[deliverable(id="D2", state="ready")])})
+    assert "D2" not in {item.key for item in board.desired(root, today=TODAY)[0]}
+
+
+@pytest.mark.parametrize("state", [["ready"], {"a": 1}])
+def test_a_state_that_is_no_word_is_no_traceback(tmp_path, state):
+    root = project(tmp_path, **{"03-now.md": cycle(start=datetime.date(2026, 10, 17),
+                                                   deliverables=[deliverable(id="D2", state=state)])})
+    board.desired(root, today=TODAY)
+
+
+def test_the_latest_cycle_is_the_highest_number_not_the_last_in_the_alphabet(tmp_path):
+    root = project(tmp_path, **{
+        "9-old.md": cycle(status="closed", outcome="completed", ended_on="2026-10-01", deliverables=[deliverable(id="D2", state="deferred")]),
+        "10-now.md": cycle(start=datetime.date(2026, 10, 17), deliverables=[deliverable(id="D2", state="ready")])})
+    assert [item.cycle for item in board.desired(root, today=TODAY)[0] if item.key == "D2"] == ["10"]
+
+
+def test_a_deliverable_a_re_framing_deferred_is_previewed_in_the_next_cycle(tmp_path):
+    root = project(tmp_path, **{
+        "03-now.md": cycle(start=datetime.date(2026, 10, 17), deliverables=[deliverable(id="D2", state="deferred")]),
+        "04-next.md": cycle(status="proposed", deliverables=[deliverable(id="D2", state="ready")])})
+    shown, said = board.desired(root, today=TODAY, statuses=board.SHOWN | {"proposed"})
+    assert [item.cycle for item in shown if item.key == "D2"] == ["04"], said
+
+
+def test_an_identifier_twice_in_one_cycle_is_not_shown(tmp_path):
+    root = project(tmp_path, **{"03-now.md": cycle(start=datetime.date(2026, 10, 17), deliverables=[
+        deliverable(id="D2", state="deferred"), deliverable(id="D2", state="deferred")])})
+    shown, said = board.desired(root, today=TODAY)
+    assert "D2" not in {item.key for item in shown} and any(line.startswith("D2 not shown") for line in said), said
+
+
+def test_a_carried_over_deliverable_s_issue_moves_to_its_new_milestone_and_reopens(forge):
+    root, site = forge
+    path = root / "docs/project/cycles/03-the-window.md"
+    path.write_text(path.read_text(encoding="utf-8").replace("status: accepted", "status: closed\noutcome: shipped\nended_on: 2026-10-20", 1)
+                    .replace("state: ready", "state: deferred"), encoding="utf-8")
+    board.run(root, today=TODAY)
+    (issue,) = [one for one in site.issues.values() if "deliverable D2 -->" in one["body"]]
+    assert (issue["state"], issue["state_reason"]) == ("closed", "not_planned")
+    from test_plan import write
+    write(root, "cycles/04-next.md", cycle(start=datetime.date(2026, 10, 20), deliverables=[deliverable(id="D2", state="ready", title="Export")]))
+    board.run(root, today=TODAY)
+    (again,) = [one for one in site.issues.values() if "deliverable D2 -->" in one["body"]]
+    assert again["number"] == issue["number"] and (again["state"], again["state_reason"]) == ("open", "reopened")
+    assert site.milestones[again["milestone"]["number"]]["title"].startswith("Cycle 04")
+
+
 def test_the_heading_titles_the_milestone(tmp_path):
     from test_plan import write
     write(tmp_path, "cycles/03-the-window.md", cycle(), body="\n# Cycle 03 — the window\n")
@@ -623,8 +732,8 @@ def test_a_dry_run_shows_what_a_proposed_cycle_s_acceptance_would_create(tmp_pat
 
 
 def test_the_preview_says_what_the_acceptance_would_collide_with(tmp_path, capsys):
-    """A deliverable deferred and framed again keeps its identifier: accepted beside the cycle that
-    already shows it, the board would stop showing it. The preview says so, and a dropped one closed."""
+    """An identifier the next cycle gives to other work: accepted, the board would stop showing it.
+    The preview says so, and a dropped one closed."""
     root = project(tmp_path, **{
         "03-the-window.md": cycle(start=datetime.date(2026, 10, 17), deliverables=[deliverable(id="D2", state="ready")]),
         "04-next.md": cycle(status="proposed", deliverables=[deliverable(id="D2", state="ready", title="Again"),
@@ -758,3 +867,12 @@ def test_holds_unread_never_leave_an_open_deliverable_without_an_open_issue(forg
     board.run(root, today=TODAY)
     assert any(issue["title"] == "D2 — Export" and issue["state"] == "open" for issue in site.issues.values()), \
         {n: issue["state"] for n, issue in site.issues.items() if issue["title"] == "D2 — Export"}
+
+
+def test_a_deliverable_of_the_running_cycle_is_previewed_carried_over(tmp_path, capsys):
+    """One cycle runs at a time (C5): when the next is accepted, this one is closed, its work left over."""
+    root = project(tmp_path, **{
+        "03-the-window.md": cycle(start=datetime.date(2026, 10, 17), deliverables=[deliverable(id="D2", state="ready")]),
+        "04-next.md": cycle(status="proposed", deliverables=[deliverable(id="D2", state="ready")])})
+    board.run(root, dry_run=True, today=TODAY)
+    assert "D2 not shown" not in capsys.readouterr().out

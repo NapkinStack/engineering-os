@@ -99,7 +99,11 @@ and undone; what the run costs on a project with many pull requests.
    assignee added by hand is put back. Closed `completed` when accepted, `not_planned` when
    dropped or deferred, and every deliverable not accepted when its cycle is closed or stopped;
    reopened with `state_reason: reopened` if the file says otherwise; `state_reason` is compared
-   too. An identifier used twice across the cycle files is not shown, and said.
+   too. **Amended 2026-12-25 (D411, #793)**: an identifier that several cycles carry is shown in the
+   latest one when it keeps its title and each earlier cycle left it unaccepted — `deferred`, `dropped`, or unfinished by its
+   closure —, since `framing.md` §4 brings a deferred deliverable back under its id: its issue moves to
+   that milestone and reopens. Under another title it is other work, since a project may restart its
+   identifiers each cycle. Any other identifier used twice is not shown, and said.
 5. **Finding its own objects.** Milestones and issues are listed (all states, paged) and kept
    only if their body carries the marker; the marker is the identity — never the title. An
    object without the marker is never changed. **Clarified 2026-12-11 (D367, #709)**: anyone may open
