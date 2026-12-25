@@ -532,15 +532,15 @@ The pilot's records were read on 2026-12-25, on its one slow module: 71 pull req
   train answers it.
 - **A train would save little either.** Simulated on the 80 pull requests, as an upper bound: 1 run saved of 134 at the
   red rate observed (28 %), 17 at 5 %.
-- **A market tool exists for who needs one.** GitHub's queue, GitLab's trains and Zuul test each change once, so save no
-  run; Mergify, Trunk and [Aviator](https://docs.aviator.co/mergequeue/concepts/batching) test several together, on
+- **What the market does** — none recommended, none required. GitHub's queue, GitLab's trains and Zuul test each change
+  once, so save no run; Mergify, Trunk and [Aviator](https://docs.aviator.co/mergequeue/concepts/batching) test several together, on
   checks that run in CI (read again 2026-12-25). [V]
 - **Not claimed**: that the stages shipped lowered the cost. The fall from 1.85 to 1.68 is not significant (95 %
   interval of the fall: -0.18 to 0.53), and the team's practice changed in the same weeks. The "≈ 2.0 per merged head,
   the second mostly a re-read" above probably counted the runs kept, which cost nothing [inferred].
 - **Limit**: one pilot, one person or agent landing at a time. A project with no forge and several landers may differ.
 
-**What reopens stages 4 to 7**: over 30 consecutive merges on a slow module, at least 0.3 green full run per pull request
+**What reopens stages 4 to 7**, on any project, read in its own notes with no further tool: over 30 consecutive merges on a slow module, at least 0.3 green full run per pull request
 played again with no change of its own; or a second project, with no forge or with several landers, that shows the need.
 
 | # | Stage | Red-first tests | Gate before release (on a clone) | Gate to start the next |

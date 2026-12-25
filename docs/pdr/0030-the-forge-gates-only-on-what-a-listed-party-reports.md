@@ -53,7 +53,7 @@ switch: what differs between the two kinds of project follows from facts nstack 
   network to verify (P11).
 - **A service, a bot, a runner of nstack's own.** The verifier is a workflow on the forge's runner.
 - **A status name per attester, a check-run App per agent**: a required context has one source either way.
-- **Merge trains, batched attests**: PDR-0029.
+- **Merge trains, batched attests**: PDR-0029, not built (D426).
 
 ---
 
