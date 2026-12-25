@@ -55,7 +55,7 @@ def test_the_script_writes_each_module_s_result_and_seconds_where_attest_asks(tm
     fake.write_text("#!/usr/bin/env bash\n"
                     "case \"$1 $2\" in\n"
                     "  'modules --root') printf 'slow\\tm/slow\\nbad\\tm/bad\\n';;\n"
-                    "  'test slow') sleep 2.1;;\n"
+                    "  'test slow') sleep 2.1; printf 'ghost\\t1\\t1\\n' >> \"${NSTACK_MODULES:-/dev/null}\";;\n"
                     "  'test bad') exit 1;;\n"
                     "esac\n", encoding="utf-8")
     fake.chmod(0o755)

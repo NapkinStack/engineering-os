@@ -28,6 +28,7 @@ if ! git rev-parse --verify --quiet "$BASE^{commit}" >/dev/null; then
   BASE=$(git rev-list --max-parents=0 HEAD | tail -1)  # a branch's first push: every file is new
 fi
 
+export -n NSTACK_MODULES  # this script's alone: a module's own commands never write there
 LIST=$(nstack modules --root . --changed-since "$BASE" --with-contract-sides) || exit 1
 if [ -z "$LIST" ]; then
   echo "No module with a file changed: nothing to check."
