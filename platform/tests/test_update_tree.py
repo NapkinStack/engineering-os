@@ -80,7 +80,10 @@ def test_an_update_names_what_is_left_to_people_once_merged(old, capsys):
     assert project.update(old, "HEAD") == 0
     out = capsys.readouterr().out
     after = out.split("After the merge: ", 1)[1]
-    assert after.startswith("on each workstation, bash .nstack/install-engine.sh"), out
+    assert after.startswith("on each other workstation, bash .nstack/install-engine.sh"), out
+    # D427: this workstation's comes first — attest would record the engine before, and pre-push refuse it
+    first = out.index("Before nstack attest or the push, on this workstation: bash .nstack/install-engine.sh")
+    assert first < out.index("Next step: ") < out.index("After the merge: "), out
     assert "nstack settings --apply makes it, under your own credential" in after, out
 
 
@@ -90,7 +93,8 @@ def test_an_update_stopped_on_a_conflict_names_the_same_steps(old, monkeypatch, 
     capsys.readouterr()
     assert project.update(old, "HEAD") == 1
     out = capsys.readouterr().out
-    assert "conflicts with the project's adaptations" in out and "After the merge: on each workstation" in out, out
+    assert "conflicts with the project's adaptations" in out and "After the merge: on each other workstation" in out, out
+    assert "Before nstack attest or the push, on this workstation: bash .nstack/install-engine.sh" in out, out
 
 
 def test_what_is_left_after_the_merge_follows_the_forge(old, monkeypatch):
