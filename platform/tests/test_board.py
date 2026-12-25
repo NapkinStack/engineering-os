@@ -354,6 +354,17 @@ def test_an_identifier_used_in_two_cycles_is_said_and_not_shown(tmp_path):
     assert any(line.startswith("D2 not shown: its identifier is used in cycles 02, 03") for line in said)
 
 
+def test_an_identifier_used_twice_in_one_cycle_is_said_so(tmp_path):
+    from test_plan import write
+    root = project(tmp_path)
+    write(root, "cycles/04-next.md", cycle(status="closed", outcome="completed", ended_on="2026-10-20",
+                                           deliverables=[deliverable(id="D8"), deliverable(id="D8")]))
+    shown, said = board.desired(root, today=TODAY)
+    assert "D8" not in {item.key for item in shown}
+    line = next(line for line in said if line.startswith("D8 not shown"))
+    assert line == ("D8 not shown: its identifier is used twice or more in cycle 04: other work takes an identifier of its own")
+
+
 @pytest.mark.parametrize("before, left, shown_in", [
     ("closed", "deferred", "03"), ("stopped", "ready", "03"), ("closed", "ready", "03"), ("closed", "dropped", "03"),
     ("closed", "accepted", None)])
