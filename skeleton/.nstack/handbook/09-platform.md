@@ -59,7 +59,7 @@ section, with its own stack's commands.
 | `run` | Start the module locally | With doubles for the dependencies |
 | `e2e` | The module's end-to-end scenarios; logs and screenshots written to `$NSTACK_EVIDENCE` (`.evidence/e2e/`), read after the run, with `flaky.txt`: the tests passed only on their retry, one per line; exit 77 when it cannot run here. One at a time on a machine: a second waits for the first, whichever project or command started it, and says for whom, again every minute; a module whose run is sealed (`evidence.sealed: true`) neither waits nor holds | Against the running module, in CI |
 | `clean` | Remove what the module's commands left in its folder — build outputs | After its checks in CI on a self-hosted runner, even failed ones |
-| `compat` | Tell whether a change to a contract version is compatible: exit 0 when `$NSTACK_HEAD_PATH` accepts what `$NSTACK_BASE_PATH` did | On the module holding contracts, once one is consumed or stable |
+| `compat` | Tell whether a change to a contract version is compatible: exit 0 when `$NSTACK_HEAD_PATH` accepts what `$NSTACK_BASE_PATH` did; `$NSTACK_CONTRACT` and `$NSTACK_VERSION` name it | On the module holding contracts, once one is consumed, stable or deprecated |
 | `contracts` | Validate and generate the contract artefacts | On every contract change |
 | `migrate` | Apply the data migrations | When the module owns data |
 | `release` | Produce the module's shippable artefacts into `$NSTACK_DIST` | Reproducibly, for the platform its arguments name |

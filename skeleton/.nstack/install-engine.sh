@@ -14,7 +14,7 @@ VERSION=$(answer _commit)
 ERRORS=$(mktemp)
 trap 'rm -f "$ERRORS"' EXIT
 
-# uv tool install, said on stderr as uv said it. D249 (#453): uv removes the former engine before it
+# uv tool install, said on stderr as uv said it. uv removes the former engine before it (#453)
 # links the new one's executables, and refuses one the bin folder already holds. A link that points
 # nowhere — the engine's own, just removed — is deleted, which loses nothing, and the same command
 # runs again, uv still guarding every other executable; never --force. A link to anything that
@@ -55,7 +55,7 @@ if [[ "$VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
     sleep 30
   done
   if grep -q "no version of napkinstack" "$ERRORS"; then
-    # D201: an update made by an engine run from its sources is ahead of the release
+    # An update made by an engine run from its sources is ahead of the release
     echo "FAIL [nstack] napkinstack ${VERSION#v} could not be installed from PyPI: not published yet — its release"
     echo "      may await approval — or the registry did not answer."
     echo "      Action: run this check again once https://pypi.org/project/napkinstack/${VERSION#v}/ answers."

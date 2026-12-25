@@ -477,9 +477,9 @@ Examples:
 ```text
 usage: nstack compat [-h] [--root ROOT] [--base BASE] [module]
 
-Refuses a change to a frozen contract version — consumed or stable — unless the
-project's comparator proves it compatible. Use it when a change touches a
-contract.
+Refuses a change to a frozen contract version — consumed, stable or deprecated
+— unless the project's comparator proves it compatible. Use it when a change
+touches a contract.
 
 positional arguments:
   module       module holding the contracts (default: all)
@@ -782,9 +782,9 @@ usage: nstack deliver [-h] [--root ROOT] [--held [N=]#PR] [--merged COMMIT] [--s
                       [--person PERSON] [--write-states]
                       [deliverable]
 
-Records that a merged deliverable is delivered, criterion by criterion, when no
-pull request's merge says it, and removes its empty start branch; refused with
-no merge of it. Use it once the pull requests holding its criteria are merged;
+Records that a merged deliverable is delivered, criterion by criterion, with no
+pull request of its own, and removes its empty start branch; refused with no
+merge of it. Use it once the pull requests holding its criteria are merged;
 --write-states at a closure. Not for taking work (use nstack claim).
 
 positional arguments:

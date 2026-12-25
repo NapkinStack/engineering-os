@@ -22,7 +22,7 @@ ROOT = Path(__file__).resolve().parents[2]
 ENGINE = ROOT / "src/napkinstack"
 RECEIVED = [ROOT / "skeleton", ENGINE / "templates"]
 RULES = ROOT / "skeleton/.nstack/handbook/RULES.md"
-RECORD = re.compile(r"\b(?:PDR|ADR)-\d{4}\b|\(D\d+\)")
+RECORD = re.compile(r"\b(?:PDR|ADR)-\d{4}\b|\(D\d+[,)]|^\s*#.*\bD\d+ \(#\d+\)|# D\d+:")
 CODE = r"[A-Z]{1,2}\d{1,2}"
 
 

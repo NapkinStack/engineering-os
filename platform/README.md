@@ -19,7 +19,7 @@ runbook, tests and configuration.
 | `src/napkinstack/skills.py` | Generates the agents' skills from the playbooks: `.claude/skills/` and `.agents/skills/` |
 | `src/napkinstack/project.py` | Project creation and update, through Copier |
 | `src/napkinstack/doctor.py` | Read-only diagnosis of the workstation and the GitHub settings |
-| `src/napkinstack/settings.py` | `nstack settings`: the calls that would close each gap, printed |
+| `src/napkinstack/settings.py` | `nstack settings`: the calls that would close each gap, printed; `--apply` makes them, under a person's credential |
 | `src/napkinstack/assurance.py` | What each criticality requires: the matrix, as data |
 | `src/napkinstack/landed.py` | `nstack landed`: what reached a branch outside a pull request |
 | `src/napkinstack/provenance.py` | Which framework judges: published, or not — said on every judging run (PDR-0005) |
@@ -32,6 +32,12 @@ runbook, tests and configuration.
 | `src/napkinstack/attest.py` | `nstack attest`: the CI's checks run on a workstation, recorded on the commit in git notes; kept, voided, and a failure's output kept |
 | `src/napkinstack/hold.py` | `nstack claim`, `unclaim`, `deliver`: who holds a deliverable, on a branch the remote refuses to a second taker |
 | `src/napkinstack/agent.py` | `nstack agent`: an agent's own GitHub App, clone and token, none of the person's credentials (PDR-0022) |
+| `src/napkinstack/adopt.py` | `nstack adopt`: an existing project adopted, its source read and never written (PDR-0027) |
+| `src/napkinstack/config.py` | `nstack config`: the project's settings after `init`, each an answer changed on a branch |
+| `src/napkinstack/feedback.py` | `nstack feedback`: a friction with nstack, drafted, checked and sent upstream (PDR-0032) |
+| `src/napkinstack/agents.py` | The agent tools a project declares, and the adapter each needs (PDR-0028) |
+| `src/napkinstack/purpose.py` | What each command is for: its `--help`, and the handbook's `commands.md` generated from it |
+| `src/napkinstack/base_ref.py` | The base a change is measured against |
 | `src/napkinstack/owners.py` | Who must approve a change, read from the code owners file as the forge reads it (PDR-0021) |
 | `src/napkinstack/evidence.py` | What a module's end-to-end run said: its folder, its output, its level (PDR-0017) |
 | `src/napkinstack/board.py` | `nstack board`: the cycles shown as milestones and issues; a dry run previews a proposed cycle |
@@ -50,14 +56,14 @@ runbook, tests and configuration.
 
 | Command | Rules |
 |---|---|
-| `nstack manifests` | M1-M13: fields, lifecycles, deprecation dates, runbook, envelope, user-facing, what a release assembles, the e2e evidence declared |
+| `nstack manifests` | M1-M14: fields, lifecycles, deprecation dates, runbook, envelope, user-facing, what a release assembles, the e2e evidence declared, its quarantined tests |
 | `nstack boundaries` | B1-B9: the contracts each module reads against those it declares, references to another module's code, cycles, data access, contracts provided and consumed, another module's release artefacts read without assembling it |
 | `nstack pr-scope` | P1-P2: one PR = one module — changed beyond its description, `contracts/` included — review budget |
-| `nstack plan` | C1-C8: charter, cycles, deliverables, closures, discovery, and each document due at its moment; C10, a warning: the decisions due at a closure and not yet read; then the project across its cycles, and who holds each deliverable, said and never failed |
-| `nstack pr-check` | T1-T5, K1-K5, A1-A2, C9, and R1-R2, warnings — an approval given before commits other than the base branch's, an approval by Copilot's code review alone: the test sheet, the cycle, who holds the deliverable and the attested checks, read from the pull request description; an accepted charter changed with no decision record, warned |
-| `nstack compat` | V1: a version consumed or stable changes only with the merged `commands.compat`'s proof |
+| `nstack plan` | C1-C8: charter, cycles, deliverables, closures, discovery, and each document due at its moment; C10, a warning: the decisions due at a closure and not yet read; C12: no closure past a quarantine's date; then the project across its cycles, and who holds each deliverable, said and never failed |
+| `nstack pr-check` | T1-T5, K1-K5, A1-A2, and C9, C11, R1-R2, warnings — an approval given before commits other than the base branch's, an approval by Copilot's code review alone: the test sheet, the cycle, who holds the deliverable and the attested checks, read from the pull request description; an accepted charter changed with no decision record, a cycle left `proposed`, warned |
+| `nstack compat` | V1: a version consumed, stable or deprecated changes only with the merged `commands.compat`'s proof |
 | `nstack hygiene` | H1: no path rooted in one person's home directory, in any tracked file |
-| `nstack doctor` | L1-L3, L6-L11 and G1-G22: the workstation — an unpublished framework is a gap, never compliance — and the GitHub settings, read-only |
+| `nstack doctor` | L1-L3, L6-L12 and G1-G22: the workstation — an unpublished framework is a gap, never compliance — and the GitHub settings, read-only |
 
 ```bash
 uv run nstack fitness                      # manifests + boundaries + skills + plan + hygiene

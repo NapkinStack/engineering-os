@@ -11,7 +11,7 @@
 ## When framing is worth it
 
 A project is **unframed** until its charter is accepted: a stage, not a fault. Every rule
-judges its changes except the three that bound work inside a cycle. Framing buys an
+judges its changes except those that bound work inside a cycle (K1 to K3 and K5). Framing buys an
 appetite, an end date, a circuit breaker and a decider — worth their price **when there is
 something to bound**: several people, a deadline, a decider who is not the one typing. Say
 so when you are asked to frame a project where none of the three is true; then frame it if
@@ -113,7 +113,8 @@ on.
    request lists them, for the decider to see before accepting.
 
    **A deliverable that cannot start before another says so** — `after: [D1]` —, and only then: a
-   preference is no dependency. Once the cycle is merged, `nstack plan` shows, beside each one, what it still waits for, so that
+   preference is no dependency. With a remote, once the cycle is merged (at once without one), `nstack plan` shows beside
+   each one what it still waits for, so that
    whoever takes the next one sees what is really free to start. It is said, never enforced:
    `nstack claim` refuses nothing for it, since work can often begin against a contract. One dropped
    or deferred is said so: remove it, or rethink the one that waited. One an earlier cycle delivered

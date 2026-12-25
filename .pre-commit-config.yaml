@@ -102,7 +102,7 @@ repos:
       # a session git does not read as a trailer is refused, with the correction. A rebase or a
       # cherry-pick never runs this hook: .nstack/fitness-before-push.sh reads the same before a push.
       # In an agent's session (NSTACK_AGENT, set by nstack agent run), a message with no session is
-      # refused: git merge runs this hook too; pr-check reads an agent's merges in CI (D301, #557).
+      # refused: git merge runs this hook too; pr-check reads an agent's merges in CI (#557).
       - id: agent-session-trailer
         name: "Agent-Session in the last paragraph: no blank line inside the trailer block"
         language: system

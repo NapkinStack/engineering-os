@@ -86,7 +86,7 @@ PURPOSE: dict[str, tuple[str, tuple[tuple[str, str], ...]]] = {
     "clean": ("Runs the commands.clean a module's manifest declares, removing what its commands left in "
               "its folder, for one module or all. Use it when a stale build output misleads a check.",
               (("clean one module", "nstack clean web"),)),
-    "compat": ("Refuses a change to a frozen contract version — consumed or stable — unless the project's "
+    "compat": ("Refuses a change to a frozen contract version — consumed, stable or deprecated — unless the project's "
                "comparator proves it compatible. Use it when a change touches a contract.",
                (("against main", "nstack compat contracts --base origin/main"),)),
     "release": ("Builds one module's artefacts, or every module's, each into dist/<module> emptied first, "
@@ -132,8 +132,8 @@ PURPOSE: dict[str, tuple[str, tuple[tuple[str, str], ...]]] = {
     "unclaim": ("Gives a held deliverable back: by its holder, the decider, or anyone once the hold is "
                 "stale; a closed cycle's hold has already ended. Use it when you stop working on it without delivering it.",
                 (("give D12 back", "nstack unclaim D12 --session s-42"),)),
-    "deliver": ("Records that a merged deliverable is delivered, criterion by criterion, when no pull "
-                "request's merge says it, and removes its empty start branch; refused with no merge of it. "
+    "deliver": ("Records that a merged deliverable is delivered, criterion by criterion, with no pull "
+                "request of its own, and removes its empty start branch; refused with no merge of it. "
                 "Use it once the pull requests holding its criteria are merged; --write-states at a "
                 "closure. Not for taking work (use nstack claim).",
                 (("every criterion held by #12", "nstack deliver D12 --held '#12' --session s-42"),

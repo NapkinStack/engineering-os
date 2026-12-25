@@ -46,9 +46,9 @@ An agent speaking to a person uses these words, and explains one the first time 
 | **Test sheet** | The scenarios of a change, written before the code and run by a verifier, each with its evidence | *Test sheet* in a pull request's description; signed in a comment of the verifier's own | "Three scenarios, all passed on the head." |
 | **Scenario** | One row of a test sheet: given, when, then — **automated**, **explored** by hand, or **human only** | A test sheet's rows | "S5, explored: the button stays reachable on a phone." |
 | **Evidence** | What shows a scenario's result: a run, a log, a screenshot, with the commit it was produced on | The *Evidence* and *Commit* columns | "The CI run's trace, at e4f5a6b." |
-| **Acceptance** | A person trying a deliverable themselves, and saying what they saw | An issue labelled `acceptance` |
+| **Acceptance** | A person trying a deliverable themselves, and saying what they saw | An issue labelled `acceptance` | "Acceptance on Ubuntu: installed from one package." |
 | **What needs a person** | A cycle's table of what only a person can do — a trial, a word, a gesture; `nstack plan` opens with it as *Needs you*, or says *Nothing needs you* only when certain | `## What needs a person` in a cycle; `nstack plan` | "Needs you (1): D38 — run the installer on a Mac." |
-| **Closure** | A cycle's end, written by the framer and approved by the decider: the states written from the records, the outcome, the success criteria moved | `## Closure` of a cycle; `outcome:` | "Closed, completed: 12 of 12 accepted." | "Acceptance on Ubuntu: installed from one package." |
+| **Closure** | A cycle's end, written by the framer and approved by the decider: the states written from the records, the outcome, the success criteria moved | `## Closure` of a cycle; `outcome:` | "Closed, completed: 12 of 12 accepted." |
 
 ## Modules and contracts
 
