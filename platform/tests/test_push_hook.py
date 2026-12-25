@@ -598,3 +598,38 @@ def test_a_clean_tree_at_the_commit_pushed_is_judged_in_place_and_nothing_is_lef
         "manifests", ".", "boundaries", ".", "plan", ".", "hygiene", "."]
     assert _git(project, env, "worktree", "list", "--porcelain").count("worktree ") == 1, "a worktree left"
     assert _git(project, env, "status", "--porcelain") == "", "a file left in the project"
+
+
+def test_a_clone_whose_sandbox_refuses_a_worktree_judges_the_commit_pushed_all_the_same(tmp_path):
+    """An agent tool's sandbox keeps `.git/worktrees` read-only (`playbooks/verification.md`): its push
+    with a file left uncommitted is judged on the commit, never refused for the tree beside it."""
+    project, env = _judging(tmp_path)
+    (project / "FAULT").write_text("not committed\n", encoding="utf-8")
+    (project / ".git" / "worktrees").write_text("no folder can be made here\n", encoding="utf-8")
+    result = _pushing(project, env)
+    assert result.returncode == 0 and "Judged: the commit pushed" in result.stdout, result.stdout + result.stderr
+    assert list((project / ".git" / "nstack").iterdir()) == [], "the copy judged is left behind"
+
+
+def test_the_commit_judged_apart_is_read_with_the_clone_s_own_refs_and_remote(tmp_path):
+    """The checks read holds, the remote and what it holds already from git: the copy is the clone's,
+    its HEAD the commit pushed, and no hook of the project runs to make it."""
+    project, env = _judging(tmp_path)
+    _git(project, env, "remote", "add", "origin", "https://example.org/p.git")
+    _git(project, env, "update-ref", "refs/remotes/origin/main", "HEAD")
+    hook = project / ".git" / "hooks" / "post-checkout"
+    hook.parent.mkdir(exist_ok=True)
+    hook.write_text(f"#!/bin/sh\ntouch {tmp_path}/hook-ran\n", encoding="utf-8")
+    hook.chmod(0o755)
+    stub = tmp_path / "bin" / "nstack"
+    stub.write_text(stub.read_text(encoding="utf-8") + f"""cd "$3" && {{ git remote get-url origin
+git rev-parse HEAD refs/remotes/origin/main; git status --porcelain; }} > "{tmp_path}/seen"
+""", encoding="utf-8")
+    pushed = _git(project, env, "rev-parse", "HEAD")
+    _git(project, env, "commit", "-q", "--allow-empty", "-m", "later")
+    # a push from a linked worktree hands the hook GIT_DIR: the copy is never confused with it
+    env["GIT_DIR"] = str(project / ".git")
+    result = _pushing(project, env, pushed)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert (tmp_path / "seen").read_text(encoding="utf-8").split() == ["https://example.org/p.git", pushed, pushed]
+    assert not (tmp_path / "hook-ran").exists(), "a hook of the project ran on the copy"
