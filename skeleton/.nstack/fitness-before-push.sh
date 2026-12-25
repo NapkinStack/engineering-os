@@ -134,16 +134,19 @@ command -v nstack >/dev/null 2>&1 || { echo "nstack is not installed: CI judges"
 # a detached worktree of the commit in the clone's own git folder, made with the project's hooks off
 # and removed when the script ends or is stopped. Where git cannot make it (an agent tool's sandbox
 # keeps .git/worktrees read-only), the files here are judged and the script says so: CI judges the
-# commit. Outside git, the folder is judged.
+# commit. Outside git, the folder is judged. A commit's hooks are handed the index being committed:
+# kept, the checkout made apart would be written over what a person staged.
+unset GIT_INDEX_FILE
 JUDGED=.
 PUSHED_COMMIT=$(git rev-parse --verify --quiet "$TIP^{commit}" 2>/dev/null) || PUSHED_COMMIT=""
 if [ -n "$PUSHED_COMMIT" ] && { [ "$PUSHED_COMMIT" != "$(git rev-parse --verify --quiet HEAD)" ] ||
     [ -n "$(git status --porcelain 2>/dev/null)" ]; }; then
-  APART="$(cd "$(git rev-parse --git-common-dir)" && pwd)/nstack/pushed-$$"
+  APART=""
   # no `git worktree prune`: it would forget a worktree of the person's whose drive is not mounted
-  trap 'git worktree remove --force "$APART" >/dev/null 2>&1; rm -rf "$APART"' EXIT
+  trap '[ -z "$APART" ] || { git worktree remove --force "$APART" >/dev/null 2>&1; rm -rf "$APART"; }' EXIT
   trap 'exit 1' HUP INT TERM
-  if mkdir -p "${APART%/*}" 2>/dev/null &&
+  OWN=$(CDPATH="" cd "$(git rev-parse --git-common-dir)" && pwd)/nstack
+  if mkdir -p "$OWN" 2>/dev/null && APART=$(mktemp -d "$OWN/pushed-XXXXXX" 2>/dev/null) &&
       git -c core.hooksPath=/dev/null worktree add --quiet --detach "$APART" "$PUSHED_COMMIT" >/dev/null 2>&1; then
     JUDGED=$APART
     echo "Judged: the commit pushed, $(git rev-parse --short "$PUSHED_COMMIT"), not the working tree."
