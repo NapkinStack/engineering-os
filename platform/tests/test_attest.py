@@ -737,7 +737,8 @@ def test_a_kept_record_whose_modules_do_not_read_says_nothing(counting, capsys, 
     head = git(root, "rev-parse", "HEAD")
     attest.run(root, base, None, "")
     record = records(root, head)[-1]
-    record["checks"][0]["modules"] = modules
+    [check] = [one for one in record["checks"] if one["name"] == "Module checks"]
+    check["modules"] = modules
     git(root, "notes", f"--ref={attest.NOTES}", "add", "-f", "-m", json.dumps(record), head)
     capsys.readouterr()
     assert attest.run(root, base, None, "") == 0

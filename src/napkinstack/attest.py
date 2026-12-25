@@ -607,7 +607,7 @@ def _modules(path: Path, root: Path, commit: str) -> list[dict]:
 
     # By folder, never by name: another checkout nested here (a worktree) has a module of the same name.
     skipped = {found["folder"] for found in evidence_of(root, commit) if found["audit"].get("verdict") == "not run"}
-    not_run = {one["name"] for one in modules.listing(root) or [] if f"{one['folder']}/.evidence/e2e" in skipped}
+    not_run = {one["name"] for one in modules.listing(root) if f"{one['folder']}/.evidence/e2e" in skipped}
     return [{"name": name, "passed": passed == "1", "seconds": int(seconds), **({"e2e": "not run"} if name in not_run else {})}
             for name, passed, seconds in (line.split("\t") for line in lines if line.count("\t") == 2)
             if name and passed in ("0", "1") and re.fullmatch(r"[0-9]{1,9}", seconds)]
