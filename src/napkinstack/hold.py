@@ -828,13 +828,15 @@ def _iso(at: int) -> str | None:
 
 def holds(root: Path, just_read=_NOT_READ) -> dict | None:
     """Who holds what in the accepted cycle, as data — `show` prints it, `nstack plan --json` gives it;
-    None when no cycle is accepted. `unread`: why the holds could not be read, else None."""
+    None when no cycle is accepted here. `unread`: why the holds could not be read, else None. With a remote
+    the cycle is its default branch's, as `claim` reads it: a checkout behind it said a hold just taken had
+    ended. `differs`: that this checkout's cycle says otherwise, else None (D418)."""
     cycle = plan.accepted_cycle(root)
     if cycle is None:
         return None
     path, data = cycle
     days = limit(root)
-    found_all = {"cycle": path.stem, "remote": None, "stale_after_days": days, "unread": None, "held": 0, "stale": 0,
+    found_all = {"cycle": path.stem, "remote": None, "stale_after_days": days, "unread": None, "differs": None, "held": 0, "stale": 0,
                  "deliverables": [], "merged": [], "shallow": False, "empty_starts": []}
     try:
         name = fetch(root) if just_read is _NOT_READ else just_read
@@ -844,8 +846,19 @@ def holds(root: Path, just_read=_NOT_READ) -> dict | None:
         found_all["unread"] = str(error)
         return found_all
     found_all["remote"] = name
+    if name:
+        there = _accepted_cycle_at(root, f"{MIRROR}/base")
+        if there is None or (there[0].name, there[1]) != (path.name, data):
+            found_all["differs"] = (f"this checkout's cycle differs from the one on {name}'s default branch: "
+                                    "behind it, or a change not merged yet")
+        if there:
+            path, data = root / there[0], there[1]
+            found_all["cycle"] = path.stem
     items = data.get("deliverables")
-    read_merges = _read_merges(root, name, data, path)
+    # a merge a person named with `deliver --merged` is read with the others
+    named = {sha: str(item["id"]).upper() for item in (items if isinstance(items, list) else [])
+             if isinstance(item, dict) and item.get("id") for sha in read(root, path.stem, str(item["id"])).merged}
+    read_merges = _read_merges(root, name, data, path, named)
     merges = read_merges.live
     rows = found_all["deliverables"]
     for item in items if isinstance(items, list) else []:
@@ -877,9 +890,12 @@ def holds(root: Path, just_read=_NOT_READ) -> dict | None:
     # The issues a deliverable takes up, beside it (#776): where the subject filed before the cycle went.
     takes = {str(item.get("id")): plan.taken(item) for item in (items if isinstance(items, list) else [])
              if isinstance(item, dict)}
+    found_all["shallow"] = _shallow(root)
+    known = not found_all["shallow"] and plan.as_date(data.get("start")) is not None
     for row in rows:
         row["takes"] = takes.get(row["id"], [])
-    found_all["shallow"] = _shallow(root)
+        row["merges"] = [{"commit": sha, "pull_request": int(pull) if pull else None}
+                         for sha, pull in merges.get(row["id"].upper(), [])] if known else None
     found_all["merged"] = [] if found_all["shallow"] else [one.strip() for one in _merged(path.stem, root, merges, items)]
     found_all["empty_starts"] = [one.strip() for one in _empty_starts(root, name, items if isinstance(items, list) else [])]
     return found_all
@@ -904,6 +920,9 @@ def show(root: Path) -> int:
     print("\n".join(f"  {one['id']}  {one['said']}"
                     + (" · takes " + ", ".join(f"#{n}" for n in one["takes"]) if one["takes"] else "")
                     for one in found["deliverables"]) or "  no ready deliverable")
+    if found["differs"]:
+        print(f"  NOTE: {found['differs']}.\n        The holds above follow the default branch, as nstack claim does. "
+              "Action: git pull, if behind.")
     if found["merged"]:
         print("\nMerged, not recorded as delivered — read from commit titles, no approval checked; once every "
               "criterion holds: nstack deliver D<n> --held '#<pull request>':")

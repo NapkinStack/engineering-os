@@ -3281,3 +3281,74 @@ def test_plan_json_parses_outside_a_project_and_with_an_unreachable_remote(share
     cli.main(["plan", "--root", str(bob), "--json"])
     data = json.loads(capsys.readouterr().out)
     assert data["holds"]["unread"] and data["holds"]["remote"] is None and data["issues"] == [], data["holds"]
+
+
+def test_plan_judges_the_holds_by_the_default_branch_s_cycle_as_claim_does(shared, capsys):
+    """D418: a checkout behind said `ended` of a hold just taken, and hid a deliverable to take."""
+    late = clone(shared, "late")  # D2 is still proposed here
+    planner = clone(shared, "planner")
+    _ready_d2(planner)
+    git(planner, "push", "-q", "origin", "main")
+    rows = {one["id"]: one["state"] for one in hold.holds(late)["deliverables"]}
+    assert rows == {"D1": "free", "D2": "free"}
+    assert hold.claim(planner, "D2", session="s", person="@zed") == 0
+    found = hold.holds(late)
+    assert {one["id"]: one["state"] for one in found["deliverables"]} == {"D1": "free", "D2": "held"}, found
+    assert "origin's default branch" in found["differs"] and found["held"] == 1
+    capsys.readouterr()
+    hold.show(late)
+    out = capsys.readouterr().out
+    assert found["differs"] in " ".join(out.split()) and "git pull" in out, out
+    git(late, "pull", "-q", "origin", "main")
+    assert hold.holds(late)["differs"] is None
+    hold.show(late)
+    assert "differs" not in capsys.readouterr().out
+
+
+def test_plan_reads_the_checkout_s_cycle_where_the_default_branch_has_none_or_cannot_be_read(shared, tmp_path):
+    """D418: a cycle accepted on a branch not merged is still shown, its difference said."""
+    alice = clone(shared, "alice")
+    path = alice / "docs/project/cycles/03-the-window.md"
+    text = path.read_text(encoding="utf-8")
+    path.write_text(text.replace("status: accepted", "status: proposed"), encoding="utf-8")
+    git(alice, "commit", "-q", "-am", "not accepted")
+    git(alice, "push", "-q", "origin", "main")
+    path.write_text(text, encoding="utf-8")
+    found = hold.holds(alice)
+    assert found["cycle"] == "03-the-window" and found["differs"], found
+    git(alice, "remote", "set-url", "origin", str(tmp_path / "gone.git"))
+    found = hold.holds(alice)
+    assert found["unread"] and found["differs"] is None
+
+
+def test_plan_json_gives_each_deliverable_s_merges(shared, capsys):
+    """D418: `deliver --held` asks for a pull request the count alone does not name."""
+    alice = clone(shared, "alice")
+    assert hold.holds(alice)["deliverables"][0]["merges"] == []
+    landed(alice, "x (D1) (#5)")
+    first = git(alice, "rev-parse", "HEAD")
+    landed(alice, "y (D1)")
+    second = git(alice, "rev-parse", "HEAD")
+    landed(alice, "z (D1) (#6)")
+    landed(alice, 'Revert "z (D1) (#6)"')
+    want = [{"commit": first, "pull_request": 5}, {"commit": second, "pull_request": None}]
+    assert hold.holds(alice)["deliverables"][0]["merges"] == want
+    landed(alice, "nothing named (#7)")
+    named = git(alice, "rev-parse", "HEAD")
+    hold.claim(alice, "D1", session="s", person="@alice")
+    assert hold.deliver(alice, "D1", ["#7"], session="s", person="@alice", merged=[named[:9]]) == 0, capsys.readouterr().out
+    row = hold.holds(alice)["deliverables"][0]
+    assert row["state"] == "delivered" and row["merges"] == want + [{"commit": named, "pull_request": 7}]
+
+
+def test_plan_json_says_merges_not_read_as_null_never_as_none(shared):
+    """D418: a shallow clone, or a cycle whose start says no day, reads no merge: null, never []."""
+    alice = clone(shared, "alice")
+    landed(alice, "x (D1) (#5)")
+    git(shared.parent, "clone", "-q", "--depth", "1", f"file://{shared}", "shallow")
+    assert hold.holds(shared.parent / "shallow")["deliverables"][0]["merges"] is None
+    path = alice / "docs/project/cycles/03-the-window.md"
+    path.write_text(path.read_text(encoding="utf-8").replace("start: 2026-10-17\n", ""), encoding="utf-8")
+    git(alice, "commit", "-q", "-am", "no start")
+    git(alice, "push", "-q", "origin", "main")
+    assert hold.holds(alice)["deliverables"][0]["merges"] is None
