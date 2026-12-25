@@ -263,6 +263,10 @@ while one is past due — the closure fails until the entry is renewed, with a n
 debt stops the cycle's end, not the work. The runner skips a quarantined test;
 nstack cannot see that, and says so in `tests.md` §5.
 
+*Amended 2026-12-25 (D426)*: `nstack runs` is not built. `nstack attest` alone says a quarantine due;
+one past its `until` is said by `nstack fitness` (M14, a warning), by `nstack plan`'s *Needs you* and by the
+cycle's closure (C12, a failure).
+
 3.4 **`critical` refuses the retry**: a new machine row of the §7 matrix, *A test passed only on retry
 fails the run*, ✔ at `critical` only. `nstack e2e` fails a `critical` module whose run wrote a name to
 `flaky.txt` (Playwright's `--fail-on-flaky-tests`, Gradle's `failOnPassedAfterRetry`).
@@ -540,8 +544,9 @@ The pilot's records were read on 2026-12-25, on its one slow module: 71 pull req
   the second mostly a re-read" above probably counted the runs kept, which cost nothing [inferred].
 - **Limit**: one pilot, one person or agent landing at a time. A project with no forge and several landers may differ.
 
-**What reopens stages 4 to 7**, on any project, read in its own notes with no further tool: over 30 consecutive merges on a slow module, at least 0.3 green full run per pull request
-played again with no change of its own; or a second project, with no forge or with several landers, that shows the need.
+**What reopens stages 4 to 7**, one condition, on any project: over 30 consecutive merges on a module whose checks take
+5 minutes or more, at least 0.3 green full run per pull request played again with no change of its own. The project
+reads it with its own script, on its notes; nstack ships nothing for it.
 
 | # | Stage | Red-first tests | Gate before release (on a clone) | Gate to start the next |
 |---|---|---|---|---|
@@ -580,10 +585,9 @@ reopen on their own condition alone (*Build stages*).
 
 ## Removal condition
 
-- `nstack land` is removed if, by 2027-06-30, no project uses it on more than 20 merges, or if a forge-neutral
-  merge queue that answers attested entries becomes available to every forge nstack supports.
-- Trains are removed if no project turns `trains` on within six months of stage 6, or if their criterion is
-  missed.
+*Amended 2026-12-25 (D426)*: the conditions of `nstack land` and of the trains fall with their stages; nothing of
+them exists to remove.
+
 - The kept steps (§2.2) are removed if a record ever stands for a step whose declared reads were wrong (it
   then runs every time).
 
