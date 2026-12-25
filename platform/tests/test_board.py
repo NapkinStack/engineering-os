@@ -386,6 +386,29 @@ def test_an_identifier_given_to_other_work_never_takes_the_earlier_one_s_issue(f
     assert "cycles 02, 03" in line and "same title" in line, line
 
 
+@pytest.mark.parametrize("before, now, same", [
+    ("請求書の出力", "顧客の取り込み", False),
+    ("Let the customer export the monthly report as PDF", "Let the customer export the monthly report as a spreadsheet by mail", False),
+    ("Port the parser to C", "Port the parser to C++", False),
+    ("Export the  report", "export the report", True)])
+def test_a_title_is_compared_whole_in_any_script_but_for_case_and_spaces(tmp_path, before, now, same):
+    root = project(tmp_path, **{
+        "02-before.md": cycle(status="closed", outcome="completed", ended_on="2026-10-01",
+                              deliverables=[deliverable(id="D2", state="deferred", title=before)]),
+        "03-now.md": cycle(start=datetime.date(2026, 10, 17), deliverables=[deliverable(id="D2", state="ready", title=now)])})
+    assert ("D2" in {item.key for item in board.desired(root, today=TODAY)[0]}) == same
+
+
+def test_a_deliverable_of_a_cycle_still_running_is_not_carried_over(tmp_path):
+    root = project(tmp_path, **{
+        "02-still.md": cycle(start=datetime.date(2026, 10, 1), deliverables=[deliverable(id="D2", state="ready")]),
+        "03-now.md": cycle(start=datetime.date(2026, 10, 17), deliverables=[deliverable(id="D2", state="ready")])})
+    shown, said = board.desired(root, today=TODAY)
+    assert "D2" not in {item.key for item in shown}
+    (line,) = [line for line in said if line.startswith("D2 not shown")]
+    assert "other work takes an identifier of its own" in line, line
+
+
 def test_one_accepted_in_an_older_cycle_is_not_shown_though_the_last_deferred_it(tmp_path):
     root = project(tmp_path, **{
         f"0{number}-c.md": cycle(status="closed", outcome="completed", ended_on="2026-10-01",
