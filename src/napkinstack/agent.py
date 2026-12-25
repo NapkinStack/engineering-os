@@ -877,9 +877,10 @@ def _claude_settings(name: str, sockets: bool = False) -> Path:
     deny = permissions.get("deny", [])
     if not isinstance(given, dict) or not isinstance(deny, list):  # as above: never lost in silence
         path.replace(path.with_name(path.name + ".bak"))
-        _say(f"  - claude: permissions in {path} was not in the tool's form (an object, deny a list): written again "
-             f"with nstack's denials; yours is in {path.name}.bak, to copy back.", sys.stderr)
+        _say(f"  - claude: permissions in {path} was not in the tool's form (an object, deny a list): what was not "
+             f"is left out; yours is in {path.name}.bak, to copy back.", sys.stderr)
         deny = deny if isinstance(deny, list) else []
+        settings.pop("permissions")
     deny = [rule for rule in deny if not (isinstance(rule, str) and rule.startswith(owned))]
     deny += [f"{owned}{path.parent.name}/{part})" for path in sorted(agents.glob("*/key.pem"))
              if path.parent.name != name for part in ("key.pem", "gh/**")]
