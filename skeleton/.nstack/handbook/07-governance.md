@@ -410,7 +410,7 @@ settings close that door, and they only hold together:
    keeps it out of their files. The agent's tool still reads the person's own configuration — its
    sandbox, hooks and permissions: for Claude Code, the command adds settings of the agent's own
    that open the forge to its sandbox and deny reading the other agents' keys and `gh` folders
-   on the workstation, nothing else; a tool whose sandbox reads no such setting leaves them
+   on the workstation, nothing else; a tool that reads no such setting, or a sandbox left off, leaves them
    readable, so independence there holds by restraint (*Where another agent approves*). A person's hook that refuses `gh`, against
    their own account, lets an agent's session through on one test only — its `gh` is the App's:
    `[[ -n "${NSTACK_AGENT:-}" && "$(command -v gh)" == "$(dirname "$GH_CONFIG_DIR")/bin/gh" ]] && exit 0`

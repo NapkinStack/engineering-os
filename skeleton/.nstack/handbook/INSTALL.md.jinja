@@ -354,11 +354,13 @@ writes it for an agent made before.
 reads its own configuration from your home (`~/.claude` for Claude Code): your sandbox, your
 hooks, your permissions apply to the agent too. For Claude Code, `nstack agent run <name> -- claude`
 adds `--settings` with a file of the agent's own, `<agents home>/<name>/claude-settings.json`. At each run nstack
-lays again the keys it owns there — `sandbox.network`, `sandbox.filesystem.allowWrite`, the `denyRead`
-entries under the agents' folder and its `env` keys — and keeps every other: set the agent's `model` or `effortLevel` in that file. When your sandbox is on, it lets the agent reach
+lays again the keys it owns there — `sandbox.network`, `sandbox.filesystem.allowWrite`, the `Read`
+denials under the agents' folder (`permissions.deny`) and its `env` keys — and keeps every other: set the agent's `model` or
+`effortLevel`, or turn off a plugin it never uses (`enabledPlugins`), in that file. When your sandbox is on, it lets the agent reach
 the forge — on github.com, the host of a run's logs too — and write its `gh` folder, and sets `GIT_HTTP_PROXY_AUTHMETHOD=basic` for git behind the
 sandbox's proxy — nothing more. It denies the agent reading every other agent's `key.pem` and
-`gh` folder on this workstation, so that a session cannot mint a sibling's tokens; their `cache`
+`gh` folder on this workstation, so that neither its file tools nor a sandboxed command
+opens them to mint a sibling's tokens — with your sandbox off, a command still can; their `cache`
 folders, where a coordinator reads a resume note, stay readable. It never turns the sandbox off, and settings your organisation
 manages still win over it. So that the agent builds and tests there, it also opens a cache of the
 agent's own (`~/.config/nstack/agents/scout/cache`, its `XDG_CACHE_HOME`) — uv and pre-commit keep

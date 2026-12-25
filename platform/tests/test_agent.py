@@ -833,7 +833,9 @@ def test_uv_and_pre_commit_keep_the_person_s_warm_caches(forge, project, monkeyp
 
 def test_an_agent_s_sandbox_denies_reading_its_siblings_keys_never_their_notes(forge, project):
     """D406, #780: on one OS user every agent's session could open every sibling's key.pem and mint
-    its tokens. The settings run lays deny reading each sibling's key and gh folder; the agent's own
+    its tokens. The settings run lays deny reading each sibling's key and gh folder, as Read rules: the
+    tool applies those to its own file tools and adds them to its sandbox, while sandbox.filesystem.denyRead
+    binds sandboxed commands alone, and its Read tool still opened the key. The agent's own
     key stays readable (its shim and credential helper mint from it), and a sibling's cache — where a
     coordinator reads its resume note — stays readable. The person's own entries are kept."""
     assert agent.add(project, "scout", browser=Browser()) == 0
@@ -845,15 +847,21 @@ def test_an_agent_s_sandbox_denies_reading_its_siblings_keys_never_their_notes(f
         (agents / sibling / "cache" / f"handoff-{sibling}.md").write_text("note", encoding="utf-8")
     path = agent._claude_settings("scout")
     settings = json.loads(path.read_text())
-    denied = settings["sandbox"]["filesystem"]["denyRead"]
-    assert sorted(denied) == sorted(str(agents / s / f) for s in ("checker", "lander") for f in ("key.pem", "gh")), denied
-    assert not any(entry.startswith(str(agents / "scout")) for entry in denied), "its own key must stay readable"
+    denied = settings["permissions"]["deny"]
+    # `//` anchors a rule at the root of the filesystem; a single slash would be the settings' folder
+    assert sorted(denied) == sorted(f"Read(/{agents / s / f})" for s in ("checker", "lander") for f in ("key.pem", "gh/**")), denied
+    assert denied[0].startswith("Read(//") and "denyRead" not in settings["sandbox"]["filesystem"], settings
+    assert not any(str(agents / "scout") in entry for entry in denied), "its own key must stay readable"
     assert not any("cache" in entry for entry in denied), "a peer's resume note must stay readable"
-    settings["sandbox"]["filesystem"]["denyRead"].append("secrets/")  # the person's: kept
+    settings["permissions"]["deny"].append("Read(secrets/**)")  # the person's: kept
+    settings["permissions"]["allow"] = ["Bash(ls)"]
+    settings["sandbox"]["filesystem"]["denyRead"] = ["~/.pgpass"]
     path.write_text(json.dumps(settings))
     (agents / "lander" / "key.pem").unlink()  # an agent removed: no longer denied
-    again = json.loads(agent._claude_settings("scout").read_text())["sandbox"]["filesystem"]["denyRead"]
-    assert sorted(again) == sorted([str(agents / "checker" / "key.pem"), str(agents / "checker" / "gh"), "secrets/"]), again
+    again = json.loads(agent._claude_settings("scout").read_text())
+    assert again["permissions"]["deny"] == ["Read(secrets/**)", f"Read(/{agents / 'checker' / 'key.pem'})",
+                                            f"Read(/{agents / 'checker' / 'gh'}/**)"], again
+    assert again["permissions"]["allow"] == ["Bash(ls)"] and again["sandbox"]["filesystem"]["denyRead"] == ["~/.pgpass"], again
 
 
 def test_the_person_s_keys_in_the_agent_s_settings_survive_a_run(forge, project, capsys):
