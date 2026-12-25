@@ -152,6 +152,16 @@ def mint(name: str, out=None, preflight: bool = False) -> str | None:
         _say(f"FAIL [agent] no agent named {name} on this workstation.\n"
              f"      Action: a person runs nstack agent add {name} at the project's root.", out)
         return None
+    key = home() / name / "key.pem"
+    try:
+        held = key.read_text(encoding="utf-8").strip()
+    except (OSError, ValueError):
+        held = ""
+    if not held:  # a sandbox shows a denied file as missing, empty or refused
+        _say(f"FAIL [agent] the key of {name} cannot be read here: {key}\n"
+             "      Action: from another agent's session this is meant, its settings deny it: a person runs the "
+             f"command in a terminal of their own. There too? nstack agent add {name} makes the key again.", out)
+        return None
     if not app.get("installation"):
         status, installation = _installation(app)
         if preflight and status == 0:  # offline: the run starts, as it did before the check existed
@@ -816,7 +826,7 @@ def _claude_settings(name: str, sockets: bool = False) -> Path:
     clone, gh's folder included. This opens the agent's hosts, that folder and a cache of its own
     where builds and tests write (D212); Unix sockets only on the project's answer. It denies reading
     each sibling agent's key and gh folder, never their caches (D406, #780). It never turns
-    the sandbox off, nor touches a hook or a permission rule of theirs. In the file, it owns
+    the sandbox off, nor touches a hook or a permission rule of theirs elsewhere. In the file, it owns
     `sandbox.network`, `sandbox.filesystem.allowWrite`, the `Read` denials under the agents'
     folder (`permissions.deny`) and the `env` keys it sets, laid again at each run; any other key — `model`,
     `effortLevel`, a hook — is the person's and kept (D299, #561)."""
@@ -849,11 +859,12 @@ def _claude_settings(name: str, sockets: bool = False) -> Path:
     # Its siblings' keys and gh folders, never their caches, where a coordinator reads a resume note (D406,
     # #780). As Read rules, which bind the tool's file tools and its sandbox both: denyRead binds the
     # sandbox's commands alone. `//` is the filesystem's root in a rule.
-    owned = f"Read(/{home()}{os.sep}"
+    agents = Path(os.path.abspath(home()))
+    owned = f"Read(/{agents}{os.sep}"
     permissions = _mapping(settings.get("permissions"))
     deny = permissions.get("deny") if isinstance(permissions.get("deny"), list) else []
     deny = [rule for rule in deny if not (isinstance(rule, str) and rule.startswith(owned))]
-    deny += [f"{owned}{path.parent.name}/{part})" for path in sorted(home().glob("*/key.pem"))
+    deny += [f"{owned}{path.parent.name}/{part})" for path in sorted(agents.glob("*/key.pem"))
              if path.parent.name != name for part in ("key.pem", "gh/**")]
     if deny or permissions:
         settings["permissions"] = {**permissions, "deny": deny}
@@ -1111,7 +1122,8 @@ def run(name: str, command: list[str], repos: list[str] | None = None) -> int:
             _say(said, sys.stderr)
         if any(arg == "--settings" or arg.startswith("--settings=") for arg in command[1:]):
             _say(f"  - claude: your --settings is kept; if your sandbox is on, its sandbox.network.allowedDomains "
-                 f"needs {', '.join(_hosts())}.", sys.stderr)
+                 f"needs {', '.join(_hosts())}. nstack adds none of its own: the other agents' keys and gh folders stay "
+                 "readable, unless yours deny them.", sys.stderr)
         else:
             sockets = _sockets(Path(app["clone"]))
             command = [command[0], "--settings", str(_claude_settings(name, sockets)), *command[1:]]

@@ -358,11 +358,12 @@ lays again the keys it owns there — `sandbox.network`, `sandbox.filesystem.all
 denials under the agents' folder (`permissions.deny`) and its `env` keys — and keeps every other: set the agent's `model` or
 `effortLevel`, or turn off a plugin it never uses (`enabledPlugins`), in that file. When your sandbox is on, it lets the agent reach
 the forge — on github.com, the host of a run's logs too — and write its `gh` folder, and sets `GIT_HTTP_PROXY_AUTHMETHOD=basic` for git behind the
-sandbox's proxy — nothing more. It denies the agent reading every other agent's `key.pem` and
-`gh` folder on this workstation, so that neither its file tools nor a sandboxed command
+sandbox's proxy — nothing more. It denies the agent reading the `key.pem` and
+`gh` folder of every other agent there at its start, so that neither its file tools nor a sandboxed command
 opens them to mint a sibling's tokens — with your sandbox off, a command still can; their `cache`
-folders, where a coordinator reads a resume note, stay readable. With such a denial in place, Claude Code
-may ignore the write paths that the repository's own `.claude` settings open: put a path the
+folders, where a coordinator reads a resume note, stay readable. So `nstack agent run` or `token` for another agent
+fails from inside an agent's sandboxed session: run it from your own terminal. With such a denial in place, Claude Code
+may ignore the read and write paths that the repository's own `.claude` settings open: put a path the
 agent needs in your own settings. It never turns the sandbox off, and settings your organisation
 manages still win over it. So that the agent builds and tests there, it also opens a cache of the
 agent's own (`~/.config/nstack/agents/scout/cache`, its `XDG_CACHE_HOME`) — uv and pre-commit keep
@@ -392,7 +393,8 @@ working tree again (git 2.37 or later); where a person finishes that commit by h
 says `git add --all --sparse`, then `git sparse-checkout reapply`; `nstack skills` run alone there
 stages that removal and says the same two steps, the reapply after `git update-index -q --refresh`. Unix sockets — audio, display, the session bus — stay closed unless the
 project answers `agent_sockets: true` (`.nstack/handbook/07-governance.md` §7 says the risk).
-Given your own `--settings`, it adds none and says so. A hook of yours that refuses `gh` — against your own
+Given your own `--settings`, it adds none and says so: the other agents' keys then stay readable, unless your
+settings deny them. A hook of yours that refuses `gh` — against your own
 account — lets an agent's session through only when its `gh` is the App's
 (`.nstack/handbook/07-governance.md` §7 has the test). The agent checks who it is with
 `nstack agent status`; in a project, the same command lists that project's agents, and
