@@ -5,7 +5,8 @@
 
 - **Status**: Accepted (2026-12-08, on the decider's word), from #627; the independent analysis is
   posted there, with the pilot's measurements and the trust-model analysis (§0, §2.1, §6). The four
-  questions answered, the fourth amended by the decider (§3.3), last section
+  questions answered, the fourth amended by the decider (§3.3), last section.
+  **Amended 2026-12-25 (D426): built up to stage 3; stages 4 to 7 are not built** (*Build stages*)
 - **Date**: 2026-12-08
 - **Decision makers**: NapkinStack maintainers (`@NapkinStack/maintainers`)
 - **Modules affected**: `nstack attest` (record fields, kept steps, train), `pr-check` (A2, T4),
@@ -512,6 +513,19 @@ Each stage ships alone, tests seen red first (P5), every user-visible behaviour 
 same pull request; delivered files never cite this repository's record ids. A stage starts only when the
 previous one's gate is met.
 
+*Amended 2026-12-25 (D426)*: **stages 4 to 7 are not built** — `nstack runs`, `nstack land`, the trains; §1's
+commands, §4 but its `modules` field (D415), and §5 stay below as the design a reopening would start from. Stages 0 to 3
+are shipped: they answer the two largest costs measured, the second attest that re-read a signed sheet and the re-runs of
+a flaky scenario, and the merge order holds as text (`05-workflow.md` §4).
+
+- **Why.** Stage 4's gate has no date. Stage 6's is circular: it waits for `nstack runs`. "Full runs per merged head"
+  cannot be read from the notes alone, without the forge. One project measured the problem, and three commands would be
+  kept for all. What stages 2 and 3 saved since is not measured yet.
+- **The success criterion of 2027-03-31 stays**, read by the project's own script over its notes, where each module's
+  result and seconds are.
+- **What reopens it**: a project that follows the written order measures more than 1.5 full runs per merged head over 30
+  consecutive merges, or a second project asks for the history.
+
 | # | Stage | Red-first tests | Gate before release (on a clone) | Gate to start the next |
 |---|---|---|---|---|
 | 0 | `merge_group` compatibility, the queue + `nstack / local checks` gap | done in D346 | a live queue on an organisation clone: entries pass; whether a squash queue lands the tested SHA [U] | shipped (v0.38.0) |
@@ -535,11 +549,11 @@ is named in its record, and no default-branch red is traced to two changes lande
 And, for trains, before **2027-06-30**, on any project that turns them on: over 20 trains on one lane, full
 runs per merged pull request ≤ 0.7, with no defect found on the default branch traced to an untested step.
 
-How it is observed: `nstack runs` over the period, on the project's notes; the default branch's history for
+How it is observed (amended 2026-12-25, D426): the project's own script over the period, on its notes; the default branch's history for
 reds and reverts.
 
-If the criterion is not met: stages 1–5 are adjusted from what `nstack runs` shows; trains, if their criterion
-is missed, are removed (§Removal condition) and the answer kept off.
+If the criterion is not met: stages 1 to 3 are adjusted from what the script shows, and stages 4 and 5 are
+reconsidered. The trains' criterion falls with their stages (D426).
 
 <!-- Read at <cycle>'s closure, <YYYY-MM-DD>: met | missed | superseded -->
 
