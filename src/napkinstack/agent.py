@@ -154,14 +154,14 @@ def _installation(app: dict) -> tuple[int, int | None]:
     return status, (data or {}).get("id") if status == 200 and isinstance(data, dict) else None
 
 
-def _unanswered(app: dict, status: int, out=None) -> bool:
-    """Whether the forge failed to answer, network or server, and says it: that tells nothing of the App
-    or its repository, so no advice on either (D416, #800)."""
-    if 0 < status < 500:
+def _unanswered(app: dict, status: int, out=None, then: str = "try again in a moment") -> bool:
+    """Whether the forge failed to answer — network, server, or too many requests (429) — and says it: that
+    tells nothing of the App or its repository, so no advice on either (D416, #800)."""
+    if 0 < status < 500 and status != 429:
         return False
     _say(f"FAIL [agent] the forge gave no answer{f' but HTTP {status}' if status else ''} at {_api()}, asked about "
          f"{app['slug']} on {app['repo']}.\n"
-         "      Action: try again in a moment. If it lasts, check this machine's network, its proxy or the "
+         f"      Action: {then}. If it lasts, check this machine's network, its proxy or the "
          "sandbox it runs in, then the forge's status page.", out)
     return True
 
@@ -691,7 +691,7 @@ def add(root: Path, name: str, mine: bool = False, workflows: bool = False, clon
             break
         time.sleep(POLL)
     if not installation:
-        if _unanswered(app, status):
+        if _unanswered(app, status, then=f"the App is kept: once it is installed, run nstack agent add {name} again"):
             return 1
         _say(f"FAIL [agent] App {app['slug']} not installed on {repo} (HTTP {status}).\n"
              f"      Action: install it on {_web()}/apps/{app['slug']}/installations/new — or have the owner of "

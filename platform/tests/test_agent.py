@@ -651,13 +651,14 @@ def test_a_forge_that_gives_no_answer_is_never_a_moved_repository_nor_a_removed_
         agent._save(app)
     _silent(monkeypatch)
     capsys.readouterr()
-    assert agent.mint("scout") is None
-    said = capsys.readouterr().out
+    assert agent.mint("scout", out=sys.stderr) is None
+    printed, said = capsys.readouterr()
+    assert printed == "", "git's helper and the gh shim read a token there"
     assert "FAIL [agent] the forge gave no answer" in said and "try again" in said, said
     assert "still installed" not in said and "another owner" not in said and "not installed" not in said, said
 
 
-@pytest.mark.parametrize("status", [500, 503])
+@pytest.mark.parametrize("status", [429, 500, 503])
 def test_a_forge_in_failure_is_said_with_its_status_and_a_refusal_keeps_its_advice(
         forge, project, monkeypatch, capsys, status):
     assert agent.add(project, "scout", browser=Browser()) == 0
@@ -681,6 +682,14 @@ def test_adding_an_agent_again_while_the_forge_is_silent_opens_no_installation_p
     assert agent.add(project, "scout", browser=opened.append) == 1
     said = capsys.readouterr().out
     assert "the forge gave no answer" in said and "not installed" not in said and opened == [], (said, opened)
+
+
+def test_a_forge_that_drops_while_a_new_agent_waits_says_the_app_is_kept(forge, project, monkeypatch, capsys):
+    monkeypatch.setattr(agent, "_installation", lambda app: (0, None))
+    assert agent.add(project, "scout", browser=Browser()) == 1
+    said = capsys.readouterr().out
+    assert "the forge gave no answer" in said and "the App is kept" in said, said
+    assert "run nstack agent add scout again" in said and "not installed on" not in said, said
 
 
 def test_an_unnarrowed_run_whose_app_was_uninstalled_fails_before_it_starts(forge, project):
