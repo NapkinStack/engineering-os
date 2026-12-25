@@ -64,7 +64,7 @@ QUOTED_SPECIFIER = {".ts", ".tsx", ".js", ".jsx", ".go"}  # the word after `impo
 # with a column named `export`, and its `FROM` follow.
 _NAMED = r"(?:\*\s*(?:as\s+[\w$]+\s*)?|\{[^{}]*\}\s*)"
 MODULE_STATEMENT = re.compile(
-    rf"^[ \t]*(?:import\b\s*(?:type\b\s*)?(?:[\w$]+\s*(?:,\s*{_NAMED})?|{_NAMED})|export\b\s*(?:type\b\s*)?{_NAMED})"
+    rf"^[ \t]*(?:import\b\s*(?:(?:type|typeof|defer)\b\s*)?(?:[\w$]+\s*(?:,\s*{_NAMED})?|{_NAMED})|export\b\s*(?:type\b\s*)?{_NAMED})"
     r"\bfrom\s*(['\"])[^'\"\n]+\1", re.MULTILINE)
 MODULE_STATEMENT_IN = {".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs", ".vue", ".svelte", ".astro"}
 SKIP_DIRS = {"node_modules", "dist", "build", "target", "vendor", ".git",
