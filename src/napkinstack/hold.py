@@ -623,7 +623,8 @@ def claim(root: Path, ident: str, session: str | None = None, person: str | None
     ident = f"issue-{number}" if number else ident
     current = read(root, cycle, ident)
     title = _issue_title(root, name, number) if number else title
-    if _stands(root, name, cycle, ident, current):
+    at = None if number else _cycle_held(root, name)
+    if _stands(root, name, cycle, ident, current, at=at and at[:2]):
         print(f"FAIL [hold] {ident} is already delivered: {_recorded_said(current)}.\n      Action: take another "
               f"ready deliverable — nstack plan lists them; a record found wrong is withdrawn with nstack unclaim {ident}.")
         return 1
@@ -756,8 +757,11 @@ def release(root: Path, ident: str, session: str | None = None, person: str | No
         print(f"FAIL [hold] the remote cannot be read.\n      {error}{_then(error, 'check it, then again.')}")
         return 1
     # The checkout's cycle, else the default branch's a claim was taken in (D422), unless the hold ended with its own.
-    cycle = None if number else plan.accepted_cycle(root) or (
-        None if _ended(root, ident, None) else _cycle_held(root, name))
+    here = None if number else plan.accepted_cycle(root)
+    cycle = None if number else here or _cycle_held(root, name)
+    if cycle and not here and any(path.name == cycle[0].name and plan.one_of(
+            (plan.read_front_matter(path)[0] or {}).get("status"), plan.OUTCOMES) for path in plan.cycle_files(root)):
+        cycle = None
     stem = ISSUES if number else (cycle[0].stem if cycle else None)
     current = read(root, stem, ident) if stem else Hold()
     if not named and session and session.casefold() in {one.casefold() for one in current.sessions}:

@@ -3476,7 +3476,8 @@ def test_merges_are_null_where_no_main_line_is_found(shared):
     assert hold.holds(alice)["deliverables"][0]["merges"] is None
 
 
-def test_a_reverted_record_is_delivered_again_from_a_checkout_that_lacks_the_cycle(shared, capsys):
+@pytest.mark.parametrize("claimed", [False, True])
+def test_a_reverted_record_is_delivered_again_from_a_checkout_that_lacks_the_cycle(shared, capsys, claimed):
     """D422: the record's merges were read by the checkout's cycle, so one taken down read as standing."""
     alice = clone(shared, "alice")
     landed(alice, "nothing named (#5)")
@@ -3488,6 +3489,8 @@ def test_a_reverted_record_is_delivered_again_from_a_checkout_that_lacks_the_cyc
     late = clone(shared, "late")
     git(late, "rm", "-q", "docs/project/cycles/03-the-window.md")
     capsys.readouterr()
+    if claimed:
+        assert hold.claim(late, "D1", session="s", person="@alice") == 0, capsys.readouterr().out
     assert hold.deliver(late, "D1", ["#7"], session="s", person="@alice") == 0
     out = capsys.readouterr().out
     assert "already delivered" not in out and "D1 delivered, on record" in out, out
@@ -3506,7 +3509,7 @@ def test_unclaim_and_renew_from_a_checkout_that_lacks_the_cycle(shared, capsys):
 
 
 def test_deliver_falls_back_on_the_checkout_s_cycle_where_the_default_branch_has_none(shared, capsys):
-    """D422: a cycle accepted on a branch not merged yet is the checkout's own: read, not refused as missing."""
+    """D422: the default branch closed its cycle and the checkout still holds it: the checkout's is read, as plan does."""
     alice, planner = clone(shared, "alice"), clone(shared, "planner")
     hold.claim(alice, "D1", session="s", person="@alice")
     landed(planner, "D1 — done (#9)")
@@ -3515,3 +3518,24 @@ def test_deliver_falls_back_on_the_checkout_s_cycle_where_the_default_branch_has
     git(planner, "commit", "-q", "-am", "closed")
     git(planner, "push", "-q", "origin", "main")
     assert hold.deliver(alice, "D1", ["#9"], session="s", person="@alice") == 0, capsys.readouterr().out
+
+
+def test_unclaim_from_a_checkout_behind_never_takes_an_earlier_cycle_s_hold_for_this_one(shared, capsys):
+    """D422: identifiers start again at each cycle; an old hold left open hid the live one, said ended."""
+    alice = clone(shared, "alice")
+    assert hold.claim(alice, "D1", session="old", person="@alice") == 0
+    git(alice, "switch", "-q", "main")
+    path = alice / "docs/project/cycles/03-the-window.md"
+    path.write_text(path.read_text(encoding="utf-8").replace("status: accepted", "status: closed"), encoding="utf-8")
+    git(alice, "commit", "-q", "-am", "closed")
+    git(alice, "push", "-q", "origin", "main")
+    late = clone(shared, "late")
+    (alice / "docs/project/cycles/04-the-next.md").write_text(CYCLE, encoding="utf-8")
+    git(alice, "add", "-A")
+    git(alice, "commit", "-q", "-m", "the next cycle")
+    git(alice, "push", "-q", "origin", "main")
+    assert hold.claim(late, "D1", session="s", person="@alice") == 0
+    capsys.readouterr()
+    assert hold.release(late, "D1", session="s", person="@alice") == 0
+    assert "ended" not in capsys.readouterr().out
+    assert not hold.read(late, "04-the-next", "D1").held and hold.read(late, "03-the-window", "D1").held
