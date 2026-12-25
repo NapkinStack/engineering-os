@@ -126,7 +126,10 @@ the workflows, and without a forge being required.
    is cut within each group, a quarter from its head and the rest from its tail, the room a small
    group leaves going to the others; one cut across the whole hid the middle module's results. A check kept from an earlier run carries `kept_from`, that run's time. The latest line for
    a commit is its record. *Amended (D223)*: `Module checks` carries `inputs`, the digest of
-   decision 2, and a kept one also `kept_commit`, the commit its run was made on.
+   decision 2, and a kept one also `kept_commit`, the commit its run was made on. *Amended (D415,
+   PDR-0029 §4.1)*: it also carries `modules`, one `{name, passed, seconds}` per module it ran, `seconds`
+   absent when the check is kept. There is none when no module changed, nor in a project whose
+   `check-modules.sh` predates the field.
 4. **Its travel.** `nstack attest` pushes the notes ref to the branch's remote when there is one,
    fetching and merging it first with `cat_sort_uniq`; no remote, it says the record is local.
    `pr-check` fetches the ref before reading it.
