@@ -894,12 +894,18 @@ def test_the_last_sibling_removed_leaves_no_denial_and_the_person_s_rules_stay(f
 
 
 @pytest.mark.parametrize("given", [{"permissions": "x"}, {"permissions": {"deny": "x"}}])
-def test_malformed_permissions_never_cost_the_denial(forge, project, given):
+def test_malformed_permissions_never_cost_the_denial(forge, project, capsys, given):
     assert agent.add(project, "scout", browser=Browser()) == 0
     _sibling(Path(os.environ["NSTACK_AGENTS_HOME"]), "checker")
     path = agent._claude_settings("scout")
     path.write_text(json.dumps(given))
+    capsys.readouterr()
     assert len(json.loads(agent._claude_settings("scout").read_text())["permissions"]["deny"]) == 2
+    assert json.loads(path.with_name("claude-settings.json.bak").read_text()) == given, "kept beside, not lost"
+    assert "claude-settings.json.bak" in capsys.readouterr().err
+    path.with_name("claude-settings.json.bak").unlink()
+    agent._claude_settings("scout")
+    assert not path.with_name("claude-settings.json.bak").exists() and not capsys.readouterr().err, "said once"
 
 
 def test_a_relative_agents_folder_is_denied_by_its_full_path(tmp_path, monkeypatch):
@@ -911,7 +917,17 @@ def test_a_relative_agents_folder_is_denied_by_its_full_path(tmp_path, monkeypat
     assert denied[0] == f"Read(/{Path.cwd() / 'agents/checker/key.pem'})", denied
 
 
-@pytest.mark.parametrize("held", ["absent", "empty", "blank", "not utf-8", "no key", "refused"])
+def _not_a_plain_private_key(pem: bytes) -> dict[str, bytes]:
+    from cryptography.hazmat.primitives import serialization as form
+
+    key = form.load_pem_private_key(pem, None)
+    return {"with a passphrase": key.private_bytes(form.Encoding.PEM, form.PrivateFormat.PKCS8,
+                                                   form.BestAvailableEncryption(b"secret")),
+            "public": key.public_key().public_bytes(form.Encoding.PEM, form.PublicFormat.SubjectPublicKeyInfo)}
+
+
+@pytest.mark.parametrize("held", ["absent", "empty", "blank", "not utf-8", "no key", "refused",
+                                  "with a passphrase", "public"])
 def test_a_key_this_session_cannot_read_is_said_never_a_traceback(forge, project, capsys, held):
     """D406: from an agent's session, a peer's key is denied, and its sandbox shows it missing, empty or refused.
     `add` says it too: it makes no key again for an App that exists, so the message never sends there."""
@@ -922,11 +938,14 @@ def test_a_key_this_session_cannot_read_is_said_never_a_traceback(forge, project
     if held == "refused":
         key.mkdir()  # an OSError other than absence, for any user, root included
     elif held != "absent":
-        key.write_bytes({"empty": b"", "blank": b"\n", "not utf-8": b"\xff", "no key": b"k"}[held])
+        key.write_bytes({"empty": b"", "blank": b"\n", "not utf-8": b"\xff", "no key": b"k",
+                         **_not_a_plain_private_key(whole)}[held])
     capsys.readouterr()
     assert agent.mint("scout", out=sys.stderr) is None
     done = capsys.readouterr()
     assert f"FAIL [agent] the key of scout cannot be used here: {key}" in done.err and not done.out, done
+    slug = json.loads((key.parent / "app.json").read_text(encoding="utf-8"))["slug"]
+    assert f"/apps/{slug}, App settings" in done.err, done.err
     assert "Action:" in done.err and "Generate a private key" in done.err and "nstack agent add" not in done.err, done.err
     assert agent.add(project, "scout", browser=Browser()) == 1
     assert "the key of scout cannot be used here" in capsys.readouterr().out
