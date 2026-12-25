@@ -35,7 +35,7 @@ jobs:
       cancel-in-progress: true
     runs-on: ${{ vars.NSTACK_RUNS_ON || 'ubuntu-latest' }}
     # A run not completed is cancelled, then re-run: never a wait for it. With one self-hosted
-    # runner, the run this job waited for was queued behind it, on that runner (D329, #633).
+    # runner, the run this job waited for was queued behind it, on that runner (#633).
     timeout-minutes: 5
     steps:
       - name: Re-run Test sheet and cycle

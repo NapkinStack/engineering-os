@@ -8,8 +8,8 @@ name: Pull request
 # no one else: it is read at the next run, which posting it starts — the workflow sheet-signed.yml
 # re-runs this one — or the `verified` label. A comment or a review is never this
 # workflow's trigger, since a review's failed run stays beside the later ones and blocks the merge,
-# and an attested record, pushed as notes, is no event that could replace it (D218, #394): its
-# event is its own status, `nstack / local checks`, when a ruleset requires it (D221, #399).
+# and an attested record, pushed as notes, is no event that could replace it (#394): its
+# event is its own status, `nstack / local checks`, when a ruleset requires it (#399).
 #
 # The title is read too: K3 checks it names the deliverable as the squash leaves it on main (#666).
 #

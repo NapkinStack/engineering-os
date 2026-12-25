@@ -11,7 +11,7 @@
 ## When framing is worth it
 
 A project is **unframed** until its charter is accepted: a stage, not a fault. Every rule
-judges its changes except the three that bound work inside a cycle. Framing buys an
+judges its changes except those that bound work inside a cycle (K1 to K3 and K5). Framing buys an
 appetite, an end date, a circuit breaker and a decider — worth their price **when there is
 something to bound**: several people, a deadline, a decider who is not the one typing. Say
 so when you are asked to frame a project where none of the three is true; then frame it if

@@ -24,7 +24,7 @@ a patch.
 
 ## v0.51.0 — 2026-12-25
 
-D423: a deliverable says which others of its cycle it waits for, and `nstack plan` shows it. D422: `nstack deliver` and `nstack unclaim` follow the default branch's cycle, as `claim` does. D424 and D425: `nstack attest` says what each module took, and whose end-to-end run did not run here. D421: B5 no longer reads a JavaScript import as a table. D427: an update says which engine to install before the push. D426 amends PDR-0029: `nstack runs`, `nstack land` and the trains are not built; the merge order stays as text.
+D423: a deliverable says which others of its cycle it waits for, and `nstack plan` shows it. D422: `nstack deliver` and `nstack unclaim` follow the default branch's cycle, as `claim` does. D424 and D425: `nstack attest` says what each module took, and whose end-to-end run did not run here. D421: B5 no longer reads a JavaScript import as a table. D427: an update says which engine to install before the push. D426 amends PDR-0029: `nstack runs`, `nstack land` and the trains are not built; the merge order stays as text. D428: the help, the pages and the code say the same thing, read whole.
 
 A minor: a cycle file, closed ones included, that already holds an `after` key in another form now fails C4 (D423).
 
@@ -37,8 +37,11 @@ A minor: a cycle file, closed ones included, that already holds an `after` key i
 - **B5** leaves out a JavaScript or TypeScript `import` or `export … from "…"` that opens its line, Vue, Svelte and Astro included. A query in the same file is still seen (D421).
 - **`nstack update`** says what this workstation installs before `nstack attest` or the push, then what the others do after the merge; on a conflict, before `nstack skills` (D427).
 
+- **`nstack deliver --help`** no longer says that a merge naming the deliverable is enough: the record is always made (D428).
+
 **In your project**
 
+- **The pages** say the same thing everywhere: `critical` adds three machine rows, a `deprecated` contract version is frozen too, the comparator also receives `NSTACK_CONTRACT` and `NSTACK_VERSION`, and `CONTRIBUTING.md` names `nstack feedback` (D428).
 - **The cycle form**, `playbooks/framing.md`, `project.md` and `RULES.md` describe `after` (D423); `project.md` says whose cycle `deliver` and `unclaim` read (D422).
 - **`07-governance.md`** §7 says how to leave one long end-to-end run to the forge and keep it a gate; `playbooks/tests.md` and `verification.md` point to it. `02-modules.md` says which forbidden links a check sees and which a review does (D424).
 - **`08-quality.md`** §8 says an import names a package, never a table (D421). **`INSTALL.md`** gives the engine's step before the push (D427).

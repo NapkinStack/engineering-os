@@ -420,9 +420,10 @@ the project's decision, never a requirement read out of this table. Rounds witho
 are not free: **a late round introduces defects of its own**, in changes nobody had asked for.
 
 **What separates `high` from `critical`.** At `high` the sheet is required and the verifier is
-independent. `critical` adds two machine rows. The one that costs: **every scenario re-run at
+independent. `critical` adds three machine rows. The one that costs: **every scenario re-run at
 the head commit** after the last fix — no confirmation stands in for a run. And no test may pass
-only on its retry: `nstack e2e` fails a run whose command named one in `flaky.txt`. And the owed rows
+only on its retry: `nstack e2e` fails a run whose command named one in `flaky.txt`. A dependency
+bot's update carries the sheet. And the owed rows
 that `high` leaves to judgement — rollback, UAT, post-deployment verification, accessibility —
 become due. A module that holds a key, places an order, moves money or touches someone's
 personal data is `critical`; one whose failure costs a day is `high`.

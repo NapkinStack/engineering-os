@@ -259,7 +259,7 @@ shell or an installer, goes `active` with none. What CI holds:
 
 | Situation | CI result |
 |---|---|
-| A frozen contract version of a `maintenance` module changed | **Red** (V1): a version consumed or stable changes only with the merged proof |
+| A frozen contract version of a `maintenance` module changed | **Red** (V1): a version consumed, stable or deprecated changes only with the merged proof |
 | A `deprecated` module with a consumer | Reported (B8), and **red** once its removal date has passed (M5) |
 | A `deprecated` module whose removal date has passed | **Red** (M5) |
 | A module with no declared owner, whatever its status | **Red** (M2) |
