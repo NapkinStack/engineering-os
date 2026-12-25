@@ -55,7 +55,8 @@ consumes: []
 # folders; `nstack release` runs them first (M11, B9).
 # assembles: []
 
-# Data owned. Nobody else accesses it directly.
+# Data owned. Nobody else accesses it directly: B5 looks for each table as it is named here. Where
+# queries name its schema, declare it so (public.invoices); where both are written, declare both.
 data:
   owns: []
   shared: []                     # any exception requires a named ADR
