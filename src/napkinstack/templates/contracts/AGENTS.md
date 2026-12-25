@@ -26,7 +26,7 @@ contract tests do.
 
 ## Before changing anything
 
-Check who consumes it, read from the manifests: `nstack modules --changed-since <base>
---with-contract-sides` on the branch that changes it, and B6 for a version consumed and
-provided by nobody. A version is only removed once
+Check who consumes it: the `consumes` entries of the modules' `MANIFEST.yaml` that name it. Once
+the change is committed, `nstack modules --changed-since <base> --with-contract-sides` lists the
+modules whose checks it runs; before, it lists none. A version is only removed once
 `consumers = 0`.

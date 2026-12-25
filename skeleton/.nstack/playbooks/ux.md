@@ -116,7 +116,7 @@ The development machine is not representative.
 
 ## An audit by fresh eyes
 
-For a new screen or a reworked journey, before its test sheet is signed: whoever built it no
+For a new screen or a reworked journey whose test sheet is due, before it is signed: whoever built it no
 longer sees what it asks of a user. A session that did not build it goes through the running
 interface, given the accepted drawing, the design system and this playbook, never the builder's
 reasons. The verifier of the test sheet can be that session.
@@ -141,6 +141,6 @@ reasons. The verifier of the test sheet can be that session.
 - [ ] Tested at a real mobile width
 - [ ] Visual feedback on every action
 - [ ] No component reinvented
-- [ ] A new screen or reworked journey audited by a session that did not build it
+- [ ] A new screen or reworked journey whose test sheet is due: audited by a session that did not build it
 - [ ] The test sheet covers the 8 states, or states which are out of scope (`verification.md`)
 - [ ] Whatever could not be verified appears under `NOT VERIFIED` in the summary

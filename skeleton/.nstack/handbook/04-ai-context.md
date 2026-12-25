@@ -170,8 +170,9 @@ exceeds the gain.
 - **Brief.** The delegate works from its brief; unless the tool hands it the conversation, it
   knows nothing else. The brief says the goal, what is already ruled out, the files and
   sources to start from, what not to touch, and the report expected: its length, and
-  `file:line` or a link behind each finding. A vague brief is paid twice, in work done again and
-  in gaps nobody sees.
+  `file:line` or a link behind each finding. **Not for whoever verifies or reviews a change**:
+  they are told where it is and nothing of what you think of it (`verification.md`, and
+  `coordination.md`, *Name the verifier*).
 - **Check.** A report is a claim, not a result. Whoever delegated opens the evidence of what they
   are about to act on, before relaying or merging it. A draft is challenged by another session,
   never approved by the one who wrote it.

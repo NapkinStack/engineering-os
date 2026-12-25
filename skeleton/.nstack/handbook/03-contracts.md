@@ -88,7 +88,7 @@ tool detects them — only contract tests do.
 
 **A comparator guards the consumers, not the shape.** It judges a version's schema: an
 addition is compatible, and a wrong field inside that addition is too. What a version says
-exactly — the event it emits, its fields' values — is held by the version's own tests. Nor
+exactly — the event it emits, its fields' values — is held by the producer's contract test (§5). Nor
 does it read the contract's page: a promise written there — "never says how loud" — can be
 reversed by an addition it calls compatible. The diagram's first question decides it: a
 consumer that relied on the promise makes the change breaking; when none does, it stays
@@ -220,7 +220,8 @@ no other's, so a test kept elsewhere never sees it:
   producer;
 - `contracts/tests/` judges the documents alone: the schemas are valid, their examples accepted
   or refused as they should be. An example both sides read is kept in the version's folder,
-  where changing it runs both.
+  where changing it runs both — and, once the version is consumed, asks for the `compat`
+  command (V1).
 
 Contract tests run in the CI of **both modules**: a change to a contract version runs the
 checks of the module that provides it and of every module that declares it in `consumes`,
