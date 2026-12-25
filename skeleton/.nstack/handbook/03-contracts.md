@@ -211,6 +211,17 @@ Both directions matter, and they catch different mistakes:
   non-contractual behaviour — the case where the producer breaks someone without having
   violated anything.
 
+**Where each test lives: in its own module.** A module's change runs that module's checks and
+no other's, so a test kept elsewhere never sees it:
+
+- the producer's test runs with the producer's `test`, and holds what the module really
+  produces — its code's output, or a versioned file it ships — against the contract;
+- the consumer's test runs with the consumer's `test`, against the contract, never against the
+  producer;
+- `contracts/tests/` judges the documents alone: the schemas are valid, their examples accepted
+  or refused as they should be. An example both sides read is kept in the version's folder,
+  where changing it runs both.
+
 Contract tests run in the CI of **both modules**: a change to a contract version runs the
 checks of the module that provides it and of every module that declares it in `consumes`,
 read from the manifests (`nstack modules --with-contract-sides`, wired into the module
