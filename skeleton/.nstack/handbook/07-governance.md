@@ -331,7 +331,8 @@ project's records (`docs/project/`, `docs/adr/`, `docs/pdr/`) and the Markdown f
 repository's root — while the
 digest of what they read is unchanged, for 7 days and 20 default-branch commits at most. The record also says,
 under *Module checks*, each module's result and its seconds (`modules`: `name`, `passed`, `seconds`, the last absent
-when the check is kept), so that what a slow module costs is read from the notes (`git notes --ref=nstack/checks show <commit>`), never timed by hand. A record
+when the check is kept, and `e2e: "not run"` where the module's end-to-end run said it cannot run here), shown under the
+check's line by `nstack attest`, so that what a slow module costs is read from the notes (`git notes --ref=nstack/checks show <commit>`), never timed by hand. A record
 known to be unsound — two runs that shared what a run must not share, a tool found lying — is
 voided: `nstack attest --void <commit> --reason "<why>"` adds a line naming who, why and every
 run the commit's note holds. None of them is a record afterwards, nor kept from — on its commit, or
@@ -364,6 +365,26 @@ A checkout whose identity is unknown there — a fresh clone falls back on the w
 often personal — is refused before any check runs; set the checkout's identity, or, for a first
 record of a new contributor, `nstack attest --accept-identity`. GitHub's noreply address is always
 accepted, and enough. A repository with no remote is never refused: nothing travels.
+
+**One long run left to the forge, where checks are attested.** A module's end-to-end run may be too
+long for a workstation and fine on the forge's runners. No record ever takes a result from the
+forge: a pull request's run judges its merge with the base, not the commit the record names. The run
+is left out of the record and required at the forge instead, and both gates hold:
+
+1. **The module's `e2e` steps aside only while attesting**: `if [ -n "${NSTACK_ATTESTING:-}" ]; then
+   echo "left to the forge: Module checks"; exit 77; fi`. `nstack attest` then says `e2e not run
+   here` with the module's name, and the record keeps it.
+2. **The forge runs it on every pull request.** `Module checks` already does, on each changed module.
+   A project that switched that workflow off gives the run a job of its own, on `pull_request` and
+   `merge_group`, with no `paths` filter — a filtered workflow leaves its required check pending
+   for ever — and no `if:` on the job, since a skipped job counts as passed: the job's own step reads
+   `nstack modules --root . --changed-since "$BASE" --with-contract-sides`, runs `nstack e2e <module>`
+   when it lists the module, and says so when it does not.
+3. **The ruleset requires that check**, from GitHub Actions as its source, with the branch up to date
+   before merging.
+
+Never the first without the other two: the record would pass with the scenarios run nowhere. The test
+sheet's rows those scenarios prove cite the forge's run, never the record.
 
 **A dependency bot's pull request, where checks are attested.** Dependabot's — or Renovate's —
 pull requests carry no record, and the bot takes commands only from people with push access: an

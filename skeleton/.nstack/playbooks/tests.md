@@ -65,7 +65,9 @@ reads the log files the run wrote there:
   why on its output and exits 77, the code Automake and Meson read as a skipped test: the run is
   recorded *not run here*, what it logged is shown and nothing judged, and it passes. Exit 0 means
   it ran; 77 for any other reason — some tools use it for a refused permission — reads as *not
-  run*, so a run that fails exits with another code.
+  run*, so a run that fails exits with another code. Where checks are attested, a run too long for
+  the workstation can be left to the forge this way, on conditions that keep it a gate:
+  `.nstack/handbook/07-governance.md` §7, *One long run left to the forge*.
 
 - **One run at a time, unless sealed.** What an end-to-end run drives — a sound server, a
   display, a port — is the machine's, so `nstack e2e` runs one at a time on a machine, and a run

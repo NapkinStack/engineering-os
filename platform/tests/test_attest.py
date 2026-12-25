@@ -672,6 +672,34 @@ def test_a_check_kept_by_its_inputs_says_no_seconds(counting, monkeypatch):
     assert runs(root) == 1 and kept["kept_commit"] and kept["modules"] == [{"name": "a", "passed": True}], kept
 
 
+def test_attest_says_what_each_module_took_and_whose_e2e_did_not_run(counting, monkeypatch, capsys):
+    """D424, D425 (#791, #627): a pass whose end-to-end run said "not run here" (exit 77) read as any other."""
+    root = counting
+    base = modular(root)
+    head = git(root, "rev-parse", "HEAD")
+    [check] = [one for one in attest.CHECKS if one.name == "Module checks"]
+    for module, commit, verdict in (("a", head, "not run"), ("b", head, "passed"), ("c", base, "not run"), ("other", head, "not run")):
+        folder = root / "modules" / module / ".evidence/e2e"
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / "audit.json").write_text(json.dumps({"commit": commit, "module": module, "verdict": verdict}), encoding="utf-8")
+    with (root / ".git/info/exclude").open("a", encoding="utf-8") as file:
+        file.write(".evidence/\nmodules/other/\n")
+    step = attest.Step("count", "count runs", check.steps[0].command + r"; printf 'a\t1\t1240\nb\t1\t38\nc\t1\t0\n' >> $NSTACK_MODULES")
+    monkeypatch.setattr(attest, "CHECKS", (attest.Check("Module checks", (step,), kept=True),))
+    attest.run(root, base, None, "")
+    out = capsys.readouterr().out
+    assert "       modules: a 1240 s · b 38 s · c 0 s; e2e not run here (exit 77): a\n" in out, out
+    [ran] = records(root, head)[-1]["checks"]
+    assert [one.get("e2e") for one in ran["modules"]] == ["not run", None, None], ran
+    attest.run(root, base, None, "")  # kept on the commit
+    out = capsys.readouterr().out
+    assert "       modules: e2e not run here (exit 77): a\n" in out and " s · " not in out, out
+    main_moves(root, "modules/c/code.py")
+    attest.run(root, base, None, "")  # kept by its inputs, on another commit, whose tree holds no audit of its own
+    out = capsys.readouterr().out
+    assert "same inputs" in out and "       modules: e2e not run here (exit 77): a\n" in out and runs(root) == 1, out
+
+
 @pytest.mark.parametrize("said", ["", r"printf 'shell\n\ta\t1\nb\t2\t3\nc\t1\tx\nd\t1\t12x\n\t1\t4\n' >> $NSTACK_MODULES",
                                   "mkdir $NSTACK_MODULES"])
 def test_a_module_line_not_readable_is_left_out_and_never_costs_the_record(tmp_path, monkeypatch, said):
