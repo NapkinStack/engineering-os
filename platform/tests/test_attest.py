@@ -672,7 +672,7 @@ def test_a_check_kept_by_its_inputs_says_no_seconds(counting, monkeypatch):
     assert runs(root) == 1 and kept["kept_commit"] and kept["modules"] == [{"name": "a", "passed": True}], kept
 
 
-@pytest.mark.parametrize("said", ["", r"printf 'shell\n\ta\t1\nb\t2\t3\nc\t1\tx\n' >> $NSTACK_MODULES",
+@pytest.mark.parametrize("said", ["", r"printf 'shell\n\ta\t1\nb\t2\t3\nc\t1\tx\n\t1\t4\n' >> $NSTACK_MODULES",
                                   "mkdir $NSTACK_MODULES"])
 def test_a_module_line_not_readable_is_left_out_and_never_costs_the_record(tmp_path, monkeypatch, said):
     """A project whose check-modules.sh predates the field writes nothing."""

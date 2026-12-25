@@ -55,7 +55,7 @@ def test_the_script_writes_each_module_s_result_and_seconds_where_attest_asks(tm
     fake.write_text("#!/usr/bin/env bash\n"
                     "case \"$1 $2\" in\n"
                     "  'modules --root') printf 'slow\\tm/slow\\nbad\\tm/bad\\n';;\n"
-                    "  'test slow') sleep 1.1;;\n"
+                    "  'test slow') sleep 2.1;;\n"
                     "  'test bad') exit 1;;\n"
                     "esac\n", encoding="utf-8")
     fake.chmod(0o755)
@@ -72,4 +72,5 @@ def test_the_script_writes_each_module_s_result_and_seconds_where_attest_asks(tm
     said = tmp_path / "said"
     subprocess.run(["bash", str(SCRIPT)], cwd=tmp_path, env={**env, "NSTACK_MODULES": str(said)}, capture_output=True)
     slow, bad = (line.split("\t") for line in said.read_text(encoding="utf-8").splitlines())
-    assert slow[:2] == ["slow", "1"] and 1 <= int(slow[2]) < 30 and bad[:2] == ["bad", "0"], (slow, bad)
+    assert slow[:2] == ["slow", "1"] and 2 <= int(slow[2]) < 30, (slow, bad)
+    assert bad[:2] == ["bad", "0"] and int(bad[2]) < 2, f"its own time, never the whole job's: {bad}"

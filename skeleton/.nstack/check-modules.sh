@@ -10,6 +10,9 @@
 # self-hosted runner only, even after a failure — a hosted machine is thrown away after the job.
 # A module that fails does not stop the next one; the job fails at the end, naming them.
 #
+# Under `nstack attest`, NSTACK_MODULES names a file: one line per module goes there, its name, 1 or 0
+# (passed or not) and its whole seconds, which the record keeps (.nstack/handbook/07-governance.md §7).
+#
 # The module names come from the paths the change touched: they reach the commands as variables,
 # never as script text. The criticality is printed, never branched on: what a value requires is
 # judged by the rules that read the matrix of .nstack/handbook/05-workflow.md §7.
@@ -34,6 +37,7 @@ fi
 FAILED=()
 while IFS=$'\t' read -r MODULE FOLDER <&3; do
   echo "::group::$MODULE"
+  STARTED=$SECONDS
   VALUE=$(sed -n "s/^  criticality: *['\"]\{0,1\}\([a-z]*\).*/\1/p" "$FOLDER/MANIFEST.yaml" | head -1)
   echo "Criticality: ${VALUE:-undeclared}"
   case "$VALUE" in
@@ -47,6 +51,7 @@ while IFS=$'\t' read -r MODULE FOLDER <&3; do
   if [ "$GREEN" = 1 ]; then nstack e2e "$MODULE" || GREEN=0; fi
   if [ "${RUNNER_ENVIRONMENT:-}" = self-hosted ]; then nstack clean "$MODULE" || GREEN=0; fi
   echo "::endgroup::"
+  [ -z "${NSTACK_MODULES:-}" ] || printf '%s\t%s\t%s\n' "$MODULE" "$GREEN" "$((SECONDS - STARTED))" >> "$NSTACK_MODULES"
   [ "$GREEN" = 1 ] || FAILED+=("$MODULE")
 done 3<<<"$LIST"
 

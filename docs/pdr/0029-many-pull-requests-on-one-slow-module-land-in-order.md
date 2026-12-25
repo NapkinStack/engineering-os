@@ -282,6 +282,10 @@ names"; amended there):
 | `turn` | the record | the run was made at a turn of the order (§1), with the lane |
 | `train` | a train tip's record | §5.4 |
 
+*Amended 2026-12-25 (D415)*: `modules` is written ahead of the rest of this stage, as `{name, passed, seconds}`. It comes
+from a file `check-modules.sh` writes, never from the `::group::` lines, which a module's own output may print. Flaky
+names stay in the audits, `evidence` in the record. The other fields and `nstack runs` wait for stage 3's gate.
+
 4.2 **`nstack runs [--module M] [--days 30] [--json]`**, read-only, from the notes (fetched first), forge-free.
 Per module, separated:
 
