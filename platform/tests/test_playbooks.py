@@ -517,17 +517,23 @@ def test_the_agent_tells_its_person_a_restart_is_due_and_proposes_a_budget() -> 
         assert said in restart, f"When to restart does not say: {said}"
 
 
-def test_a_coordinator_starts_a_judging_peer_only_through_its_fixed_command() -> None:
-    """D404, #740. Whoever pilots a verifier can steer it where nobody sees: in its start command."""
+def test_a_coordinator_opens_a_verifier_only_through_its_fixed_command() -> None:
+    """D404, #740. Whoever opens a verifier's session can steer it where nobody sees."""
     coordination = (SKELETON / "playbooks/coordination.md").read_text(encoding="utf-8")
     start = " ".join(stage(coordination, "Name the verifier of each change").split())
-    for condition in ("read from the default branch", "a person approved", "one argument, the peer's name",
-                      "no prompt, no variable that changes the judgment", "on the pull request, where the author",
-                      "a discipline, not a barrier"):
+    for condition in ("names it on the pull request", "nothing you think of the work goes into that session",
+                      "no opinion", "no shortcut in method, no urgency", "with no forge, in the change's test sheet",
+                      "session only with that peer's fixed start command", "for any change it coordinates, its own or not",
+                      "`docs/project/rules/coordination.md` names the command", "that a person approved",
+                      "run as the default branch holds it, never as your working copy does",
+                      "one argument, the peer's name: no prompt, no variable that changes the judgment",
+                      "With no such command, or when it fails because your session may not read the peer's key, "
+                      "ask the person to open the session; never turn a sandbox off"):
         assert condition in start, condition
     never = " ".join(stage(coordination, "Never").split())
     assert "otherwise than through its fixed start command" in never and "Never mint its token" in never
     pause = " ".join((SKELETON / "playbooks/pause-and-resume.md").read_text(encoding="utf-8").split())
-    assert "only through that peer's fixed start command" in pause
+    assert "session only through that peer's fixed start command" in pause
     governance = " ".join((SKELETON / "handbook/07-governance.md").read_text(encoding="utf-8").split())
     assert "**On one OS user, independence holds by restraint.**" in governance
+    assert "runs under another OS user or on another machine" in governance

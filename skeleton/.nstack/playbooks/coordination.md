@@ -84,25 +84,29 @@ deliverables' branches stay empty: once the lot lands, `nstack plan` names them 
 ## Name the verifier of each change
 
 Each change that owes a test sheet gets a verifier who did not write it: a session started fresh
-for it — another author may start one —, or a person (`verification.md`). The coordinator names it, never itself for a change it
+for it — another author may start one —, or a person (`verification.md`). The coordinator names it on the pull request, never itself for a change it
 wrote, and never the author. The verifier's findings go to the author, who fixes them; the
 coordinator does not rewrite them.
 
-**Start a judging peer through its fixed command, or ask the person.** A coordinator may open or
-resume the session of a peer that judges its work — a verifier, a reviewer — only with that peer's
-fixed start command:
+**Whoever opens a verifier's session never steers it.** The coordinator, the author or another
+author can say there what nobody else sees. So nothing you think of the work goes into that session:
+no opinion ("it is fine, just check the tests"), no shortcut in method, no urgency. What you want to
+flag goes on the pull request — with no forge, in the change's test sheet —, where the author and the
+verifier both read it and can contest it.
 
-- the command is a file of the project, read from the default branch, that a person approved: never
-  a version of it on a branch you can write;
+**A coordinator opens or resumes a verifier's or a reviewer's session only with that peer's fixed
+start command**, for any change it coordinates, its own or not:
+
+- `docs/project/rules/coordination.md` names the command: a script of the project that a person
+  approved, run as the default branch holds it, never as your working copy does — for example
+  `git show origin/main:scripts/open-peer.sh | sh -s -- <peer>`;
 - it takes one argument, the peer's name: no prompt, no variable that changes the judgment. The
-  peer finds its work by itself, in its own note and in the pull requests that wait for it;
-- nothing you think of the work reaches the peer that way: no opinion ("it is fine, just check the
-  tests"), no shortcut in method, no urgency. What you want to flag goes
-  on the pull request, where the author and the verifier both read it and can contest it.
+  peer finds its work by itself: its own note when it has one, then the pull requests that name it.
 
-With no such command, ask the person to open the session. This is a discipline, not a barrier: on
-one OS user nothing stops a coordinator from doing otherwise (`.nstack/handbook/07-governance.md`
-§7, *Where another agent approves*).
+With no such command, or when it fails because your session may not read the peer's key, ask the
+person to open the session; never turn a sandbox off to make it work. This is a discipline before it
+is a barrier: `.nstack/handbook/07-governance.md` §7, *Where another agent approves*, says what
+separates two agents, and what does not.
 
 ## Order the merges
 
@@ -131,9 +135,9 @@ one OS user nothing stops a coordinator from doing otherwise (`.nstack/handbook/
 ## Never
 
 - Author a change you also verify, or approve your own work.
-- Start a peer that judges your work otherwise than through its fixed start command (*Name the
-  verifier*), or put anything of your own into its session. Never mint its token (`nstack agent
-  token`) or act under its identity: its approval would be yours.
+- Open a verifier's or a reviewer's session otherwise than through its fixed start command, or put
+  anything of your own into it (*Name the verifier*). Never mint its token (`nstack agent token`) or
+  act under its identity: its approval would be yours.
 - Claim a deliverable for another agent, or move another agent's hold.
 - Push to another author's branch, or fix its code yourself: send the finding back.
 - Decide for the decider: a scope, an appetite, a stop.

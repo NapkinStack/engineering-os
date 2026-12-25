@@ -469,7 +469,8 @@ The forge does the sorting, path by path:
   user, so a session that user runs can start another agent (`nstack agent run`, `nstack agent
   token`) and approve under its name, and the forge cannot tell. A setting that denies a session
   the other agents' keys narrows this, and does not end it. The rule for a coordinator is a
-  discipline (`coordination.md`, *Name the verifier*). A verifier that the author's sessions truly
+  discipline (`coordination.md`, *Name the verifier*): the fixed command it may run borrows no right,
+  since a person approved it and the peer judges under its own identity, from its own reading. A verifier that the author's sessions truly
   cannot impersonate runs under another OS user or on another machine.
 - **Two agents never loop.** The reviewing agent approves or comments — never *request
   changes*, a block only it can lift — and never pushes to the change it reviews: it names what
