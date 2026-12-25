@@ -3461,7 +3461,8 @@ def test_an_acceptance_issue_is_read_in_the_default_branch_s_cycle(shared, capsy
     path = alice / "docs/project/cycles/03-the-window.md"
     path.write_text(path.read_text(encoding="utf-8") + "\n| D1 | the decider | #77 |\n", encoding="utf-8")
     assert hold.deliver(alice, "D1", ["#77"], session="s", person="@alice") == 1
-    assert "#77 is no merge of D1" in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert "#77 is no merge of D1, nor named in 03-the-window.md on origin's default branch" in out and "once merged there" in out, out
     git(alice, "commit", "-q", "-am", "names #77")
     git(alice, "push", "-q", "origin", "main")
     assert hold.deliver(alice, "D1", ["#77"], session="s", person="@alice") == 0, capsys.readouterr().out
@@ -3537,3 +3538,68 @@ def test_a_deliverable_carried_over_is_waited_for_by_its_line_in_the_current_cyc
     tip = hold._event(alice, None, "D1", "deliver", "@alice", "s", criteria=["1 #3"])
     assert hold._record(alice, "origin", "02-before", "D1", tip)[0]
     assert _waits(alice)["D2"] == ["D1"]
+
+
+@pytest.mark.parametrize("claimed", [False, True])
+def test_a_reverted_record_is_delivered_again_from_a_checkout_that_lacks_the_cycle(shared, capsys, claimed):
+    """D422: the record's merges were read by the checkout's cycle, so one taken down read as standing."""
+    alice = clone(shared, "alice")
+    landed(alice, "nothing named (#5)")
+    sha = git(alice, "rev-parse", "HEAD")
+    hold.claim(alice, "D1", session="s", person="@alice")
+    assert hold.deliver(alice, "D1", ["#5"], session="s", person="@alice", merged=[sha]) == 0
+    landed(alice, f'Revert "nothing named (#5)"\n\nThis reverts commit {sha}.')
+    landed(alice, "D1 — again (#7)")
+    late = clone(shared, "late")
+    git(late, "rm", "-q", "docs/project/cycles/03-the-window.md")
+    capsys.readouterr()
+    if claimed:
+        assert hold.claim(late, "D1", session="s", person="@alice") == 0, capsys.readouterr().out
+    assert hold.deliver(late, "D1", ["#7"], session="s", person="@alice") == 0
+    out = capsys.readouterr().out
+    assert "already delivered" not in out and "D1 delivered, on record" in out, out
+
+
+def test_unclaim_and_renew_from_a_checkout_that_lacks_the_cycle(shared, capsys):
+    late = clone(shared, "late")
+    assert hold.claim(late, "D1", session="s", person="@alice") == 0
+    git(late, "switch", "-q", "main")
+    git(late, "branch", "-D", next(one.strip() for one in git(late, "branch").splitlines() if one.strip().startswith("d1-")))
+    git(late, "push", "-q", "origin", "--delete", next(one.split("heads/")[1] for one in
+                                                     git(late, "ls-remote", "origin").splitlines() if "heads/d1-" in one))
+    git(late, "rm", "-q", "docs/project/cycles/03-the-window.md")
+    assert hold.claim(late, "D1", session="s", person="@alice") == 0, "renewed"
+    assert hold.release(late, "D1", session="s", person="@alice") == 0, capsys.readouterr().out
+
+
+def test_deliver_falls_back_on_the_checkout_s_cycle_where_the_default_branch_has_none(shared, capsys):
+    """D422: the default branch closed its cycle and the checkout still holds it: the checkout's is read, as plan does."""
+    alice, planner = clone(shared, "alice"), clone(shared, "planner")
+    hold.claim(alice, "D1", session="s", person="@alice")
+    landed(planner, "D1 — done (#9)")
+    path = planner / "docs/project/cycles/03-the-window.md"
+    path.write_text(path.read_text(encoding="utf-8").replace("status: accepted", "status: closed"), encoding="utf-8")
+    git(planner, "commit", "-q", "-am", "closed")
+    git(planner, "push", "-q", "origin", "main")
+    assert hold.deliver(alice, "D1", ["#9"], session="s", person="@alice") == 0, capsys.readouterr().out
+
+
+def test_unclaim_from_a_checkout_behind_never_takes_an_earlier_cycle_s_hold_for_this_one(shared, capsys):
+    """D422: identifiers start again at each cycle; an old hold left open hid the live one, said ended."""
+    alice = clone(shared, "alice")
+    assert hold.claim(alice, "D1", session="old", person="@alice") == 0
+    git(alice, "switch", "-q", "main")
+    path = alice / "docs/project/cycles/03-the-window.md"
+    path.write_text(path.read_text(encoding="utf-8").replace("status: accepted", "status: closed"), encoding="utf-8")
+    git(alice, "commit", "-q", "-am", "closed")
+    git(alice, "push", "-q", "origin", "main")
+    late = clone(shared, "late")
+    (alice / "docs/project/cycles/04-the-next.md").write_text(CYCLE, encoding="utf-8")
+    git(alice, "add", "-A")
+    git(alice, "commit", "-q", "-m", "the next cycle")
+    git(alice, "push", "-q", "origin", "main")
+    assert hold.claim(late, "D1", session="s", person="@alice") == 0
+    capsys.readouterr()
+    assert hold.release(late, "D1", session="s", person="@alice") == 0
+    assert "ended" not in capsys.readouterr().out
+    assert not hold.read(late, "04-the-next", "D1").held and hold.read(late, "03-the-window", "D1").held

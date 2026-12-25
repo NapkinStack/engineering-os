@@ -61,7 +61,8 @@ SOURCE_SUFFIXES = {
 QUOTED_SPECIFIER = {".ts", ".tsx", ".js", ".jsx", ".go"}  # the word after `import` is a binding (D260)
 # A JavaScript or TypeScript module statement, over several lines or one: `import … from "events"` names a
 # package, never the table `events` (D421). A query stands in a string or a call, which none of it holds.
-MODULE_STATEMENT = re.compile(r"^[ \t]*(?:import|export)\b[\w\s$*{},]*\bfrom\s*(['\"])[^'\"\n]+\1", re.MULTILINE)
+MODULE_STATEMENT = re.compile(
+    r"^[ \t]*(?:import|export)\b[\w \t$*,]*(?:\n\s*)?(?:\{[^{}]*\}\s*)?\bfrom\s*(['\"])[^'\"\n]+\1", re.MULTILINE)
 MODULE_STATEMENT_IN = {".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs", ".vue", ".svelte", ".astro"}
 SKIP_DIRS = {"node_modules", "dist", "build", "target", "vendor", ".git",
              "__pycache__", ".venv", "venv", "coverage", "generated"}

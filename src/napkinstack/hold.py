@@ -466,8 +466,9 @@ def _work_branch(root: Path, name: str | None, ident: str, title: str, session: 
             return (f"work continues on {found}, which exists here only: no other branch is made.\n"
                     f"      Next: git push {name} {found} — the hold stays fresh with the remote's work{aside}"), None, kept
         return f"work continues on {found}, which exists: no other branch is made{aside}", None, kept
-    if renew and not ident.startswith("issue-") and ident in _read_merges(root, name, *reversed(plan.accepted_cycle(root))).live:
-        return "", None, kept
+    if renew and not ident.startswith("issue-") and (cycle := _cycle_held(root, name)):
+        if ident in _read_merges(root, name, cycle[1], cycle[0]).live:
+            return "", None, kept
     if _git(root, "rev-parse", "--verify", "--quiet", base).returncode != 0:
         return "no work branch created: the default branch cannot be read.\n      Next: create d<n>-… yourself.", None, kept
     tree = _git(root, "rev-parse", f"{base}^{{tree}}", check=True).stdout.strip()
@@ -622,7 +623,8 @@ def claim(root: Path, ident: str, session: str | None = None, person: str | None
     ident = f"issue-{number}" if number else ident
     current = read(root, cycle, ident)
     title = _issue_title(root, name, number) if number else title
-    if _stands(root, name, cycle, ident, current):
+    at = None if number else _cycle_held(root, name)
+    if _stands(root, name, cycle, ident, current, at=at and at[:2]):
         print(f"FAIL [hold] {ident} is already delivered: {_recorded_said(current)}.\n      Action: take another "
               f"ready deliverable — nstack plan lists them; a record found wrong is withdrawn with nstack unclaim {ident}.")
         return 1
@@ -742,8 +744,6 @@ def _ended(root: Path, ident: str, current: str | None) -> str | None:
 
 def release(root: Path, ident: str, session: str | None = None, person: str | None = None) -> int:
     number = issue(ident)
-    cycle = None if number else plan.accepted_cycle(root)
-    stem = ISSUES if number else (cycle[0].stem if cycle else None)
     ident = f"issue-{number}" if number else ident
     named = bool(person)
     person, session = _person(root, person), (session or "").strip() or None
@@ -756,6 +756,13 @@ def release(root: Path, ident: str, session: str | None = None, person: str | No
     except Unreachable as error:
         print(f"FAIL [hold] the remote cannot be read.\n      {error}{_then(error, 'check it, then again.')}")
         return 1
+    # The checkout's cycle, else the default branch's a claim was taken in (D422), unless the hold ended with its own.
+    here = None if number else plan.accepted_cycle(root)
+    cycle = None if number else here or _cycle_held(root, name)
+    if cycle and not here and any(path.name == cycle[0].name and plan.one_of(
+            (plan.read_front_matter(path)[0] or {}).get("status"), plan.OUTCOMES) for path in plan.cycle_files(root)):
+        cycle = None
+    stem = ISSUES if number else (cycle[0].stem if cycle else None)
     current = read(root, stem, ident) if stem else Hold()
     if not named and session and session.casefold() in {one.casefold() for one in current.sessions}:
         person = current.person  # the holding session gives it back for its person, never git's user
@@ -1356,6 +1363,9 @@ def deliver(root: Path, ident: str, given: list[str], session: str | None = None
     path, data = (root / shared[0], shared[1]) if shared else plan.accepted_cycle(root)
     text = (_git(root, "show", f"{MIRROR}/base:{shared[0].as_posix()}").stdout if shared
             else path.read_text(encoding="utf-8"))
+    # The file a refusal names, and where a line added to it counts: a checkout's own edit is not read (D422).
+    plan_file = path.name + (f" on {name}'s default branch" if shared else "")
+    again = ", once merged there, then again" if shared else ", then again"
     if _shallow(root):
         print(f"FAIL [deliver] a shallow clone cannot read {ident}'s merges.\n      Action: git fetch --unshallow, then again.")
         return 1
@@ -1383,11 +1393,11 @@ def deliver(root: Path, ident: str, given: list[str], session: str | None = None
         for sha in sorted(taken):  # one merge named for two deliverables: only as the cycle says (#598)
             if not (pulls[sha] and re.search(rf"#{pulls[sha]}\b", _named_for(text, ident))):
                 print(f"FAIL [deliver] {sha[:9]} is named already as a merge of {other} (its record's --merged): it is not "
-                      f"{ident}'s too unless {path.name} says so.\n      Action: if it delivers {ident} too, the cycle file names "
+                      f"{ident}'s too unless {plan_file} says so.\n      Action: if it delivers {ident} too, the cycle file names "
                       f"{'#' + pulls[sha] if pulls[sha] else 'its pull request'} for {ident} — in its section (### {ident}), beside its "
-                      "state, or on a table's row with its id —, then again; else name another merge.")
+                      f"state, or on a table's row with its id —{again}; else name another merge.")
                 return 1
-    if _stands(root, name, cycle, ident, current, seen):
+    if _stands(root, name, cycle, ident, current, seen, (path, data)):
         print(f"{ident} is already delivered: {_recorded_said(current)}."
               + (" The merges named with --merged are not added to that record." if claimed else ""))
         return 0
@@ -1425,16 +1435,16 @@ def deliver(root: Path, ident: str, given: list[str], session: str | None = None
             if pull and not known else []
         if others:  # #598: another deliverable's merge may hold this criterion too, once the cycle says so
             print(f"FAIL [deliver] {ident}, criterion {number}: {answer} is a merge of {', '.join(others)}, not of {ident}, "
-                  f"and {path.name} does not name it for {ident}.\n"
+                  f"and {plan_file} does not name it for {ident}.\n"
                   f"      Action: if it holds this criterion too, the cycle file names {answer} for {ident} — in its section "
-                  f"(### {ident}), beside its state, or on a table's row with its id —, then again; "
+                  f"(### {ident}), beside its state, or on a table's row with its id —{again}; "
                   f"else name one of {', '.join('#' + one[1] if one[1] else one[0][:9] for one in mine) or 'none'}.")
             return 1
         if not known:
-            print(f"FAIL [deliver] {ident}, criterion {number}: {answer} is no merge of {ident}, nor named in {path.name}.\n"
+            print(f"FAIL [deliver] {ident}, criterion {number}: {answer} is no merge of {ident}, nor named in {plan_file}.\n"
                   f"{_unread(root, base, ident, data)}"
                   f"      Action: name one of {', '.join('#' + one[1] if one[1] else one[0][:9] for one in mine) or 'none'}, "
-                  "or the acceptance issue named beside its state, in its section, or in a table's row with its id.")
+                  f"or the acceptance issue named beside its state, in its section, or in a table's row with its id{again}.")
             return 1
     sha = _event(root, current.tip, ident, "deliver", person, session,
                  criteria=[f"{number} {' '.join(answers[number])}" for number in sorted(answers)],
