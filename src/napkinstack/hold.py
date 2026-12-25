@@ -836,8 +836,7 @@ def _cycle_held(root: Path, name: str | None) -> tuple[Path, dict, str | None] |
         same_cycle = here and (here[0].name, here[1]) == (there[0].name, there[1])
         return root / there[0], there[1], None if same_cycle else (
             f"the holds follow the cycle on {name}'s default branch, and this checkout's is not the same: "
-            "it is behind, or changes the cycle in a branch not merged yet; merge the default branch here before nstack deliver, "
-            "which reads this checkout's cycle")
+            "it is behind, or changes the cycle in a branch not merged yet")
     return here and (*here, f"{name}'s default branch has no accepted cycle: this one is the checkout's own, which is "
                      "behind, or not merged there yet; nothing in it can be claimed" if name else None)
 
@@ -1328,13 +1327,8 @@ def _answers(item: dict, given: list[str]) -> dict[int, list[str]] | str:
 
 def deliver(root: Path, ident: str, given: list[str], session: str | None = None, person: str | None = None,
             merged: list[str] | None = None) -> int:
-    """Records a delivery on the hold's branch: no pull request, nothing under docs/ (PDR-0022)."""
-    found = _deliverable(root, ident)
-    if isinstance(found, str):
-        print(f"FAIL [deliver] {found}")
-        return 1
-    cycle, _ = found
-    path, data = plan.accepted_cycle(root)
+    """Records a delivery on the hold's branch: no pull request, nothing under docs/ (PDR-0022). The cycle is
+    the default branch's, as `claim` and `plan` read it; the checkout's own where that branch has none (D422)."""
     person, session = _person(root, person), (session or "").strip() or None
     if any(not value.isprintable() for value in (person, session or "")):
         print("FAIL [deliver] a person or a session holds a line break or a control character.\n      Action: name them on one line.")
@@ -1344,6 +1338,15 @@ def deliver(root: Path, ident: str, given: list[str], session: str | None = None
     except Unreachable as error:
         print(f"FAIL [deliver] the remote cannot be read.\n      {error}{_then(error, 'check it, then again.')}")
         return 1
+    shared = _accepted_cycle_at(root, f"{MIRROR}/base") if name else None
+    found = _deliverable(root, ident, name if shared else None)
+    if isinstance(found, str):
+        print(f"FAIL [deliver] {found}")
+        return 1
+    cycle, _ = found
+    path, data = (root / shared[0], shared[1]) if shared else plan.accepted_cycle(root)
+    text = (_git(root, "show", f"{MIRROR}/base:{shared[0].as_posix()}").stdout if shared
+            else path.read_text(encoding="utf-8"))
     if _shallow(root):
         print(f"FAIL [deliver] a shallow clone cannot read {ident}'s merges.\n      Action: git fetch --unshallow, then again.")
         return 1
@@ -1369,7 +1372,7 @@ def deliver(root: Path, ident: str, given: list[str], session: str | None = None
             continue
         taken = set(read(root, cycle, other).merged) & set(claimed)
         for sha in sorted(taken):  # one merge named for two deliverables: only as the cycle says (#598)
-            if not (pulls[sha] and re.search(rf"#{pulls[sha]}\b", _named_for(path, ident))):
+            if not (pulls[sha] and re.search(rf"#{pulls[sha]}\b", _named_for(text, ident))):
                 print(f"FAIL [deliver] {sha[:9]} is named already as a merge of {other} (its record's --merged): it is not "
                       f"{ident}'s too unless {path.name} says so.\n      Action: if it delivers {ident} too, the cycle file names "
                       f"{'#' + pulls[sha] if pulls[sha] else 'its pull request'} for {ident} — in its section (### {ident}), beside its "
@@ -1403,7 +1406,7 @@ def deliver(root: Path, ident: str, given: list[str], session: str | None = None
     if isinstance(answers, str):
         print(f"FAIL [deliver] {ident}: {answers}")
         return 1
-    named = _named_for(path, ident)
+    named = _named_for(text, ident)
     mine = seen.citable.get(ident, [])  # carried over, merged in an earlier cycle: only a person's answer is left to name
     for number, answer in ((number, one) for number, ones in answers.items() for one in ones):
         pull = answer[1:] if answer.startswith("#") else None
@@ -1514,11 +1517,10 @@ def deliver_command(root: Path, ident: str | None, given: list[str], session: st
     return deliver(root, ident, given, session, person, merged)
 
 
-def _named_for(path: Path, ident: str) -> str:
+def _named_for(text: str, ident: str) -> str:
     """Where a cycle names a deliverable's acceptance issue: beside its state, in its section, or on
     a table's row with its id in a cell, as what needs a person — never elsewhere in the file,
     where any number may stand."""
-    text = path.read_text(encoding="utf-8")
     front = plan.FRONT_MATTER.match(text)
     body = text[front.end():] if front else text
     heading = re.search(rf"^(#{{2,4}}) +{re.escape(ident)}\b", body, re.M)

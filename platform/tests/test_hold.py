@@ -2427,6 +2427,8 @@ def carried(alice: Path, line: str = "") -> None:
     if line:
         path = alice / "docs/project/cycles/03-the-window.md"
         path.write_text(path.read_text(encoding="utf-8") + line, encoding="utf-8")
+    git(alice, "commit", "-q", "--allow-empty", "-am", "the cycle names it")
+    git(alice, "push", "-q", "origin", "HEAD:main")
 
 
 def test_a_deliverable_carried_over_is_recorded_only_by_the_issue_the_cycle_names_for_it(shared, capsys):
@@ -2451,6 +2453,8 @@ def test_a_subheading_stays_in_its_deliverable_s_section(shared, capsys):
     landed(alice, "x (D1) (#5)")
     path = alice / "docs/project/cycles/03-the-window.md"
     path.write_text(path.read_text(encoding="utf-8") + "\n### D1\n\n#### Criteria\n\nIssue #81\n\n### D2\n\nIssue #82\n", encoding="utf-8")
+    git(alice, "commit", "-q", "-am", "the cycle names them")
+    git(alice, "push", "-q", "origin", "HEAD:main")
     assert hold.deliver(alice, "D1", ["#82"], person="@alice") == 1
     assert hold.deliver(alice, "D1", ["#81"], person="@alice") == 0
 
@@ -3295,7 +3299,6 @@ def test_plan_judges_the_holds_by_the_default_branch_s_cycle_as_claim_does(share
     found = hold.holds(late)
     assert {one["id"]: one["state"] for one in found["deliverables"]} == {"D1": "free", "D2": "held"}, found
     assert "follow the cycle on origin's default branch" in found["differs"] and found["held"] == 1
-    assert "merge the default branch here before nstack deliver" in found["differs"], found["differs"]
     capsys.readouterr()
     hold.show(late)
     out = capsys.readouterr().out
@@ -3423,6 +3426,44 @@ def test_a_checkout_behind_a_closed_cycle_is_said_behind_never_to_be_merged(shar
     git(planner, "push", "-q", "origin", "main")
     said = hold.holds(late)["differs"]
     assert "no accepted cycle" in said and "behind, or not merged there yet" in said, said
+
+
+def test_deliver_reads_the_default_branch_s_cycle_as_claim_and_plan_do(shared, capsys):
+    """D422: from a checkout without the cycle, or behind it, plan listed the hold and deliver refused it."""
+    late, planner = clone(shared, "late"), clone(shared, "planner")
+    path = planner / "docs/project/cycles/03-the-window.md"
+    path.write_text(path.read_text(encoding="utf-8").replace("state: proposed", "state: ready\n    acceptance: [it exports]"),
+                    encoding="utf-8")
+    git(planner, "commit", "-q", "-am", "D2 ready")
+    git(planner, "push", "-q", "origin", "main")
+    assert hold.claim(late, "D2", session="s", person="@alice") == 0
+    landed(planner, "D2 — done (#9)")
+    assert "state: proposed" in (late / "docs/project/cycles/03-the-window.md").read_text(encoding="utf-8")
+    assert hold.deliver(late, "D2", ["#9"], session="s", person="@alice") == 0, capsys.readouterr().out
+    assert {one["id"]: one["state"] for one in hold.holds(late)["deliverables"]}["D2"] == "delivered"
+
+
+def test_deliver_from_a_checkout_that_lacks_the_cycle(shared, capsys):
+    late, planner = clone(shared, "late"), clone(shared, "planner")
+    assert hold.claim(late, "D1", session="s", person="@alice") == 0
+    landed(planner, "D1 — done (#9)")
+    git(late, "switch", "-q", "main")
+    git(late, "rm", "-q", "docs/project/cycles/03-the-window.md")
+    assert hold.deliver(late, "D1", ["#9"], session="s", person="@alice") == 0, capsys.readouterr().out
+
+
+def test_an_acceptance_issue_is_read_in_the_default_branch_s_cycle(shared, capsys):
+    """D422: a number the checkout alone names is not the plan's yet."""
+    alice = clone(shared, "alice")
+    assert hold.claim(alice, "D1", session="s", person="@alice") == 0
+    landed(alice, "D1 — done (#9)")
+    path = alice / "docs/project/cycles/03-the-window.md"
+    path.write_text(path.read_text(encoding="utf-8") + "\n| D1 | the decider | #77 |\n", encoding="utf-8")
+    assert hold.deliver(alice, "D1", ["#77"], session="s", person="@alice") == 1
+    assert "#77 is no merge of D1" in capsys.readouterr().out
+    git(alice, "commit", "-q", "-am", "names #77")
+    git(alice, "push", "-q", "origin", "main")
+    assert hold.deliver(alice, "D1", ["#77"], session="s", person="@alice") == 0, capsys.readouterr().out
 
 
 def test_merges_are_null_where_no_main_line_is_found(shared):
