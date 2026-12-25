@@ -130,7 +130,7 @@ def _signs(app: dict, out=None) -> bool:
 
     try:
         _app_token(app)
-    except (OSError, ValueError, jwt.PyJWTError):
+    except (OSError, ValueError, TypeError, AttributeError, jwt.PyJWTError):  # the last three: no plain private key
         _say(f"FAIL [agent] the key of {app['name']} cannot be used here: {home() / app['name'] / 'key.pem'}\n"
              "      Action: from another agent's session this is meant, its settings deny it: a person runs the command "
              "in a terminal of their own. There too? The file is refused, missing or damaged: give it back to your "
@@ -872,8 +872,14 @@ def _claude_settings(name: str, sockets: bool = False) -> Path:
     # sandbox's commands alone. `//` is the filesystem's root in a rule.
     agents = Path(os.path.abspath(home()))
     owned = f"Read(/{agents}{os.sep}"
-    permissions = _mapping(settings.get("permissions"))
-    deny = permissions.get("deny") if isinstance(permissions.get("deny"), list) else []
+    given = settings.get("permissions", {})
+    permissions = _mapping(given)
+    deny = permissions.get("deny", [])
+    if not isinstance(given, dict) or not isinstance(deny, list):  # as above: never lost in silence
+        path.replace(path.with_name(path.name + ".bak"))
+        _say(f"  - claude: permissions in {path} was not in the tool's form (an object, deny a list): written again "
+             f"with nstack's denials; yours is in {path.name}.bak, to copy back.", sys.stderr)
+        deny = deny if isinstance(deny, list) else []
     deny = [rule for rule in deny if not (isinstance(rule, str) and rule.startswith(owned))]
     deny += [f"{owned}{path.parent.name}/{part})" for path in sorted(agents.glob("*/key.pem"))
              if path.parent.name != name for part in ("key.pem", "gh/**")]
