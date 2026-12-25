@@ -157,6 +157,22 @@ def test_a_deliverable_with_no_executable_criterion_is_told_where_it_belongs(tmp
     assert "looks like proof" in output, output     # why leaving one door open costs
 
 
+@pytest.mark.parametrize("after, said", [
+    ({"D1": "D2"}, "deliverable D1: after 'D2', expected a list"),
+    ({"D1": ["D9"]}, "deliverable D1: after D9, and this cycle has no such deliverable"),
+    ({"D2": ["D2"]}, "after in a loop: D2 → D2"),
+    ({"D1": ["D3"], "D2": ["D1"], "D3": ["D2"]}, "after in a loop: "),
+    ({"D1": ["D2", "D3"], "D2": ["D3"], "D3": []}, None),  # a later one is no fault: the file's order says nothing
+])
+def test_what_a_deliverable_waits_for_is_judged(tmp_path, capsys, after, said):
+    """D423 (#792): an order written in prose names a deliverable renamed or gone, or runs in a loop, unseen."""
+    framed(tmp_path, cycles={"01.md": cycle(deliverables=[
+        deliverable(id=ident, after=after.get(ident)) for ident in ("D1", "D2", "D3")])})
+    code, out = plan.run(tmp_path), capsys.readouterr().out
+    assert code == (1 if said else 0), out
+    assert out.count("[C4]") == (1 if said else 0) and (said or "compliant") in out, out
+
+
 def test_plan_framed(tmp_path, capsys):
     framed(tmp_path, cycles={"01-first.md": cycle(), "_TEMPLATE.md": "not a cycle",
                              "00-before.md": cycle(status="closed", outcome="completed", ended_on=TODAY.isoformat()),

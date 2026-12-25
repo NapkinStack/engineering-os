@@ -899,14 +899,23 @@ def holds(root: Path, just_read=_NOT_READ) -> dict | None:
             found_all["held"] += 1
             rows.append(entry(ident, "held", found, said(found)))
     # The issues a deliverable takes up, beside it (#776): where the subject filed before the cycle went.
-    takes = {str(item.get("id")): plan.taken(item) for item in (items if isinstance(items, list) else [])
-             if isinstance(item, dict)}
+    written = {str(item.get("id")): item for item in (items if isinstance(items, list) else []) if isinstance(item, dict)}
+    # What each still waits for (`after`, D423): said, never a refusal.
+    done = {ident for ident, item in written.items() if item.get("state") == "accepted"} | {
+        row["id"] for row in rows if row["state"] == "delivered"}
     found_all["shallow"] = _shallow(root)
     line = f"{MIRROR}/base" if name else "refs/heads/main"  # the one `_read_merges` reads
     known = (not found_all["shallow"] and plan.as_date(data.get("start")) is not None
              and _git(root, "rev-parse", "--verify", "--quiet", line).returncode == 0)
     for row in rows:
-        row["takes"] = takes.get(row["id"], [])
+        item = written.get(row["id"])
+        row["takes"] = plan.taken(item)
+        row["waits_for"] = [] if row["state"] in ("delivered", "ended") else [
+            ident for ident in plan.after(item) if ident not in done]
+        if row["waits_for"]:
+            row["said"] += " · after " + ", ".join(
+                ident + (f" ({state})" if (state := written.get(ident, {}).get("state")) in ("dropped", "deferred") else "")
+                for ident in row["waits_for"])
         row["merges"] = [{"commit": sha, "pull_request": int(pull) if pull else None}
                          for sha, pull in merges.get(row["id"].upper(), [])] if known else None
     found_all["merged"] = [] if found_all["shallow"] else [one.strip() for one in _merged(path.stem, root, merges, items)]

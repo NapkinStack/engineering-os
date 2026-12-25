@@ -40,6 +40,7 @@ from __future__ import annotations
 
 import contextlib
 import datetime
+import graphlib
 import io
 import re
 from pathlib import Path
@@ -414,7 +415,7 @@ def cycles(root: Path) -> list[dict]:
                 # one entry per criterion written: its place is the number a delivery answers with
                 "acceptance": [text(line) for line in listed]
                 if isinstance(listed := item.get("acceptance"), list) else [listed] if isinstance(listed, str) else [],
-                "takes": taken(item)} for item in (items if isinstance(items, list) else []) if isinstance(item, dict)]})
+                "takes": taken(item), "after": after(item)} for item in (items if isinstance(items, list) else []) if isinstance(item, dict)]})
     return said
 
 
@@ -608,6 +609,10 @@ def _check_deliverables(path: Path, deliverables, fail) -> None:
             fail("C4", path, f"deliverable {where}: issues {taken!r}, expected a list of the open issues it takes "
                              'up, each as the forge writes it: issues: ["#40"] — the board closes each as a '
                              "duplicate of the deliverable's issue (.nstack/playbooks/framing.md §2)")
+        if "after" in item and not (isinstance(item["after"], list) and all(
+                isinstance(ref, str) and DELIVERABLE_ID.fullmatch(ref) for ref in item["after"])):
+            fail("C4", path, f"deliverable {where}: after {item['after']!r}, expected a list of the deliverables of this "
+                             "cycle it waits for: after: [D1]")
         state = item.get("state")
         if not one_of(state, DELIVERABLE_STATES):
             fail("C4", path, f"deliverable {where}: state '{state}', expected one of {sorted(DELIVERABLE_STATES)}")
@@ -631,6 +636,22 @@ def _check_deliverables(path: Path, deliverables, fail) -> None:
                              "project, is a dependency with a date and not a deliverable. A "
                              "criterion nobody can meet gets met with something that looks like "
                              "proof.")
+    _check_order(path, {str(item.get("id")): after(item) for item in deliverables if isinstance(item, dict)}, fail)
+
+
+def _check_order(path: Path, order: dict[str, list[str]], fail) -> None:
+    """What each deliverable waits for (`after`, D423) is in this cycle, and never comes back to itself."""
+    for ident, waited in order.items():
+        if gone := [ref for ref in waited if ref not in order]:
+            fail("C4", path, f"deliverable {ident}: after {', '.join(gone)}, and this cycle has no such deliverable.\n"
+                             "      Action: correct the identifier, or remove it — what an earlier cycle delivered "
+                             "is not waited for")
+    try:
+        graphlib.TopologicalSorter(order).prepare()
+    except graphlib.CycleError as error:
+        # each one comes before the next: read backwards, each waits for the next
+        fail("C4", path, f"after in a loop: {' → '.join(reversed(error.args[1]))}, each waiting for the next.\n"
+                         "      Action: remove the one that does not wait")
 
 
 def _check_success(path: Path, data: dict, status, numbers: list[int] | None, fail) -> None:
@@ -899,6 +920,15 @@ def run(root: Path) -> int:
         return 1
     print("Plan: compliant.")
     return 0
+
+
+def after(item) -> list[str]:
+    """The deliverables of its cycle one waits for (`after: [D1]`, D423), each once, in the file's order;
+    none when the field is absent or not as C4 asks."""
+    listed = item.get("after") if isinstance(item, dict) else None
+    listed = listed if isinstance(listed, list) else []
+    return list(dict.fromkeys(listed)) if all(
+        isinstance(ref, str) and DELIVERABLE_ID.fullmatch(ref) for ref in listed) else []
 
 
 def taken(item) -> list[int]:

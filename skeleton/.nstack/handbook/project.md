@@ -234,6 +234,12 @@ What is said of a hold also names its **agent** — `held by @alice, agent shop-
 the GitHub App account its events were committed as, so that five agents of one person read apart.
 A person's own address names no agent, and nothing is said.
 
+**What waits for what.** A deliverable that cannot start before another of its cycle names it in the
+cycle file — `after: [D1]`. `nstack plan` shows `after D1` beside it until D1 is accepted or
+delivered, read from the current cycle and its records, and again if D1's merge is reverted; one
+dropped or deferred is shown as such. It refuses no claim: it tells a person or an agent choosing
+the next deliverable which ones are really free to start.
+
 `nstack plan --json` gives the same reading as one JSON object, for a team's own status page or
 script, so that nothing parses the text. Schema 1 — a field may be added, none renamed or removed
 without a new number: `schema`; `stage` (`framed`, `unframed`, `unreadable` or null); `needs_you`
@@ -241,7 +247,7 @@ without a new number: `schema`; `stage` (`framed`, `unframed`, `unreadable` or n
 they cannot be said, or null); `checks` (`passed`, and `said`, the findings' text); `cycle` (`name`,
 `progress`, or null); `cycles` (every cycle file, in order: `number`, `name`, `title` — its heading
 —, `goal`, `status`, `accepted_on`, `start`, `end`, `ended_on`, `outcome`, and `deliverables`, each
-`{id, title, module, state, acceptance, takes}` — the state `nstack plan` counts, `delivered` read
+`{id, title, module, state, acceptance, takes, after}` — the state `nstack plan` counts, `delivered` read
 from the records; `acceptance` one entry per criterion, in its order; null where the file says
 nothing readable, such as a criterion holding `: ` and written without quotes); `project` (its
 lines); `holds` (null with no accepted cycle, here or on the default branch, else `cycle`, `remote`,
@@ -252,7 +258,8 @@ checkout's cycle is not the default branch's, which the holds follow when it has
 sessions, since, last_worked, said}` — `id` a string for a deliverable (`D3`), a number for an issue
 (`40`); `person` null when free —, `state` one of `free`, `held`, `stale`, `ended`, `delivered`,
 times in UTC (`2026-12-14T08:00:00Z`); one of `holds.deliverables` also has `takes`, the issue
-numbers its `issues:` names (`[40]`, or `[]`), and `merges`, its merges since the cycle started,
+numbers its `issues:` names (`[40]`, or `[]`), `waits_for`, those of its `after:` neither accepted
+nor delivered (`["D1"]`, or `[]`; `[]` once it is itself `delivered` or `ended`), and `merges`, its merges since the cycle started,
 reverted ones left out, each `{commit, pull_request}` — the number the commit's title gives, or null
 —, null when they cannot be read (a shallow clone, a cycle with no start, no remote and no branch
 `main`). The exit is the plan's checks', as without `--json`.
