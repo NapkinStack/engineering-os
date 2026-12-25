@@ -911,16 +911,29 @@ def test_a_relative_agents_folder_is_denied_by_its_full_path(tmp_path, monkeypat
     assert denied[0] == f"Read(/{Path.cwd() / 'agents/checker/key.pem'})", denied
 
 
-@pytest.mark.parametrize("held", ["absent", "empty"])
+@pytest.mark.parametrize("held", ["absent", "empty", "blank", "not utf-8", "no key", "refused"])
 def test_a_key_this_session_cannot_read_is_said_never_a_traceback(forge, project, capsys, held):
-    """D406: from an agent's session, a peer's key is denied, and its sandbox shows it missing or empty."""
+    """D406: from an agent's session, a peer's key is denied, and its sandbox shows it missing, empty or refused.
+    `add` says it too: it makes no key again for an App that exists, so the message never sends there."""
     assert agent.add(project, "scout", browser=Browser()) == 0
     key = Path(os.environ["NSTACK_AGENTS_HOME"]) / "scout/key.pem"
-    key.unlink() if held == "absent" else key.write_text("", encoding="utf-8")
+    whole = key.read_bytes()
+    key.unlink()
+    if held == "refused":
+        key.mkdir()  # an OSError other than absence, for any user, root included
+    elif held != "absent":
+        key.write_bytes({"empty": b"", "blank": b"\n", "not utf-8": b"\xff", "no key": b"k"}[held])
     capsys.readouterr()
-    assert agent.mint("scout") is None
-    said = capsys.readouterr().out
-    assert f"FAIL [agent] the key of scout cannot be read here: {key}" in said and "Action:" in said, said
+    assert agent.mint("scout", out=sys.stderr) is None
+    done = capsys.readouterr()
+    assert f"FAIL [agent] the key of scout cannot be used here: {key}" in done.err and not done.out, done
+    assert "Action:" in done.err and "Generate a private key" in done.err and "nstack agent add" not in done.err, done.err
+    assert agent.add(project, "scout", browser=Browser()) == 1
+    assert "the key of scout cannot be used here" in capsys.readouterr().out
+    if held == "refused":
+        key.rmdir()
+    key.write_bytes(whole)  # what the message says to do
+    assert agent.mint("scout")
 
 
 def test_the_person_s_keys_in_the_agent_s_settings_survive_a_run(forge, project, capsys):
