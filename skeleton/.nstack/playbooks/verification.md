@@ -26,7 +26,7 @@ context, or hand the sheet to a human.
 
 Opened with no word of what to verify, find it yourself: your own note when you have one
 (`pause-and-resume.md`), then the open pull requests that name your account, in their description or a
-comment. None: say so and stop. An opinion of the change given to you as you start is not evidence:
+comment, or, with no forge, the test sheets that name you. None: say so and stop. An opinion of the change given to you as you start is not evidence:
 say in your sheet that you received it.
 
 Sign the sheet with your session's identifier —
