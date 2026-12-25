@@ -473,7 +473,8 @@ JS_IMPORTS = ['import { EventEmitter } from "events";\n', "import * as e from 'e
               'import {\n  once,\n  on,\n} from "events";\n', 'import type { E } from "events/types";\n',
               'import def, { on as $on } from "events";\n', 'const first = 1;\n  import { on } from "events";\n',
               'import {\n  on, // the listener\n  /* once only */ once,\n} from "events";\n',
-              'import * as events\n  from "events";\n', 'import def,\n  { on }\n  from "events";\n']
+              'import * as events\n  from "events";\n', 'import def,\n  { on }\n  from "events";\n',
+              'import{on}from"events";\n', 'import type from "events";\n', 'export * as e from "events";\n']
 
 
 @pytest.mark.parametrize("line", JS_IMPORTS)
@@ -490,7 +491,12 @@ def test_a_javascript_import_is_not_a_table_of_the_same_name(tmp_path, capsys, n
                                   'import { on } from "events";\nconst q = `SELECT * FROM events`;\n',
                                   'import sql from "./sql";\nexport default sql`SELECT * FROM "events"`;\n',
                                   'export class A {\n q = `SELECT * FROM "events"`\n}\nexport { a } from "y"\n',
-                                  'import "./setup"\nconst q = sql`\n  SELECT * FROM "events"`\n'])
+                                  'import "./setup"\nconst q = sql`\n  SELECT * FROM "events"`\n',
+                                  'const q = `SELECT\n  export, total\n  FROM "events"`;\n',
+                                  'const q = `select\n  export, total\n  from "events"`;\n',
+                                  'const q = `select id,\n  import\nfrom "events"`;\n',
+                                  'const q = `SELECT\n  import total\n  FROM "events"`;\n',
+                                  'const q = `select\n  import as i, total\n  from "events"`;\n'])
 def test_a_query_in_a_javascript_file_is_still_seen_beside_its_imports(tmp_path, capsys, line):
     write_module(tmp_path, "audit", degrade(data={"owns": ["events"]}))
     write_module(tmp_path, "customers", CUSTOMERS, {"src/app.ts": line})
