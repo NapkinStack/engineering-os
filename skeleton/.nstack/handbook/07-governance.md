@@ -411,7 +411,10 @@ settings close that door, and they only hold together:
    git configuration out of its environment; a sandbox, a container or a dedicated system user
    keeps it out of their files. The agent's tool still reads the person's own configuration — its
    sandbox, hooks and permissions: for Claude Code, the command adds settings of the agent's own
-   that open the forge to its sandbox, nothing else. A person's hook that refuses `gh`, against
+   that open the forge to its sandbox and deny reading the other agents' keys and `gh` folders
+   on the workstation, nothing else. It is a barrier for a session that honours it, not a
+   separation: a tool that reads no such setting opens them, and so does a shell command with the
+   sandbox off; independence then holds by restraint. A person's hook that refuses `gh`, against
    their own account, lets an agent's session through on one test only — its `gh` is the App's:
    `[[ -n "${NSTACK_AGENT:-}" && "$(command -v gh)" == "$(dirname "$GH_CONFIG_DIR")/bin/gh" ]] && exit 0`
    — the agent's `gh` folder sits beside its shim, wherever the agents' folder is.
@@ -464,6 +467,10 @@ The forge does the sorting, path by path:
   changes as two contributors' agents would. What a second agent cannot do, nobody's can: approve
   what a human must, or what it pushed. So the answer changes nothing until a second agent works
   under an identity of its own; `doctor` says so while the history shows a single one.
+- **On one OS user, independence holds by restraint.** A session that user runs can start another
+  agent and approve under its name, and the forge cannot tell; denying it the other agents' keys
+  narrows this, and does not end it. A verifier that the author's sessions truly cannot impersonate
+  runs under another OS user or on another machine.
 - **Two agents never loop.** The reviewing agent approves or comments — never *request
   changes*, a block only it can lift — and never pushes to the change it reviews: it names what
   is wrong, the author fixes. One round (`05-workflow.md`): its findings once; then it confirms
