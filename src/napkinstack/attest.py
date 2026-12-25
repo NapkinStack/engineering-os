@@ -595,16 +595,34 @@ def _fresh(root: Path, at: str, run_base: str | None, base_commit: str | None) -
     return moved.returncode == 0 and int(moved.stdout.strip() or 0) <= FRESH_COMMITS
 
 
-def _modules(path: Path) -> list[dict]:
+def _modules(path: Path, root: Path, commit: str) -> list[dict]:
     """What the module checks wrote of each module (check-modules.sh): name, 1 or 0, whole seconds (PDR-0029
-    §4.1). A file of its own, never the log: a module may print anything there. A line in another form is left out."""
+    §4.1). A file of its own, never the log: a module may print anything there. A line in another form is left out.
+    One whose end-to-end run said it cannot run here (exit 77) says so (`e2e`, D424): it passes, and proves nothing."""
     try:
         lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
     except OSError:
         return []  # nothing said: a check of another kind, or a project whose script predates it
-    return [{"name": name, "passed": passed == "1", "seconds": int(seconds)}
+    from napkinstack import modules
+
+    # By folder, never by name: another checkout nested here (a worktree) has a module of the same name.
+    skipped = {found["folder"] for found in evidence_of(root, commit) if found["audit"].get("verdict") == "not run"}
+    not_run = {one["name"] for one in modules.listing(root) if f"{one['folder']}/.evidence/e2e" in skipped}
+    return [{"name": name, "passed": passed == "1", "seconds": int(seconds), **({"e2e": "not run"} if name in not_run else {})}
             for name, passed, seconds in (line.split("\t") for line in lines if line.count("\t") == 2)
             if name and passed in ("0", "1") and re.fullmatch(r"[0-9]{1,9}", seconds)]
+
+
+def _say_modules(check: dict) -> None:
+    """Under a passed check, what each module took and whose end-to-end run did not run (D424, D425); on a kept
+    one, which spent nothing, the second alone. A record is read from notes anyone may push: `modules` may be anything."""
+    listed = check.get("modules")
+    read = listed if isinstance(listed, list) else []  # a kept list holds mappings alone (`_unspent`)
+    took = " · ".join(f"{one['name']} {one['seconds']} s" for one in read if "seconds" in one)
+    not_run = ", ".join(str(one.get("name")) for one in read if one.get("e2e") == "not run")
+    if took or not_run:
+        print("       modules: " + "; ".join(filter(None, (
+            took, not_run and f"e2e not run here (exit 77): {not_run}"))), flush=True)
 
 
 def _unspent(check: dict) -> dict:
@@ -1133,6 +1151,7 @@ def run(root: Path, base: str, body_file: Path | None, labels: str | None, accep
                     results.append(kept)
                     print(f"ok   [attest] {check.name}: kept from the record of {kept['kept_from']} — same commit, base "
                           "and engine (nstack attest --again runs it)", flush=True)
+                    _say_modules(kept)
                     continue
                 kept = None if again else _by_inputs(root, base, digest, check, engine, origin, base_commit, who,
                                                       unplaced(origin, root))
@@ -1141,6 +1160,7 @@ def run(root: Path, base: str, body_file: Path | None, labels: str | None, accep
                     print(f"ok   [attest] {check.name}: kept from the run on {kept['kept_commit'][:7]} at {kept['kept_from']} — "
                           f"same inputs ({digest[:12]}), within {FRESH_DAYS} days and {FRESH_COMMITS} commits of the "
                           "default branch (nstack attest --again runs it)", flush=True)
+                    _say_modules(kept)
                     continue
                 held = _kept_steps(previous, check, engine, origin, base_commit, who, unplaced(origin, root),
                                    sorted(judged), root)
@@ -1169,7 +1189,7 @@ def run(root: Path, base: str, body_file: Path | None, labels: str | None, accep
                            and all(step["exit"] in (0, WAITING) for step in steps))
                 results.append({"name": check.name, "passed": passed, "steps": steps,
                                 **({"waiting": True} if waiting else {}),
-                                **({"modules": said} if (said := _modules(Path(env["NSTACK_MODULES"]))) else {}),
+                                **({"modules": said} if (said := _modules(Path(env["NSTACK_MODULES"]), root, commit)) else {}),
                                 **({"inputs": digest} if check.kept and digest else {})})
                 failed = "" if waiting else "; ".join(f"{s['label']} exited {s['exit']}" for s in steps if s["exit"])
                 # D358 (#696): a kept check's pass says it ran, so that a landing's cost is read, not timed.
@@ -1182,6 +1202,8 @@ def run(root: Path, base: str, body_file: Path | None, labels: str | None, accep
                 print(f"FAIL [attest] {check.name}: {failed}" if failed else
                       f"WAITING [attest] {check.name}: the verifier's signature" if waiting else
                       f"ok   [attest] {check.name}{ran}", flush=True)
+                if passed:
+                    _say_modules(results[-1])
                 for step, whole in zip(steps, outputs):
                     if step["exit"]:
                         print("\n".join(f"       {line}" for line in why(whole)), flush=True)

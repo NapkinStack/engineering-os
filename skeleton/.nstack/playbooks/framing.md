@@ -111,6 +111,13 @@ on.
    closes each named issue as a duplicate of the deliverable's, with a comment linking the two
    (`.nstack/handbook/project.md`, *On the forge*); the board's dry run in the framing pull
    request lists them, for the decider to see before accepting.
+
+   **A deliverable that cannot start before another says so** — `after: [D1]` —, and only then: a
+   preference is no dependency. Once the cycle is merged, `nstack plan` shows, beside each one, what it still waits for, so that
+   whoever takes the next one sees what is really free to start. It is said, never enforced:
+   `nstack claim` refuses nothing for it, since work can often begin against a contract. One dropped
+   or deferred is said so: remove it, or rethink the one that waited. One an earlier cycle delivered
+   needs no line.
 3. **Unknowns** — a blocking unknown becomes a *spike* deliverable, whose output is
    knowledge (`.nstack/handbook/05-workflow.md` §3). After a discovery's go, the tests the decider kept
    are the first cycle's spikes.

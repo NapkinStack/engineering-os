@@ -80,7 +80,12 @@ def test_an_update_names_what_is_left_to_people_once_merged(old, capsys):
     assert project.update(old, "HEAD") == 0
     out = capsys.readouterr().out
     after = out.split("After the merge: ", 1)[1]
-    assert after.startswith("on each workstation, bash .nstack/install-engine.sh"), out
+    assert after.startswith("on each other workstation, bash .nstack/install-engine.sh"), out
+    # D427: this workstation's comes first — attest would record the engine before, and pre-push refuse it
+    first = out.index("Before nstack attest or the push, on this workstation: bash .nstack/install-engine.sh")
+    laid = str(project._answers(old).get("_commit"))
+    assert f"install-engine.sh — the engine at {laid}, unless" in out[first:], out
+    assert first < out.index("Next step: ") < out.index("After the merge: "), out
     assert "nstack settings --apply makes it, under your own credential" in after, out
 
 
@@ -90,7 +95,20 @@ def test_an_update_stopped_on_a_conflict_names_the_same_steps(old, monkeypatch, 
     capsys.readouterr()
     assert project.update(old, "HEAD") == 1
     out = capsys.readouterr().out
-    assert "conflicts with the project's adaptations" in out and "After the merge: on each workstation" in out, out
+    assert "conflicts with the project's adaptations" in out and "After the merge: on each other workstation" in out, out
+    # D427: the new engine comes once the files are resolved, its script among them, and before the command that needs it
+    order = ["keep the right version between", "bash .nstack/install-engine.sh — the engine at", "nstack skills", "git commit"]
+    assert [out.index(step) for step in order] == sorted(out.index(step) for step in order), out
+
+
+def test_an_update_whose_commit_is_refused_names_the_same_steps(old, monkeypatch, capsys):
+    """D427: the person commits by hand, then pushes: the engine is due before that push too."""
+    monkeypatch.setattr(project, "_commit_update", lambda root, message: "the commit was refused")
+    capsys.readouterr()
+    assert project.update(old, "HEAD") == 1
+    out = capsys.readouterr().out
+    assert "the commit was refused" in out, out
+    assert out.index("git commit") < out.index("Before nstack attest or the push") < out.index("After the merge: "), out
 
 
 def test_what_is_left_after_the_merge_follows_the_forge(old, monkeypatch):

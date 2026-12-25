@@ -92,7 +92,8 @@ You verify on someone's machine, beside work that goes on. Leave it as you found
 3. **Run each scenario**, in order:
    - *automated* — the module's `e2e` verb, or its `test` verb when it declares no `e2e`;
      the evidence is the CI run on the head commit, or its artefact — where checks are attested,
-     the evidence branch below — for a change to a
+     the evidence branch below, save an end-to-end run left to the forge, whose run you cite
+     (`.nstack/handbook/07-governance.md` §7) — for a change to a
      visible surface, read the run's screenshots and logs (`.evidence/e2e/`, its `audit.json`)
      and cite what they showed: never "rendering not seen" on a scenario passed. An audit
      `not run` (exit 77) ran no scenario: each one it stood for is *not verified*, or run where

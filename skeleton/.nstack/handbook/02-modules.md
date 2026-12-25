@@ -326,7 +326,7 @@ flowchart LR
 **Legend** — green: the authorised channel · dark grey: what may be shared · dotted: the
 forbidden paths.
 
-**Forbidden, and automatically detectable:**
+**Forbidden** — the fitness functions see the first three (`B2`, `B5`, `B3`), a review the others:
 
 - a direct import of another module's internal code;
 - direct access to another module's database;
