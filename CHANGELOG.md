@@ -31,9 +31,10 @@ record says each module's result and seconds. D416: a forge that gives no answer
 D409, D410 and D417 are texts: who takes a deliverable, how to delegate, where a contract's tests
 live. D419 corrects a reason the board gave.
 
-A minor: a module that reads, quoted, a table its owner declares with its schema now fails B5
-(D414). In the hour of a release, uv's index cache may not see it yet: add `--refresh` to `uv tool
-install`, or `--no-cache` to `uvx`.
+A minor: a module that reads, quoted, a table its owner declares with its schema now fails B5, and so
+does one that reads any other module's table with escaped quotes in a string (D414). In the hour of a
+release, uv's index cache may not see it yet: add `--refresh` to `uv tool install`, or `--no-cache` to
+`uvx`.
 
 **In the engine**
 
@@ -50,8 +51,8 @@ install`, or `--no-cache` to `uvx`.
   and its whole seconds; a kept check has no seconds (D415).
 - **`nstack agent`**, git's helper and the `gh` shim: no answer, an HTTP 5xx or a 429 is said as *the
   forge gave no answer*, never as a removed App or a moved repository. Exit codes do not change (D416).
-- **`nstack board`** says that an identifier is used twice in one cycle, in place of naming another
-  cycle (D419).
+- **`nstack board`** says that an identifier is used twice or more in one cycle, in place of saying
+  that one of those cycles accepted it or still runs (D419).
 - **`nstack new-contract`** sends each side's contract test to its own module (D417). The module and
   contracts templates no longer hold `data.shared`, which nothing read (D420).
 
@@ -62,7 +63,8 @@ install`, or `--no-cache` to `uvx`.
 - **`03-contracts.md`** §5 and `playbooks/tests.md` §1: each side's contract test lives in its own
   module; `contracts/tests/` judges the documents alone (D417).
 - **`04-ai-context.md`** §5 says when to delegate, what to brief, and that a report is a claim;
-  `playbooks/ux.md` asks that a session which did not build a new screen audits it (D410).
+  `playbooks/ux.md` and its closing checklist ask that a new screen or a reworked journey whose test
+  sheet is due be audited by a session that did not build it (D410).
 - **`playbooks/framing.md`** and the cycle form: a cycle never names who takes a deliverable, a hold
   does (D409).
 - **`project.md`**, `07-governance.md` and `08-quality.md` describe the above.
@@ -72,10 +74,12 @@ to declare. Where only a comment or a message matches, reword it. Where your que
 add that name to the owner's `data.owns` (`public.invoices`): no check says it is missing (D414). By
 hand, since `nstack update` leaves them alone: move the tests in `contracts/tests/` that read a
 module's code or files into that module, added there first, then removed (D417); and drop `shared:`
-from your module manifests, which exempts nothing (D420). A script that reads `nstack plan --json`
-may now find `holds` where `cycle` is null, on a checkout that lacks the default branch's cycle, and
-`needs_you` lines longer than 160 characters (D412, D418). The script and the engine change the
-modules' checks together: the first `nstack attest` after the update runs them in full once (D415).
+from your module manifests, which exempts nothing (D420). An existing `contracts/AGENTS.md` keeps its
+old line on contract tests: say there that each side's test is in its own module (D417). A script that
+reads `nstack plan --json` may now find, on a checkout behind the default branch, `holds` where `cycle`
+is null, or a `holds.cycle` other than `cycle.name`; and `needs_you` lines whose gesture is no longer
+cut at 160 characters (D412, D418). The first `nstack attest` after the update runs the modules'
+checks in full once (D415).
 
 ## v0.49.0 — 2026-12-25
 
