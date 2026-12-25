@@ -141,4 +141,5 @@ repos:
         entry: sh .nstack/fitness-before-push.sh
         pass_filenames: false
         always_run: true
+        verbose: true  # else pre-commit hides, on a push that passes, what was judged
         stages: [pre-push]
