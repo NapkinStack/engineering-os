@@ -131,24 +131,29 @@ command -v nstack >/dev/null 2>&1 || { echo "nstack is not installed: CI judges"
 # The commit pushed is judged, never the working tree: a fault left uncommitted refuses no clean
 # commit, a fix left uncommitted lets no faulty one through, and a branch pushed from another one
 # checked out is judged as itself. A clean tree at that commit is judged in place; any other, through
-# a copy of the commit under the clone's own git folder (.git/nstack/), removed on every exit. The copy
-# is a linked worktree in all but its registration: git's own `commondir` file gives it the clone's
-# refs, remote and configuration, and `git worktree add` is not used, for an agent tool's sandbox
-# keeps .git/worktrees read-only. No hook runs to make it. Outside git, the folder is judged, as before.
+# a copy of the commit under the clone's own git folder (.git/nstack/), removed when the script ends or
+# is stopped; one a KILL left is cleared by a later push, once a day old. The copy is a linked worktree
+# in all but its registration: git's own `commondir` file gives it the clone's refs, remote and
+# configuration, and `git worktree add` is not used, for an agent tool's sandbox keeps .git/worktrees
+# read-only. The project's hooks are off while it is made. Outside git, the folder is judged, as before.
 JUDGED=.
 PUSHED_COMMIT=$(git rev-parse --verify --quiet "$TIP^{commit}" 2>/dev/null) || PUSHED_COMMIT=""
 if [ -n "$PUSHED_COMMIT" ] && { [ "$PUSHED_COMMIT" != "$(git rev-parse --verify --quiet HEAD)" ] ||
     [ -n "$(git status --porcelain 2>/dev/null)" ]; }; then
   COMMON=$(cd "$(git rev-parse --git-common-dir)" && pwd)
-  JUDGED="$COMMON/nstack/pushed-$$"
-  trap 'rm -rf "$JUDGED" "$JUDGED.git"' EXIT
+  find "$COMMON/nstack" -maxdepth 1 -name 'pushed.*' -mtime +0 -exec rm -rf {} + 2>/dev/null
+  JUDGED=""
+  trap '[ -z "$JUDGED" ] || rm -rf "$JUDGED" "$JUDGED.git"' EXIT
   trap 'exit 1' HUP INT TERM
   unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR GIT_PREFIX  # git's to its hook: the clone's
-  if ! { mkdir -p "$JUDGED" "$JUDGED.git" && echo "$PUSHED_COMMIT" > "$JUDGED.git/HEAD" &&
+  # HEAD is written by git, in the clone's own ref format: the file alone is not enough for reftable
+  if ! { mkdir -p "$COMMON/nstack" && JUDGED=$(mktemp -d "$COMMON/nstack/pushed.XXXXXX") &&
+      mkdir -p "$JUDGED.git/reftable" && echo "ref: refs/heads/.invalid" > "$JUDGED.git/HEAD" &&
       echo "$COMMON" > "$JUDGED.git/commondir" && echo "gitdir: $JUDGED.git" > "$JUDGED/.git" &&
-      git -C "$JUDGED" read-tree -u --reset HEAD; } >/dev/null 2>&1; then
+      git -C "$JUDGED" -c core.hooksPath=/dev/null update-ref --no-deref HEAD "$PUSHED_COMMIT" &&
+      git -C "$JUDGED" -c core.hooksPath=/dev/null read-tree -u --reset HEAD; } >/dev/null 2>&1; then
     echo "FAIL [nstack] The commit pushed, $(git rev-parse --short "$PUSHED_COMMIT"), could not be checked out"
-    echo "      apart to be judged ($JUDGED): the files here are not what is pushed."
+    echo "      apart to be judged ($COMMON/nstack): the files here are not what is pushed."
     echo "      Action: commit or stash what is not committed, check out the branch pushed, then push again."
     exit 1
   fi

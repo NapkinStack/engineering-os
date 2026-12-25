@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import os
 import subprocess
+import time
 from pathlib import Path
 
 import pytest
@@ -633,3 +634,82 @@ git rev-parse HEAD refs/remotes/origin/main; git status --porcelain; }} > "{tmp_
     assert result.returncode == 0, result.stdout + result.stderr
     assert (tmp_path / "seen").read_text(encoding="utf-8").split() == ["https://example.org/p.git", pushed, pushed]
     assert not (tmp_path / "hook-ran").exists(), "a hook of the project ran on the copy"
+
+
+def _dirty(project: Path) -> None:
+    (project / "FAULT").write_text("not committed\n", encoding="utf-8")
+
+
+def _copies(project: Path) -> list:
+    return list((project / ".git" / "nstack").iterdir())
+
+
+def test_a_clone_in_the_reftable_format_is_judged_on_the_commit_pushed(tmp_path):
+    project, env = _judging(tmp_path)
+    if subprocess.run(["git", "refs", "migrate", "--ref-format=reftable"], cwd=project, env=env,
+                      capture_output=True).returncode != 0:
+        pytest.skip("this git has no reftable format to migrate to (2.46 brings it)")
+    head = _git(project, env, "rev-parse", "HEAD")
+    _dirty(project)
+    result = _pushing(project, env)
+    assert result.returncode == 0 and "Judged: the commit pushed" in result.stdout, result.stdout + result.stderr
+    assert _git(project, env, "rev-parse", "HEAD") == head and _copies(project) == []
+
+
+def test_no_hook_of_the_project_runs_to_make_the_copy(tmp_path):
+    project, env = _judging(tmp_path)
+    for name in ("post-checkout", "post-index-change", "reference-transaction"):
+        hook = project / ".git" / "hooks" / name
+        hook.parent.mkdir(exist_ok=True)
+        hook.write_text(f'#!/bin/sh\ncase "$PWD" in *pushed*) echo {name} >> "{tmp_path}/ran";; esac\n', encoding="utf-8")
+        hook.chmod(0o755)
+    _dirty(project)
+    assert _pushing(project, env).returncode == 0
+    assert not (tmp_path / "ran").exists(), (tmp_path / "ran").read_text(encoding="utf-8")
+
+
+def test_a_copy_that_cannot_be_made_refuses_the_push_and_says_what_to_do(tmp_path):
+    project, env = _judging(tmp_path)
+    _dirty(project)
+    (project / ".git" / "nstack").write_text("no folder can be made here\n", encoding="utf-8")
+    result = _pushing(project, env)
+    assert result.returncode == 1 and not (tmp_path / "checks").exists(), result.stdout + result.stderr
+    assert "FAIL [nstack] The commit pushed" in result.stdout and "Action: commit or stash" in result.stdout
+
+
+def test_a_push_from_a_linked_worktree_is_judged_on_the_commit_pushed(tmp_path):
+    project, env = _judging(tmp_path)
+    _git(project, env, "worktree", "add", "-q", "-b", "side", str(tmp_path / "linked"))
+    linked = tmp_path / "linked"
+    _dirty(linked)
+    result = _pushing(linked, env)
+    assert result.returncode == 0 and "Judged: the commit pushed" in result.stdout, result.stdout + result.stderr
+    assert _copies(project) == [], "the copy is made, then removed, in the clone's own git folder"
+
+
+def test_a_push_stopped_removes_its_copy_and_a_later_one_clears_what_a_killed_one_left(tmp_path):
+    """TERM stops the push and its copy goes; KILL leaves it, and a later push clears it after a day,
+    never a copy a push beside this one is judging."""
+    project, env = _judging(tmp_path)
+    _dirty(project)
+    stub = tmp_path / "bin" / "nstack"
+    checked = stub.read_text(encoding="utf-8")
+    stub.write_text(checked + f'touch "{tmp_path}/judging"; sleep 1\n', encoding="utf-8")
+    script = subprocess.Popen(["sh", ".nstack/fitness-before-push.sh"], cwd=project, stdout=subprocess.DEVNULL,
+                              env={**env, "PRE_COMMIT_TO_REF": _git(project, env, "rev-parse", "HEAD")})
+    deadline = time.monotonic() + 10
+    while not (tmp_path / "judging").exists() and time.monotonic() < deadline:
+        time.sleep(0.02)
+    assert len(_copies(project)) == 2, "the copy and its git folder, while it is judged"
+    script.terminate()
+    assert script.wait(timeout=5) != 0
+    assert _copies(project) == [], "a push stopped left its copy"
+    stub.write_text(checked, encoding="utf-8")
+    old, beside = (project / ".git" / "nstack" / f"pushed.{name}" for name in ("killed", "beside"))
+    for copy in (old, beside):
+        copy.mkdir()
+        (copy / "file").write_text("left\n", encoding="utf-8")
+    two_days_ago = time.time() - 2 * 86400
+    os.utime(old, (two_days_ago, two_days_ago))
+    assert _pushing(project, env).returncode == 0
+    assert _copies(project) == [beside]
