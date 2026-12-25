@@ -125,7 +125,7 @@ criteria as a checklist, its module and state, who holds it, the pull requests t
 An issue closes as *completed* when the deliverable is delivered or accepted, as *not planned* when it is
 dropped, deferred, or left unfinished by a closed cycle. Framed again in a later cycle under its id and its title, it
 is shown there: its issue moves to that cycle's milestone and reopens. Any other identifier used twice — accepted
-earlier, under another title, in two cycles still running — is two deliverables: neither is shown, and the run says so.
+earlier, under another title, in two cycles still running, twice in one cycle — is two deliverables: neither is shown, and the run says so.
 
 Nothing is maintained by hand and nothing on the forge is the plan: an issue or a milestone edited
 there is put back at the next run, and the run says it updated it — it cannot tell an edit by
@@ -275,7 +275,10 @@ ending `(D<n>)` or a lot's `(D<n>, D<m>)`, a part letter or a marked part allowe
 
 The hold is a branch of the shared remote, `nstack/hold/<cycle>/D30`, whose commits are its
 events; the remote takes the first of two claims and refuses the second. The cycle a claim reads
-is the one on that remote's default branch, whatever this checkout holds. A remote that is
+is the one on that remote's default branch, whatever this checkout holds. `nstack plan` lists the
+holds, and `--prune` the empty branches, by that same cycle, and a NOTE says when this checkout's is
+another; the cycle and its progress, `needs_you` and `cycles` stay the checkout's, and `nstack deliver`
+reads the checkout's too: bring it up to date first. A remote that is
 somebody's clone — a `git clone --shared` of a working clone — is refused: a hold pushed there is
 nobody else's. A local hub, bare or a working tree cloned from nowhere, stays a shared remote. A hold's last work is
 its newest event or commit on a branch `d30-…`; with none for `hold_days` (an answer of the
