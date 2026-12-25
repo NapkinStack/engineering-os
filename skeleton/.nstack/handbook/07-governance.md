@@ -465,13 +465,10 @@ The forge does the sorting, path by path:
   changes as two contributors' agents would. What a second agent cannot do, nobody's can: approve
   what a human must, or what it pushed. So the answer changes nothing until a second agent works
   under an identity of its own; `doctor` says so while the history shows a single one.
-- **On one OS user, independence holds by restraint.** Every agent's key is kept under the same
-  user, so a session that user runs can start another agent (`nstack agent run`, `nstack agent
-  token`) and approve under its name, and the forge cannot tell. A setting that denies a session
-  the other agents' keys narrows this, and does not end it. The rule for a coordinator is a
-  discipline (`coordination.md`, *Name the verifier*): the fixed command it may run borrows no right,
-  since a person approved it and the peer judges under its own identity, from its own reading. A verifier that the author's sessions truly
-  cannot impersonate runs under another OS user or on another machine.
+- **On one OS user, independence holds by restraint.** A session that user runs can start another
+  agent and approve under its name, and the forge cannot tell; denying it the other agents' keys
+  narrows this, and does not end it. A verifier that the author's sessions truly cannot impersonate
+  runs under another OS user or on another machine.
 - **Two agents never loop.** The reviewing agent approves or comments — never *request
   changes*, a block only it can lift — and never pushes to the change it reviews: it names what
   is wrong, the author fixes. One round (`05-workflow.md`): its findings once; then it confirms

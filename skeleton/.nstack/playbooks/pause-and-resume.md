@@ -52,11 +52,10 @@ task:
 - or when the person asks.
 
 **Tell your person.** A session cannot restart itself: the person, or a coordinator, opens the
-next one. At a boundary past the budget, or at any boundary when none is written, say it in one
+next one (a verifier's or a reviewer's: `coordination.md`, *Name the verifier*). At a boundary past the budget, or at any boundary when none is written, say it in one
 sentence — the boundary reached, what a restart buys (less paid per turn, a sharper reading), and
 the gesture: you write the note and stop, they open a new session and say "resume from the note". If they go on, go on: it is their
-call. A coordinator reopens a verifier's or a reviewer's session only through that peer's fixed start
-command (`coordination.md`), whatever its note's `Relaunch` line says, or asks the person to. With no budget written, propose its line for `docs/project/rules/pause-and-resume.md` once
+call. With no budget written, propose its line for `docs/project/rules/pause-and-resume.md` once
 in the session, with what the tool's window is; the decider's word writes it, "none" included.
 Your tool may show how full its context is (a status line, `/status`, `/context`); a reminder
 that reads it is an agent-side tool, added by a tooling review against a measured cost
