@@ -410,6 +410,14 @@ def test_a_table_s_name_followed_by_a_dot_and_a_word_is_not_that_table(tmp_path,
     assert boundaries.run(tmp_path) == 0, capsys.readouterr().out
 
 
+@pytest.mark.parametrize("line", ['SQL = "SELECT * FROM invoices.invoices"\n',
+                                  'SQL = "SELECT * FROM invoices.invoices WHERE paid"\n'])
+def test_another_module_s_table_is_seen_in_a_schema_of_its_own_name(tmp_path, capsys, line):
+    write_module(tmp_path, "billing", degrade(data={"owns": ["invoices"], "shared": []}))
+    write_module(tmp_path, "customers", CUSTOMERS, {"src/run.py": line})
+    expect(boundaries.run(tmp_path), capsys.readouterr().out, "B5", True)
+
+
 @pytest.mark.parametrize("line", ['SQL = "SELECT * FROM invoices."\n', 'SQL = "DELETE FROM invoices;"\n'])
 def test_another_module_s_table_is_still_seen_before_a_full_stop(tmp_path, capsys, line):
     write_module(tmp_path, "billing", degrade(data={"owns": ["invoices"], "shared": []}))
