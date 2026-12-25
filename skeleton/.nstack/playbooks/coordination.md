@@ -98,16 +98,16 @@ pull request, or, with no forge, the file that carries the test sheet.
 start command**, for any change it coordinates, its own or not. Otherwise it asks the person to open
 it. That command:
 
-- is named in `docs/project/rules/coordination.md` and kept beside it, where only a person approves a
-  change, `approval: agent` included;
-- takes one argument, the peer's name: no prompt, no variable that changes the judgment. The peer
-  finds its work by itself (`verification.md`, *Your posture*);
+- is named in `docs/project/rules/coordination.md` and kept where only a person approves a change,
+  `approval: agent` included: under `docs/`, for one;
+- takes one argument, the peer's name: no prompt, no note of yours, no variable. The peer's model and
+  effort are written in the command, since a lesser one is a shortcut in method. The peer finds its work by itself (`verification.md`, *Your posture*);
 - runs as the default branch holds it, never as your working copy does, and from a file: piped into a
   shell, it would leave the peer's tool with no terminal and the rest of the script for a prompt.
   For example:
 
   ```bash
-  git fetch origin && S=$(mktemp) && git show origin/main:docs/project/rules/open-peer.sh > "$S" && sh "$S" <peer>
+  git fetch origin && S=$(mktemp) && git show origin/main:docs/project/open-peer.sh > "$S" && sh "$S" <peer>
   ```
 
 When it fails because your session may not read the peer's key, ask the person; never turn a sandbox

@@ -525,8 +525,8 @@ def test_a_coordinator_opens_a_verifier_only_through_its_fixed_command() -> None
     start = " ".join(stage(coordination, "Name the verifier of each change").split())
     for condition in ("names it on the pull request", "never steers it", "No opinion", "no shortcut in method, no urgency",
                       "session only with that peer's fixed start command", "for any change it coordinates, its own or not",
-                      "Otherwise it asks the person to open it", "where only a person approves a change, `approval: agent` included",
-                      "one argument, the peer's name: no prompt, no variable that changes the judgment",
+                      "Otherwise it asks the person to open it", "kept where only a person approves a change, `approval: agent` included",
+                      "one argument, the peer's name: no prompt, no note of yours, no variable. The peer's model and effort are written in the command",
                       "The peer finds its work by itself (`verification.md`", "runs as the default branch holds it, never as your working copy does",
                       "ask the person; never turn a sandbox off"):
         assert condition in start, condition
@@ -556,10 +556,10 @@ def test_the_example_start_command_runs_the_default_branch_s_script_with_the_cal
     call = command.replace("<peer>", "lina")
     assert run(call, clone).returncode != 0, "a script the default branch lacks fails"
     script = 'echo "peer $1"\ncat\necho end\n'
-    (origin / "docs/project/rules").mkdir(parents=True)
-    (origin / "docs/project/rules/open-peer.sh").write_text(script, encoding="utf-8")
+    (origin / "docs/project").mkdir(parents=True)
+    (origin / "docs/project/open-peer.sh").write_text(script, encoding="utf-8")
     assert run(f"{commit} two", origin).returncode == 0
-    (clone / "docs/project/rules").mkdir(parents=True)
-    (clone / "docs/project/rules/open-peer.sh").write_text("echo mine\n", encoding="utf-8")
+    (clone / "docs/project").mkdir(parents=True)
+    (clone / "docs/project/open-peer.sh").write_text("echo mine\n", encoding="utf-8")
     result = run(call, clone, input="typed\n")
     assert (result.returncode, result.stdout) == (0, "peer lina\ntyped\nend\n"), result.stderr
