@@ -399,6 +399,33 @@ def test_a_new_version_across_two_modules_has_an_order_each_step_passes(tmp_path
     assert boundaries.run(tmp_path) == 0, capsys.readouterr().out
 
 
+@pytest.mark.parametrize("line", ['"""Its functions, read from invoices.py and run here."""\n',
+                                  "# the fixtures come from invoices.json\n",
+                                  'Q = "SELECT * FROM invoices.items"\n',
+                                  'Q = "SELECT * FROM invoices.invoices_old"\n'])
+def test_a_table_s_name_followed_by_a_dot_and_a_word_is_not_that_table(tmp_path, capsys, line):
+    """B5: `invoices.py` is a file, `invoices.items` a table of the schema `invoices`; neither is the
+    table `invoices` another module owns."""
+    write_module(tmp_path, "billing", degrade(data={"owns": ["invoices"], "shared": []}))
+    write_module(tmp_path, "customers", CUSTOMERS, {"src/run.py": line})
+    assert boundaries.run(tmp_path) == 0, capsys.readouterr().out
+
+
+@pytest.mark.parametrize("line", ['SQL = "SELECT * FROM invoices.invoices"\n',
+                                  'SQL = "SELECT * FROM invoices.invoices WHERE paid"\n'])
+def test_another_module_s_table_is_seen_in_a_schema_of_its_own_name(tmp_path, capsys, line):
+    write_module(tmp_path, "billing", degrade(data={"owns": ["invoices"], "shared": []}))
+    write_module(tmp_path, "customers", CUSTOMERS, {"src/run.py": line})
+    expect(boundaries.run(tmp_path), capsys.readouterr().out, "B5", True)
+
+
+@pytest.mark.parametrize("line", ['SQL = "SELECT * FROM invoices."\n', 'SQL = "DELETE FROM invoices;"\n'])
+def test_another_module_s_table_is_still_seen_before_a_full_stop(tmp_path, capsys, line):
+    write_module(tmp_path, "billing", degrade(data={"owns": ["invoices"], "shared": []}))
+    write_module(tmp_path, "customers", CUSTOMERS, {"src/run.py": line})
+    expect(boundaries.run(tmp_path), capsys.readouterr().out, "B5", True)
+
+
 @pytest.mark.parametrize("line", ["import platform\n", "import platform as host\n",
                                   "from platform import release\n", "  import json, logging\n"])
 def test_a_python_import_of_the_standard_library_is_not_a_module_of_the_same_name(tmp_path, capsys, line):

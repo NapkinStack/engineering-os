@@ -22,6 +22,58 @@ a patch.
 
 ---
 
+## v0.49.0 — 2026-12-25
+
+D408: the fitness before a push judges the commit pushed, not the working tree. D406: an agent's
+session is denied its siblings' keys. D411: the board shows a deliverable carried over in its latest
+cycle. D404: whoever opens a verifier's session never steers it. D405, D407 and D413 repair the
+tests playbook's lock, a false positive of B5 and a refusal of the pre-push hook.
+
+A minor: a push that passed on a fix staged and not committed, or because another branch was checked
+out, is now refused (D408), and from a sandboxed agent's session `nstack agent run` or `token` for a
+peer now fails (D406). Nothing CI judged green turns red. In the hour of a release, uv's index cache
+may not see it yet: add `--refresh` to `uv tool install`, or `--no-cache` to `uvx`.
+
+**In the engine**
+
+- **`nstack agent run`** denies a Claude Code session the reading of every sibling agent's `key.pem`
+  and `gh` folder, by `Read` rules laid again at each run; its own key stays readable, and the
+  person's other rules are kept. With the person's own `--settings` it adds none and says so. A key
+  that cannot be used is said, with what to do, instead of a traceback; malformed `permissions` in
+  the agent's `claude-settings.json` are set aside in a `.bak` beside it, and said (D406).
+- **`nstack board`** shows a deliverable framed again under its id and its title in the latest
+  cycle, when each earlier one left it unaccepted: its issue moves to that milestone and reopens.
+  Under another title it is other work: not shown, and said (D411).
+- **B5** no longer reads `invoices.py` or `invoices.items` as the table `invoices` of another
+  module; `invoices.invoices` still is (D407).
+
+**In your project**
+
+- **`.nstack/fitness-before-push.sh`** judges the commit pushed. A clean tree at that commit is
+  judged in place; any other, through a worktree of the commit in the clone's git folder, removed at
+  the end. Where git cannot make it, as in an agent tool's sandbox, the files here are judged and
+  the hook says so. The hook is `verbose` in `.pre-commit-config.yaml`: a push that passes shows
+  what was judged (D408).
+- **The same script**, in an agent's session, no longer refuses a push for another agent's commit on
+  a branch or a tag the push does not name; a refusal names those refs and the commands that set
+  them aside (D413).
+- **`playbooks/coordination.md`** and `pause-and-resume.md`: whoever opens a verifier's session,
+  coordinator or author, never steers it; a coordinator opens one only through the peer's fixed
+  command, kept where only a person approves a change, or asks the person. `verification.md` says
+  how a verifier finds its work itself. `07-governance.md` §7 says what independence is worth on one
+  OS user (D404, D406).
+- **`playbooks/tests.md`**: the example of a named machine lock holds the lock alone, so a daemon
+  the command starts no longer keeps it; Ctrl-C and TERM reach the command (D405).
+
+**Migration.** Commit a fix before pushing it: one only staged no longer lets the push pass. A
+project that copied `scripts/locked.sh` from the playbook takes the new example by hand: `nstack
+update` does not touch the copy. After the upgrade, start each agent again with `nstack agent run`:
+a session already open keeps its old rules. With these rules, Claude Code may ignore the read and
+write paths that the repository's own `.claude` settings open: put a path the agent needs in your
+own settings (D406). On a project with several closed cycles, the first `nstack board` may create or
+move several issues at once, those of deliverables carried over in the past (D411): `nstack board
+--dry-run` lists them.
+
 ## v0.48.0 — 2026-12-14
 
 D398: a test sheet that waits for its verifier is pending, not red. D399: a dependency bot's update
