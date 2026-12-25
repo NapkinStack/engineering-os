@@ -1369,9 +1369,9 @@ usage: nstack update [-h] [--root ROOT] [--ref REF] [--session SESSION]
                      [--github-repo GITHUB_REPO] [--repository REPOSITORY]
 
 Lays a NapkinStack version on a branch to review, or with --forge moves the
-project to another forge at its own version; ends with what each workstation
-and the forge do once it is merged. Use it when a newer version is published or
-the forge changes.
+project to another forge at its own version; ends with what this workstation
+installs before the push, and what the others and the forge do once it is
+merged. Use it when a newer version is published or the forge changes.
 
 options:
   -h, --help            show this help message and exit

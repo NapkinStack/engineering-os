@@ -3148,7 +3148,7 @@ def test_plan_json_gives_every_cycle_and_its_deliverables_as_data(shared, capsys
     write(marc, "cycles/02-before.md", cycle(
         status="closed", outcome="shipped", ended_on="2026-10-10", goal="A first letter", deliverables=[
             deliverable(id="D8", title="Send", state="accepted", module="mail", acceptance=["Given a, when b, then c"]),
-            deliverable(id="D9", title="Print", state="deferred", module=None, issues=["#40"])]) )
+            deliverable(id="D9", title="Print", state="deferred", module=None, issues=["#40"], after=["D8"])]) )
     (marc / "docs/project/cycles/01-torn.md").write_text("no front matter\n", encoding="utf-8")
     cli.main(["plan", "--root", str(marc), "--json"])
     torn, before, now = json.loads(capsys.readouterr().out)["cycles"]
@@ -3158,9 +3158,10 @@ def test_plan_json_gives_every_cycle_and_its_deliverables_as_data(shared, capsys
         "number": 2, "name": "02-before", "goal": "A first letter", "status": "closed", "ended_on": "2026-10-10",
         "outcome": "shipped"}
     assert before["deliverables"] == [
-        {"id": "D8", "title": "Send", "module": "mail", "state": "accepted", "acceptance": ["Given a, when b, then c"], "takes": []},
+        {"id": "D8", "title": "Send", "module": "mail", "state": "accepted", "acceptance": ["Given a, when b, then c"], "takes": [],
+         "after": []},
         {"id": "D9", "title": "Print", "module": None, "state": "deferred", "acceptance": before["deliverables"][1]["acceptance"],
-         "takes": [40]}]
+         "takes": [40], "after": ["D8"]}]
     assert now["status"] == "accepted" and now["outcome"] is None and now["end"] == "2026-11-07", now
     assert now["deliverables"][0]["id"] == "D1", now
 
@@ -3474,6 +3475,91 @@ def test_merges_are_null_where_no_main_line_is_found(shared):
     assert hold.holds(alice)["deliverables"][0]["merges"] == []
     git(alice, "branch", "-m", "main", "trunk")
     assert hold.holds(alice)["deliverables"][0]["merges"] is None
+
+
+def _d2_after_d1(shared, d1: str = "ready") -> Path:
+    """The default branch's cycle where D2, ready, comes after D1."""
+    planner = clone(shared, "planner")
+    path = planner / "docs/project/cycles/03-the-window.md"
+    path.write_text(path.read_text(encoding="utf-8").replace("state: ready", f"state: {d1}").replace(
+        "state: proposed", "state: ready\n    after: [D1]\n    acceptance: [it exports]"), encoding="utf-8")
+    git(planner, "commit", "-q", "-am", "D2 after D1")
+    git(planner, "push", "-q", "origin", "main")
+    return planner
+
+
+def _waits(root: Path) -> dict:
+    return {one["id"]: one["waits_for"] for one in hold.holds(root)["deliverables"]}
+
+
+def test_a_deliverable_waits_until_the_one_before_it_is_delivered(shared, capsys):
+    """D423 (#792): what is still waited for is computed, and never refuses a claim."""
+    alice = _d2_after_d1(shared)
+    assert _waits(alice) == {"D1": [], "D2": ["D1"]}
+    assert "  D2  free · after D1\n" in plain_plan(alice, capsys)
+    assert hold.claim(alice, "D2", session="s2", person="@bob") == 0, "an order is said, never enforced"
+    hold.claim(alice, "D1", session="s", person="@alice")
+    landed(alice, "the work (D1) (#7)")
+    assert hold.deliver(alice, "D1", ["#7"], session="s", person="@alice") == 0
+    assert _waits(alice) == {"D1": [], "D2": []}
+    assert "after D1" not in plain_plan(alice, capsys)
+    landed(alice, 'Revert "the work (D1) (#7)"')
+    assert _waits(alice)["D2"] == ["D1"], "back in work, waited for again"
+
+
+def test_a_hold_does_not_release_what_waits_for_it_and_an_ended_one_waits_for_nothing(shared, capsys):
+    """D423: held is not delivered; a deliverable dropped while held has nothing left to start. Named twice, said once."""
+    alice = _d2_after_d1(shared)
+    path = alice / "docs/project/cycles/03-the-window.md"
+
+    def rewritten(old: str, new: str) -> None:
+        text = path.read_text(encoding="utf-8")
+        assert text.count(old) == 1, text
+        path.write_text(text.replace(old, new), encoding="utf-8")
+        git(alice, "commit", "-q", "-am", f"{old} becomes {new}")
+        git(alice, "push", "-q", "origin", "HEAD:main")
+
+    rewritten("after: [D1]", "after: [D1, D1]")
+    assert hold.claim(alice, "D1", session="s", person="@alice") == 0
+    assert hold.claim(alice, "D2", session="s", person="@alice") == 0
+    git(alice, "switch", "-q", "main")
+    assert _waits(alice) == {"D1": [], "D2": ["D1"]}
+    rewritten("state: ready\n    after", "state: dropped\n    after")
+    [ended] = [one for one in hold.holds(alice)["deliverables"] if one["id"] == "D2"]
+    assert (ended["state"], ended["waits_for"]) == ("ended", []), ended
+
+
+def test_a_delivered_deliverable_waits_for_nothing(shared):
+    alice = _d2_after_d1(shared)
+    hold.claim(alice, "D2", session="s", person="@alice")
+    landed(alice, "the work (D2) (#7)")
+    assert hold.deliver(alice, "D2", ["#7"], session="s", person="@alice") == 0
+    assert _waits(alice) == {"D1": [], "D2": []}
+
+
+@pytest.mark.parametrize("state, waits, said", [
+    ("accepted", [], "  D2  free\n"), ("dropped", ["D1"], "  D2  free · after D1 (dropped)\n"),
+    ("deferred", ["D1"], "  D2  free · after D1 (deferred)\n"), ("proposed", ["D1"], "  D2  free · after D1\n")])
+def test_what_is_waited_for_is_read_by_its_state_in_the_cycle(shared, capsys, state, waits, said):
+    alice = _d2_after_d1(shared, state)
+    assert _waits(alice)["D2"] == waits
+    assert said in plain_plan(alice, capsys)
+
+
+def test_a_deliverable_carried_over_is_waited_for_by_its_line_in_the_current_cycle(shared):
+    """D423: taken again under its id, D1 was delivered in a closed cycle; the current one says it is not."""
+    alice = _d2_after_d1(shared)
+    old = CYCLE.replace("status: accepted", "status: closed\noutcome: completed\nended_on: 2026-10-16").replace(
+        "start: 2026-10-17", "start: 2026-09-25").replace("end: 2026-11-07", "end: 2026-10-16").replace(
+        "state: ready", "state: accepted")
+    (alice / "docs/project/cycles/02-before.md").write_text(old, encoding="utf-8")
+    git(alice, "add", "-A")
+    git(alice, "commit", "-q", "-m", "the cycle before")
+    git(alice, "push", "-q", "origin", "main")
+    hold.fetch(alice)
+    tip = hold._event(alice, None, "D1", "deliver", "@alice", "s", criteria=["1 #3"])
+    assert hold._record(alice, "origin", "02-before", "D1", tip)[0]
+    assert _waits(alice)["D2"] == ["D1"]
 
 
 @pytest.mark.parametrize("claimed", [False, True])

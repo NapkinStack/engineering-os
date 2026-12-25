@@ -205,7 +205,8 @@ in the code.
 
 A module declares its tables in `data.owns`, named as queries write them: B5 looks for those
 names in the other modules' files. Where queries name the schema, declare it
-(`public.invoices`, found quoted or not); where both forms are written, declare both.
+(`public.invoices`, found quoted or not); where both forms are written, declare both. A JavaScript or
+TypeScript `import … from "events"` that opens its line names a package, never a table.
 
 Every significant change to data or to a schema takes into account:
 

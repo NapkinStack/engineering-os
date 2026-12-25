@@ -682,6 +682,7 @@ def update(root: Path, ref: str, session: str | None = None) -> int:
         for path in conflicts:
             print(f"  - {path}")
         print("      Action: in each file, keep the right version between <<<<<<< and >>>>>>>, "
+              f"then bash .nstack/install-engine.sh — the engine at {current}, which the rest and the push need —, "
               f"then nstack skills — the skills follow the playbooks —, then {_commit_steps(root)}.\n"
               "      The check-merge-conflict hook and CI reject any remaining marker.")
         print(after_merge(root, current))  # the update is made once the conflicts are resolved: the same steps
@@ -692,6 +693,8 @@ def update(root: Path, ref: str, session: str | None = None) -> int:
     if (failed := _commit_update(root, message)) is not None:
         print(f"FAIL [update] Update laid on {branch}, but {failed}\n"
               f"      Action: fix it, then {_commit_steps(root)}.")
+        print(before_push(current))
+        print(after_merge(root, current))
         return 1
 
     print(f"Branch {branch}: NapkinStack {previous} -> {current}, merged with the project's "
@@ -719,7 +722,8 @@ def update(root: Path, ref: str, session: str | None = None) -> int:
         print(note)
     if refreshed:
         print(refreshed)
-    print(f"\n{next_step(root, branch)}")
+    print(f"\n{before_push(current)}")
+    print(next_step(root, branch))
     print(after_merge(root, current))
     return 0
 
@@ -1122,12 +1126,21 @@ def change_answer(root: Path, name: str, wanted: object, was: str, session: str 
     return 0
 
 
+def before_push(current: str) -> str:
+    """The engine of the workstation that pushes the update, due before the merge, not after it (D427): an update
+    may be laid by another engine than the one installed (`uvx`, a newer tag), which attest would record and
+    pre-push refuse."""
+    return (f"Before nstack attest or the push, on this workstation: bash .nstack/install-engine.sh — the engine at "
+            f"{current}, unless it is the one installed: a record names the engine that judged, and pre-push "
+            "refuses an older version.")
+
+
 def after_merge(root: Path, current: str) -> str:
-    """What an update leaves to people once it is merged (D307, #574): each workstation's engine, which
+    """What an update leaves to people once it is merged (D307, #574): each other workstation's engine, which
     pre-push refuses behind the version the project records, and — on GitHub — the settings a version
     may add (a label, a rule), which only the person's own credential makes (ADR-0004). Said by the
     command that makes them due, every time, never done by it."""
-    steps = [f"on each workstation, bash .nstack/install-engine.sh — the engine at {current}, which the project "
+    steps = [f"on each other workstation, bash .nstack/install-engine.sh — the engine at {current}, which the project "
              "now records: pre-push refuses one behind it"]
     if forge(root) == "github":
         steps.append(f"on the forge, nstack settings — it prints what the repository lacks for {current} (a "

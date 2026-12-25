@@ -79,7 +79,7 @@ Run by `nstack plan` and `nstack fitness`; `C1`, `C9` and `C11` on a pull reques
 | `C1` | A framing document whose front matter cannot be read | `.nstack/handbook/project.md` |
 | `C2` | A charter with an unknown status, no single decider or no success criterion | `.nstack/handbook/project.md` |
 | `C3` | A cycle with no goal, no appetite, an end that is not its start plus its appetite, or an `accepted_on` that is not a date | `.nstack/handbook/project.md` |
-| `C4` | A deliverable with no id, title or state — or ready, in progress or accepted without acceptance criteria; `issues` other than a list of references such as `"#40"` | `05-workflow.md` §6; `.nstack/handbook/project.md`, *What CI checks* |
+| `C4` | A deliverable with no id, title or state — or ready, in progress or accepted without acceptance criteria; `issues` other than a list of references such as `"#40"`; `after` naming no deliverable of the cycle, or running in a loop | `05-workflow.md` §6; `.nstack/handbook/project.md`, *What CI checks* |
 | `C5` | Two accepted cycles, or an accepted cycle under a charter that is not | `.nstack/handbook/project.md` |
 | `C6` | A closed or stopped cycle with no outcome or no end date; a success criterion recorded outside a closure, twice in one, outside the charter's filled criteria, in an unknown state, or observed with no day | `.nstack/handbook/project.md` |
 | `C7` | A discovery decided with no decider, date or challenger, or a challenger still holding the template's words — or a charter with no go before it — or an adoption's go leaving an assumption unsettled | `.nstack/handbook/project.md`, `.nstack/playbooks/adoption.md` |

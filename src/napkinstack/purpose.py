@@ -229,8 +229,8 @@ PURPOSE: dict[str, tuple[str, tuple[tuple[str, str], ...]]] = {
                "or propose a project setting.",
                (("every setting", "nstack config"), ("propose a value", "nstack config hold_days 5 --session s-42"))),
     "update": ("Lays a NapkinStack version on a branch to review, or with --forge moves the project to "
-               "another forge at its own version; ends with what each workstation and the forge do once it "
-               "is merged. Use it when a newer version is published or the forge changes.",
+               "another forge at its own version; ends with what this workstation installs before the push, "
+               "and what the others and the forge do once it is merged. Use it when a newer version is published or the forge changes.",
                (("the engine's version", "nstack update --session s-42"),
                 ("a given version", "nstack update --ref v0.41.0 --session s-42"))),
 }

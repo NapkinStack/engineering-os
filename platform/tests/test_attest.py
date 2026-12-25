@@ -672,6 +672,80 @@ def test_a_check_kept_by_its_inputs_says_no_seconds(counting, monkeypatch):
     assert runs(root) == 1 and kept["kept_commit"] and kept["modules"] == [{"name": "a", "passed": True}], kept
 
 
+def test_attest_says_what_each_module_took_and_whose_e2e_did_not_run(counting, monkeypatch, capsys):
+    """D424, D425 (#791, #627): a pass whose end-to-end run said "not run here" (exit 77) read as any other."""
+    root = counting
+    base = modular(root)
+    head = git(root, "rev-parse", "HEAD")
+    [check] = [one for one in attest.CHECKS if one.name == "Module checks"]
+    for module, commit, verdict in (("a", head, "not run"), ("b", head, "passed"), ("c", base, "not run"), ("other", head, "not run")):
+        folder = root / "modules" / module / ".evidence/e2e"
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / "audit.json").write_text(json.dumps({"commit": commit, "module": module, "verdict": verdict}), encoding="utf-8")
+    with (root / ".git/info/exclude").open("a", encoding="utf-8") as file:
+        file.write(".evidence/\nmodules/other/\n")
+    step = attest.Step("count", "count runs", check.steps[0].command + r"; printf 'a\t1\t1240\nb\t1\t38\nc\t1\t0\n' >> $NSTACK_MODULES")
+    monkeypatch.setattr(attest, "CHECKS", (attest.Check("Module checks", (step,), kept=True),))
+    attest.run(root, base, None, "")
+    out = capsys.readouterr().out
+    assert "       modules: a 1240 s · b 38 s · c 0 s; e2e not run here (exit 77): a\n" in out, out
+    [ran] = records(root, head)[-1]["checks"]
+    assert [one.get("e2e") for one in ran["modules"]] == ["not run", None, None], ran
+    attest.run(root, base, None, "")  # kept on the commit
+    out = capsys.readouterr().out
+    assert "       modules: e2e not run here (exit 77): a\n" in out and " s · " not in out, out
+    main_moves(root, "modules/c/code.py")
+    attest.run(root, base, None, "")  # kept by its inputs, on another commit, whose tree holds no audit of its own
+    out = capsys.readouterr().out
+    assert "same inputs" in out and "       modules: e2e not run here (exit 77): a\n" in out and runs(root) == 1, out
+
+
+def test_a_module_whose_e2e_did_not_run_in_another_checkout_nested_here_is_not_named(counting, monkeypatch, capsys):
+    """D424: a worktree inside the checkout, at the same commit, holds a module of the same name; its audit is its own.
+    D425: with every end-to-end run made, the seconds are said alone."""
+    root = counting
+    base = modular(root)
+    folder = root / ".claude/worktrees/one/modules/a/.evidence/e2e"
+    folder.mkdir(parents=True)
+    (folder / "audit.json").write_text(json.dumps({"commit": git(root, "rev-parse", "HEAD"), "module": "a", "verdict": "not run"}),
+                                       encoding="utf-8")
+    with (root / ".git/info/exclude").open("a", encoding="utf-8") as file:
+        file.write(".claude/\n")
+    step = attest.Step("count", "count runs", r"printf 'a\t1\t1240\n' >> $NSTACK_MODULES")
+    monkeypatch.setattr(attest, "CHECKS", (attest.Check("Module checks", (step,), kept=True),))
+    assert attest.run(root, base, None, "") == 0
+    out = capsys.readouterr().out
+    assert "       modules: a 1240 s\n" in out, out
+
+
+def test_a_failed_module_check_says_no_module_line(counting, monkeypatch, capsys):
+    """D425: a failure says why it failed, and nothing beside it."""
+    root = counting
+    base = modular(root)
+    step = attest.Step("count", "count runs", r"printf 'a\t0\t12\n' >> $NSTACK_MODULES; false")
+    monkeypatch.setattr(attest, "CHECKS", (attest.Check("Module checks", (step,), kept=True),))
+    assert attest.run(root, base, None, "") == 1
+    out = capsys.readouterr().out
+    assert "FAIL [attest] Module checks" in out and "modules:" not in out, out
+
+
+@pytest.mark.parametrize("modules", ["text", 3, [1, "a", None]])
+def test_a_kept_record_whose_modules_do_not_read_says_nothing(counting, capsys, modules):
+    """D424: notes are read from a remote anyone with push access writes to."""
+    root = counting
+    base = modular(root)
+    head = git(root, "rev-parse", "HEAD")
+    attest.run(root, base, None, "")
+    record = records(root, head)[-1]
+    [check] = [one for one in record["checks"] if one["name"] == "Module checks"]
+    check["modules"] = modules
+    git(root, "notes", f"--ref={attest.NOTES}", "add", "-f", "-m", json.dumps(record), head)
+    capsys.readouterr()
+    assert attest.run(root, base, None, "") == 0
+    out = capsys.readouterr().out
+    assert "kept from the record" in out and "modules:" not in out, out
+
+
 @pytest.mark.parametrize("said", ["", r"printf 'shell\n\ta\t1\nb\t2\t3\nc\t1\tx\nd\t1\t12x\n\t1\t4\n' >> $NSTACK_MODULES",
                                   "mkdir $NSTACK_MODULES"])
 def test_a_module_line_not_readable_is_left_out_and_never_costs_the_record(tmp_path, monkeypatch, said):
