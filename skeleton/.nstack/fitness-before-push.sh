@@ -103,16 +103,18 @@ if [ -n "${NSTACK_AGENT:-}" ]; then
     fi
     # The other refs that hold one, the ref pushed apart: a push of several names the first alone.
     HOLDING=""
-    [ -z "$PUSHED" ] || HOLDING=$(beside | sed 's/^/--contains=/')
+    [ -z "$PUSHED" ] || HOLDING=$(beside | tail -n 1000 | sed 's/^/--contains=/')
     if [ -n "$HOLDING" ]; then
+      # The oldest thousand, since a command line has a limit: a ref left out is named at the next push.
       # shellcheck disable=SC2086 # one option a commit, split on purpose; a branch gone is not read
       BESIDE=$({ git for-each-ref $HOLDING refs/heads --format='%(if:equals=[gone])%(upstream:track)%(then)%(else)branch %(refname:lstrip=2)%(if)%(worktreepath)%(then) (checked out)%(end)%(end)'
         git for-each-ref $HOLDING refs/tags --format='tag %(refname:lstrip=2)'; } | sed '/^$/d; s/$/, /' | tr -d '\n')
       echo "      On refs this push does not name: ${BESIDE%, }. All are read, for a push of several"
-      echo "      refs shows this hook the first alone. Set one aside, its commits untouched:"
-      echo "      a branch: git update-ref refs/parked/<name> refs/heads/<name>, then git branch -D <name>"
-      echo "      (checked out: git switch --detach there first);"
-      echo "      a tag: git update-ref refs/parked/<name> refs/tags/<name>, then git tag -d <name>."
+      echo "      refs shows this hook the first alone. Set one aside, its commits kept — a branch, a tag"
+      echo "      (a branch checked out: git switch --detach there first):"
+      echo "        git update-ref refs/parked/heads/<name> refs/heads/<name> '' && git branch -D <name>"
+      echo "        git update-ref refs/parked/tags/<name> refs/tags/<name> '' && git tag -d <name>"
+      echo "      Refused, that name is set aside already: give another under refs/parked/."
     fi
     echo "      Why: .nstack/handbook/INSTALL.md, *The agent commits as the App*."
     exit 1
