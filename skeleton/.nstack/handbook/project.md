@@ -235,7 +235,7 @@ the GitHub App account its events were committed as, so that five agents of one 
 A person's own address names no agent, and nothing is said.
 
 **What waits for what.** A deliverable that cannot start before another of its cycle names it in the
-cycle file — `after: [D1]`. `nstack plan` shows `after D1` beside each one ready or held until D1 is
+cycle file — `after: [D1]`. Once that line is merged, `nstack plan` shows `after D1` beside each one ready or held until D1 is
 accepted or delivered, read from the current cycle and its records, and again if D1's merge is
 reverted; one dropped or deferred is shown as such. It refuses no claim: it tells a person or an
 agent choosing the next deliverable which ones are really free to start.
@@ -286,7 +286,8 @@ is the one on that remote's default branch, whatever this checkout holds. `nstac
 holds, and `--prune` the empty branches, by that same cycle, and a NOTE says when this checkout's is
 another; the cycle and its progress, `needs_you` and `cycles` stay the checkout's. `nstack deliver`
 reads the default branch's cycle too, its criteria and the issues it names included: an acceptance issue
-counts once the line naming it is merged there. A remote that is
+counts once the line naming it is merged there. `nstack unclaim` reads it too, save that a cycle
+this checkout has closed has ended its holds. A remote that is
 somebody's clone — a `git clone --shared` of a working clone — is refused: a hold pushed there is
 nobody else's. A local hub, bare or a working tree cloned from nowhere, stays a shared remote. A hold's last work is
 its newest event or commit on a branch `d30-…`; with none for `hold_days` (an answer of the

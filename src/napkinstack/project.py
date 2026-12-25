@@ -682,10 +682,10 @@ def update(root: Path, ref: str, session: str | None = None) -> int:
         for path in conflicts:
             print(f"  - {path}")
         print("      Action: in each file, keep the right version between <<<<<<< and >>>>>>>, "
+              f"then bash .nstack/install-engine.sh — the engine at {current}, which the rest and the push need —, "
               f"then nstack skills — the skills follow the playbooks —, then {_commit_steps(root)}.\n"
               "      The check-merge-conflict hook and CI reject any remaining marker.")
-        print(before_push(current))  # the update is made once the conflicts are resolved: the same steps
-        print(after_merge(root, current))
+        print(after_merge(root, current))  # the update is made once the conflicts are resolved: the same steps
         return 1
     refreshed = _refresh_skills(root)  # in the update's own commit (D252), beside the playbooks it follows
     # An agent's update carries the kernel's trailer, as every commit it makes (D135).
@@ -693,6 +693,8 @@ def update(root: Path, ref: str, session: str | None = None) -> int:
     if (failed := _commit_update(root, message)) is not None:
         print(f"FAIL [update] Update laid on {branch}, but {failed}\n"
               f"      Action: fix it, then {_commit_steps(root)}.")
+        print(before_push(current))
+        print(after_merge(root, current))
         return 1
 
     print(f"Branch {branch}: NapkinStack {previous} -> {current}, merged with the project's "
@@ -1129,8 +1131,8 @@ def before_push(current: str) -> str:
     may be laid by another engine than the one installed (`uvx`, a newer tag), which attest would record and
     pre-push refuse."""
     return (f"Before nstack attest or the push, on this workstation: bash .nstack/install-engine.sh — the engine at "
-            f"{current}, unless nstack --version says it already: a record names the engine that judged, and pre-push "
-            "refuses one behind the project.")
+            f"{current}, unless it is the one installed: a record names the engine that judged, and pre-push "
+            "refuses an older version.")
 
 
 def after_merge(root: Path, current: str) -> str:
