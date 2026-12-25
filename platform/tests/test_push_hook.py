@@ -231,6 +231,16 @@ def test_another_agent_s_commit_on_the_ref_pushed_is_refused(tmp_path):
     assert "does not name" not in result.stdout, result.stdout
 
 
+def test_a_commit_of_the_ref_pushed_is_counted_once(tmp_path):
+    """The ref pushed is a local branch too: read as named, never a second time beside the others."""
+    project, env = _repo(tmp_path)
+    subprocess.run(["git", "switch", "-q", "-c", "d1-work"], cwd=project, check=True, env=env)
+    subprocess.run(["git", "commit", "-q", "--allow-empty", "-m", "a person's"], cwd=project, check=True,
+                   env={**env, "GIT_AUTHOR_NAME": "p", "GIT_AUTHOR_EMAIL": "p@host.example"})
+    said = _hook(project, env).stdout
+    assert "FAIL [nstack] 1 commit(s)" in said and "does not name" not in said, said
+
+
 @pytest.mark.parametrize("own", [{"GIT_COMMITTER_NAME": "p", "GIT_COMMITTER_EMAIL": "p@host.example"},
                                  {"GIT_AUTHOR_EMAIL": "p@host.example"}, {"GIT_AUTHOR_NAME": "Real Name"},
                                  {"GIT_COMMITTER_NAME": "Real Name"}])
