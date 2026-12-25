@@ -864,6 +864,65 @@ def test_an_agent_s_sandbox_denies_reading_its_siblings_keys_never_their_notes(f
     assert again["permissions"]["allow"] == ["Bash(ls)"] and again["sandbox"]["filesystem"]["denyRead"] == ["~/.pgpass"], again
 
 
+def _sibling(agents: Path, name: str) -> Path:
+    (agents / name).mkdir(parents=True)
+    (agents / name / "key.pem").write_text("k", encoding="utf-8")
+    return agents / name / "key.pem"
+
+
+def test_a_sibling_whose_name_resembles_the_agent_s_is_denied_too(forge, project):
+    assert agent.add(project, "scout", browser=Browser()) == 0
+    agents = Path(os.environ["NSTACK_AGENTS_HOME"])
+    for name in ("sco", "scout-2"):
+        _sibling(agents, name)
+    denied = json.loads(agent._claude_settings("scout").read_text())["permissions"]["deny"]
+    assert {f"Read(/{agents / name / 'key.pem'})" for name in ("sco", "scout-2")} <= set(denied), denied
+
+
+def test_the_last_sibling_removed_leaves_no_denial_and_the_person_s_rules_stay(forge, project):
+    assert agent.add(project, "scout", browser=Browser()) == 0
+    agents = Path(os.environ["NSTACK_AGENTS_HOME"])
+    path = agent._claude_settings("scout")
+    assert "permissions" not in json.loads(path.read_text()), "no sibling, nothing to deny"
+    key = _sibling(agents, "checker")
+    assert json.loads(agent._claude_settings("scout").read_text())["permissions"]["deny"]
+    key.unlink()
+    assert json.loads(agent._claude_settings("scout").read_text())["permissions"]["deny"] == []
+    theirs = ["Read(//etc/x)", f"Read(/{agents}-old/**)", {"odd": 1}]
+    path.write_text(json.dumps({"permissions": {"deny": theirs}}))
+    assert json.loads(agent._claude_settings("scout").read_text())["permissions"]["deny"] == theirs
+
+
+@pytest.mark.parametrize("given", [{"permissions": "x"}, {"permissions": {"deny": "x"}}])
+def test_malformed_permissions_never_cost_the_denial(forge, project, given):
+    assert agent.add(project, "scout", browser=Browser()) == 0
+    _sibling(Path(os.environ["NSTACK_AGENTS_HOME"]), "checker")
+    path = agent._claude_settings("scout")
+    path.write_text(json.dumps(given))
+    assert len(json.loads(agent._claude_settings("scout").read_text())["permissions"]["deny"]) == 2
+
+
+def test_a_relative_agents_folder_is_denied_by_its_full_path(tmp_path, monkeypatch):
+    """`Read(/agents/…)`, one slash, is read from the settings file's folder: it would deny nothing."""
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("NSTACK_AGENTS_HOME", "agents")
+    _sibling(tmp_path / "agents", "checker")
+    denied = json.loads(agent._claude_settings("scout").read_text())["permissions"]["deny"]
+    assert denied[0] == f"Read(/{Path.cwd() / 'agents/checker/key.pem'})", denied
+
+
+@pytest.mark.parametrize("held", ["absent", "empty"])
+def test_a_key_this_session_cannot_read_is_said_never_a_traceback(forge, project, capsys, held):
+    """D406: from an agent's session, a peer's key is denied, and its sandbox shows it missing or empty."""
+    assert agent.add(project, "scout", browser=Browser()) == 0
+    key = Path(os.environ["NSTACK_AGENTS_HOME"]) / "scout/key.pem"
+    key.unlink() if held == "absent" else key.write_text("", encoding="utf-8")
+    capsys.readouterr()
+    assert agent.mint("scout") is None
+    said = capsys.readouterr().out
+    assert f"FAIL [agent] the key of scout cannot be read here: {key}" in said and "Action:" in said, said
+
+
 def test_the_person_s_keys_in_the_agent_s_settings_survive_a_run(forge, project, capsys):
     """D299, #561: run lays its own keys again and keeps the person's — model and effort set in the
     agent's file were lost at each start, and the agents ran on the person's own for a night."""
@@ -1035,6 +1094,7 @@ def test_settings_the_person_gives_claude_are_kept_and_said(forge, project, tmp_
         assert "your --settings is kept" in done.stderr
         assert f"allowedDomains needs {urllib.parse.urlsplit(forge).hostname}." in done.stderr, \
             "the person is told the hosts their own settings must open"
+        assert "other agents' keys and gh folders stay readable" in done.stderr, "and what their settings do not deny"
 
 
 def test_the_agent_s_environment_names_its_gh_for_a_guard_hook(forge, project):
