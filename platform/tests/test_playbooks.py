@@ -359,7 +359,9 @@ def test_the_loading_order_skips_what_does_not_exist_yet():
 def test_a_heavy_check_runs_under_the_project_s_named_lock(tmp_path):
     import os
     import shutil
+    import signal
     import subprocess
+    import sys
     import time
 
     tests = (SKELETON / "playbooks/tests.md").read_text(encoding="utf-8")
@@ -402,6 +404,85 @@ def test_a_heavy_check_runs_under_the_project_s_named_lock(tmp_path):
     finally:
         release.touch()
         holder.wait(timeout=10)
+    # D405, #784: a daemon the command starts never holds the lock once the command has ended
+    pidfile = tmp_path / "daemon.pid"
+    daemon = subprocess.run([locked, name, "sh", "-c", f"setsid sleep 30 </dev/null >/dev/null 2>&1 & echo $! > {pidfile}"],
+                            env=env, timeout=10)
+    assert daemon.returncode == 0
+    try:
+        assert subprocess.run([locked, name, "true"], env=env, timeout=5).returncode == 0
+    except subprocess.TimeoutExpired:
+        pytest.fail("a daemon the locked command started kept the lock after the command ended")
+    finally:
+        os.kill(int(pidfile.read_text()), 15)
+    # Killed by its pid, as `timeout` does, the wrapper stops its command and lets the lock go
+    marker = tmp_path / "still-running"
+    wrapper = subprocess.Popen([locked, name, "sh", "-c", f"touch {ready}.2; sleep 1; touch {marker}"], env=env)
+    deadline = time.monotonic() + 10
+    while not Path(f"{ready}.2").exists() and time.monotonic() < deadline:
+        time.sleep(0.05)
+    wrapper.terminate()
+    assert wrapper.wait(timeout=5) != 0, "a killed wrapper reported success"
+    assert subprocess.run([locked, name, "true"], env=env, timeout=5).returncode == 0
+    time.sleep(1.2)
+    assert not marker.exists(), "the wrapper was killed and its command ran on, out of the lock"
+    # The command keeps the caller's standard input: a check that reads it still gets it
+    fed = subprocess.run([locked, name, "cat"], env=env, input="fed\n", capture_output=True, text=True, timeout=10)
+    assert fed.stdout == "fed\n", fed
+    # A shell starts a background command with INT and QUIT ignored, and what it starts inherits that:
+    # Ctrl-C, or a test that interrupts its own program, would reach nothing
+    asked = "import signal as s; print(*(s.getsignal(x) is not s.SIG_IGN for x in (s.SIGINT, s.SIGQUIT)))"
+    heard = subprocess.run([locked, name, sys.executable, "-c", asked], env=env, capture_output=True, text=True, timeout=10)
+    alone = subprocess.run([sys.executable, "-c", asked], env=env, capture_output=True, text=True, timeout=10)
+    assert heard.stdout == alone.stdout != "", f"the locked command ignores INT or QUIT: {heard}"
+    # The caller's other open files reach the command: bats writes its report on descriptor 3
+    report = tmp_path / "report"
+    subprocess.run(["sh", "-c", f'"$0" {name} sh -c "echo ok >&3" 3> {report}', str(locked)], env=env, timeout=10, check=True)
+    assert report.read_text() == "ok\n"
+    # Stopped, a command may take its time: the lock is held until it has ended, and its code is given.
+    # An INT is the terminal's, sent to the command too: the wrapper adds nothing to it, and waits
+    for number, (sent, expected) in enumerate(((signal.SIGTERM, 7), (signal.SIGHUP, 7), (signal.SIGINT, 0),
+                                              (signal.SIGQUIT, 0))):
+        up, ended = tmp_path / f"up{number}", tmp_path / f"ended{number}"
+        slow = subprocess.Popen([locked, name, "sh", "-c", f"trap 'sleep 0.5; touch {ended}; exit 7' TERM; touch {up}; "
+                                 f"n=0; while [ $n -lt 16 ]; do sleep 0.05; n=$((n+1)); done; touch {ended}"], env=env)
+        deadline = time.monotonic() + 10
+        while not up.exists() and time.monotonic() < deadline:
+            time.sleep(0.02)
+        slow.send_signal(sent)
+        time.sleep(0.1)
+        slow.send_signal(sent)  # a second signal frees the lock no more than the first
+        assert subprocess.run([locked, name, "test", "-e", ended], env=env, timeout=10,
+                              stderr=subprocess.DEVNULL).returncode == 0, f"{sent.name}: the lock went before the command"
+        assert slow.wait(timeout=5) == expected, sent.name
+    # Ctrl-C stops the script that calls the wrapper too: a shell goes on to its next line unless what
+    # it ran died of the signal
+    up, after = tmp_path / "up-script", tmp_path / "after"
+    script = subprocess.Popen(["bash", "-c", f'"$0" {name} sh -c "touch {up}; sleep 5"; touch {after}', str(locked)],
+                              env=env, start_new_session=True)
+    deadline = time.monotonic() + 10
+    while not up.exists() and time.monotonic() < deadline:
+        time.sleep(0.02)
+    os.killpg(script.pid, signal.SIGINT)
+    assert script.wait(timeout=4) == -signal.SIGINT
+    assert not after.exists(), "Ctrl-C ended the locked command and the script that called it went on"
+    # Stopped just after its command starts, before it has noted its pid, the wrapper still stops it
+    early, ran_on = tmp_path / "early.sh", tmp_path / "ran-on"
+    early.write_text("""trap '[ "$BASH_COMMAND" != "child=\\$!" ] || kill -TERM $$' DEBUG\n""")
+    stopped = subprocess.run([locked, name, "sh", "-c", f"sleep 1; touch {ran_on}"], env={**env, "BASH_ENV": str(early)},
+                             timeout=10)
+    assert stopped.returncode != 0
+    time.sleep(1.2)
+    assert not ran_on.exists(), "stopped as its command started, the wrapper let it run on, out of the lock"
+    # A command that ends before the wrapper waits for it still gives its exit code
+    late = tmp_path / "late.sh"
+    late.write_text("""trap '[[ "$BASH_COMMAND" != "kill -0"* ]] || sleep 0.3' DEBUG\n""")
+    assert subprocess.run([locked, name, "sh", "-c", "exit 7"], env={**env, "BASH_ENV": str(late)},
+                          timeout=10).returncode == 7
+    # A caller whose input is closed gets its command run all the same
+    closed = subprocess.run(["sh", "-c", f'"$0" {name} echo ran <&-', str(locked)], env=env, capture_output=True,
+                            text=True, timeout=10)
+    assert (closed.returncode, closed.stdout) == (0, "ran\n"), closed
 
 
 def test_rehearsal_2_s_stage_5_names_what_to_check_and_what_the_test_asks() -> None:
