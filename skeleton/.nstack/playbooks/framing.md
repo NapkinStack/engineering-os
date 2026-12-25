@@ -113,7 +113,8 @@ on.
    request lists them, for the decider to see before accepting.
 
    **A deliverable that cannot start before another says so** — `after: [D1]` —, and only then: a
-   preference is no dependency. `nstack plan` shows, once the cycle is merged where there is a remote, beside each one, what it still waits for, so that
+   preference is no dependency. With a remote, once the cycle is merged (at once without one), `nstack plan` shows beside
+   each one what it still waits for, so that
    whoever takes the next one sees what is really free to start. It is said, never enforced:
    `nstack claim` refuses nothing for it, since work can often begin against a contract. One dropped
    or deferred is said so: remove it, or rethink the one that waited. One an earlier cycle delivered

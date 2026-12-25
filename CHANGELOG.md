@@ -24,16 +24,16 @@ a patch.
 
 ## v0.51.0 — 2026-12-25
 
-D423: a deliverable says which others of its cycle it waits for, and `nstack plan` shows it. D422: `nstack deliver` and `nstack unclaim` follow the default branch's cycle, as `claim` does. D424 and D425: `nstack attest` says what each module took, and whose end-to-end run did not run here. D421: B5 no longer reads a JavaScript import as a table. D427: an update says which engine to install before the push. D426 amends PDR-0029: its merge order and trains are not built.
+D423: a deliverable says which others of its cycle it waits for, and `nstack plan` shows it. D422: `nstack deliver` and `nstack unclaim` follow the default branch's cycle, as `claim` does. D424 and D425: `nstack attest` says what each module took, and whose end-to-end run did not run here. D421: B5 no longer reads a JavaScript import as a table. D427: an update says which engine to install before the push. D426 amends PDR-0029: `nstack runs`, `nstack land` and the trains are not built; the merge order stays as text.
 
 A minor: a cycle file, closed ones included, that already holds an `after` key in another form now fails C4 (D423).
 
 **In the engine**
 
 - **C4** judges `after: [D1]` on a deliverable: a list of identifiers of the same cycle, with no loop (D423).
-- **`nstack plan`** shows `after D1` beside a deliverable until D1 is accepted or delivered, and says one dropped or deferred. No claim is refused for it. `--json`, still schema 1, gains `after` in `cycles` and `waits_for` in `holds` (D423).
-- **`nstack deliver`** reads the default branch's cycle, its criteria and the issues it names; the checkout's own where that branch has none. **`nstack unclaim`** and a renewed claim read it too, from a checkout behind or without the cycle; a cycle this checkout has closed still ends its holds for `unclaim` (D422).
-- **`nstack attest`** prints, under a passed *Module checks*, each module's seconds, and names those whose end-to-end run exited 77; the record keeps it as `e2e: "not run"`. A check it kept says the second alone (D424, D425).
+- **`nstack plan`** shows `after D1` beside a ready or held deliverable until D1 is accepted or delivered, and says one dropped or deferred. No claim is refused for it. `--json`, still schema 1, gains `after` in `cycles` and `waits_for` in `holds` (D423).
+- **`nstack deliver`** reads the default branch's cycle, its criteria and the issues it names; the checkout's own where that branch has none. Its refusals say when a line counts only once merged there. **`nstack unclaim`** and a renewed claim read it too, from a checkout behind or without the cycle; `claim` judges a delivered record by it as well; a cycle this checkout has closed still ends its holds for `unclaim` (D422).
+- **`nstack attest`** prints, under a passed *Module checks*, each module's seconds, and names those whose end-to-end run exited 77; the record keeps it as `e2e: "not run"`. A check it kept names only those whose end-to-end run did not run, never seconds (D424, D425).
 - **B5** leaves out a JavaScript or TypeScript `import` or `export … from "…"` that opens its line, Vue, Svelte and Astro included. A query in the same file is still seen (D421).
 - **`nstack update`** says what this workstation installs before `nstack attest` or the push, then what the others do after the merge; on a conflict, before `nstack skills` (D427).
 
@@ -43,7 +43,7 @@ A minor: a cycle file, closed ones included, that already holds an `after` key i
 - **`07-governance.md`** §7 says how to leave one long end-to-end run to the forge and keep it a gate; `playbooks/tests.md` and `verification.md` point to it. `02-modules.md` says which forbidden links a check sees and which a review does (D424).
 - **`08-quality.md`** §8 says an import names a package, never a table (D421). **`INSTALL.md`** gives the engine's step before the push (D427).
 
-**Migration.** Search your cycle files, closed ones included, for an `after:` key: make it a list of that cycle's identifiers (`after: [D1]`), with no loop, or remove it; an empty one fails too (D423). An acceptance issue counts for `nstack deliver` once the line naming it is merged on the default branch: merge it first (D422). A script that expected `deliver` or `unclaim` to fail from a checkout behind, or without the cycle, may now see them succeed (D422). One that reads `nstack plan --json` should read `state` and `waits_for`, never `said`, which ends with `· after D1` where a deliverable waits; `holds.differs` has a shorter text (D422, D423). One that reads the output of `nstack attest` or `nstack update` meets one more line in each (D424, D425, D427). If you renamed a table or reworded an import to quiet B5, you can undo it (D421).
+**Migration.** Search your cycle files, closed ones included, for an `after:` key: make it a list of that cycle's identifiers (`after: [D1]`), with no loop, or remove it; a key with no value (`after:`) fails too, `after: []` passes (D423). An acceptance issue counts for `nstack deliver` once the line naming it is merged on the default branch: merge it first (D422). A script that expected `deliver` or `unclaim` to fail from a checkout behind, or without the cycle, may now see them succeed (D422). One that reads `nstack plan --json` should read `state` and `waits_for`, never `said`, which ends with `· after D1` where a deliverable waits; `holds.differs` has a shorter text (D422, D423). One that reads the output of `nstack attest` or `nstack update` meets one more line, two where `update` could not commit, and `update` now says *each other workstation* (D424, D425, D427). If you renamed a table or reworded an import to quiet B5, you can undo it (D421).
 
 ## v0.50.0 — 2026-12-25
 
