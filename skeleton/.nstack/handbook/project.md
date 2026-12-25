@@ -123,7 +123,9 @@ closed or stopped is a **milestone** — titled by the cycle file's heading, due
 its description carrying the line above, counts only — and each deliverable an **issue** in it: its acceptance
 criteria as a checklist, its module and state, who holds it, the pull requests that name it.
 An issue closes as *completed* when the deliverable is delivered or accepted, as *not planned* when it is
-dropped, deferred, or left unfinished by a closed cycle.
+dropped, deferred, or left unfinished by a closed cycle. Framed again under its id in a later cycle, it is shown
+there: its issue moves to that cycle's milestone and reopens. An identifier accepted in one cycle and used again
+in another is two deliverables: neither is shown, and the run says so.
 
 Nothing is maintained by hand and nothing on the forge is the plan: an issue or a milestone edited
 there is put back at the next run, and the run says it updated it — it cannot tell an edit by
