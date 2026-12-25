@@ -203,6 +203,10 @@ Detail: `.nstack/playbooks/operations.md`.
 module's database — it is the hardest form of coupling to undo, because it is invisible
 in the code.
 
+A module declares its tables in `data.owns`, named as queries write them: B5 looks for those
+names in the other modules' files. Where queries name the schema, declare it
+(`public.invoices`, found quoted or not); where both forms are written, declare both.
+
 Every significant change to data or to a schema takes into account:
 
 ```

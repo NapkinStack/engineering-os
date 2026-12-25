@@ -3135,6 +3135,75 @@ def test_plan_json_gives_what_plan_says_as_data(shared, capsys, monkeypatch):
     assert not data["checks"]["passed"] and data["checks"]["said"] and "RULES.md" in out.err, out
 
 
+def test_plan_json_gives_every_cycle_and_its_deliverables_as_data(shared, capsys):
+    """D412 (#794): a page had to parse sentences, or read the cycle files beside the engine."""
+    from napkinstack import cli
+    from test_plan import cycle, deliverable, write
+
+    marc = clone(shared, "marc")
+    write(marc, "cycles/02-before.md", cycle(
+        status="closed", outcome="shipped", ended_on="2026-10-10", goal="A first letter", deliverables=[
+            deliverable(id="D8", title="Send", state="accepted", module="mail", acceptance=["Given a, when b, then c"]),
+            deliverable(id="D9", title="Print", state="deferred", module=None, issues=["#40"])]) )
+    (marc / "docs/project/cycles/01-torn.md").write_text("no front matter\n", encoding="utf-8")
+    cli.main(["plan", "--root", str(marc), "--json"])
+    torn, before, now = json.loads(capsys.readouterr().out)["cycles"]
+    assert torn == {"number": 1, "name": "01-torn", "title": None, "goal": None, "status": None, "accepted_on": None, "start": None, "end": None,
+                    "ended_on": None, "outcome": None, "deliverables": []}
+    assert {key: before[key] for key in ("number", "name", "goal", "status", "ended_on", "outcome")} == {
+        "number": 2, "name": "02-before", "goal": "A first letter", "status": "closed", "ended_on": "2026-10-10",
+        "outcome": "shipped"}
+    assert before["deliverables"] == [
+        {"id": "D8", "title": "Send", "module": "mail", "state": "accepted", "acceptance": ["Given a, when b, then c"], "takes": []},
+        {"id": "D9", "title": "Print", "module": None, "state": "deferred", "acceptance": before["deliverables"][1]["acceptance"],
+         "takes": [40]}]
+    assert now["status"] == "accepted" and now["outcome"] is None and now["end"] == "2026-11-07", now
+    assert now["deliverables"][0]["id"] == "D1", now
+
+
+def test_plan_json_keeps_each_criterion_in_its_place_and_reads_the_real_heading(shared, capsys):
+    """An unquoted `: ` makes a criterion a mapping: dropped, it moved the number a delivery answers with."""
+    from napkinstack import cli
+
+    marc = clone(shared, "marc")
+    (marc / "docs/project/cycles/04-odd.md").write_text(
+        "---\ncycle: 4\nstatus: closed\ngoal: 2026\naccepted_on: 2026-10-01\ndeliverables:\n  - id: D7\n    title: Read\n"
+        "    acceptance:\n      - Given a, when it opens: b shows\n      - Given c, when d, then e\n"
+        "  - id: D8\n    acceptance: Given one line\n  - not a mapping\n---\n"
+        "```\n# in a fence\n```\n<!--\n# in a comment\n-->\n# Cycle 4, odd\n\n## Goal\n", encoding="utf-8")
+    cli.main(["plan", "--root", str(marc), "--json"])
+    odd = json.loads(capsys.readouterr().out)["cycles"][-1]
+    assert (odd["title"], odd["goal"], odd["accepted_on"]) == ("Cycle 4, odd", None, "2026-10-01"), odd
+    assert [one["acceptance"] for one in odd["deliverables"]] == [[None, "Given c, when d, then e"], ["Given one line"]], odd
+
+
+def test_plan_json_reads_a_deliverable_delivered_from_its_record_as_plan_does(shared, capsys, monkeypatch):
+    from napkinstack import cli
+    from napkinstack.fitness import plan
+
+    marc = clone(shared, "marc")
+    monkeypatch.setattr(plan, "delivered_in", lambda root, path, data: {"D1"} if data.get("status") == "accepted" else set())
+    cli.main(["plan", "--root", str(marc), "--json"])
+    (now,) = json.loads(capsys.readouterr().out)["cycles"]
+    assert {one["id"]: one["state"] for one in now["deliverables"]}["D1"] == "delivered", now
+
+
+def test_plan_json_gives_a_person_s_gesture_whole_and_the_terminal_cuts_it(shared, capsys):
+    from napkinstack import cli
+
+    marc = clone(shared, "marc")
+    path = marc / "docs/project/cycles/03-the-window.md"
+    gesture = "open the window, " * 15 + "then say yes"
+    path.write_text(path.read_text(encoding="utf-8") + "\n## What needs a person\n\n| Deliverable | Who | The literal gesture |\n"
+                    f"|---|---|---|\n| D1, trial | Alice | {gesture} |\n", encoding="utf-8")
+    cli.main(["plan", "--root", str(marc), "--json"])
+    data = json.loads(capsys.readouterr().out)
+    assert data["needs_you"][-1] == f"D1, trial — Alice: {gesture}", data
+    cli.main(["plan", "--root", str(marc)])
+    said = capsys.readouterr().out
+    assert "… (03-the-window.md)" in said and "then say yes" not in said, said
+
+
 def test_plan_json_keeps_the_runner_mask_off_stdout(shared, capsys, monkeypatch):
     """#767: in GitHub Actions the fetch says `::add-mask::` for the job's token — on stderr under `--json`,
     or the JSON a step parses is broken. The remote reads as GitHub's; git rewrites it to the local one."""
