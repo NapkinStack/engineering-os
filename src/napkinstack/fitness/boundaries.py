@@ -420,7 +420,9 @@ def check_code(root: Path, modules: dict[str, dict]) -> dict[str, set[str]]:
                              rf"(?:\\?[\"'`\[])?{written}\b(?!\.(?!{written}\b)\w)", text):
                     fail("B5", str(mod["path"].relative_to(root) / relative),
                          f"'{name}' accesses table '{table}' owned by '{owner}'. "
-                         f"Coupling through the database (.nstack/handbook/08-quality.md §8).")
+                         f"Coupling through the database (.nstack/handbook/08-quality.md §8).\n"
+                         f"      Action: read it through a contract '{owner}' provides (.nstack/handbook/03-contracts.md), "
+                         "or reword the line if it names no table.")
                     break
     return code
 

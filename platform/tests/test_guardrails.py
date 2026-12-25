@@ -469,6 +469,18 @@ def test_a_query_beside_an_import_of_the_same_name_is_still_seen(tmp_path, capsy
     expect(boundaries.run(tmp_path), capsys.readouterr().out, "B5", True)
 
 
+def test_the_refusal_of_a_table_read_says_what_to_do_and_no_manifest_promises_an_exception(tmp_path, capsys):
+    """D420: the template offered `data.shared`, "any exception requires a named ADR", which nothing read."""
+    write_module(tmp_path, "billing", degrade(data={"owns": ["invoices"]}))
+    write_module(tmp_path, "customers", degrade(CUSTOMERS, data={"owns": [], "shared": ["invoices"]}),
+                 {"src/query.py": 'SQL = "SELECT * FROM invoices"\n'})
+    code, said = boundaries.run(tmp_path), capsys.readouterr().out
+    expect(code, said, "B5", True)
+    assert "Action: read it through a contract 'billing' provides" in said
+    for template in (Path(boundaries.__file__).parents[1] / "templates").glob("*/MANIFEST.yaml"):
+        assert "shared:" not in template.read_text(encoding="utf-8"), template
+
+
 @pytest.mark.parametrize("line", ["import platform\n", "import platform as host\n",
                                   "from platform import release\n", "  import json, logging\n"])
 def test_a_python_import_of_the_standard_library_is_not_a_module_of_the_same_name(tmp_path, capsys, line):
