@@ -413,10 +413,11 @@ def check_code(root: Path, modules: dict[str, dict]) -> dict[str, set[str]]:
                 # `invoices`, never the table itself, unless that word is its name (`invoices.invoices`)
                 # A table declared with its schema (`public.invoices`) is read whichever part is quoted; one
                 # declared without is not looked for behind a schema, which the reader's text cannot tell
-                # from an object (`o.invoices`) (D414). `from invoices import` is Python's.
-                written = r"[\"'`\]]?\.[\"'`\[]?".join(map(re.escape, table.lower().split(".")))
-                if re.search(rf"\b(from|join|into|update|table)\s+[\"'`\[]?{written}\b"
-                             rf"(?!\.(?!{written}\b)\w|[ \t]+import\b)", text):
+                # from an object (`o.invoices`) (D414). A quote may be escaped, in a string of the code's own.
+                # `from invoices import` is Python's; `TABLE invoices IMPORT`, SQL's.
+                written = r"(?:\\?[\"'`\]])?\.(?:\\?[\"'`\[])?".join(map(re.escape, table.lower().split(".")))
+                if re.search(rf"\b(from(?!\s+{written}[ \t]+import\b)|join|into|update|table)\s+"
+                             rf"(?:\\?[\"'`\[])?{written}\b(?!\.(?!{written}\b)\w)", text):
                     fail("B5", str(mod["path"].relative_to(root) / relative),
                          f"'{name}' accesses table '{table}' owned by '{owner}'. "
                          f"Coupling through the database (.nstack/handbook/08-quality.md §8).")

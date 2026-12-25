@@ -427,7 +427,8 @@ def test_another_module_s_table_is_still_seen_before_a_full_stop(tmp_path, capsy
 
 
 @pytest.mark.parametrize("table", ["public.invoices", '"public"."invoices"', "[public].[invoices]", "`public`.`invoices`",
-                                   'public."invoices"', "PUBLIC.Invoices"])
+                                   'public."invoices"', "PUBLIC.Invoices",
+                                   r'\"public\".\"invoices\"'])
 def test_a_table_declared_with_its_schema_is_seen_however_it_is_quoted(tmp_path, capsys, table):
     """D414, #788: the owner says which schema; the reader's text alone cannot."""
     write_module(tmp_path, "billing", degrade(data={"owns": ["public.invoices"], "shared": []}))
@@ -445,11 +446,20 @@ def test_a_table_declared_with_its_schema_is_no_other_schema_s(tmp_path, capsys,
     assert boundaries.run(tmp_path) == 0, capsys.readouterr().out
 
 
-@pytest.mark.parametrize("line", ["from invoices import total\n", "    from  invoices  import (total)\n"])
+@pytest.mark.parametrize("line", ["from invoices import total\n", "    from  invoices  import (total)\n",
+                                  "from invoices\timport total\n"])
 def test_a_python_import_is_not_a_table_of_the_same_name(tmp_path, capsys, line):
     write_module(tmp_path, "billing", degrade(data={"owns": ["invoices"], "shared": []}))
     write_module(tmp_path, "customers", CUSTOMERS, {"src/run.py": line})
     assert boundaries.run(tmp_path) == 0, capsys.readouterr().out
+
+
+@pytest.mark.parametrize("line", ["ALTER TABLE invoices IMPORT TABLESPACE;\n", "SELECT * FROM invoices important;\n",
+                                  'String q = "SELECT * FROM \\"invoices\\"";\n'])
+def test_a_query_that_only_looks_like_an_import_or_escapes_its_quotes_is_seen(tmp_path, capsys, line):
+    write_module(tmp_path, "billing", degrade(data={"owns": ["invoices"], "shared": []}))
+    write_module(tmp_path, "customers", CUSTOMERS, {"src/Run.java": line})
+    expect(boundaries.run(tmp_path), capsys.readouterr().out, "B5", True)
 
 
 def test_a_query_beside_an_import_of_the_same_name_is_still_seen(tmp_path, capsys):
