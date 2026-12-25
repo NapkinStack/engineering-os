@@ -174,6 +174,14 @@ def test_what_a_deliverable_waits_for_is_judged(tmp_path, capsys, after, said):
     assert out.count("[C4]") == (1 if said else 0) and (said or "compliant") in out, out
 
 
+def test_a_closed_cycle_s_after_is_judged_as_the_rest_of_its_deliverables(tmp_path, capsys):
+    """D423: C4 judges a closed cycle's titles, states and issues; an `after` it holds is no exception."""
+    framed(tmp_path, cycles={"01.md": cycle(status="closed", outcome="completed", ended_on=TODAY.isoformat(),
+                                            deliverables=[deliverable(id="D1", after=["D9"])])})
+    code, out = plan.run(tmp_path), capsys.readouterr().out
+    assert code == 1 and "deliverable D1: after D9, and this cycle has no such deliverable" in out, out
+
+
 def test_plan_framed(tmp_path, capsys):
     framed(tmp_path, cycles={"01-first.md": cycle(), "_TEMPLATE.md": "not a cycle",
                              "00-before.md": cycle(status="closed", outcome="completed", ended_on=TODAY.isoformat()),
