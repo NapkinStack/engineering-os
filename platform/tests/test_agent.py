@@ -908,6 +908,21 @@ def test_malformed_permissions_never_cost_the_denial(forge, project, capsys, giv
     assert not path.with_name("claude-settings.json.bak").exists() and not capsys.readouterr().err, "said once"
 
 
+@pytest.mark.parametrize("given", ["x", ["Read(a)"], None, []])
+def test_malformed_permissions_are_said_once_with_no_other_agent_too(forge, project, capsys, given):
+    assert agent.add(project, "scout", browser=Browser()) == 0
+    path = agent._claude_settings("scout")
+    path.write_text(json.dumps({"permissions": given, "model": "m"}))
+    capsys.readouterr()
+    written = json.loads(agent._claude_settings("scout").read_text())
+    assert "permissions" not in written and written["model"] == "m", written
+    assert "claude-settings.json.bak" in capsys.readouterr().err
+    kept = path.with_name("claude-settings.json.bak").read_text()
+    assert json.loads(kept)["permissions"] == given
+    agent._claude_settings("scout")
+    assert not capsys.readouterr().err and path.with_name("claude-settings.json.bak").read_text() == kept, "said once"
+
+
 def test_a_relative_agents_folder_is_denied_by_its_full_path(tmp_path, monkeypatch):
     """`Read(/agents/…)`, one slash, is read from the settings file's folder: it would deny nothing."""
     monkeypatch.chdir(tmp_path)
