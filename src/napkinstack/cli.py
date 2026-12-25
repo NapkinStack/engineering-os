@@ -53,7 +53,7 @@ def _plan_json(root: Path) -> int:
             just_read = hold.fetch(root)
         except hold.Unreachable as error:
             just_read = error
-        needs = plan.needs_you(root)
+        needs = plan.needs_you(root, whole=True)
         with contextlib.redirect_stdout(io.StringIO()) as said:
             code = plan.run(root)
         cycle = plan.accepted_cycle(root)
@@ -64,6 +64,7 @@ def _plan_json(root: Path) -> int:
             "needs_you_unknown": needs if isinstance(needs, str) else None,
             "checks": {"passed": code == 0, "said": said.getvalue().strip()},
             "cycle": {"name": cycle[0].stem, "progress": plan.progress(root)} if cycle else None,
+            "cycles": plan.cycles(root),
             "project": plan.project(root),
             "holds": hold.holds(root, just_read),
             "issues": hold.issues(root, just_read),

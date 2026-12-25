@@ -236,15 +236,20 @@ A person's own address names no agent, and nothing is said.
 
 `nstack plan --json` gives the same reading as one JSON object, for a team's own status page or script,
 so that nothing parses the text. Schema 1 — a field may be added, none renamed or removed without a
-new number: `schema`; `stage` (`framed`, `unframed`, `unreadable` or null); `needs_you` (the lines, or
-null) and `needs_you_unknown` (why they cannot be said, or null); `checks` (`passed`, and `said`, the
-findings' text); `cycle` (`name`, `progress`, or null); `project` (its lines); `holds` (null with no
+new number: `schema`; `stage` (`framed`, `unframed`, `unreadable` or null); `needs_you` (the lines,
+each whole where the text cuts a long gesture, or null) and `needs_you_unknown` (why they cannot be
+said, or null); `checks` (`passed`, and `said`, the findings' text); `cycle` (`name`, `progress`, or
+null); `cycles` (every cycle file, in order: `number`, `name`, `title` — its heading —, `goal`,
+`status`, `accepted_on`, `start`, `end`, `ended_on`, `outcome`, and `deliverables`, each `{id, title,
+module, state, acceptance, takes}` — the state `nstack plan` counts, `delivered` read from the
+records; `acceptance` one entry per criterion, in its order; null where the file says nothing
+readable, such as a criterion holding `: ` and written without quotes); `project` (its lines); `holds` (null with no
 accepted cycle, else `cycle`, `remote`, `stale_after_days`, `unread` — why the holds were not read, or
 null —, `held`, `stale`, `deliverables`, `merged` and `empty_starts` — each a line as the text says
-it —, `shallow`); `issues`. Each of `deliverables` and `issues` is `{id, state, person, agents,
+it —, `shallow`); `issues`. Each of `holds.deliverables` and `issues` is `{id, state, person, agents,
 sessions, since, last_worked, said}` — `id` a string for a deliverable (`D3`), a number for an issue
 (`40`); `person` null when free —, `state` one of `free`, `held`, `stale`, `ended`, `delivered`,
-times in UTC (`2026-12-14T08:00:00Z`); a deliverable's also has `takes`, the issue numbers its `issues:` names (`[40]`, or `[]`). The exit is
+times in UTC (`2026-12-14T08:00:00Z`); one of `holds.deliverables` also has `takes`, the issue numbers its `issues:` names (`[40]`, or `[]`). The exit is
 the plan's checks', as without `--json`.
 
 An empty branch its claim started for another title of the same id — an earlier cycle's `D30` —
