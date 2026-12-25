@@ -639,6 +639,49 @@ def test_a_passed_module_check_is_kept_for_the_same_commit_base_and_engine(tmp_p
     assert attest.run(root, "HEAD", None, "") == 0 and runs(root) == 3
 
 
+def test_the_record_says_each_module_s_result_and_seconds_absent_when_kept(tmp_path, monkeypatch):
+    """D415 (#627, PDR-0029 §4.1): what each module cost and whether it passed was in no field, only in capped output."""
+    root = tmp_path / "p"
+    root.mkdir()
+    head = project(root)
+    said = r"printf 'shell\t1\t42\ncalendar\t0\t7\n' >> $NSTACK_MODULES"
+    monkeypatch.setattr(attest, "CHECKS", (attest.Check("Passes", (attest.Step("echo", "say it", "echo all good"),)),
+                                           attest.Check("Module checks", (attest.Step("m", "m", said),), kept=True)))
+    monkeypatch.setattr(attest.provenance, "engine", lambda: ("0.17.0", None))
+    monkeypatch.setenv("NSTACK_MODULES", str(tmp_path / "inherited"))
+    attest.run(root, "HEAD", None, "")
+    passes, checks = records(root, head)[-1]["checks"]
+    assert checks["modules"] == [{"name": "shell", "passed": True, "seconds": 42},
+                                 {"name": "calendar", "passed": False, "seconds": 7}], checks
+    assert "modules" not in passes and not (tmp_path / "inherited").exists()
+    attest.run(root, "HEAD", None, "")  # kept on the commit: a time that was not spent again is not said again
+    kept = records(root, head)[-1]["checks"][1]
+    assert kept["kept_from"] and kept["modules"] == [{"name": "shell", "passed": True}, {"name": "calendar", "passed": False}], kept
+
+
+def test_a_check_kept_by_its_inputs_says_no_seconds(counting, monkeypatch):
+    root = counting
+    base = modular(root)
+    [check] = [one for one in attest.CHECKS if one.name == "Module checks"]
+    step = attest.Step("count", "count runs", check.steps[0].command + r"; printf 'a\t1\t9\n' >> $NSTACK_MODULES")
+    monkeypatch.setattr(attest, "CHECKS", (attest.Check("Module checks", (step,), kept=True),))
+    attest.run(root, base, None, "")
+    main_moves(root, "modules/c/code.py")
+    attest.run(root, base, None, "")
+    [kept] = records(root, git(root, "rev-parse", "HEAD"))[-1]["checks"]
+    assert runs(root) == 1 and kept["kept_commit"] and kept["modules"] == [{"name": "a", "passed": True}], kept
+
+
+@pytest.mark.parametrize("said", ["", r"printf 'shell\n\ta\t1\nb\t2\t3\nc\t1\tx\n' >> $NSTACK_MODULES",
+                                  "mkdir $NSTACK_MODULES"])
+def test_a_module_line_not_readable_is_left_out_and_never_costs_the_record(tmp_path, monkeypatch, said):
+    """A project whose check-modules.sh predates the field writes nothing."""
+    head = project(tmp_path)
+    monkeypatch.setattr(attest, "CHECKS", (attest.Check("Module checks", (attest.Step("m", "m", said or "true"),), kept=True),))
+    assert attest.run(tmp_path, "HEAD", None, "") == 0
+    assert "modules" not in records(tmp_path, head)[0]["checks"][0]
+
+
 @pytest.mark.parametrize("change", ["a failure", "an engine from a dirty checkout"])
 def test_a_module_check_runs_again_when_anything_it_read_may_differ(tmp_path, monkeypatch, change):
     root = tmp_path / "p"

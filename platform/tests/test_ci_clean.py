@@ -6,6 +6,8 @@ hosted machines are thrown away after each job, a self-hosted runner keeps what 
 What the script does with a failing module is run by platform/tests/run.sh.
 """
 
+import os
+import subprocess
 from pathlib import Path
 
 import yaml
@@ -44,3 +46,30 @@ def test_the_script_cleans_on_a_self_hosted_runner_only():
 
 def test_the_module_template_offers_the_verb():
     assert "#  clean:" in TEMPLATE.read_text(encoding="utf-8")
+
+
+def test_the_script_writes_each_module_s_result_and_seconds_where_attest_asks(tmp_path):
+    """D415 (#627, PDR-0029 §4.1): a file of its own, never read from the log, where a module may print anything."""
+    (tmp_path / "bin").mkdir()
+    fake = tmp_path / "bin/nstack"
+    fake.write_text("#!/usr/bin/env bash\n"
+                    "case \"$1 $2\" in\n"
+                    "  'modules --root') printf 'slow\\tm/slow\\nbad\\tm/bad\\n';;\n"
+                    "  'test slow') sleep 1.1;;\n"
+                    "  'test bad') exit 1;;\n"
+                    "esac\n", encoding="utf-8")
+    fake.chmod(0o755)
+    git = ["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid"]
+    subprocess.run([*git, "init", "-q"], cwd=tmp_path, check=True)
+    for name in ("slow", "bad"):
+        (tmp_path / "m" / name).mkdir(parents=True)
+        (tmp_path / "m" / name / "MANIFEST.yaml").write_text("module:\n  criticality: standard\n", encoding="utf-8")
+    subprocess.run([*git, "commit", "-q", "--allow-empty", "-m", "one"], cwd=tmp_path, check=True)
+    env = {**os.environ, "PATH": f"{tmp_path / 'bin'}{os.pathsep}{os.environ['PATH']}", "BASE": "HEAD"}
+    env.pop("NSTACK_MODULES", None)
+    plain = subprocess.run(["bash", str(SCRIPT)], cwd=tmp_path, env=env, capture_output=True, text=True)
+    assert plain.returncode == 1 and "Module checks failed: bad." in plain.stdout and not plain.stderr, plain
+    said = tmp_path / "said"
+    subprocess.run(["bash", str(SCRIPT)], cwd=tmp_path, env={**env, "NSTACK_MODULES": str(said)}, capture_output=True)
+    slow, bad = (line.split("\t") for line in said.read_text(encoding="utf-8").splitlines())
+    assert slow[:2] == ["slow", "1"] and 1 <= int(slow[2]) < 30 and bad[:2] == ["bad", "0"], (slow, bad)
