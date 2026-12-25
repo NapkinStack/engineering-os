@@ -862,13 +862,15 @@ echo "-> init: before a push, the project's fitness functions run, and a fault s
 if ! OUT=$(cd "$CLONE" && pre-commit run nstack-fitness --hook-stage pre-push --all-files 2>&1); then
   echo "FAIL: the pre-push fitness hook refuses a project that passes."; echo "$OUT"; exit 1
 fi
+# The commit pushed is judged, never the working tree (D408): the fault is committed, as a push carries it.
 printf 'Notes kept in /%s/someone/notes.\n' home > "$CLONE/notes.md"; git -C "$CLONE" add notes.md
+git -C "$CLONE" "${GIT_ID[@]}" commit -q -m "notes"
 if OUT=$(cd "$CLONE" && pre-commit run nstack-fitness --hook-stage pre-push --all-files 2>&1); then
   echo "FAIL: the pre-push fitness hook let a fault of hygiene through."; echo "$OUT"; exit 1
 fi
 grep_text "$OUT" -qF "FAIL [H1] notes.md:1" \
   || { echo "FAIL: the pre-push hook does not say the fault."; echo "$OUT"; exit 1; }
-git -C "$CLONE" rm -q --cached notes.md; rm "$CLONE/notes.md"
+git -C "$CLONE" reset -q --hard HEAD~1
 
 echo "-> new-module: in the project, the module passes fitness and hooks with no imposed stack (criterion 3)"
 nstack new-module demo acme/demo-team standard --root "$CLONE" >/dev/null
