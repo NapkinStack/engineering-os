@@ -59,7 +59,6 @@ consumes: []
 # queries name its schema, declare it so (public.invoices); where both are written, declare both.
 data:
   owns: []
-  shared: []                     # any exception requires a named ADR
 
 # Significant external dependencies.
 # Each one declares its exit strategy (.nstack/handbook/06-decisions.md §3).

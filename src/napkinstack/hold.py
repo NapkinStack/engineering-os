@@ -826,26 +826,51 @@ def _iso(at: int) -> str | None:
     return datetime.datetime.fromtimestamp(at, datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ") if at else None
 
 
+def _cycle_held(root: Path, name: str | None) -> tuple[Path, dict, str | None] | None:
+    """The accepted cycle its holds are judged by, and why this checkout's own is not it, or None. With a
+    remote it is the default branch's, just fetched, as `claim` reads it: a checkout behind said a hold just
+    taken had ended (D418). Where that branch has none, the checkout's own is shown, and said."""
+    here = plan.accepted_cycle(root)
+    there = _accepted_cycle_at(root, f"{MIRROR}/base") if name else None
+    if there:
+        same_cycle = here and (here[0].name, here[1]) == (there[0].name, there[1])
+        return root / there[0], there[1], None if same_cycle else (
+            f"the holds follow the cycle on {name}'s default branch, and this checkout's is not the same: "
+            "it is behind, or changes the cycle in a branch not merged yet; merge the default branch here before nstack deliver, "
+            "which reads this checkout's cycle")
+    return here and (*here, f"{name}'s default branch has no accepted cycle: this one is the checkout's own, which is "
+                     "behind, or not merged there yet; nothing in it can be claimed" if name else None)
+
+
 def holds(root: Path, just_read=_NOT_READ) -> dict | None:
     """Who holds what in the accepted cycle, as data — `show` prints it, `nstack plan --json` gives it;
-    None when no cycle is accepted. `unread`: why the holds could not be read, else None."""
-    cycle = plan.accepted_cycle(root)
-    if cycle is None:
-        return None
-    path, data = cycle
-    days = limit(root)
-    found_all = {"cycle": path.stem, "remote": None, "stale_after_days": days, "unread": None, "held": 0, "stale": 0,
-                 "deliverables": [], "merged": [], "shallow": False, "empty_starts": []}
+    None when no cycle is accepted. `unread`: why the holds could not be read, else None; `differs`: why the
+    checkout's cycle is not the one they follow, else None (D418)."""
+    unread = None
     try:
         name = fetch(root) if just_read is _NOT_READ else just_read
         if isinstance(name, Unreachable):
             raise name
     except Unreachable as error:
-        found_all["unread"] = str(error)
+        name, unread = None, str(error)
+    cycle = _cycle_held(root, name)
+    if cycle is None:
+        return None
+    path, data, differs = cycle
+    days = limit(root)
+    found_all = {"cycle": path.stem, "remote": None, "stale_after_days": days, "unread": unread, "differs": differs, "held": 0, "stale": 0,
+                 "deliverables": [], "merged": [], "shallow": False, "empty_starts": []}
+    if unread:
         return found_all
     found_all["remote"] = name
     items = data.get("deliverables")
-    read_merges = _read_merges(root, name, data, path)
+    # a merge a person named with `deliver --merged` is read with the others
+    named: dict[str, set[str]] = {}
+    for item in items if isinstance(items, list) else []:
+        if isinstance(item, dict) and item.get("id"):
+            for sha in read(root, path.stem, str(item["id"])).merged:
+                named.setdefault(sha, set()).add(str(item["id"]).upper())
+    read_merges = _read_merges(root, name, data, path, named)
     merges = read_merges.live
     rows = found_all["deliverables"]
     for item in items if isinstance(items, list) else []:
@@ -854,7 +879,7 @@ def holds(root: Path, just_read=_NOT_READ) -> dict | None:
         ident, state = str(item.get("id")), item.get("state")
         found = read(root, path.stem, ident)
         if found.recorded and plan.one_of(state, TAKEABLE):
-            if _stands(root, name, path.stem, ident, found, read_merges):
+            if _stands(root, name, path.stem, ident, found, read_merges, (path, data)):
                 rows.append(entry(ident, "delivered", found, _recorded_said(found)))
             else:
                 rows.append(entry(ident, "free", Hold(), "free — delivered, then a merge it names was reverted: back in work"))
@@ -877,9 +902,14 @@ def holds(root: Path, just_read=_NOT_READ) -> dict | None:
     # The issues a deliverable takes up, beside it (#776): where the subject filed before the cycle went.
     takes = {str(item.get("id")): plan.taken(item) for item in (items if isinstance(items, list) else [])
              if isinstance(item, dict)}
+    found_all["shallow"] = _shallow(root)
+    line = f"{MIRROR}/base" if name else "refs/heads/main"  # the one `_read_merges` reads
+    known = (not found_all["shallow"] and plan.as_date(data.get("start")) is not None
+             and _git(root, "rev-parse", "--verify", "--quiet", line).returncode == 0)
     for row in rows:
         row["takes"] = takes.get(row["id"], [])
-    found_all["shallow"] = _shallow(root)
+        row["merges"] = [{"commit": sha, "pull_request": int(pull) if pull else None}
+                         for sha, pull in merges.get(row["id"].upper(), [])] if known else None
     found_all["merged"] = [] if found_all["shallow"] else [one.strip() for one in _merged(path.stem, root, merges, items)]
     found_all["empty_starts"] = [one.strip() for one in _empty_starts(root, name, items if isinstance(items, list) else [])]
     return found_all
@@ -904,6 +934,8 @@ def show(root: Path) -> int:
     print("\n".join(f"  {one['id']}  {one['said']}"
                     + (" · takes " + ", ".join(f"#{n}" for n in one["takes"]) if one["takes"] else "")
                     for one in found["deliverables"]) or "  no ready deliverable")
+    if found["differs"]:
+        print(f"  NOTE: {found['differs']}.")
     if found["merged"]:
         print("\nMerged, not recorded as delivered — read from commit titles, no approval checked; once every "
               "criterion holds: nstack deliver D<n> --held '#<pull request>':")
@@ -982,7 +1014,7 @@ def prune_starts(root: Path) -> int:
     except Unreachable as error:
         print(f"FAIL [hold] the remote cannot be read.\n      {error}{_then(error, 'check it, then again.')}")
         return 1
-    cycle = plan.accepted_cycle(root)
+    cycle = _cycle_held(root, name)
     items = (cycle[1].get("deliverables") if cycle else None) or []
     removed, kept = _remove_starts(root, name, _empty_start_branches(root, name, items if isinstance(items, list) else []))
     if removed or not kept:
@@ -1125,7 +1157,7 @@ def _accepted_at(root: Path, base: str, path: Path, since: float) -> str | None:
 
 
 def _read_merges(root: Path, name: str | None, data: dict, path: Path | None = None,
-                 named: dict[str, str] | None = None) -> Merges:
+                 named: dict[str, set[str]] | None = None) -> Merges:
     """Every change of the whole main line, whatever its date (`--since` stops at the first older
     commit, and reads the date in the machine's timezone), alive or undone; those since the cycle
     started, in UTC, are its merges (#328), an id carried over answering for its own alone.
@@ -1139,7 +1171,7 @@ def _read_merges(root: Path, name: str | None, data: dict, path: Path | None = N
     commit that accepted it on the default branch: the morning's are the cycle before's (#631).
     Accepted on another day, its start alone bounds it.
 
-    `named` — a full commit to a deliverable — is what a person named with `deliver --merged` (#666):
+    `named` — a full commit to its deliverables — is what a person named with `deliver --merged` (#666):
     that commit is read as a merge of it, as if its title said so."""
     named = named or {}
     found, start = Merges(), plan.as_date(data.get("start"))
@@ -1175,7 +1207,7 @@ def _read_merges(root: Path, name: str | None, data: dict, path: Path | None = N
                 change.alive = id(change) in back
                 if not change.alive:
                     change.undid.add(sha)
-            idents = _delivers(subject, body) | ({named[sha]} if sha in named else set())
+            idents = _delivers(subject, body) | named.get(sha, set())
             if idents:
                 changes.append(_Change(sha, own, _plain(subject), idents, before))
             continue
@@ -1223,17 +1255,19 @@ def _shallow(root: Path) -> bool:
     return _git(root, "rev-parse", "--is-shallow-repository").stdout.strip() == "true"
 
 
-def _stands(root: Path, name: str | None, cycle: str, ident: str, found: Hold, merges: Merges | None = None) -> bool:
+def _stands(root: Path, name: str | None, cycle: str, ident: str, found: Hold, merges: Merges | None = None,
+            at: tuple[Path, dict] | None = None) -> bool:
     """A record stands until a merge it names is seen reverted, or every merge of the deliverable is;
-    only what is seen takes it down: a shallow clone, a `start` moved or removed never do."""
+    only what is seen takes it down: a shallow clone, a `start` moved or removed never do. `at`: the cycle, where
+    it is not the checkout's."""
     if not found.recorded:
         return False
     if _shallow(root):
         return True
     if merges is None or found.merged:  # a merge named with --merged is read only with its name
-        path = next((one for one in plan.cycle_files(root) if one.stem == cycle), None)
-        merges = _read_merges(root, name, plan.read_front_matter(path)[0] or {}, path,
-                              {sha: ident.upper() for sha in found.merged}) if path else Merges()
+        path = at[0] if at else next((one for one in plan.cycle_files(root) if one.stem == cycle), None)
+        merges = _read_merges(root, name, at[1] if at else plan.read_front_matter(path)[0] or {}, path,
+                              {sha: {ident.upper()} for sha in found.merged}) if path else Merges()
     ident = ident.upper()
     live, gone = merges.live.get(ident, []), merges.reverted.get(ident, [])
     if not gone:
@@ -1318,7 +1352,7 @@ def deliver(root: Path, ident: str, given: list[str], session: str | None = None
     if isinstance(claimed, str):
         print(f"FAIL [deliver] {claimed}")
         return 1
-    current, seen = read(root, cycle, ident), _read_merges(root, name, data, path, claimed)
+    current, seen = read(root, cycle, ident), _read_merges(root, name, data, path, {sha: {one} for sha, one in claimed.items()})
     merges = seen.live
     for sha in claimed:  # each named merge is one of this cycle's, alive (#666)
         if any(one[0] == sha for one in seen.reverted.get(ident, [])):

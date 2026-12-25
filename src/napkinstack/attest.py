@@ -595,6 +595,26 @@ def _fresh(root: Path, at: str, run_base: str | None, base_commit: str | None) -
     return moved.returncode == 0 and int(moved.stdout.strip() or 0) <= FRESH_COMMITS
 
 
+def _modules(path: Path) -> list[dict]:
+    """What the module checks wrote of each module (check-modules.sh): name, 1 or 0, whole seconds (PDR-0029
+    §4.1). A file of its own, never the log: a module may print anything there. A line in another form is left out."""
+    try:
+        lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+    except OSError:
+        return []  # nothing said: a check of another kind, or a project whose script predates it
+    return [{"name": name, "passed": passed == "1", "seconds": int(seconds)}
+            for name, passed, seconds in (line.split("\t") for line in lines if line.count("\t") == 2)
+            if name and passed in ("0", "1") and re.fullmatch(r"[0-9]{1,9}", seconds)]
+
+
+def _unspent(check: dict) -> dict:
+    """A kept check, without the seconds its modules took: that time was spent once, by the run it is kept from."""
+    if not isinstance(check.get("modules"), list):
+        return check
+    return {**check, "modules": [{key: value for key, value in one.items() if key != "seconds"}
+                                 for one in check["modules"] if isinstance(one, dict)]}
+
+
 def _by_inputs(root: Path, base: str, digest: str | None, check: Check, engine: str, origin: str | None,
                base_commit: str | None, who: str, said: str | None) -> dict | None:
     """The check as a passed run on this branch's history left it, when what it reads is the same
@@ -616,7 +636,7 @@ def _by_inputs(root: Path, base: str, digest: str | None, check: Check, engine: 
         run_base = found.get("kept_base") or record.get("base_commit")
         if not _fresh(root, first, run_base, base_commit):
             continue
-        return {**found, "kept_from": first, "kept_commit": found.get("kept_commit") or commit, "kept_base": run_base}
+        return {**_unspent(found), "kept_from": first, "kept_commit": found.get("kept_commit") or commit, "kept_base": run_base}
     return None
 
 
@@ -638,7 +658,7 @@ def _kept(previous: dict | None, check: Check, engine: str, origin: str | None, 
         return None  # kept by its inputs from another commit: its freshness is _by_inputs' to judge (D223)
     if root is not None and kept_from_voided(root, found, str(previous.get("commit", ""))):
         return None  # kept, on this commit, from a run since voided: a clone that had not seen the void (#429)
-    return {**found, "kept_from": found.get("kept_from") or previous.get("at")}
+    return {**_unspent(found), "kept_from": found.get("kept_from") or previous.get("at")}
 
 
 def _kept_steps(previous: dict | None, check: Check, engine: str, origin: str | None, base_commit: str | None,
@@ -1106,7 +1126,8 @@ def run(root: Path, base: str, body_file: Path | None, labels: str | None, accep
                       flush=True)
             digest = inputs(root, base, json.dumps([engine, unplaced(origin, root), origin is None, who]))
             env["NSTACK_INPUTS"] = digest or ""  # the head's, for pr-check's T4 while this record is made (D223)
-            for check in CHECKS:
+            for number, check in enumerate(CHECKS):
+                env["NSTACK_MODULES"] = str(Path(tmp, f"modules-{number}").resolve())  # where this check says its modules
                 kept = _kept(previous, check, engine, origin, base_commit, who, unplaced(origin, root), root)
                 if kept is not None:
                     results.append(kept)
@@ -1148,6 +1169,7 @@ def run(root: Path, base: str, body_file: Path | None, labels: str | None, accep
                            and all(step["exit"] in (0, WAITING) for step in steps))
                 results.append({"name": check.name, "passed": passed, "steps": steps,
                                 **({"waiting": True} if waiting else {}),
+                                **({"modules": said} if (said := _modules(Path(env["NSTACK_MODULES"]))) else {}),
                                 **({"inputs": digest} if check.kept and digest else {})})
                 failed = "" if waiting else "; ".join(f"{s['label']} exited {s['exit']}" for s in steps if s["exit"])
                 # D358 (#696): a kept check's pass says it ran, so that a landing's cost is read, not timed.

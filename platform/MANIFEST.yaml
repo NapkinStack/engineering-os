@@ -12,7 +12,6 @@ provides: []
 consumes: []
 data:
   owns: []
-  shared: []
 dependencies:
   - name: PyYAML
     purpose: "Reading the manifests from the fitness functions"

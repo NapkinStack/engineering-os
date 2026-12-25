@@ -125,7 +125,7 @@ criteria as a checklist, its module and state, who holds it, the pull requests t
 An issue closes as *completed* when the deliverable is delivered or accepted, as *not planned* when it is
 dropped, deferred, or left unfinished by a closed cycle. Framed again in a later cycle under its id and its title, it
 is shown there: its issue moves to that cycle's milestone and reopens. Any other identifier used twice — accepted
-earlier, under another title, in two cycles still running — is two deliverables: neither is shown, and the run says so.
+earlier, under another title, in two cycles still running, twice in one cycle — is two deliverables: neither is shown, and the run says so.
 
 Nothing is maintained by hand and nothing on the forge is the plan: an issue or a milestone edited
 there is put back at the next run, and the run says it updated it — it cannot tell an edit by
@@ -234,23 +234,28 @@ What is said of a hold also names its **agent** — `held by @alice, agent shop-
 the GitHub App account its events were committed as, so that five agents of one person read apart.
 A person's own address names no agent, and nothing is said.
 
-`nstack plan --json` gives the same reading as one JSON object, for a team's own status page or script,
-so that nothing parses the text. Schema 1 — a field may be added, none renamed or removed without a
-new number: `schema`; `stage` (`framed`, `unframed`, `unreadable` or null); `needs_you` (the lines,
-each whole where the text cuts a long gesture, or null) and `needs_you_unknown` (why they cannot be
-said, or null); `checks` (`passed`, and `said`, the findings' text); `cycle` (`name`, `progress`, or
-null); `cycles` (every cycle file, in order: `number`, `name`, `title` — its heading —, `goal`,
-`status`, `accepted_on`, `start`, `end`, `ended_on`, `outcome`, and `deliverables`, each `{id, title,
-module, state, acceptance, takes}` — the state `nstack plan` counts, `delivered` read from the
-records; `acceptance` one entry per criterion, in its order; null where the file says nothing
-readable, such as a criterion holding `: ` and written without quotes); `project` (its lines); `holds` (null with no
-accepted cycle, else `cycle`, `remote`, `stale_after_days`, `unread` — why the holds were not read, or
-null —, `held`, `stale`, `deliverables`, `merged` and `empty_starts` — each a line as the text says
-it —, `shallow`); `issues`. Each of `holds.deliverables` and `issues` is `{id, state, person, agents,
+`nstack plan --json` gives the same reading as one JSON object, for a team's own status page or
+script, so that nothing parses the text. Schema 1 — a field may be added, none renamed or removed
+without a new number: `schema`; `stage` (`framed`, `unframed`, `unreadable` or null); `needs_you`
+(the lines, each whole where the text cuts a long gesture, or null) and `needs_you_unknown` (why
+they cannot be said, or null); `checks` (`passed`, and `said`, the findings' text); `cycle` (`name`,
+`progress`, or null); `cycles` (every cycle file, in order: `number`, `name`, `title` — its heading
+—, `goal`, `status`, `accepted_on`, `start`, `end`, `ended_on`, `outcome`, and `deliverables`, each
+`{id, title, module, state, acceptance, takes}` — the state `nstack plan` counts, `delivered` read
+from the records; `acceptance` one entry per criterion, in its order; null where the file says
+nothing readable, such as a criterion holding `: ` and written without quotes); `project` (its
+lines); `holds` (null with no accepted cycle, here or on the default branch, else `cycle`, `remote`,
+`stale_after_days`, `unread` — why the holds were not read, or null —, `differs` — why this
+checkout's cycle is not the default branch's, which the holds follow when it has one, or null —,
+`held`, `stale`, `deliverables`, `merged` and `empty_starts` — each a line as the text says it —,
+`shallow`); `issues`. Each of `holds.deliverables` and `issues` is `{id, state, person, agents,
 sessions, since, last_worked, said}` — `id` a string for a deliverable (`D3`), a number for an issue
 (`40`); `person` null when free —, `state` one of `free`, `held`, `stale`, `ended`, `delivered`,
-times in UTC (`2026-12-14T08:00:00Z`); one of `holds.deliverables` also has `takes`, the issue numbers its `issues:` names (`[40]`, or `[]`). The exit is
-the plan's checks', as without `--json`.
+times in UTC (`2026-12-14T08:00:00Z`); one of `holds.deliverables` also has `takes`, the issue
+numbers its `issues:` names (`[40]`, or `[]`), and `merges`, its merges since the cycle started,
+reverted ones left out, each `{commit, pull_request}` — the number the commit's title gives, or null
+—, null when they cannot be read (a shallow clone, a cycle with no start, no remote and no branch
+`main`). The exit is the plan's checks', as without `--json`.
 
 An empty branch its claim started for another title of the same id — an earlier cycle's `D30` —
 is never this deliverable's work: the claim makes its own beside it. Nor is a `d30-…` branch titled
@@ -270,7 +275,10 @@ ending `(D<n>)` or a lot's `(D<n>, D<m>)`, a part letter or a marked part allowe
 
 The hold is a branch of the shared remote, `nstack/hold/<cycle>/D30`, whose commits are its
 events; the remote takes the first of two claims and refuses the second. The cycle a claim reads
-is the one on that remote's default branch, whatever this checkout holds. A remote that is
+is the one on that remote's default branch, whatever this checkout holds. `nstack plan` lists the
+holds, and `--prune` the empty branches, by that same cycle, and a NOTE says when this checkout's is
+another; the cycle and its progress, `needs_you` and `cycles` stay the checkout's, and `nstack deliver`
+reads the checkout's too: bring it up to date first. A remote that is
 somebody's clone — a `git clone --shared` of a working clone — is refused: a hold pushed there is
 nobody else's. A local hub, bare or a working tree cloned from nowhere, stays a shared remote. A hold's last work is
 its newest event or commit on a branch `d30-…`; with none for `hold_days` (an answer of the
