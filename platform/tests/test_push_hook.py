@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import os
 import subprocess
+import time
 from pathlib import Path
 
 import pytest
@@ -598,3 +599,77 @@ def test_a_clean_tree_at_the_commit_pushed_is_judged_in_place_and_nothing_is_lef
         "manifests", ".", "boundaries", ".", "plan", ".", "hygiene", "."]
     assert _git(project, env, "worktree", "list", "--porcelain").count("worktree ") == 1, "a worktree left"
     assert _git(project, env, "status", "--porcelain") == "", "a file left in the project"
+
+
+def _dirty(project: Path) -> None:
+    (project / "draft").write_text("not committed\n", encoding="utf-8")
+
+
+def _left(project: Path) -> list[str]:
+    folder = project / ".git" / "nstack"
+    return sorted(path.name for path in folder.iterdir()) if folder.is_dir() else []
+
+
+def test_where_git_makes_no_worktree_the_files_here_are_judged_and_the_hook_says_so(tmp_path):
+    """An agent tool's sandbox keeps `.git/worktrees` read-only (`playbooks/verification.md`): a push
+    beside a file left uncommitted is judged as it was before D408, never refused for that file."""
+    project, env = _judging(tmp_path)
+    _dirty(project)
+    (project / ".git" / "worktrees").write_text("no folder can be made here\n", encoding="utf-8")
+    result = _pushing(project, env)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "Judged: the files here, not the commit pushed" in result.stdout, result.stdout
+    assert "CI judges the commit" in result.stdout and "Judged: the commit pushed" not in result.stdout
+    assert (tmp_path / "checks").read_text(encoding="utf-8").split()[1] == "."
+    assert (project / "draft").exists() and (project / ".git" / "HEAD").exists(), "the clone is left as it was"
+    assert _left(project) == []
+    (project / "FAULT").write_text("not committed\n", encoding="utf-8")
+    assert _pushing(project, env).returncode == 1, "judged in place, the files here count"
+
+
+def test_no_hook_of_the_project_runs_on_the_commit_judged_apart(tmp_path):
+    project, env = _judging(tmp_path)
+    for name in ("post-checkout", "post-index-change"):
+        hook = project / ".git" / "hooks" / name
+        hook.parent.mkdir(exist_ok=True)
+        hook.write_text(f'#!/bin/sh\ncase "$PWD" in */nstack/pushed*) echo {name} >> "{tmp_path}/ran";; esac\n',
+                        encoding="utf-8")
+        hook.chmod(0o755)
+    _dirty(project)
+    result = _pushing(project, env)
+    assert result.returncode == 0 and "Judged: the commit pushed" in result.stdout, result.stdout + result.stderr
+    assert not (tmp_path / "ran").exists(), (tmp_path / "ran").read_text(encoding="utf-8")
+
+
+def test_a_push_from_a_linked_worktree_leaves_the_clone_and_its_worktrees_as_they_were(tmp_path):
+    """Git hands the hook of a linked worktree its GIT_DIR. A worktree whose folder is away (a drive not
+    mounted) keeps its registration."""
+    project, env = _judging(tmp_path)
+    _git(project, env, "worktree", "add", "-q", "-b", "away", str(tmp_path / "away"))
+    (tmp_path / "away").rename(tmp_path / "unmounted")
+    linked = tmp_path / "linked"
+    _git(project, env, "worktree", "add", "-q", "-b", "side", str(linked))
+    (project / ".git" / "nstack").mkdir(exist_ok=True)
+    (project / ".git" / "nstack" / "attest").write_text("kept\n", encoding="utf-8")
+    _dirty(linked)
+    before = _git(project, env, "worktree", "list", "--porcelain")
+    result = _pushing(linked, {**env, "GIT_DIR": str(project / ".git" / "worktrees" / "linked")})
+    assert result.returncode == 0 and "Judged: the commit pushed" in result.stdout, result.stdout + result.stderr
+    assert _git(project, env, "worktree", "list", "--porcelain") == before
+    assert _left(project) == ["attest"]
+
+
+def test_a_push_stopped_removes_the_commit_it_judged_apart(tmp_path):
+    project, env = _judging(tmp_path)
+    _dirty(project)
+    stub = tmp_path / "bin" / "nstack"
+    stub.write_text(stub.read_text(encoding="utf-8") + f'touch "{tmp_path}/judging"; sleep 1\n', encoding="utf-8")
+    script = subprocess.Popen(["sh", ".nstack/fitness-before-push.sh"], cwd=project, stdout=subprocess.DEVNULL,
+                              env={**env, "PRE_COMMIT_TO_REF": _git(project, env, "rev-parse", "HEAD")})
+    deadline = time.monotonic() + 10
+    while not (tmp_path / "judging").exists() and time.monotonic() < deadline:
+        time.sleep(0.02)
+    assert len(_left(project)) == 1, "the commit, while it is judged"
+    script.terminate()
+    assert script.wait(timeout=10) != 0
+    assert _left(project) == [] and _git(project, env, "worktree", "list", "--porcelain").count("worktree ") == 1
