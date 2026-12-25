@@ -262,6 +262,7 @@ def test_a_person_s_trace_on_another_branch_is_refused_and_the_branch_named(tmp_
 
 @pytest.mark.parametrize("address, name", [
     ("real.person+[bot]@users.noreply.github.com", "[bot]"),
+    ("real.person+demo-lina[bot]@users.noreply.github.com", "demo-lina[bot]"),
     ("9002+real-person@users.noreply.github.com", "real-person"),
     ("9002+demo-lina[bot]@users.noreply.github.com", "Real Name[bot]"),
     ("demo-lina[bot]@host.example", "demo-lina[bot]"),

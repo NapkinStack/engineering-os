@@ -24,7 +24,8 @@
 #   it was public the moment it was made, and this check guards against publishing by accident.
 #   Another forge's merges are not recognised: they are counted, and git fetch clears them;
 # - on a ref the push does not name, another agent's commit — author and committer both a GitHub App's
-#   noreply address — is not counted: it publishes no person and no machine (#787).
+#   noreply address — is not counted: neither names a person or a machine (#787). Read on every ref, as
+#   before, are those two alone: not a Co-authored-by line, not who made a tag.
 # What a fetch brought — the remote-tracking branches, the attested records fetched beside them,
 # and what nstack claim fetched
 # under refs/nstack-remote/ (the default branch, holds, work branches) — is the remote's already (#484).
@@ -55,18 +56,22 @@ if [ -n "${NSTACK_AGENT:-}" ]; then
     git log --format='%ae%x09%ce%x09%an%x09%cn%x09%H' "$@" \
         --not --remotes --glob='refs/nstack-remote/*' --glob='refs/notes/nstack-remote/*' ${FROM:+"$FROM"} 2>/dev/null |
       awk -F '\t' -v me="$MINE" -v name="$NAME" -v bots="$bots" '
-        function bot(mail, who) { return mail ~ /\[bot\]@users\.noreply\.github\.com$/ && who ~ /\[bot\]$/ }
+        function bot(mail, who) { return mail ~ /^[0-9]+\+[A-Za-z0-9-]+\[bot\]@users\.noreply\.github\.com$/ &&
+          substr(mail, index(mail, "+") + 1) == who "@users.noreply.github.com" }
         $2 == "noreply@github.com" && $4 == "GitHub" { next }
         bots && bot($1, $3) && bot($2, $4) { next }
         $1 != me || $2 != me || $3 != name || $4 != name { print $5 }'
   }
   # On the ref pushed, any other identity counts. On the other refs, read only in case the push carries
-  # them too, another agent's commit does not: its App's noreply address publishes no person, no machine.
+  # them too, another agent's commit does not: its App's name and noreply address are no person's.
+  beside() {
+    # shellcheck disable=SC2086 # SCOPE and GONE are lists of options, split on purpose
+    [ -z "$SCOPE" ] || others_of yes $GONE $SCOPE "^$PUSHED"
+  }
   foreign() {
     if [ -n "$PUSHED" ]; then
       others_of "" "$PUSHED"
-      # shellcheck disable=SC2086 # SCOPE and GONE are lists of options, split on purpose
-      [ -z "$SCOPE" ] || others_of yes $GONE $SCOPE "^$PUSHED"
+      beside
     else
       # shellcheck disable=SC2086
       others_of "" ${SCOPE:+$GONE} $SCOPE
@@ -96,15 +101,18 @@ if [ -n "${NSTACK_AGENT:-}" ]; then
     else
       echo "      (a merge made on the forge) are never re-signed either: git fetch, then push again."
     fi
-    # The other branches that hold one, the ref pushed apart: a push of several refs names the first alone.
-    BESIDE=$(for commit in $FOREIGN; do
-      [ -n "$PUSHED" ] && git merge-base --is-ancestor "$commit" "$PUSHED" 2>/dev/null && continue
-      git for-each-ref --format='%(refname:lstrip=2)' --contains "$commit" refs/heads refs/tags
-    done | sort -u | tr '\n' ' ')
-    if [ -n "$BESIDE" ] && [ -n "$PUSHED" ]; then
-      echo "      On a branch this push does not name: ${BESIDE% }. All are read, for a push of several refs shows"
-      echo "      this hook the first alone. Set one aside, its commits untouched: git update-ref"
-      echo "      refs/parked/<branch> <branch>, then git branch -D <branch>."
+    # The other refs that hold one, the ref pushed apart: a push of several names the first alone.
+    HOLDING=""
+    [ -z "$PUSHED" ] || HOLDING=$(beside | sed 's/^/--contains=/')
+    if [ -n "$HOLDING" ]; then
+      # shellcheck disable=SC2086 # one option a commit, split on purpose; a branch gone is not read
+      BESIDE=$({ git for-each-ref $HOLDING refs/heads --format='%(if:equals=[gone])%(upstream:track)%(then)%(else)branch %(refname:lstrip=2)%(if)%(worktreepath)%(then) (checked out)%(end)%(end)'
+        git for-each-ref $HOLDING refs/tags --format='tag %(refname:lstrip=2)'; } | sed '/^$/d; s/$/, /' | tr -d '\n')
+      echo "      On refs this push does not name: ${BESIDE%, }. All are read, for a push of several"
+      echo "      refs shows this hook the first alone. Set one aside, its commits untouched:"
+      echo "      a branch: git update-ref refs/parked/<name> refs/heads/<name>, then git branch -D <name>"
+      echo "      (checked out: git switch --detach there first);"
+      echo "      a tag: git update-ref refs/parked/<name> refs/tags/<name>, then git tag -d <name>."
     fi
     echo "      Why: .nstack/handbook/INSTALL.md, *The agent commits as the App*."
     exit 1
