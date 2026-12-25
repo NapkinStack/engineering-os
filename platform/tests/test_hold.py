@@ -3148,7 +3148,7 @@ def test_plan_json_gives_every_cycle_and_its_deliverables_as_data(shared, capsys
     (marc / "docs/project/cycles/01-torn.md").write_text("no front matter\n", encoding="utf-8")
     cli.main(["plan", "--root", str(marc), "--json"])
     torn, before, now = json.loads(capsys.readouterr().out)["cycles"]
-    assert torn == {"number": 1, "name": "01-torn", "title": None, "goal": None, "status": None, "start": None, "end": None,
+    assert torn == {"number": 1, "name": "01-torn", "title": None, "goal": None, "status": None, "accepted_on": None, "start": None, "end": None,
                     "ended_on": None, "outcome": None, "deliverables": []}
     assert {key: before[key] for key in ("number", "name", "goal", "status", "ended_on", "outcome")} == {
         "number": 2, "name": "02-before", "goal": "A first letter", "status": "closed", "ended_on": "2026-10-10",
@@ -3159,6 +3159,22 @@ def test_plan_json_gives_every_cycle_and_its_deliverables_as_data(shared, capsys
          "takes": [40]}]
     assert now["status"] == "accepted" and now["outcome"] is None and now["end"] == "2026-11-07", now
     assert now["deliverables"][0]["id"] == "D1", now
+
+
+def test_plan_json_keeps_each_criterion_in_its_place_and_reads_the_real_heading(shared, capsys):
+    """An unquoted `: ` makes a criterion a mapping: dropped, it moved the number a delivery answers with."""
+    from napkinstack import cli
+
+    marc = clone(shared, "marc")
+    (marc / "docs/project/cycles/04-odd.md").write_text(
+        "---\ncycle: 4\nstatus: closed\ngoal: 2026\naccepted_on: 2026-10-01\ndeliverables:\n  - id: D7\n    title: Read\n"
+        "    acceptance:\n      - Given a, when it opens: b shows\n      - Given c, when d, then e\n"
+        "  - id: D8\n    acceptance: Given one line\n  - not a mapping\n---\n"
+        "```\n# in a fence\n```\n<!--\n# in a comment\n-->\n# Cycle 4, odd\n\n## Goal\n", encoding="utf-8")
+    cli.main(["plan", "--root", str(marc), "--json"])
+    odd = json.loads(capsys.readouterr().out)["cycles"][-1]
+    assert (odd["title"], odd["goal"], odd["accepted_on"]) == ("Cycle 4, odd", None, "2026-10-01"), odd
+    assert [one["acceptance"] for one in odd["deliverables"]] == [[None, "Given c, when d, then e"], ["Given one line"]], odd
 
 
 def test_plan_json_reads_a_deliverable_delivered_from_its_record_as_plan_does(shared, capsys, monkeypatch):

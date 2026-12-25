@@ -381,6 +381,13 @@ def _named(cell: str) -> tuple[set[str], bool]:
     return idents, bool(cell[found.end():].strip(" ,"))
 
 
+def _prose(path: Path) -> str:
+    """A cycle file's text after its front matter, without what is only shown: code fences and comments."""
+    body = FRONT_MATTER.sub("", path.read_text(encoding="utf-8", errors="replace"), count=1)
+    body = re.sub(r"^(```|~~~).*?^\1[^\n]*$", "", body, flags=re.S | re.M)
+    return re.sub(r"<!--.*?-->", "", body, flags=re.S)
+
+
 def cycles(root: Path) -> list[dict]:
     """Every cycle file as data, for `nstack plan --json` (#794): what its form defines and nothing
     computed for a display. A deliverable's state is the one `progress` counts, *delivered* read from
@@ -395,17 +402,17 @@ def cycles(root: Path) -> list[dict]:
     said = []
     for path in cycle_files(root):
         data = read_front_matter(path)[0] or {}
-        body = FRONT_MATTER.sub("", path.read_text(encoding="utf-8", errors="replace"), count=1)
-        title, number = re.search(r"^#[ \t]+(.+?)[ \t]*$", body, re.M), re.match(r"\d+", path.stem)
+        title, number = re.search(r"^#[ \t]+(.+?)[ \t]*$", _prose(path), re.M), re.match(r"\d+", path.stem)
         delivered, items = delivered_in(root, path, data), data.get("deliverables")
         said.append({
             "number": int(number[0]) if number else None, "name": path.stem, "title": title[1] if title else None,
             **{key: text(data.get(key)) for key in ("goal", "status")},
-            **{key: day(data.get(key)) for key in ("start", "end", "ended_on")}, "outcome": text(data.get("outcome")),
+            **{key: day(data.get(key)) for key in ("accepted_on", "start", "end", "ended_on")}, "outcome": text(data.get("outcome")),
             "deliverables": [{
                 "id": text(item.get("id")), "title": text(item.get("title")), "module": text(item.get("module")),
                 "state": "delivered" if item.get("id") is not None and str(item["id"]) in delivered else text(item.get("state")),
-                "acceptance": [line for line in listed if isinstance(line, str)]
+                # one entry per criterion written: its place is the number a delivery answers with
+                "acceptance": [text(line) for line in listed]
                 if isinstance(listed := item.get("acceptance"), list) else [listed] if isinstance(listed, str) else [],
                 "takes": taken(item)} for item in (items if isinstance(items, list) else []) if isinstance(item, dict)]})
     return said
@@ -418,10 +425,7 @@ def _rows(root: Path, path: Path, done: set[str], delivered: set[str], whole: bo
     delivery proves a merge, never a person's answer (PDR-0022, 6). What cannot be read is said."""
     from napkinstack import hold
 
-    text = path.read_text(encoding="utf-8", errors="replace")
-    front = FRONT_MATTER.match(text)
-    body = re.sub(r"^(```|~~~).*?^\1[^\n]*$", "", text[front.end():] if front else text, flags=re.S | re.M)
-    body = re.sub(r"<!--.*?-->", "", body, flags=re.S)
+    body = _prose(path)
     heading = NEEDS.search(body)
     if not heading:
         return None
