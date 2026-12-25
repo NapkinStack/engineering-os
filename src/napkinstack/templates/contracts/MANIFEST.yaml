@@ -12,7 +12,6 @@ provides: []
 consumes: []
 data:
   owns: []
-  shared: []
 dependencies: []
 
 # compat before any version is consumed: from then on a change to a consumed version — a
