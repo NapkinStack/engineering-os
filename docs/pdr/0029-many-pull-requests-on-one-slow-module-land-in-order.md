@@ -291,7 +291,8 @@ names"; amended there):
 from a file `check-modules.sh` writes, never from the `::group::` lines, which a module's own output may print. Flaky
 names stay in the audits, `evidence` in the record. Stage 4 keeps its gate: only these two facts, a module's result and its
 seconds, come before it, relayed as the decider's word on 2026-12-25; their approval of the pull request
-that carries D415 confirms it. The other fields and `nstack runs` wait for stage 3's gate.
+that carries D415 confirms it. The other fields and `nstack runs` wait for stage 3's gate
+(amended the same day, D426: they are not built).
 
 4.2 **`nstack runs [--module M] [--days 30] [--json]`**, read-only, from the notes (fetched first), forge-free.
 Per module, separated:
@@ -518,7 +519,7 @@ same pull request; delivered files never cite this repository's record ids. A st
 previous one's gate is met.
 
 *Amended 2026-12-25 (D426)*: **stages 4 to 7 are not built** — `nstack runs`, `nstack land`, the trains; §1's
-commands, §4 but its `modules` field (D415), and §5 stay below as the design a reopening would start from. Stages 0 to 3
+commands, §4 but its `modules` field (D415), and §5 stay above as the design a reopening would start from. Stages 0 to 3
 are shipped and stay, and the merge order holds as text (`05-workflow.md` §4).
 
 The pilot's records were read on 2026-12-25, on its one slow module: 71 pull requests merged before stages 0 to 2
@@ -554,10 +555,10 @@ reads it with its own script, on its notes; nstack ships nothing for it.
 | 1 | **Text**: the order held by whoever lands (by hand), verify at turn, the re-sign rules, mutants in-diff, the bounded-retry rule (§2.1, §3.1, §3.5) | none (text); the oracle's doc checks | a fresh agent session, given the handbook alone, lands three pull requests in order | — |
 | 2 | **The cheap re-read**: kept steps (§2.2) | each step kept on same commit/base/engine/person; not kept on another person, another label set, `--again`, a void; the session-link step and pr-check always run | on a clone with a 5-minute fake module: the re-read ≤ 60 s; the record's `kept_from` per step | the pilot measures the re-read time on its slow module |
 | 3 | **Flaky names and quarantine** (§3.2–3.4): `flaky.txt` → audit → record; M14; the `critical` row | a pass on retry named, green; a double failure red; `critical` red on a flaky name; M14 each missing field, too far a date; the second flake said; a past-due entry warned on the module's pull request, in *Needs you*, and the cycle's closure red until it is renewed or removed | a module whose runner retries (pytest `--reruns 1`) on a clone: names reach the record and `nstack runs` | names on every pass-on-retry of the pilot for one week |
-| 4 | **History** (§4): record fields, `nstack runs`, the suggestion | fields written (`modules` already is, D415), kept runs without `seconds`; development vs landing split; partial old records said; the Dorfman line at given q | `nstack runs` on the pilot's notes reproduces #627's hand figures (≈ 14 % up to date, ≈ 0 landing defects, ≈ 8 % of pull requests with a landing flake) | baseline measured: full runs per merged head |
-| 5 | **`nstack land`**: order, lanes, turns, lapse, G20 scope, the pre-push check's scope (§1) | two writers race and one is refused; conflict rule (module, consumed, shared barrier); lapse; an author's push after `enter` sends the entry back; a fork's head: the author's gesture printed; a push of the order read alone; a merge outside the order said; forge none | two agents landing four pull requests on one module and two on another on a clone: no double update, ≤ 1.3 full runs per merge, lanes in parallel | the pilot: full runs per merged head ≤ 1.2 over 30 merges |
-| 6 | **Train, fast-forward** (§5.1–5.4, 5.5 first bullet, 5.7–5.9) | step trees equal a member's own update (fork from an older base, a rename, a conflict excluded, overlap excluded); push refused when main moved, rebuilt and kept by digest; a red tip one by one; flaky tip once; window ± ; `critical` refused; `trains: off` lands one | forge `none` clone: 3 members, tip green, main = S3; a defect in B, then a flake, counted against the model; K3/`deliver` read each step | built only when a project's `nstack runs` shows the §5.8 condition on a lane for two weeks |
-| 7 | **Train through the forge** (§5.5 second bullet, §5.6) | `kept_train` accepted only with the tip record, step and digest; refused for a voided tip, a stale one, a different digest, `critical`; T4 row citing a tip | GitHub clone with G13, G22 strict, status required: members land in turn, each attest ≤ 3 min; a train stopped after member 1 said by `land` and `doctor` | the same project, 20 trains |
+| 4 | *Not built (D426).* **History** (§4): record fields, `nstack runs`, the suggestion | fields written (`modules` already is, D415), kept runs without `seconds`; development vs landing split; partial old records said; the Dorfman line at given q | `nstack runs` on the pilot's notes reproduces #627's hand figures (≈ 14 % up to date, ≈ 0 landing defects, ≈ 8 % of pull requests with a landing flake) | baseline measured: full runs per merged head |
+| 5 | *Not built (D426).* **`nstack land`**: order, lanes, turns, lapse, G20 scope, the pre-push check's scope (§1) | two writers race and one is refused; conflict rule (module, consumed, shared barrier); lapse; an author's push after `enter` sends the entry back; a fork's head: the author's gesture printed; a push of the order read alone; a merge outside the order said; forge none | two agents landing four pull requests on one module and two on another on a clone: no double update, ≤ 1.3 full runs per merge, lanes in parallel | the pilot: full runs per merged head ≤ 1.2 over 30 merges |
+| 6 | *Not built (D426).* **Train, fast-forward** (§5.1–5.4, 5.5 first bullet, 5.7–5.9) | step trees equal a member's own update (fork from an older base, a rename, a conflict excluded, overlap excluded); push refused when main moved, rebuilt and kept by digest; a red tip one by one; flaky tip once; window ± ; `critical` refused; `trains: off` lands one | forge `none` clone: 3 members, tip green, main = S3; a defect in B, then a flake, counted against the model; K3/`deliver` read each step | built only when a project's `nstack runs` shows the §5.8 condition on a lane for two weeks |
+| 7 | *Not built (D426).* **Train through the forge** (§5.5 second bullet, §5.6) | `kept_train` accepted only with the tip record, step and digest; refused for a voided tip, a stale one, a different digest, `critical`; T4 row citing a tip | GitHub clone with G13, G22 strict, status required: members land in turn, each attest ≤ 3 min; a train stopped after member 1 said by `land` and `doctor` | the same project, 20 trains |
 
 ---
 
@@ -573,7 +574,8 @@ runs per merged pull request ≤ 0.7, with no defect found on the default branch
 
 *Amended 2026-12-25 (D426)*: the 1.2 is not relaxed, and it counts **the full runs per merged pull request, on all its
 heads**: 1.68 on 2026-12-25, 1.40 on the last 30. On the merged head alone it was met before any stage (1.06), and would
-judge nothing. The trains' criterion falls with their stages.
+judge nothing. The re-read's 60 seconds is timed by whoever makes one: no record holds its duration. The trains'
+criterion falls with their stages.
 
 How it is observed: the project's own script over the period, on its notes, each commit mapped to its pull request;
 the default branch's history for reds and reverts.
@@ -612,7 +614,7 @@ them exists to remove.
 ## What is not built
 
 A queue service, bot or daemon; a watcher or attester of GitHub's or GitLab's queue; speculative per-entry
-builds; bisection (reopened only if a project measures q ≤ 5 % with a backlog over four times serial
+builds; bisection, a part of the trains (once they are reopened, and only if a project measures q ≤ 5 % with a backlog over four times serial
 capacity); an engine-level re-run of a failed check; a parser of each runner's report (the plain
 `flaky.txt` is the contract); a probabilistic ordering model (Uber); auto-merge on a forge; the digest lookup
 across all notes for depth-1 pipelining (analysis §4 iv, optional, only if idle time between merges is
