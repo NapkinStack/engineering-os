@@ -523,18 +523,27 @@ def test_a_coordinator_opens_a_verifier_only_through_its_fixed_command() -> None
     """D404, #740. Whoever opens a verifier's session can steer it where nobody sees."""
     coordination = (SKELETON / "playbooks/coordination.md").read_text(encoding="utf-8")
     start = " ".join(stage(coordination, "Name the verifier of each change").split())
-    for condition in ("names it on the pull request", "never steers it** — coordinator or author", "where the author and the verifier both read it", "or, with no forge, in the file that carries the test sheet", "No opinion", "no shortcut in method, no urgency",
+    for condition in ("names it on the pull request", "never steers it** — coordinator or author",
+                      "where the author and the verifier both read it",
+                      "or, with no forge, in the file that carries the test sheet",
+                      "No opinion", "no shortcut in method, no urgency",
+                      "opens or resumes a verifier's or a reviewer's", "is named in `docs/project/rules/coordination.md`",
+                      "and from a file: piped into a shell",
                       "session only with that peer's fixed start command", "for any change it coordinates, its own or not",
                       "Otherwise it asks the person to open it", "kept where only a person approves a change, `approval: agent` included",
-                      "one argument, the peer's name: no prompt, no note of yours, no variable. The peer's model and effort are written in the command",
+                      "one argument, the peer's name: no prompt, no note of yours, no variable. The peer's model and effort are the person's choice, in the command or in the agent's own settings",
                       "The peer finds its work by itself (`verification.md`", "runs as the default branch holds it, never as your working copy does",
                       "ask the person; never turn a sandbox off"):
         assert condition in start, condition
     never = " ".join(stage(coordination, "Never").split())
     assert "otherwise than through its fixed start command, or put anything of your own into it" in never
+    assert "Open a verifier's or a reviewer's session otherwise" in never and "the start command above apart" in never
     assert "Never mint its token" in never and "act under its identity" in never
     posture = " ".join(stage((SKELETON / "playbooks/verification.md").read_text(encoding="utf-8"), "Your posture").split())
-    assert "the open pull requests that name your account" in posture and "None: say so and stop" in posture
+    assert "To a session you start, say where the change is and nothing of what you think of it" in posture
+    assert "find it yourself: your own note when you have one" in posture and "None: say so and stop" in posture
+    assert "the open pull requests that name your account, in their description or a comment" in posture
+    assert "or, with no forge, the test sheets that name you" in posture
     assert "An opinion of the change given to you as you start is not evidence: say in your sheet" in posture
     assert "a verifier's or a reviewer's: `coordination.md`" in " ".join(
         (SKELETON / "playbooks/pause-and-resume.md").read_text(encoding="utf-8").split())

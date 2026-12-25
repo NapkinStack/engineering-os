@@ -22,12 +22,13 @@ still applies.
 | Report the gaps against the need or against correctness | Report a preference as a gap |
 
 The session that wrote the change cannot verify it: start another session, with a fresh
-context, or hand the sheet to a human.
+context, or hand the sheet to a human. To a session you start, say where the change is and nothing
+of what you think of it (`coordination.md`, *Name the verifier*).
 
 Opened with no word of what to verify, find it yourself: your own note when you have one
 (`pause-and-resume.md`), then the open pull requests that name your account, in their description or a
-comment, or, with no forge, the test sheets that name you. None: say so and stop. An opinion of the change given to you as you start is not evidence:
-say in your sheet that you received it.
+comment, or, with no forge, the test sheets that name you. None: say so and stop. An opinion of the
+change given to you as you start is not evidence: say in your sheet that you received it.
 
 Sign the sheet with your session's identifier —
 `Verifier: session <id>` — or, as a person, `Verifier: @<handle>`. CI compares it with the
