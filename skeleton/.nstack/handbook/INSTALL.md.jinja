@@ -345,7 +345,8 @@ git never makes one up from this machine's user and host name, which a push woul
 the project's clone, the pre-push hook refuses a commit whose author or committer is not the
 agent's, among what a push can carry and the remote does not hold: the ref pushed, the local
 branches, the tags — not a branch whose upstream is gone (merged and deleted on the forge, once a
-fetch pruned it), not a commit GitHub made (a merge, *Update branch*: public already), and, for
+fetch pruned it), not a commit GitHub made (a merge, *Update branch*: public already), not another
+agent's commit on a branch the push does not name (its App's noreply address publishes nobody), and, for
 nstack's own push (a hold's event, a record), its ref alone, a record a person made in this clone
 included. `nstack agent status` says an agent whose configuration lacks it; `nstack agent run`
 writes it for an agent made before.

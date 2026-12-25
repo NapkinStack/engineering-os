@@ -202,6 +202,54 @@ def test_a_push_of_several_refs_is_read_whole(tmp_path):
     assert _hook(project, env).returncode == 1
 
 
+BOT = {"GIT_AUTHOR_NAME": "demo-lina[bot]", "GIT_AUTHOR_EMAIL": "9002+demo-lina[bot]@users.noreply.github.com",
+       "GIT_COMMITTER_NAME": "demo-lina[bot]", "GIT_COMMITTER_EMAIL": "9002+demo-lina[bot]@users.noreply.github.com"}
+
+
+def _beside(project: Path, env: dict, identity: dict) -> None:
+    """Another local branch, never pushed, holding one commit of `identity`; the agent's own on the current one."""
+    run = lambda *args, extra=None: subprocess.run(["git", *args], cwd=project, check=True, env={**env, **(extra or {})})
+    run("switch", "-q", "-c", "taken-over")
+    run("commit", "-q", "--allow-empty", "-m", "another's", extra=identity)
+    run("switch", "-q", "-")
+    run("commit", "-q", "--allow-empty", "-m", "mine")
+
+
+def test_another_agent_s_commit_on_a_branch_not_pushed_never_refuses_the_push(tmp_path):
+    """D413 (#787): an integrator kept another agent's commit on a branch of its own, and could push nothing
+    else. A bot's noreply address publishes no person and no machine."""
+    project, env = _repo(tmp_path)
+    _beside(project, env, BOT)
+    assert "identity" not in _hook(project, env).stdout
+
+
+def test_another_agent_s_commit_on_the_ref_pushed_is_refused(tmp_path):
+    project, env = _repo(tmp_path)
+    subprocess.run(["git", "commit", "-q", "--allow-empty", "-m", "another's"], cwd=project, check=True, env={**env, **BOT})
+    result = _hook(project, env)
+    assert result.returncode == 1 and "FAIL [nstack] 1 commit(s)" in result.stdout, result.stdout
+    assert "does not name" not in result.stdout, result.stdout
+
+
+@pytest.mark.parametrize("own", [{"GIT_COMMITTER_NAME": "p", "GIT_COMMITTER_EMAIL": "p@host.example"},
+                                 {"GIT_AUTHOR_EMAIL": "p@host.example"}, {"GIT_AUTHOR_NAME": "Real Name"},
+                                 {"GIT_COMMITTER_NAME": "Real Name"}])
+def test_a_person_s_trace_on_another_branch_is_refused_and_the_branch_named(tmp_path, own):
+    project, env = _repo(tmp_path)
+    _beside(project, env, {**BOT, **own})
+    result = _hook(project, env)
+    assert result.returncode == 1 and "p@host.example" not in result.stdout and "Real Name" not in result.stdout, result.stdout
+    assert "On a branch this push does not name: taken-over." in result.stdout, result.stdout
+    assert "git update-ref refs/parked/<branch> <branch>" in " ".join(result.stdout.split()), result.stdout
+    # what it says to do works, and rewrites nothing
+    tip = subprocess.run(["git", "rev-parse", "taken-over"], cwd=project, env=env, capture_output=True, text=True).stdout
+    for command in (["update-ref", "refs/parked/taken-over", "taken-over"], ["branch", "-q", "-D", "taken-over"]):
+        subprocess.run(["git", *command], cwd=project, env=env, check=True)
+    assert "identity" not in _hook(project, env).stdout
+    assert subprocess.run(["git", "rev-parse", "refs/parked/taken-over"], cwd=project, env=env, capture_output=True,
+                          text=True).stdout == tip
+
+
 def test_records_fetched_from_the_remote_are_its_own_never_the_agent_s_to_push(tmp_path):
     """attest fetches the remote's notes beside its own: a person's record there is not pushed by the agent."""
     project, env = _repo(tmp_path)
