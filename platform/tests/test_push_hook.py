@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import os
 import subprocess
+import sys
 import time
 from pathlib import Path
 
@@ -22,12 +23,16 @@ ROOT = Path(__file__).resolve().parents[2]
 CONFIG = ROOT / "skeleton" / ".pre-commit-config.yaml"
 
 
-def _entry() -> str:
+def _hook() -> dict:
     for repo in yaml.safe_load(CONFIG.read_text(encoding="utf-8"))["repos"]:
         for hook in repo["hooks"]:
             if hook["id"] == "nstack-fitness":
-                return hook["entry"]
+                return hook
     raise AssertionError("no nstack-fitness hook")
+
+
+def _entry() -> str:
+    return _hook()["entry"]
 
 
 def _push(tmp_path: Path, engine: str | None, commit: str, branch: str = "refs/heads/d1-work") \
@@ -675,3 +680,18 @@ def test_a_push_stopped_removes_the_commit_it_judged_apart(tmp_path):
     script.terminate()
     assert script.wait(timeout=10) != 0
     assert _left(project) == [] and _git(project, env, "worktree", "list", "--porcelain").count("worktree ") == 1
+
+
+def test_what_was_judged_is_shown_on_a_push_that_passes(tmp_path):
+    """pre-commit hides what a hook that passes says, unless the hook asks: a push judged on the files
+    here would then look like one judged on its commit."""
+    project, env = _judging(tmp_path)
+    (project / ".pre-commit-config.yaml").write_text(
+        yaml.safe_dump({"repos": [{"repo": "local", "hooks": [_hook()]}]}), encoding="utf-8")
+    _git(project, env, "add", "-A")
+    _git(project, env, "commit", "-q", "-m", "hook")
+    _dirty(project)
+    result = subprocess.run([sys.executable, "-m", "pre_commit", "run", "--all-files", "--hook-stage", "pre-push"],
+                            cwd=project, capture_output=True, text=True, timeout=60,
+                            env={**env, "PRE_COMMIT_HOME": str(tmp_path / "pre-commit")})
+    assert result.returncode == 0 and "Judged: the commit pushed" in result.stdout, result.stdout + result.stderr
