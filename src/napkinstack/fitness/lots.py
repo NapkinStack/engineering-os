@@ -196,9 +196,9 @@ def _order(lots: list[dict], items: dict[str, dict]) -> dict[str, dict[str, str]
             ahead, seen = [(ref, "") for ref in plan.after(items[ident])], set()
             while ahead:
                 ref, through = ahead.pop(0)
-                if ref in seen or ref not in items:
+                if (ref, bool(through)) in seen or ref not in items:
                     continue
-                seen.add(ref)
+                seen.add((ref, bool(through)))  # waited for directly and through another: each says its own
                 if ref not in home:
                     ahead += [(far, through or f", through {ref}") for far in plan.after(items[ref])]
                 elif home[ref] != lot["id"] or through:

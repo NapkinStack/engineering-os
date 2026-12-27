@@ -91,6 +91,8 @@ REFUSED = {
                                      {"D1": {"after": ["D4"]}, "D4": {"after": ["D3"]}}, "D1 is after D3, through D4", "remove"),
     "a loop from a lot to itself, through one in no lot": (GOOD, {"D1": {"after": ["D4"]}, "D4": {"after": ["D2"]}},
                                                            "loop: L1 → L1 (D1 is after D2, through D4)", "remove"),
+    "the same, the direct wait written too": (GOOD, {"D1": {"after": ["D2", "D4"]}, "D4": {"after": ["D2"]}},
+                                              "loop: L1 → L1 (D1 is after D2, through D4)", "remove"),
     "an id YAML reads as a date no calendar holds": ([PAIR, {"id": "2026-99-99", "deliverables": ["D3"]}], {}, "no alone",
                                                      '- {id: "2026-99-99", deliverables: [D3], alone: "<reason>"}'),
 }
@@ -241,7 +243,7 @@ ACCEPTANCES = {
         deliverable(id="D1", state="accepted"), deliverable(id="D2", state="deferred")]), False),
     "the closure of a cycle with none": (two(), two(**OVER), False),
     "a closed cycle touched": (two(**OVER), two(**OVER, goal="Said better"), False),
-    "a closed cycle whose lots are touched": (two(lots=LOTS, **OVER), two(**OVER), False),
+    "a closed cycle whose lots are touched": (two(lots=LOTS, accepted_on=DAY, **OVER), two(accepted_on=DAY, **OVER), False),
     "accepted and closed at once": (two(status="proposed"), two(accepted_on=DAY, **OVER), False),
     "a proposal stopped before its word": (two(status="proposed"), two(status="stopped", outcome="stopped", ended_on=DAY), False),
 }
@@ -273,6 +275,8 @@ RENAMED = {
     "running with the old lots": (cycle(deliverables=OLD_ITEMS, lots=OLD), cycle(deliverables=OLD_ITEMS, lots=OLD), None),
     "its lots broken on the way": (two(lots=LOTS), two(), "no longer do"),
     "accepted on the way": (two(status="proposed"), two(), "the decider's word is on lots"),
+    "a closed one, still closed": (two(**OVER), two(**OVER), None),
+    "a closed one gone, a new one accepted": (two(**OVER), two(), "the decider's word is on lots"),
 }
 
 
@@ -286,6 +290,33 @@ def test_c13_follows_a_cycle_that_changes_its_name(tmp_path, capsys, monkeypatch
     check(tmp_path, base, git(tmp_path, "rev-parse", "HEAD"), "A cycle.", monkeypatch, deliverable_line=None)
     said = capsys.readouterr().out
     assert ("FAIL [C13] 02-renamed.md: " in said and cause in said) if cause else "C13" not in said, said
+
+
+def test_c13_follows_a_renamed_cycle_by_its_number_when_its_text_grew(tmp_path, capsys, monkeypatch):
+    base, _ = moved(tmp_path, two(), two())
+    git(tmp_path, "mv", "docs/project/cycles/01-first.md", "docs/project/cycles/01-renamed.md")
+    path = tmp_path / "docs/project/cycles/01-renamed.md"
+    path.write_text(path.read_text(encoding="utf-8") + "".join(f"\nA line said for the {n}th time.\n" for n in range(90)), encoding="utf-8")
+    git(tmp_path, "add", "-A")
+    git(tmp_path, "commit", "-q", "-m", "renamed, and longer")
+    assert not git(tmp_path, "diff", "--name-only", "--diff-filter=R", "-M", base, "HEAD"), "git sees no rename here"
+    check(tmp_path, base, git(tmp_path, "rev-parse", "HEAD"), "A cycle.", monkeypatch, deliverable_line=None)
+    assert "C13" not in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("before", [two(status="proposed"), two(lots=LOTS)], ids=["accepted", "lots removed"])
+def test_c13_reads_a_cycle_written_with_windows_line_ends(tmp_path, capsys, monkeypatch, before):
+    moved(tmp_path, before, before)
+    path = tmp_path / "docs/project/cycles/01-first.md"
+    git(tmp_path, "config", "core.autocrlf", "false")
+    path.write_bytes(path.read_bytes().replace(b"\n", b"\r\n"))
+    git(tmp_path, "commit", "-qam", "CRLF")
+    base = git(tmp_path, "rev-parse", "HEAD")
+    write(tmp_path, "cycles/01-first.md", two())
+    path.write_bytes(path.read_bytes().replace(b"\n", b"\r\n"))
+    git(tmp_path, "commit", "-qam", "the cycle")
+    check(tmp_path, base, git(tmp_path, "rev-parse", "HEAD"), "A cycle.", monkeypatch, deliverable_line=None)
+    assert "FAIL [C13] 01-first.md" in capsys.readouterr().out
 
 
 @pytest.mark.parametrize("torn", [b"---\ngoal: \xe9t\xe9\n---\n", b"---\ngoal: [\n---\n"], ids=["not UTF-8", "torn YAML"])

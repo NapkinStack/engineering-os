@@ -1199,12 +1199,21 @@ def cycle_left_proposed(root: Path, files: list[str]) -> list[str]:
 
 
 def _renamed(root: Path, fork: str, files: list[str]) -> dict[str, str]:
-    """The name each changed cycle had at the fork, where git sees that its file was renamed."""
+    """The name each changed cycle had at the fork, where its file was renamed: git sees it while most of the
+    text is the same; else the one cycle of the same number that is gone."""
     folder = f"{plan.CYCLES}/"
     if not any(name.startswith(folder) for name in files):
         return {}
     told = _git(root, "diff", "--name-status", "-z", "-M", "--diff-filter=R", fork, "--", folder).stdout.split("\0")
-    return dict(zip(told[2::3], told[1::3]))
+    found = dict(zip(told[2::3], told[1::3]))
+    there = set(filter(None, _git(root, "ls-tree", "-r", "--name-only", "-z", fork, "--", folder).stdout.split("\0")))
+    gone = [name for name in there - set(found.values()) if not (root / name).is_file()]
+    for name in files:
+        if name.startswith(folder) and name not in there and name not in found and (number := re.match(r"\d+-", Path(name).name)):
+            same = [one for one in gone if Path(one).name.startswith(number[0])]
+            if len(same) == 1:
+                found[name] = same[0]
+    return found
 
 
 def _front_matter_at(root: Path, commit: str, name: str) -> dict | None:
@@ -1213,9 +1222,10 @@ def _front_matter_at(root: Path, commit: str, name: str) -> dict | None:
     if shown.returncode:
         return {}
     try:
-        return plan.front_matter(shown.stdout.decode("utf-8"))[0]
+        text = shown.stdout.decode("utf-8")
     except UnicodeDecodeError:
         return None
+    return plan.front_matter(text.replace("\r\n", "\n").replace("\r", "\n"))[0]  # as a file is read
 
 
 def cycle_lots(root: Path, base: str, fork: str, files: list[str], fail: Fail) -> None:
@@ -1240,6 +1250,8 @@ def cycle_lots(root: Path, base: str, fork: str, files: list[str], fail: Fail) -
         if not now:
             continue  # untouched; or not read, which is C1's
         was = _front_matter_at(root, fork, renamed.get(name, name))
+        if was and name in renamed and over(was):
+            was = {}  # a cycle that is over does not come back under another name: this one is new
         if was is None or over(was):
             continue
         if word(was):
