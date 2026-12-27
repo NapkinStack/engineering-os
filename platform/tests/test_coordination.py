@@ -70,15 +70,22 @@ def test_a_skill_is_generated_from_the_playbook(tmp_path):
 
 
 def test_a_lot_is_said_where_it_is_decided_and_no_page_undoes_it():
-    """D435: framing groups the lots, a session and an author take one whole, and no page copies a setting's value."""
+    """D435: framing groups the lots, a session and an author take one whole, and
+    no sentence that undid it comes back; the settings are named, their values left to 05-workflow §4."""
     read = {name: flat((SKELETON / name).read_text(encoding="utf-8")) for name in (
         "AGENTS.md", ".nstack/playbooks/framing.md", ".nstack/playbooks/pause-and-resume.md",
-        ".nstack/handbook/04-ai-context.md", ".nstack/handbook/05-workflow.md", ".nstack/handbook/glossary.md")}
-    assert "**Lots** — say which deliverables go together in one pull request" in read[".nstack/playbooks/framing.md"]
+        ".nstack/handbook/04-ai-context.md", ".nstack/handbook/05-workflow.md", ".nstack/handbook/glossary.md",
+        ".nstack/handbook/INSTALL.md.jinja", ".nstack/forms/cycle.md")}
+    assert "**Lots** — say in the cycle file, in each one's section, which deliverables go together" in read[".nstack/playbooks/framing.md"]
     assert "one whole lot, per author" in flat(PLAYBOOK)
-    assert "group a lot" in read["AGENTS.md"]
-    assert "a deliverable or its lot done" in read[".nstack/playbooks/pause-and-resume.md"]
-    assert "a deliverable outside the lot being worked" in read[".nstack/handbook/04-ai-context.md"]
+    assert "a lot is sized whole" in read["AGENTS.md"]
+    assert "a deliverable done — in a lot, the whole lot" in read[".nstack/playbooks/pause-and-resume.md"]
+    assert "another deliverable unless both are in one lot" in read[".nstack/handbook/04-ai-context.md"]
+    assert "the section of each deliverable it works on" in read[".nstack/forms/cycle.md"]
+    undone = ("another deliverable, another module", "one held deliverable per author", "its own deliverable's section, never",
+              "a deliverable done, or the next work being another deliverable than")
+    for name, text in {**read, "coordination": flat(PLAYBOOK)}.items():
+        assert not [said for said in undone if said in text], name
     workflow = read[".nstack/handbook/05-workflow.md"]
     assert "| `review_budget_lines` |" in workflow and "| `review_budget_files` |" in workflow
     assert "a larger window is no reason to raise it" in workflow

@@ -116,7 +116,7 @@ it, the update stops on a conflict in `.gitignore` — keep the framework's new 
 where git shows one) still holds.
 
 **One session, one task.** A session keeps what its earlier tasks needed. When the task
-changes — another module, a deliverable outside the lot being worked — it writes down what the next
+changes — another module, or another deliverable unless both are in one lot — it writes down what the next
 one needs, where things stand and what is left, and a fresh session starts from that
 (`.nstack/playbooks/pause-and-resume.md` says when). A wide search runs
 in a separate agent, and only its conclusion comes back (§5).
@@ -188,7 +188,7 @@ files at once. Parallel work is on distinct modules, or on distinct deliverables
 each held (`nstack claim`) on its own branch and merged one at a time, brought up to date at the
 last moment (G22). Two agents on the same deliverable, or on the same files, means a merge
 conflict and an impossible review. Where several agents work, one may pilot them: the
-**coordinator** names each author its deliverable, names each verifier, orders the merges and alone addresses the decider
+**coordinator** names each author its deliverable or lot, names each verifier, orders the merges and alone addresses the decider
 (`coordination.md`).
 
 ---
