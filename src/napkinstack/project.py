@@ -16,6 +16,7 @@ import contextlib
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -43,7 +44,20 @@ FORMER_SOURCE = re.compile(r"((?:git\+)?(?:https?://(?:[^@/?#]+@)?github\.com/|g
 
 
 class AddressError(ValueError):
-    """The framework's new address could not be recorded for the merge."""
+    """The framework's new address could not be recorded for the merge: refused by git, or, `line`, written in a
+    way the engine does not rewrite."""
+
+    def __init__(self, text: str, line: bool = False):
+        super().__init__(text)
+        self.line = line
+
+
+class HeadError(ValueError):
+    """HEAD could not be put back after the merge; `back` is the command that returns the project to its commit."""
+
+    def __init__(self, text: str, back: str):
+        super().__init__(text)
+        self.back = back
 
 
 def official(source: str) -> str:
@@ -135,10 +149,15 @@ def _explain(exc: Exception, command: str, where: Path, source: str, ref: str) -
 
     text = str(exc).strip()
     action = "      Action: "
+    if isinstance(exc, HeadError):
+        return (f"FAIL [{command}] git could not put HEAD back where the run started: {text}.\n{action}clear what git "
+                "names — a HEAD.lock no running git holds is deleted —, then run the line below, and the command again. "
+                "It discards every uncommitted change and untracked file there: this run's, and anything added "
+                f"since.\n      {exc.back}")
     if isinstance(exc, AddressError):
         return (f"FAIL [{command}] The framework's repository was renamed, and its new address could not be recorded: "
-                f"{text}.\n{action}write the line _src_path: {source} in {ANSWERS} in place of the former address, "
-                "commit it, then run again.")
+                f"{text}.\n{action}" + (f"write the line _src_path: {source} in {ANSWERS} in place of the former "
+                "address, commit it, then run again." if exc.line else "fix what git says, then run again."))
     if isinstance(exc, UnsafeTemplateError):
         return (f"FAIL [{command}] Template {source} runs code ({text.splitlines()[0]}): "
                 f"refused.\n{action}check --source; NapkinStack never enables those features.")
@@ -472,6 +491,14 @@ def _undo(root: Path, base: str) -> None:
     _git(root, "clean", "-fdq")
 
 
+def _way_back(root: Path, branch: str, base: str) -> str:
+    """The command that returns the project to where a run started. It names the folder, for a shell may stand in
+    another checkout, and no commit to reset to, which would move a branch the person has gone on with."""
+    git = f"git -C {shlex.quote(str(root.resolve()))}"
+    to = shlex.quote(branch.removeprefix("refs/heads/")) if branch else f"--detach {base}"
+    return f"{git} reset --hard && {git} clean -fd && {git} switch {to}"
+
+
 @contextlib.contextmanager
 def _readdressed(root: Path):
     """The former address of the framework replaced before Copier reads it (D431). Copier takes the source
@@ -486,6 +513,13 @@ def _readdressed(root: Path):
     branch = _git(root, "symbolic-ref", "--quiet", "HEAD").stdout.strip()
     base = _git(root, "rev-parse", "HEAD").stdout.strip()
 
+    def restore(stopped: BaseException | None = None) -> None:
+        done = _git(root, *(("symbolic-ref", "HEAD", branch) if branch else ("update-ref", "--no-deref", "HEAD", base)))
+        there = _git(root, "symbolic-ref", "--quiet", "HEAD") if branch else _git(root, "rev-parse", "HEAD")
+        if done.returncode and there.stdout.strip() != (branch or base):  # else it never moved: what stopped it is said
+            first = f" (the merge had stopped first: {type(stopped).__name__} {stopped})" if stopped else ""
+            raise HeadError(done.stderr.strip() + first, _way_back(root, branch, base)) from stopped
+
     def step(*args: str) -> str:
         done = _git(root, *args)
         if done.returncode:
@@ -496,14 +530,16 @@ def _readdressed(root: Path):
         (root / ANSWERS).write_text(re.sub(r"^_src_path:.*$", lambda line: line[0].replace(recorded, official(recorded)),
                                            text, flags=re.M), encoding="utf-8")
         if _answers(root).get("_src_path") != official(recorded):
-            raise AddressError("_src_path is not one plain line")
+            raise AddressError("_src_path is not one plain line", line=True)
         step("add", "--", ANSWERS)
         step("update-ref", "--no-deref", "HEAD",
              step("-c", "user.name=nstack", "-c", "user.email=nstack@localhost",  # held by no branch: nobody's commit
                   "commit-tree", step("write-tree"), "-p", base, "-m", "The framework's new address"))
         yield
-    finally:
-        step(*(("symbolic-ref", "HEAD", branch) if branch else ("update-ref", "--no-deref", "HEAD", base)))
+    except BaseException as stopped:
+        restore(stopped)
+        raise
+    restore()
 
 
 def _renamed(recorded: str) -> str:
