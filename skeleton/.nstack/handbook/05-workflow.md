@@ -261,7 +261,7 @@ the turn, the head the forge will merge is verified, so that its evidence is not
    says which, *run in full* or *kept from* an earlier run; the sheet's check fails only because
    the signature names the earlier head;
 3. where a sheet is owed, the verifier **re-signs** on the landing attest's record, kept or fresh, running nothing
-   again: the rows follow §7's rules for a new commit, with the landing head as the head, and
+   again: the rows follow this page's §7 for a new commit, with the landing head as the head, and
    mutants only on what moved since the signed commit (`verification.md`, *Mutants*);
 4. where a sheet is owed, `nstack attest` again, to read the signed sheet into the record — a
    re-read: on the same head, base and engine, by the same person, the steps that read only the tree are kept from
@@ -439,7 +439,7 @@ Reading a diff tells nobody whether the product behaves as needed; an agent read
 well as a human. So a pull request that changes a module the table above asks a sheet of —
 one a user sees, from `standard` up, and any module of criticality `high` or `critical` —
 carries a **test sheet**: its scenarios in the description, written by the author, and the sheet *signed*
-by the verifier where this section says (below). Editing
+by the verifier, in an object of their own (*Signed by the verifier*, below). Editing
 only a module's description — its manifest, `AGENTS.md`, `README.md`, `docs/` — changes no
 behaviour and needs no sheet, a framework update included; a manifest that moves the module's
 criticality or its user-visible surface does change the module. Both are read before and after
