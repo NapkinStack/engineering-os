@@ -619,7 +619,7 @@ def _check_deliverables(path: Path, deliverables, fail) -> None:
         if "issues" in item and not (isinstance(taken, list) and all(
                 isinstance(ref, str) and ISSUE_REF.fullmatch(ref.strip()) for ref in taken)):
             fail("C4", path, f"deliverable {where}: issues {taken!r}, expected a list of the open issues it takes "
-                             'up, each as the forge writes it: issues: ["#40"] — the board closes each as a '
+                             'up, each as the forge writes it: issues: ["#40"] — on GitHub, the board closes each as a '
                              "duplicate of the deliverable's issue (.nstack/playbooks/framing.md §2)")
         if "after" in item and not (isinstance(item["after"], list) and all(
                 isinstance(ref, str) and DELIVERABLE_ID.fullmatch(ref) for ref in item["after"])):

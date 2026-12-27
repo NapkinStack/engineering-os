@@ -146,7 +146,7 @@ trap '' INT                                 # from here Ctrl-C cuts no wait shor
 [ -z "$stopped" ] || kill -TERM "$child" 2>/dev/null       # stopped before its command had a pid
 while kill -0 "$child" 2>/dev/null; do wait "$child"; code=$?; done  # a signal ends a wait only
 wait "$child" 2>/dev/null; last=$?; [ "$last" -eq 127 ] || code=$last  # its own exit code, unless already given
-# Ended by Ctrl-C, die of it too: a script that calls the wrapper then stops there
+# Ended by Ctrl-C, or with its code, die of it too: a script that calls the wrapper then stops there
 [ "$code" -ne 130 ] || { trap - INT; kill -INT $$; }
 exit "$code"
 ```

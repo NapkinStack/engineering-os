@@ -257,7 +257,7 @@ the turn, the head the forge will merge is verified, so that its evidence is not
    push to it (a fork that does not let maintainers edit): the lander asks, the turn waits;
 2. `nstack attest` on that head — the **landing attest**: a module's checks run in full when the
    update moved what they read — a module's manifest is one of them —, and are kept when it did
-   not, within §7's bounds, and the same person attests: a lander attesting another's head runs them once — its line
+   not, within the bounds of `07-governance.md` §7, and the same person attests: a lander attesting another's head runs them once — its line
    says which, *run in full* or *kept from* an earlier run; the sheet's check fails only because
    the signature names the earlier head;
 3. where a sheet is owed, the verifier **re-signs** on the landing attest's record, kept or fresh, running nothing
@@ -439,7 +439,7 @@ Reading a diff tells nobody whether the product behaves as needed; an agent read
 well as a human. So a pull request that changes a module the table above asks a sheet of —
 one a user sees, from `standard` up, and any module of criticality `high` or `critical` —
 carries a **test sheet**: its scenarios in the description, written by the author, and the sheet *signed*
-by the verifier in a comment of their own (below). Editing
+by the verifier where this section says (below). Editing
 only a module's description — its manifest, `AGENTS.md`, `README.md`, `docs/` — changes no
 behaviour and needs no sheet, a framework update included; a manifest that moves the module's
 criticality or its user-visible surface does change the module. Both are read before and after
