@@ -236,6 +236,8 @@ findings land. Solid line: a version; dotted: a finding.
 |---|---|---|
 | A real product, private | Framed with the maintainer as decider | Beside the framework: a defect it meets is fixed here and proven there |
 
+The trials on the public repositories `tool-library` and `flet` are over; what they found is in the register.
+
 **Open**: the table of open work in
 [`docs/governance/workstreams.md`](docs/governance/workstreams.md), the only list of it (the
 record's rows written since the last version wait in `workstreams.d/` until it folds them). Beyond that, usage
