@@ -22,6 +22,34 @@ a patch.
 
 ---
 
+## v0.52.0 — 2026-12-27
+
+D431: NapkinStack's repository is renamed, `NapkinStack/engineering-os` to `NapkinStack/napkinstack`, and `nstack update` takes a project to the new address. The package, `napkinstack`, and the command, `nstack`, do not change. D432: when git cannot put HEAD back, the way back is given. D429: PDR-0033 keeps the lots. D430, D433 and D434 concern the framework's repository alone.
+
+A minor: nothing green turns red.
+
+**In the engine**
+
+- **`nstack update`, `nstack update --forge` and `nstack config`** read the framework at its new address where the project records the former one (`_src_path` in `.copier-answers.yml`), write it in the change's own commit, in the form recorded, and say so, except where a conflict stops the update. `nstack update` does it even at the version the project already has. A mirror, or any other source, is never touched (D431).
+- **A `_src_path` not on one plain line**, which Copier never writes, is refused where it names the former address, with the line to write (D431).
+- **When git cannot put HEAD back** after such a change (a `HEAD.lock` left behind, say), the refusal gives git's words, what had stopped the merge first, and the command that returns the project to where it was (D432).
+- **`nstack doctor`** (L7) says a former address; it is not a gap (D431).
+- **`nstack feedback`** writes to the new repository, and searches it for related issues (D431).
+
+**In your project**
+
+- **`.copier-answers.yml`**: `_src_path` names the new address (D431).
+- **`INSTALL.md`** says what the rename changes, and gives the command for a project that stays at its version (D431).
+- **The titles** of `AGENTS.md` and of the handbook's `README.md` are *Engineering kernel* and *Engineering handbook*, in place of *AI Engineering OS*, and that `README.md` opens with *The OS: a system of rules* (D431).
+
+**Migration.** Nothing to do beyond `nstack update`. If you edited the title of `AGENTS.md`, or the title or opening sentence of the handbook's `README.md`, the update may mark a conflict there: keep your line. A project that stays at its version changes one line, commits it, and any later update starts from it:
+
+```bash
+sed -i.bak -E '/^_src_path:/s#((//|@)github\.com[:/]|gh:)NapkinStack/engineering-os(\.git)?$#\1NapkinStack/napkinstack\3#' .copier-answers.yml && rm .copier-answers.yml.bak
+```
+
+A mirror you keep is yours to point at the new address. Engines up to v0.51.0 reach the framework through GitHub's redirection of the former name, and their `nstack feedback` finds no related issue: search by hand, or take this version. A clone of the framework itself: `git remote set-url origin https://github.com/NapkinStack/napkinstack.git` (D431).
+
 ## v0.51.0 — 2026-12-25
 
 D423: a deliverable says which others of its cycle it waits for, and `nstack plan` shows it. D422: `nstack deliver` and `nstack unclaim` follow the default branch's cycle, as `claim` does. D424 and D425: `nstack attest` says what each module took, and whose end-to-end run did not run here. D421: B5 no longer reads a JavaScript import as a table. D427: an update says which engine to install before the push. D426 amends PDR-0029: `nstack runs`, `nstack land` and the trains are not built; the merge order stays as text. D428: the help, the pages and the code say the same thing, read whole.
