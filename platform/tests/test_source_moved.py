@@ -205,3 +205,71 @@ def test_the_handbook_s_command_changes_the_official_address_alone(tmp_path, sou
 
 def test_the_notes_are_named_at_the_new_address():
     assert project.release_notes(FORMS[0].format(FORMER), "v1", "v2").startswith(f"https://github.com/{NOW}/blob/v2/")
+
+
+@pytest.mark.parametrize("stopped_by", [None, ValueError("Copier stopped first"), KeyboardInterrupt()])
+@pytest.mark.parametrize("held", [True, False])
+def test_a_head_git_cannot_put_back_is_said_with_the_way_back(tmp_path, monkeypatch, capsys, held, stopped_by):
+    """D432: git refused to put HEAD back, and the update spoke of the address: the line it asked for, committed as
+    told, went on no branch, and what had stopped the merge first was lost."""
+    import copier
+
+    root = made(tmp_path, "v0.51.0", FORMS[0].format(FORMER), monkeypatch)
+    if not held:
+        git(root, "switch", "--quiet", "--detach")
+    base, lock = git(root, "rev-parse", "HEAD"), root / ".git" / "HEAD.lock"
+
+    def merge(**update):
+        (root / "new-file.md").write_text("laid by the merge\n", encoding="utf-8")
+        lock.touch()
+        if stopped_by:
+            raise stopped_by
+
+    monkeypatch.setattr(copier, "run_update", merge)
+    monkeypatch.setattr(project, "_undo", lambda root, base: None)  # stopped by the same lock: the command does it alone
+    capsys.readouterr()
+    assert project.update(root, "v99.0.0") == 1
+    out = capsys.readouterr().out
+    back = "switch main" if held else f"switch --detach {base}"
+    assert "FAIL [update] git could not put HEAD back" in out and "HEAD.lock" in out, out
+    assert "write the line _src_path" not in out, out
+    assert (("Copier stopped first" in out) if isinstance(stopped_by, ValueError) else True), out
+    assert (("KeyboardInterrupt" in out) if isinstance(stopped_by, KeyboardInterrupt) else True), out
+    assert "every uncommitted change and untracked file" in out, out
+    command = next(line for line in out.splitlines() if " reset --hard" in line).strip()
+    assert command.endswith(back), command
+    assert "--hard &&" in command, "a commit named there would move a branch the person has gone on with"
+    # The way back, as printed, once what git names is cleared: the project as it was.
+    lock.unlink()
+    # Run from another checkout, which holds a person's work: --root named the project.
+    other = tmp_path / "other"
+    git(root, "worktree", "add", "--quiet", "-b", "mine", str(other), base)
+    (other / "README.md").write_text("my work\n", encoding="utf-8")
+    subprocess.run(["bash", "-c", command], cwd=other, check=True, capture_output=True)
+    assert (other / "README.md").read_text(encoding="utf-8") == "my work\n" and git(other, "branch", "--show-current") == "mine"
+    assert git(root, "rev-parse", "HEAD") == base and not git(root, "status", "--porcelain")
+    assert git(root, "branch", "--show-current") == ("main" if held else "")
+
+
+def test_a_head_that_never_moved_is_not_said_to_be_lost(tmp_path, monkeypatch, capsys):
+    """D432: a lock there before the run stops it before HEAD moves: nothing to put back, nothing to discard."""
+    root = made(tmp_path, "v0.51.0", FORMS[0].format(FORMER), monkeypatch)
+    lock = root / ".git" / "HEAD.lock"
+    lock.touch()
+    capsys.readouterr()
+    assert project.update(root, "v99.0.0") == 1
+    out = capsys.readouterr().out
+    assert "HEAD.lock" in out and "Action: fix what git says" in out, out
+    assert "reset --hard" not in out and "write the line _src_path" not in out, out
+    lock.unlink()
+    assert git(root, "branch", "--show-current") == "main" and not git(root, "status", "--porcelain")
+
+
+def test_the_way_back_quotes_the_folder_and_the_branch(tmp_path):
+    odd = tmp_path / "it's here"
+    odd.mkdir()
+    git(odd, "init", "--quiet", "--initial-branch=a$(touch${IFS}PWNED)")
+    git(odd, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "--quiet", "--allow-empty", "-m", "one")
+    command = project._way_back(odd, "refs/heads/a$(touch${IFS}PWNED)", git(odd, "rev-parse", "HEAD"))
+    subprocess.run(["bash", "-c", command], cwd=tmp_path, check=True, capture_output=True)
+    assert not list(tmp_path.rglob("PWNED")) and git(odd, "branch", "--show-current") == "a$(touch${IFS}PWNED)"

@@ -21,7 +21,7 @@ dev = ["pytest==9.1.1"]
 audit = ["pip-audit==2.10.1"]  # CI's audit of the lock (D234), never installed by uv sync
 
 [tool.uv]
-required-version = ">=0.12.14,<0.13"
+required-version = ">=0.12.14,<0.14"
 
 [build-system]
 requires = ["uv_build>=0.12.14,<0.15"]
