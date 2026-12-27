@@ -183,7 +183,7 @@ from then on the plan check refuses an accepted charter over a form left as it c
 - **A new idea** goes to *later*. It enters the cycle only if the decider re-frames:
   swapping a deliverable out, adding one they judge fits what is left of the appetite —
   the end date does not move — or closing the cycle early. An added deliverable takes its
-  criteria like the others, and its section says on whose word and on what it entered.
+  criteria and its lot (§2, *Lots*) like the others, and its section says on whose word and on what it entered.
   A deliverable a closed cycle deferred comes back the same way, under its id and its title
   (under another title, the board takes it for other work and shows neither). `nstack deliver`
   counts the merges that name it — a title opening `D<n> —`, `D<n>:` or `D<n> <scope>:`, or ending `(D<n>)`, a part

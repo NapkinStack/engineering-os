@@ -1198,11 +1198,32 @@ def cycle_left_proposed(root: Path, files: list[str]) -> list[str]:
     return said
 
 
+def _renamed(root: Path, fork: str, files: list[str]) -> dict[str, str]:
+    """The name each changed cycle had at the fork, where git sees that its file was renamed."""
+    folder = f"{plan.CYCLES}/"
+    if not any(name.startswith(folder) for name in files):
+        return {}
+    told = _git(root, "diff", "--name-status", "-z", "-M", "--diff-filter=R", fork, "--", folder).stdout.split("\0")
+    return dict(zip(told[2::3], told[1::3]))
+
+
+def _front_matter_at(root: Path, commit: str, name: str) -> dict | None:
+    """A cycle's front matter at a commit: {} when it has no such file, None when it cannot be read there."""
+    shown = subprocess.run(["git", "show", f"{commit}:{name}"], cwd=root, capture_output=True)
+    if shown.returncode:
+        return {}
+    try:
+        return plan.front_matter(shown.stdout.decode("utf-8"))[0]
+    except UnicodeDecodeError:
+        return None
+
+
 def cycle_lots(root: Path, base: str, fork: str, files: list[str], fail: Fail) -> None:
     """C13 (D437, #823, PDR-0033): the lots are what the decider accepts with the cycle. The pull request that
     gives a cycle their word — `status: accepted`, or `accepted_on` — carries them conformant, and from then on
     a pull request that changes the cycle keeps them so. A cycle whose lots did not pass at the base, accepted
-    before the rule or closed, is never judged; both sides are read with the base's lot_size."""
+    before the rule or closed, is never judged, renamed or not; both sides are read with the base's lot_size.
+    Nor is one whose file at the base cannot be read: whether it had the decider's word is not known."""
     from napkinstack.fitness import lots
 
     def over(data: dict) -> bool:
@@ -1212,13 +1233,14 @@ def cycle_lots(root: Path, base: str, fork: str, files: list[str], fail: Fail) -
         return data.get("status") == "accepted" or "accepted_on" in data
 
     size = lot_size(root, base)[0]
+    renamed = _renamed(root, fork, files)
     for path in plan.cycle_files(root):
         name = path.relative_to(root).as_posix()
         now = plan.read_front_matter(path)[0] if name in files else None
         if not now:
             continue  # untouched; or not read, which is C1's
-        was = plan.front_matter(_git(root, "show", f"{fork}:{name}").stdout)[0] or {}
-        if over(was):
+        was = _front_matter_at(root, fork, renamed.get(name, name))
+        if was is None or over(was):
             continue
         if word(was):
             if was.get("lots") is None or lots.read(was, size)[1]:

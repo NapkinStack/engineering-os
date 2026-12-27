@@ -43,6 +43,7 @@ CONFORMANT = {
     "a dropped one left in its lot, alone": (GOOD, {"D3": {"state": "dropped"}}),
     "a deferred one in no lot": ([PAIR], {"D3": {"state": "deferred"}}),
     "an after between two of the same lot": (GOOD, {"D2": {"after": ["D1"]}}),
+    "a reason with a no-break space, as French writes it": ([PAIR, {**SINGLE, "alone": "rouge\u00a0: à part"}], {}),
 }
 
 
@@ -88,6 +89,10 @@ REFUSED = {
     "a loop between deliverables' lots": (GOOD, {"D1": {"after": ["D3"]}, "D3": {"after": ["D2"]}}, "D3 is after D2", "remove"),
     "a loop through one in no lot": ([PAIR, {**SINGLE, "after": ["L1"]}],
                                      {"D1": {"after": ["D4"]}, "D4": {"after": ["D3"]}}, "D1 is after D3, through D4", "remove"),
+    "a loop from a lot to itself, through one in no lot": (GOOD, {"D1": {"after": ["D4"]}, "D4": {"after": ["D2"]}},
+                                                           "loop: L1 → L1 (D1 is after D2, through D4)", "remove"),
+    "an id YAML reads as a date no calendar holds": ([PAIR, {"id": "2026-99-99", "deliverables": ["D3"]}], {}, "no alone",
+                                                     '- {id: "2026-99-99", deliverables: [D3], alone: "<reason>"}'),
 }
 
 
@@ -104,6 +109,32 @@ def test_every_problem_is_said_at_once_so_a_red_one_taken_out_shows_both_lines()
     said = "\n".join(then for _, then in problems)
     assert '- {id: L1, deliverables: [D1], alone: "<reason>"}' in said
     assert '- {id: L3, deliverables: [D2], alone: "<reason>"}' in said  # the next id nobody uses
+
+
+def test_one_line_to_paste_carries_every_forced_correction():
+    _, problems = read([PAIR, {"id": 2, "deliverables": ["D3", "D3"], "after": "L1"}])
+    said = "\n".join(then for _, then in problems)
+    assert len(problems) == 4 and said.count("- {") == 1, said
+    assert '- {id: "2", deliverables: [D3], after: [L1], alone: "<reason>"}' in said
+
+
+IN_DOUBT = {
+    "no id": {"deliverables": ["D3"]},
+    "an id that is none": {"id": "lot 1", "deliverables": ["D3"]},
+    "an unknown key": {"id": "L2", "deliverables": ["D3"], "owner": "ada"},
+    "an after of no text": {"id": "L2", "deliverables": ["D3"], "after": [1]},
+    "an after of no such lot": {"id": "L2", "deliverables": ["D3"], "after": ["L9"]},
+    "an unknown deliverable": {"id": "L2", "deliverables": ["D3", "D9"], "alone": "why"},
+    "two modules": {"id": "L2", "deliverables": ["D3", "D1"], "alone": "why"},
+    "an id twice": {"id": "L1", "deliverables": ["D3"]},
+    "one in two lots": {"id": "L2", "deliverables": ["D1"]},
+}
+
+
+@pytest.mark.parametrize("entry", IN_DOUBT.values(), ids=IN_DOUBT)
+def test_no_line_is_given_while_the_entry_leaves_a_choice(entry):
+    _, problems = read([PAIR, entry], D3={"state": "deferred"})
+    assert problems and not any("- {" in then for _, then in problems), problems
 
 
 def test_a_line_to_paste_is_read_back_as_it_was_meant():
@@ -210,6 +241,8 @@ ACCEPTANCES = {
         deliverable(id="D1", state="accepted"), deliverable(id="D2", state="deferred")]), False),
     "the closure of a cycle with none": (two(), two(**OVER), False),
     "a closed cycle touched": (two(**OVER), two(**OVER, goal="Said better"), False),
+    "a closed cycle whose lots are touched": (two(lots=LOTS, **OVER), two(**OVER), False),
+    "accepted and closed at once": (two(status="proposed"), two(accepted_on=DAY, **OVER), False),
     "a proposal stopped before its word": (two(status="proposed"), two(status="stopped", outcome="stopped", ended_on=DAY), False),
 }
 
@@ -223,11 +256,63 @@ def test_c13_the_decider_accepts_lots_that_are_read(tmp_path, capsys, monkeypatc
     assert code == (1 if refused else 0), said
 
 
-def test_c13_judges_both_sides_with_the_base_s_lot_size(tmp_path, capsys, monkeypatch):
-    """A lot over the size at the base never passed there: the running cycle is not judged by it."""
-    base, head = moved(tmp_path, two(lots=LOTS), two(lots=LOTS, goal="Said better"), size=1)
-    assert check(tmp_path, base, head, "A cycle.", monkeypatch, deliverable_line=None) == 0
+@pytest.mark.parametrize(("at_base", "at_head", "refused"), [(1, 4, False), (4, 1, False)])
+def test_c13_judges_both_sides_with_the_base_s_lot_size(tmp_path, capsys, monkeypatch, at_base, at_head, refused):
+    """Lots over the size at the base never passed there; lots within it are not refused by the size the
+    pull request itself lowers."""
+    broken = [{"id": "L1", "deliverables": ["D1", "D2"], "alone": "why"}] if at_base == 1 else LOTS
+    base, _ = moved(tmp_path, two(lots=LOTS), two(lots=broken, goal="Said better"), size=at_base)
+    (tmp_path / ".copier-answers.yml").write_text(f"lot_size: {at_head}\n", encoding="utf-8")
+    git(tmp_path, "commit", "-qam", "the size")
+    check(tmp_path, base, git(tmp_path, "rev-parse", "HEAD"), "A cycle.", monkeypatch, deliverable_line=None)
+    assert ("FAIL [C13]" in capsys.readouterr().out) is refused
+
+
+RENAMED = {
+    "running with none": (two(), two(), None),
+    "running with the old lots": (cycle(deliverables=OLD_ITEMS, lots=OLD), cycle(deliverables=OLD_ITEMS, lots=OLD), None),
+    "its lots broken on the way": (two(lots=LOTS), two(), "no longer do"),
+    "accepted on the way": (two(status="proposed"), two(), "the decider's word is on lots"),
+}
+
+
+@pytest.mark.parametrize(("before", "after", "cause"), RENAMED.values(), ids=RENAMED)
+def test_c13_follows_a_cycle_that_changes_its_name(tmp_path, capsys, monkeypatch, before, after, cause):
+    base, _ = moved(tmp_path, before, before)
+    git(tmp_path, "mv", "docs/project/cycles/01-first.md", "docs/project/cycles/02-renamed.md")
+    write(tmp_path, "cycles/02-renamed.md", after)
+    git(tmp_path, "add", "-A")
+    git(tmp_path, "commit", "-q", "-m", "renamed")
+    check(tmp_path, base, git(tmp_path, "rev-parse", "HEAD"), "A cycle.", monkeypatch, deliverable_line=None)
+    said = capsys.readouterr().out
+    assert ("FAIL [C13] 02-renamed.md: " in said and cause in said) if cause else "C13" not in said, said
+
+
+@pytest.mark.parametrize("torn", [b"---\ngoal: \xe9t\xe9\n---\n", b"---\ngoal: [\n---\n"], ids=["not UTF-8", "torn YAML"])
+def test_c13_is_silent_when_the_base_cannot_be_read(tmp_path, capsys, monkeypatch, torn):
+    """The pull request that repairs an accepted cycle is not judged as the one that accepts it."""
+    moved(tmp_path, two(), two())
+    path = tmp_path / "docs/project/cycles/01-first.md"
+    whole = path.read_bytes()
+    path.write_bytes(torn)
+    git(tmp_path, "commit", "-qam", "torn")
+    base = git(tmp_path, "rev-parse", "HEAD")
+    path.write_bytes(whole)
+    git(tmp_path, "commit", "-qam", "repaired")
+    check(tmp_path, base, git(tmp_path, "rev-parse", "HEAD"), "A cycle.", monkeypatch, deliverable_line=None)
     assert "C13" not in capsys.readouterr().out
+
+
+def test_c13_reads_the_cycle_where_the_branch_left_the_base(tmp_path, capsys, monkeypatch):
+    """The base accepted the cycle since, with no lots: this branch still gives the decider's word."""
+    base, head = moved(tmp_path, two(status="proposed"), two())
+    git(tmp_path, "checkout", "-q", "-b", "ahead", base)
+    write(tmp_path, "cycles/01-first.md", two(goal="Accepted there"))
+    git(tmp_path, "commit", "-qam", "accepted on the base")
+    ahead = git(tmp_path, "rev-parse", "HEAD")
+    git(tmp_path, "checkout", "-q", "main")
+    check(tmp_path, ahead, head, "A cycle.", monkeypatch, deliverable_line=None)
+    assert "FAIL [C13] 01-first.md" in capsys.readouterr().out
 
 
 def test_c13_is_not_lifted_by_the_out_of_cycle_label(tmp_path, capsys, monkeypatch):

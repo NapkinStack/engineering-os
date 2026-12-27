@@ -65,7 +65,7 @@ pull request's (P2; `.nstack/handbook/05-workflow.md` §4).
 
 The lots are planned at framing, in the cycle's front matter (`framing.md` §2, *Lots*), and accepted with
 the cycle; `nstack plan` and `nstack claim` say each deliverable's. A regrouping during the cycle changes them in a
-pull request: a deliverable that turned red leaves its lot for one of its own, each with its `alone`.
+pull request: a deliverable that turned red leaves its lot for one of its own; each lot left with a single deliverable says why in `alone`.
 
 Group intelligently:
 

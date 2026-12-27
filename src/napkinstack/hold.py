@@ -682,8 +682,10 @@ def claim(root: Path, ident: str, session: str | None = None, person: str | None
              if agent and event == "renew" else "")
           + f"; {where}.")
     if at and (grouped := lots.mates(lots.of_cycle(root, at[1])[0], ident)) and grouped[1]:
+        others = {mate: read(root, cycle, mate) for mate in grouped[1]}
         print(f"Lot {grouped[0]}, one pull request: with " + ", ".join(
-            f"{mate} ({said(other) if (other := read(root, cycle, mate)).held else 'held by nobody'})" for mate in grouped[1]) + ".")
+            f"{mate} ({said(other) if other.held else 'delivered' if _stands(root, name, cycle, mate, other, at=at[:2]) else 'held by nobody'})"
+            for mate, other in others.items()) + ".")
     if event != "renew":
         made, branch, kept = _work_branch(root, name, ident, title, session)
         print(made)

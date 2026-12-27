@@ -3163,6 +3163,11 @@ def test_a_deliverable_s_lot_is_said_where_it_is_taken(tmp_path, capsys):
     assert "Lot L1, one pull request: with D1 (held by @alice, session s1" in capsys.readouterr().out
     rows = {one["id"]: one for one in hold.holds(root)["deliverables"]}
     assert rows["D1"]["lot"] == "L1" and rows["D1"]["said"].endswith(" · lot L1, with D2"), rows
+    git(root, "commit", "-q", "--allow-empty", "-m", "the work (D1) (#7)")
+    assert hold.deliver(root, "D1", ["#7"], session="s1", person="@alice") == 0
+    capsys.readouterr()
+    assert hold.claim(root, "D2", session="s1", person="@alice") == 0
+    assert "Lot L1, one pull request: with D1 (delivered)." in capsys.readouterr().out
     written.write_text(text, encoding="utf-8")  # a cycle accepted before the rule: nothing said
     rows = {one["id"]: one for one in hold.holds(root)["deliverables"]}
     assert rows["D1"]["lot"] is None and "lot" not in rows["D1"]["said"], rows

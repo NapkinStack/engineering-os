@@ -251,8 +251,8 @@ they cannot be said, or null); `checks` (`passed`, and `said`, the findings' tex
 `{id, title, module, state, acceptance, takes, after}` — the state `nstack plan` counts, `delivered` read
 from the records; `acceptance` one entry per criterion, in its order; null where the file says
 nothing readable, such as a criterion holding `: ` and written without quotes; `lots`, each `{id, deliverables, after,
-alone}`, `after` holding what the deliverables' own order adds and `alone` null on a lot of several, or null
-where none is written or they do not hold together, `lots_problem` then saying why, in one sentence); `project` (its
+alone}`, `after` holding what the deliverables' own order adds and `alone` null on a lot of several; null
+where none is written, and where they do not hold together: `lots_problem` then says why, in one sentence, and is null otherwise); `project` (its
 lines); `holds` (null with no accepted cycle, here or on the default branch, else `cycle`, `remote`,
 `stale_after_days`, `unread` — why the holds were not read, or null —, `differs` — why this
 checkout's cycle is not the default branch's, which the holds follow when it has one, or null —,
