@@ -163,10 +163,10 @@ Examples:
 usage: nstack plan [-h] [--root ROOT] [--json] [--prune]
 
 Says first what needs a person, then the discovery, the charter and the cycles,
-the decisions due at a closure, the project across its cycles and who holds
-what. Use it at the start of a session and before choosing work; a hold names
-its agent (a GitHub App), --json gives it all as data for a script. Not for the
-forge's view (use nstack board).
+the decisions due at a closure, the project across its cycles, who holds what
+and in which lot. Use it at the start of a session and before choosing work; a
+hold names its agent (a GitHub App), --json gives it all as data for a script.
+Not for the forge's view (use nstack board).
 
 options:
   -h, --help   show this help message and exit
@@ -624,12 +624,12 @@ Then, usually: nstack compat
 usage: nstack pr-check [-h] [--root ROOT] [--base BASE] [--body-file BODY_FILE] [--title TITLE]
                        [--labels LABELS]
 
-Checks a pull request as CI does: the test sheet, the cycle it belongs to, the
-attested checks, the approvals and the title. Use it on a description before
-pushing it. Not for running the checks (use nstack attest), nor the scope (use
-nstack pr-scope). Exit 3: only the verifier's signature on a sheet not yet run
-is short — waiting. A dependency bot's update owes no deliverable, nor a sheet
-below critical.
+Checks a pull request as CI does: the test sheet, the cycle it belongs to or
+accepts, the attested checks, the approvals and the title. Use it on a
+description before pushing it. Not for running the checks (use nstack attest),
+nor the scope (use nstack pr-scope). Exit 3: only the verifier's signature on a
+sheet not yet run is short — waiting. A dependency bot's update owes no
+deliverable, nor a sheet below critical.
 
 options:
   -h, --help            show this help message and exit
@@ -722,8 +722,8 @@ usage: nstack claim [-h] [--root ROOT] [--session SESSION] [--person PERSON] [--
 
 Takes a ready deliverable of the accepted cycle — or an issue no cycle plans —
 for your session, on a branch of its own the shared remote refuses to a second
-taker. Use it before your first change to it. Held by someone else: stop and
-say who.
+taker, and says the lot it goes in. Use it before your first change to it. Held
+by someone else: stop and say who.
 
 positional arguments:
   deliverable        the deliverable's identifier, D<n>, in the accepted cycle — or an issue no

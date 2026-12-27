@@ -241,3 +241,16 @@ def test_c13_refers_to_the_budget_and_copies_no_figure(tmp_path, capsys, monkeyp
     check(tmp_path, base, head, "A cycle.", monkeypatch, deliverable_line=None)
     said = capsys.readouterr().out
     assert "Action:" in said and "05-workflow.md §4" in said and "400" not in said
+
+
+def test_the_form_s_own_lots_are_the_shape_c13_reads():
+    """The form shows a lot of one with a reason to write, and a lot of several, commented."""
+    from test_playbooks import SKELETON
+
+    form = (SKELETON / "forms/cycle.md").read_text(encoding="utf-8")
+    data = plan.front_matter(form)[0]
+    assert data["lots"] == [{"id": "L1", "deliverables": ["D1"], "alone": lots.MODEL}]
+    assert [cause for cause, _ in lots.read(data, 4)[1]] == [
+        "lot L1: one deliverable, and no alone: the reason why nothing goes with it"], "the model's words are no reason"
+    shown = yaml.safe_load(next(one for one in form.splitlines() if one.startswith("  # - {id: L2")).replace("# ", "", 1))
+    assert set(shown[0]) == {"id", "deliverables", "after"}

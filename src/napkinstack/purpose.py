@@ -30,7 +30,7 @@ PURPOSE: dict[str, tuple[str, tuple[tuple[str, str], ...]]] = {
                    "assemble another; nstack fitness runs it with the others.",
                    (("after adding an import across modules", "nstack boundaries"),)),
     "plan": ("Says first what needs a person, then the discovery, the charter and the cycles, the "
-             "decisions due at a closure, the project across its cycles and who holds what. "
+             "decisions due at a closure, the project across its cycles, who holds what and in which lot. "
              "Use it at the start of a session and before choosing work; a hold names its agent (a "
              "GitHub App), --json gives it all as data for a script. Not for the forge's view "
              "(use nstack board).",
@@ -108,7 +108,7 @@ PURPOSE: dict[str, tuple[str, tuple[tuple[str, str], ...]]] = {
     "new-contract": ("Creates a contract between modules and, the first time, the module that holds them "
                      "all. Use it when two modules start to exchange data through a versioned interface.",
                      (("a new contract", "nstack new-contract orders"),)),
-    "pr-check": ("Checks a pull request as CI does: the test sheet, the cycle it belongs to, the attested "
+    "pr-check": ("Checks a pull request as CI does: the test sheet, the cycle it belongs to or accepts, the attested "
                  "checks, the approvals and the title. Use it on a description "
                  "before pushing it. Not for running the checks (use nstack attest), nor the "
                  "scope (use nstack pr-scope). Exit 3: only the verifier's signature on a sheet not yet run "
@@ -125,7 +125,7 @@ PURPOSE: dict[str, tuple[str, tuple[tuple[str, str], ...]]] = {
                 ("something outside the tree changed: run everything", "nstack attest --base origin/main --body-file pr.md --again"),
                 ("a record known unsound", "nstack attest --void abc123 --reason 'ran on a dirty tree'"))),
     "claim": ("Takes a ready deliverable of the accepted cycle — or an issue no cycle plans — for your "
-              "session, on a branch of its own the shared remote refuses to a second taker. Use it before "
+              "session, on a branch of its own the shared remote refuses to a second taker, and says the lot it goes in. Use it before "
               "your first change to it. Held by someone else: stop and say who.",
               (("take D12 for this session", "nstack claim D12 --session s-42 --person @alice"),
                ("an issue no cycle plans", "nstack claim '#87' --session s-42 --person @alice"))),

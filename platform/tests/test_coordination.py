@@ -77,7 +77,7 @@ def test_a_lot_is_said_where_it_is_decided_and_no_page_undoes_it():
         "AGENTS.md", ".nstack/playbooks/framing.md", ".nstack/playbooks/pause-and-resume.md",
         ".nstack/handbook/04-ai-context.md", ".nstack/handbook/05-workflow.md", ".nstack/handbook/glossary.md",
         ".nstack/handbook/INSTALL.md.jinja", ".nstack/forms/cycle.md", ".nstack/handbook/09-platform.md", ".nstack/skills.yaml")}
-    assert "**Lots** — say in the cycle file, in each one's section, which deliverables go together" in read[".nstack/playbooks/framing.md"]
+    assert "**Lots** — write in the cycle's front matter, `lots:`, which deliverables go together" in read[".nstack/playbooks/framing.md"]
     assert "one whole lot, per author" in flat(PLAYBOOK)
     assert "a lot is sized whole" in read["AGENTS.md"]
     assert "a deliverable done — in a lot, the whole lot" in read[".nstack/playbooks/pause-and-resume.md"]

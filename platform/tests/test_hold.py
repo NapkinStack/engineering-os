@@ -3139,6 +3139,35 @@ def test_plan_json_gives_what_plan_says_as_data(shared, capsys, monkeypatch):
     assert not data["checks"]["passed"] and data["checks"]["said"] and "RULES.md" in out.err, out
 
 
+LOTS = """lots:
+  - {id: L1, deliverables: [D1, D2]}
+---
+
+# Cycle 03"""
+
+
+def test_a_deliverable_s_lot_is_said_where_it_is_taken(tmp_path, capsys):
+    """D437 (#823): plan's line, its JSON and the claim say the lot, and who holds the others of it."""
+    root = tmp_path / "local"
+    (root / "docs/project/cycles").mkdir(parents=True)
+    (root / "docs/project/charter.md").write_text(CHARTER, encoding="utf-8")
+    written = root / "docs/project/cycles/03-the-window.md"
+    text = CYCLE.replace("module: export\n    state: proposed", "module: capture\n    state: ready\n    acceptance: [\"Given a, when b, then c\"]")
+    written.write_text(text.replace("---\n\n# Cycle 03", LOTS), encoding="utf-8")
+    git(root, "init", "-q", "--initial-branch=main")
+    git(root, "add", "-A")
+    git(root, "commit", "-q", "-m", "first")
+    assert hold.claim(root, "D1", session="s1", person="@alice") == 0
+    assert "Lot L1, one pull request: with D2 (held by nobody)." in capsys.readouterr().out
+    assert hold.claim(root, "D2", session="s1", person="@alice") == 0
+    assert "Lot L1, one pull request: with D1 (held by @alice, session s1" in capsys.readouterr().out
+    rows = {one["id"]: one for one in hold.holds(root)["deliverables"]}
+    assert rows["D1"]["lot"] == "L1" and rows["D1"]["said"].endswith(" · lot L1, with D2"), rows
+    written.write_text(text, encoding="utf-8")  # a cycle accepted before the rule: nothing said
+    rows = {one["id"]: one for one in hold.holds(root)["deliverables"]}
+    assert rows["D1"]["lot"] is None and "lot" not in rows["D1"]["said"], rows
+
+
 def test_plan_json_gives_every_cycle_and_its_deliverables_as_data(shared, capsys):
     """D412 (#794): a page had to parse sentences, or read the cycle files beside the engine."""
     from napkinstack import cli
@@ -3153,7 +3182,7 @@ def test_plan_json_gives_every_cycle_and_its_deliverables_as_data(shared, capsys
     cli.main(["plan", "--root", str(marc), "--json"])
     torn, before, now = json.loads(capsys.readouterr().out)["cycles"]
     assert torn == {"number": 1, "name": "01-torn", "title": None, "goal": None, "status": None, "accepted_on": None, "start": None, "end": None,
-                    "ended_on": None, "outcome": None, "deliverables": []}
+                    "ended_on": None, "outcome": None, "deliverables": [], "lots": None, "lots_problem": None}
     assert {key: before[key] for key in ("number", "name", "goal", "status", "ended_on", "outcome")} == {
         "number": 2, "name": "02-before", "goal": "A first letter", "status": "closed", "ended_on": "2026-10-10",
         "outcome": "shipped"}

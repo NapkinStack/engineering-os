@@ -129,9 +129,11 @@ on.
    what is delivered and where, never who takes a deliverable: that is a hold, taken with
    `nstack claim` and changed at each hand-over (`.nstack/handbook/project.md`, *Who holds a
    deliverable*); a name written here is stale by the first one.
-5. **Lots** — say in the cycle file, in each one's section, which deliverables go together in one
-   pull request: which ones belong together is `coordination.md`, *Group a lot*, with one agent as
-   with several. Estimate each lot against the review budget (`.nstack/handbook/05-workflow.md` §4),
+5. **Lots** — write in the cycle's front matter, `lots:`, which deliverables go together in one
+   pull request, one entry each (the form shows it): which ones belong together is `coordination.md`,
+   *Group a lot*, with one agent as with several; a lot of one says why in `alone`. The pull request
+   that gives the cycle the decider's word is refused without them, or where they do not hold together
+   (C13): `nstack plan` says it before, on the proposed cycle. Estimate each lot against the review budget (`.nstack/handbook/05-workflow.md` §4),
    and split one that would not fit; a deliverable too large by itself becomes two, or is delivered
    in parts (same section, *a stack*).
 6. **Appetite** — ask the decider how many weeks they **want** to spend, not how long it
