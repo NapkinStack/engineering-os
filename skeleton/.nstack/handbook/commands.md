@@ -35,7 +35,7 @@ nstack runs, `--help` says the same for the version this project pins.
 | [`nstack claim`](#nstack-claim) | takes a ready deliverable for your session, before its first change |
 | [`nstack unclaim`](#nstack-unclaim) | gives a held deliverable back: its holder, the decider, or anyone once stale |
 | [`nstack deliver`](#nstack-deliver) | records a merged deliverable as delivered, criterion by criterion |
-| [`nstack board`](#nstack-board) | shows the cycles and deliverables on the forge as milestones and issues |
+| [`nstack board`](#nstack-board) | shows the cycles and deliverables on GitHub as milestones and issues |
 | [`nstack discover`](#nstack-discover) | starts a discovery from an idea file, for the team's agent |
 | [`nstack feedback`](#nstack-feedback) | reports a friction with nstack itself upstream: a draft, sent at once or by a person |
 | [`nstack feedback draft`](#nstack-feedback-draft) | builds a report from your sections: versions, doctor, related issues, leak check |
@@ -98,7 +98,7 @@ positional arguments:
     claim         takes a ready deliverable for your session, before its first change
     unclaim       gives a held deliverable back: its holder, the decider, or anyone once stale
     deliver       records a merged deliverable as delivered, criterion by criterion
-    board         shows the cycles and deliverables on the forge as milestones and issues
+    board         shows the cycles and deliverables on GitHub as milestones and issues
     discover      starts a discovery from an idea file, for the team's agent
     feedback      reports a friction with nstack itself upstream: a draft, sent at once or by a
                   person

@@ -487,6 +487,23 @@ def test_a_heavy_check_runs_under_the_project_s_named_lock(tmp_path, ctrl_c_hear
     with ThreadPoolExecutor(4) as pool:
         ends = list(pool.map(interrupted, range(60)))
     assert set(ends) == {(-signal.SIGINT, False)}, "Ctrl-C ended the locked command and the script that called it went on"
+
+    # A command that hears Ctrl-C and ends its own way keeps its exit code: no second wait cut short
+    def its_own_end(turn: int) -> int:
+        own = tmp_path / f"own-end-{turn}"
+        own.mkdir()
+        up = own / "up"
+        wrapper = subprocess.Popen([locked, name, "sh", "-c", f"trap 'exit 7' INT; : > {up}; sleep 5"],
+                                   env={**env, "XDG_RUNTIME_DIR": str(own)}, start_new_session=True)
+        deadline = time.monotonic() + 10
+        while not up.exists() and time.monotonic() < deadline:
+            time.sleep(0.001)
+        os.killpg(wrapper.pid, signal.SIGINT)
+        return wrapper.wait(timeout=10)
+
+    with ThreadPoolExecutor(4) as pool:
+        codes = list(pool.map(its_own_end, range(60)))
+    assert set(codes) == {7}, "the command's own exit code was lost to the Ctrl-C it had handled"
     # Stopped just after its command starts, before it has noted its pid, the wrapper still stops it
     early, ran_on = tmp_path / "early.sh", tmp_path / "ran-on"
     early.write_text("""trap '[ "$BASH_COMMAND" != "child=\\$!" ] || kill -TERM $$' DEBUG\n""")

@@ -294,7 +294,7 @@ def build_parser() -> argparse.ArgumentParser:
     dl.add_argument("--session", help="the agent's session, written on the record")
     dl.add_argument("--person", help="who records it, such as @alice (default: git's user)")
     dl.add_argument("--write-states", action="store_true", help="at a closure: writes the records' states in the cycle file, for its one pull request")
-    bd = _add(sub, "board", "shows the cycles and deliverables on the forge as milestones and issues",
+    bd = _add(sub, "board", "shows the cycles and deliverables on GitHub as milestones and issues",
               lambda a: board.run(a.root, a.dry_run))
     bd.add_argument("--dry-run", action="store_true", help="say what would change, change nothing — and preview what a proposed cycle's acceptance would create")
     ds = _add(sub, "discover", "starts a discovery from an idea file, for the team's agent",
