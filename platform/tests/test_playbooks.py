@@ -358,7 +358,18 @@ def test_the_loading_order_skips_what_does_not_exist_yet():
 # Several agents on one machine ran builds, browser-driven tests and whole suites at once: lost
 # driver sessions, out-of-memory kills, file watchers run out, and a lock that deadlocked itself.
 
-def test_a_heavy_check_runs_under_the_project_s_named_lock(tmp_path):
+@pytest.fixture
+def ctrl_c_heard():
+    """A suite started in a shell's background inherits INT ignored, and so would every program a test starts:
+    no Ctrl-C to observe. A handler set here is the default again in what is started (D439)."""
+    import signal
+
+    before = signal.signal(signal.SIGINT, signal.default_int_handler)
+    yield
+    signal.signal(signal.SIGINT, before)
+
+
+def test_a_heavy_check_runs_under_the_project_s_named_lock(tmp_path, ctrl_c_heard):
     import os
     import shutil
     import signal
