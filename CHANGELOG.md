@@ -22,6 +22,34 @@ a patch.
 
 ---
 
+## v0.53.0 — 2026-12-27
+
+D437: a cycle's lots — which deliverables go together in one pull request — are written in its front matter, and read when the decider accepts it (rule C13). D435: the pages say the lot where it is decided. D436: pages refer to a rule's owner instead of restating it. D438: `nstack board` reads every deliverable of a lot, and C3 refuses a goal still the form's. D439: Ctrl-C stops the script that calls the tests playbook's machine lock.
+
+A minor: the next cycle a project accepts needs its lots, and a cycle whose `goal` still holds the form's words now fails C3.
+
+**In the engine**
+
+- **C13**, in `nstack pr-check`, refuses the pull request that gives a cycle the decider's word (`status: accepted`, or `accepted_on`) with no lots or lots that do not hold together: a deliverable with a module in no lot or in two, two modules in one, more than `lot_size`, a lot of one with no reason in `alone`, a loop. Each refusal says its Action, with the line to paste where only one correction exists. From then on, a pull request that changes the cycle keeps its lots so. A cycle that is closed, or was accepted without conformant lots, is never judged (D437).
+- **`nstack plan`** warns of a proposed cycle whose lots are not ready, and says each deliverable's lot; **`nstack claim`** says it too, and who holds the others. `--json`, still schema 1, gains `lots` and `lots_problem` in `cycles`, and `lot` in `holds.deliverables` (D437).
+- **`nstack board`** shows a lot's pull request on the issue of each of its deliverables, no longer the first alone (D438).
+- **C3** refuses a cycle's `goal` that still holds the form's `<placeholder>`, or opens with TODO (D438).
+- **The help** of `nstack board` says GitHub, and that of `nstack feedback draft` says it is refused where `upstream_feedback` is off (D436).
+
+**In your project**
+
+- **The cycle form** holds `lots:`; `playbooks/framing.md` has a step *Lots*; `project.md`, `RULES.md` and `coordination.md` describe them (D435, D437).
+- **A session and an author** take one deliverable or its whole lot; the kernel's step 5 sizes a lot whole; the budget's figures are named by their settings, no longer copied (D435).
+- **The pages** no longer promise what a setting may change: on `approval: agent`, a dependency bot's major bump meets the approval the project asks for, not always a person; off GitHub, `nstack plan` is the display, and a missing row fails in `nstack attest` (D436).
+- **`playbooks/tests.md`**: the machine lock dies of Ctrl-C once its command runs, and keeps the command's own exit code (D439).
+
+**Migration.** `nstack update` touches no running cycle: one accepted without conformant lots is never judged, and its `lots` in the JSON is null, `lots_problem` saying why when some are written. Then, where it applies:
+
+- **Before the next cycle is accepted**, write its `lots:` as the form shows; `nstack plan` warns while they are missing. Take this version before the pull request that accepts that cycle: a cycle accepted without conformant lots under an earlier one is never judged.
+- **A `goal` still the form's**, closed cycles included: write it, in one sentence.
+- **If your project copied `scripts/locked.sh`** from `playbooks/tests.md`, copy it again: the update does not touch your copy.
+- **If a script of yours reads `nstack plan --json`**, the new keys come beside the others; none is renamed.
+
 ## v0.52.0 — 2026-12-27
 
 D431: NapkinStack's repository is renamed, `NapkinStack/engineering-os` to `NapkinStack/napkinstack`, and `nstack update` takes a project to the new address. The package, `napkinstack`, and the command, `nstack`, do not change. D432: when git cannot put HEAD back, the way back is given. D429: PDR-0033 keeps the lots. D430, D433 and D434 concern the framework's repository alone.
