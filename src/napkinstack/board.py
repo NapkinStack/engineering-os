@@ -27,7 +27,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from napkinstack.fitness import plan
-from napkinstack.pull_request import DELIVERABLE
+from napkinstack.pull_request import delivered
 
 SHOWN = {"accepted", "closed", "stopped"}  # a proposed cycle decides nothing yet
 OPEN_STATES = {"proposed", "ready", "in-progress"}
@@ -247,9 +247,8 @@ def _pulls(forge, since: datetime.date | None) -> dict[str, list[int]]:
 
     pulls: dict[str, list[int]] = {}
     for item in _pages(forge, "/pulls?state=all&sort=created&direction=desc", older):
-        found = DELIVERABLE.search(str(item.get("body") or ""))
-        if found and item.get("number"):
-            pulls.setdefault(found[1].upper(), []).append(int(item["number"]))
+        for ident in delivered(str(item.get("body") or "")) if item.get("number") else []:
+            pulls.setdefault(ident, []).append(int(item["number"]))
     return pulls
 
 

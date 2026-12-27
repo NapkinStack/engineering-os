@@ -35,7 +35,7 @@ nstack runs, `--help` says the same for the version this project pins.
 | [`nstack claim`](#nstack-claim) | takes a ready deliverable for your session, before its first change |
 | [`nstack unclaim`](#nstack-unclaim) | gives a held deliverable back: its holder, the decider, or anyone once stale |
 | [`nstack deliver`](#nstack-deliver) | records a merged deliverable as delivered, criterion by criterion |
-| [`nstack board`](#nstack-board) | shows the cycles and deliverables on the forge as milestones and issues |
+| [`nstack board`](#nstack-board) | shows the cycles and deliverables on GitHub as milestones and issues |
 | [`nstack discover`](#nstack-discover) | starts a discovery from an idea file, for the team's agent |
 | [`nstack feedback`](#nstack-feedback) | reports a friction with nstack itself upstream: a draft, sent at once or by a person |
 | [`nstack feedback draft`](#nstack-feedback-draft) | builds a report from your sections: versions, doctor, related issues, leak check |
@@ -98,7 +98,7 @@ positional arguments:
     claim         takes a ready deliverable for your session, before its first change
     unclaim       gives a held deliverable back: its holder, the decider, or anyone once stale
     deliver       records a merged deliverable as delivered, criterion by criterion
-    board         shows the cycles and deliverables on the forge as milestones and issues
+    board         shows the cycles and deliverables on GitHub as milestones and issues
     discover      starts a discovery from an idea file, for the team's agent
     feedback      reports a friction with nstack itself upstream: a draft, sent at once or by a
                   person
@@ -819,12 +819,12 @@ Then, usually: nstack plan
 ```text
 usage: nstack board [-h] [--root ROOT] [--dry-run]
 
-Shows the cycles and their deliverables on the forge, one way, as milestones
-and issues; it closes the issues a deliverable takes up as duplicates, and
-reopens them when the deliverable is cut. CI runs it, a run by hand goes
-through the workflow. Use it with --dry-run to see what would change, or what
-accepting a proposed cycle would create or close. Not for what to do next (use
-nstack plan).
+Shows the cycles and their deliverables on GitHub, one way, as milestones and
+issues; it closes the issues a deliverable takes up as duplicates, and reopens
+them when the deliverable is cut. CI runs it, a run by hand goes through the
+workflow. Use it with --dry-run to see what would change, or what accepting a
+proposed cycle would create or close. Not for what to do next (use nstack
+plan).
 
 options:
   -h, --help   show this help message and exit
@@ -900,7 +900,8 @@ Builds an upstream report from your sections with the versions and doctor's
 findings, lists issues that may already say it, and refuses addresses, home
 paths, secrets and this project's names. Use it on a friction with the
 framework itself; when an open issue says it, --on <issue> drafts a comment
-there. Sent at once where upstream_feedback is auto, else kept for a person.
+there. Sent at once where upstream_feedback is auto, refused where it is off,
+else kept for a person.
 
 options:
   -h, --help        show this help message and exit

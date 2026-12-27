@@ -607,7 +607,7 @@ def _check_deliverables(path: Path, deliverables, fail) -> None:
         if "issues" in item and not (isinstance(taken, list) and all(
                 isinstance(ref, str) and ISSUE_REF.fullmatch(ref.strip()) for ref in taken)):
             fail("C4", path, f"deliverable {where}: issues {taken!r}, expected a list of the open issues it takes "
-                             'up, each as the forge writes it: issues: ["#40"] — the board closes each as a '
+                             'up, each as the forge writes it: issues: ["#40"] — on GitHub, the board closes each as a '
                              "duplicate of the deliverable's issue (.nstack/playbooks/framing.md §2)")
         if "after" in item and not (isinstance(item["after"], list) and all(
                 isinstance(ref, str) and DELIVERABLE_ID.fullmatch(ref) for ref in item["after"])):
@@ -702,8 +702,8 @@ def _check_cycle(path: Path, fail, numbers: list[int] | None = None) -> str | No
     if data is None:
         fail("C1", path, reason)
         return None
-    if not str(data.get("goal") or "").strip():
-        fail("C3", path, "goal missing: one sentence")
+    if unfilled(data.get("goal")):
+        fail("C3", path, "goal missing, or still the template's: one sentence")
     status = data.get("status")
     if not one_of(status, CYCLE_STATUSES):
         fail("C3", path, f"status '{status}': expected one of {sorted(CYCLE_STATUSES)}")

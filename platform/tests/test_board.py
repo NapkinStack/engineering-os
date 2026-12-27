@@ -271,6 +271,15 @@ def test_the_pull_requests_naming_a_deliverable_appear_on_its_issue(forge):
     assert "**Pull requests**: #41, #40" in export["body"]
 
 
+def test_a_lots_pull_request_appears_on_each_of_its_deliverables(forge):
+    """D438: a lot writes one `Deliverable:` line each, and the first alone was read."""
+    root, site = forge
+    site.pulls = [{"number": 41, "body": "Deliverable: D1\nDeliverable: D2\n", "created_at": "2026-10-20T10:00:00Z"}]
+    board.run(root, today=TODAY)
+    export = next(issue for issue in site.issues.values() if issue["title"] == "D2 — Export")
+    assert "**Pull requests**: #41" in export["body"]
+
+
 def test_a_deliverable_with_no_identifier_is_not_shown(tmp_path):
     root = project(tmp_path, **{"03-the-window.md": cycle(deliverables=[deliverable(id=None), deliverable(id="D2")])})
     assert [item.key for item in board.desired(root, today=TODAY)[0] if item.kind == "deliverable"] == ["D2"]

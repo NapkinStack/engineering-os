@@ -136,17 +136,18 @@ if ! flock -n 9; then
   flock 9
 fi
 echo "$$ $*" > "$lock"                      # whom the next one waits for
-child= stopped= interrupted=
+child= stopped= code=127
 trap 'stopped=1; kill -TERM $child 2>/dev/null' TERM HUP   # killed, the wrapper stops its command
-trap 'interrupted=1' INT                    # Ctrl-C reaches the command by itself: wait for its end
+trap : INT                                  # Ctrl-C reaches the command by itself: wait for its end
 # In the background a command would read no input and ignore Ctrl-C; never the lock (9) in its hands
 { trap - INT QUIT; exec "$@"; } <&0 9>&- &
 child=$!
+trap '' INT                                 # from here Ctrl-C cuts no wait short: the code is the command's
 [ -z "$stopped" ] || kill -TERM "$child" 2>/dev/null       # stopped before its command had a pid
-while kill -0 "$child" 2>/dev/null; do wait "$child"; done # a signal ends a wait, not the command
-wait "$child"; code=$?                      # its own exit code
-# Ended by Ctrl-C, die of it too: a script that calls the wrapper then stops there
-[ -z "$interrupted" ] || [ "$code" -ne 130 ] || { trap - INT; kill -INT $$; }
+while kill -0 "$child" 2>/dev/null; do wait "$child"; code=$?; done  # a signal ends a wait only
+wait "$child" 2>/dev/null; last=$?; [ "$last" -eq 127 ] || code=$last  # its own exit code, unless already given
+# Ended by Ctrl-C, or with its code, die of it too: a script that calls the wrapper then stops there
+[ "$code" -ne 130 ] || { trap - INT; kill -INT $$; }
 exit "$code"
 ```
 

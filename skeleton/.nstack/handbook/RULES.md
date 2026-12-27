@@ -29,7 +29,7 @@ Run by `nstack manifests`, and `nstack fitness` with the others.
 | Code | Refuses | Why |
 |---|---|---|
 | `M1` | A module without its manifest | `02-modules.md` §5 |
-| `M2` | A required field missing, or still holding its template's words (a `<placeholder>` outside code in backticks, an opening TODO) | `02-modules.md` §5 |
+| `M2` | A required field missing, or the responsibility still holding its template's words (a `<placeholder>` outside code in backticks, an opening TODO) | `02-modules.md` §5 |
 | `M3` | An unknown lifecycle or criticality value | `02-modules.md` §6 |
 | `M4` | *(warning)* A responsibility that takes two sentences, or joins two capabilities | `02-modules.md` §3 |
 | `M5` | A deprecated module with no removal date, or past it | `02-modules.md` §6 |
@@ -78,11 +78,11 @@ Run by `nstack plan` and `nstack fitness`; `C1`, `C9` and `C11` on a pull reques
 |---|---|---|
 | `C1` | A framing document whose front matter cannot be read | `.nstack/handbook/project.md` |
 | `C2` | A charter with an unknown status, no single decider or no success criterion | `.nstack/handbook/project.md` |
-| `C3` | A cycle with no goal, no appetite, an end that is not its start plus its appetite, or an `accepted_on` that is not a date | `.nstack/handbook/project.md` |
+| `C3` | A cycle with no goal, or one still holding the template's words, a status it does not know, no appetite or two, an end that is not its start plus its appetite, or an `accepted_on` that is not a date | `.nstack/handbook/project.md` |
 | `C4` | A deliverable with no id, title or state — or ready, in progress or accepted without acceptance criteria; `issues` other than a list of references such as `"#40"`; `after` naming no deliverable of the cycle, or running in a loop | `05-workflow.md` §6; `.nstack/handbook/project.md`, *What CI checks* |
 | `C5` | Two accepted cycles, or an accepted cycle under a charter that is not | `.nstack/handbook/project.md` |
 | `C6` | A closed or stopped cycle with no outcome or no end date; a success criterion recorded outside a closure, twice in one, outside the charter's filled criteria, in an unknown state, or observed with no day | `.nstack/handbook/project.md` |
-| `C7` | A discovery decided with no decider, date or challenger, or a challenger still holding the template's words — or a charter with no go before it — or an adoption's go leaving an assumption unsettled | `.nstack/handbook/project.md`, `.nstack/playbooks/adoption.md` |
+| `C7` | A discovery decided with no decider or date, or a go with no challenger, or one still holding the template's words — or a charter accepted over a discovery not decided go — or an adoption's go leaving an assumption unsettled | `.nstack/handbook/project.md`, `.nstack/playbooks/adoption.md` |
 | `C8` | A document left as its form once its moment has come: the front page's sentence at a go, the whole front page at an accepted charter, the module map once a module holds code | `06-decisions.md` §10 |
 | `C9` | *(warning)* An accepted charter changed by a pull request that carries no decision record | `06-decisions.md` §4 |
 | `C10` | *(warning)* An accepted decision record due at a closure — its criterion names the cycle, or a date in bold, `**YYYY-MM-DD**`, its end reached — with no reading line; a criterion with neither, holding a plain date its end reached, is told to bold its due date; the paragraph saying what is done if it is not met is not read | `06-decisions.md` §5 |
@@ -95,7 +95,7 @@ Run by `nstack hygiene`, and `nstack fitness` with the others.
 
 | Code | Refuses | Why |
 |---|---|---|
-| `H1` | A path rooted in one person's home directory, in any tracked file | `07-governance.md` §3 |
+| `H1` | A path rooted in one person's home directory, in any tracked file but container and workflow files | `07-governance.md` §3 |
 | `H2` | At a push in an agent's session, a commit of the agent's own the remote lacks that names no `Agent-Session`, a merge included | `07-governance.md` §3 |
 | `H3` | *(warning)* At a push, a branch that records an older NapkinStack version than the remote's default branch | `07-governance.md` §3 |
 
@@ -192,13 +192,13 @@ Run by `nstack doctor`.
 | `L9` | A `forge` answer the project's files were not written for — changed by hand; `nstack update --forge` changes it. A remote on another known forge is said, never a gap | `INSTALL.md` |
 | `L10` | On GitHub, a line of the code owners file naming an owner GitHub does not know — an organisation by its bare name, a deleted user, a team without access — read from GitHub's own validation of the default branch's file. Unread, it is said, never counted | `07-governance.md` §7 |
 | `L11` | An agent tool's way in that does not lead to `AGENTS.md`: the adapter of a declared tool that needs one — `.gemini/settings.json` for `gemini-cli`, `.aider.conf.yml` for `aider` — missing or not naming it; a `CLAUDE.md`, `.claude/CLAUDE.md` or `CLAUDE.local.md` at the root or in a module without an `@AGENTS.md` line, whatever the `agents` answer. An `agents` answer written as no comma-separated list — `null`, a YAML list — is a gap, the engine reading it as no tool declared. An unknown tool, or an adapter left for a tool no longer declared, is said, never a gap | `04-ai-context.md` §3 |
-| `L12` | Never a gap: a report to nstack's maintainers that `nstack feedback` could not send — the forge refused an agent's, or no GitHub CLI was logged in — is said, with the command that sends it after the person reads and confirms it | `INSTALL.md` |
+| `L12` | Never a gap: a report to nstack's maintainers still waiting to be sent is said, with the command that sends it after the person reads and confirms it | `INSTALL.md` |
 
 ## G — the forge's settings
 
 Run by `nstack doctor`, read-only; `nstack settings` prints the calls that close a gap; `nstack pr-check` warns of some.
 
-The twenty-two lines of GitHub's checklist (`INSTALL.md`, on GitHub). Read on
+The lines of GitHub's checklist (`INSTALL.md`, on GitHub). Read on
 GitHub only: off it, `doctor` lists what the forge should refuse, reads none of it, and says the
 repository *unguarded*; `W1` does not run.
 

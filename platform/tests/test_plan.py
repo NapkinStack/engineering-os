@@ -63,6 +63,7 @@ PLAN_CASES = {
     "C2 decider a team, not a person": (lambda r: framed(
         r, {**CHARTER, "decider": "@NapkinStack/maintainers"}), "C2", True),
     "C3 no goal": (lambda r: framed(r, cycles={"01.md": cycle(goal="")}), "C3", True),
+    "C3 a goal still the form's": (lambda r: framed(r, cycles={"01.md": cycle(goal="<One sentence: the outcome>")}), "C3", True),
     "C3 unknown status": (lambda r: framed(r, cycles={"01.md": cycle(status="running")}), "C3", True),
     "C3 appetite zero": (lambda r: framed(r, cycles={"01.md": cycle(appetite_weeks=0)}), "C3", True),
     "C3 appetite as a boolean": (lambda r: framed(r, cycles={"01.md": cycle(appetite_weeks=True)}), "C3", True),
