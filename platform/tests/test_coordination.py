@@ -67,3 +67,20 @@ def test_a_skill_is_generated_from_the_playbook(tmp_path):
         text = (tmp_path / folder / "coordination/SKILL.md").read_text(encoding="utf-8")
         assert "name: coordination" in text and "one writer per module's files at a time" in flat(text), text[:600]
     assert skills.run(tmp_path, check_only=True) == 0
+
+
+def test_a_lot_is_said_where_it_is_decided_and_no_page_undoes_it():
+    """D435: framing groups the lots, a session and an author take one whole, and no page copies a setting's value."""
+    read = {name: flat((SKELETON / name).read_text(encoding="utf-8")) for name in (
+        "AGENTS.md", ".nstack/playbooks/framing.md", ".nstack/playbooks/pause-and-resume.md",
+        ".nstack/handbook/04-ai-context.md", ".nstack/handbook/05-workflow.md", ".nstack/handbook/glossary.md")}
+    assert "**Lots** — say which deliverables go together in one pull request" in read[".nstack/playbooks/framing.md"]
+    assert "one whole lot, per author" in flat(PLAYBOOK)
+    assert "group a lot" in read["AGENTS.md"]
+    assert "a deliverable or its lot done" in read[".nstack/playbooks/pause-and-resume.md"]
+    assert "a deliverable outside the lot being worked" in read[".nstack/handbook/04-ai-context.md"]
+    workflow = read[".nstack/handbook/05-workflow.md"]
+    assert "| `review_budget_lines` |" in workflow and "| `review_budget_files` |" in workflow
+    assert "a larger window is no reason to raise it" in workflow
+    for name, text in {**read, "coordination": flat(PLAYBOOK)}.items():
+        assert "4 by default" not in text and "~400" not in text, f"{name} copies a setting's value"

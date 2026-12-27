@@ -108,19 +108,21 @@ request a human approves; the pull requests after its merge are measured by it. 
 reviews at Cisco (Cohen, *Best Kept Secrets of Peer Code Review*, 2006): past 200 to 400 lines in one
 review, the rate at which a reviewer finds defects drops. A larger budget is the
 decider's to choose, knowing that. A *lot* — several deliverables of one module in one pull request, up to
-`lot_size` (4 by default) — is one review by one verifier, measured by the same budget: the budget bounds
+`lot_size` — is one review by one verifier, measured by the same budget: the budget bounds
 what one reviewer reads, never how many deliverables it covers (`.nstack/playbooks/coordination.md`, *Group a lot*). Adjusting it per module, by criticality, is not automated: it
 is in the automation backlog. It covers:
 
-| Dimension | Indicative ceiling |
+| Dimension | Ceiling |
 |---|---|
-| Lines changed (excluding generated and lock files) | ~400 |
-| Files touched | ~15 |
+| Lines changed (excluding generated and lock files) | `review_budget_lines` |
+| Files touched | `review_budget_files` |
 | Modules touched | **1** |
 | Contracts changed | 1, and a dedicated PR |
 
-These values are starting points to calibrate, not truths. The principle matters more
-than the number: **the batch must be reviewable in one session of attention**.
+`nstack config` shows the project's values: starting points to calibrate, not truths. The principle
+matters more than the number: **the batch must be reviewable in one session of attention**, with room
+to spare for the files, the sheet and the evidence read beside it. A reviewer with a small context
+window may need a lower budget; a larger window is no reason to raise it.
 
 `nstack pr-scope` leaves out lock files and generated names (`*.generated.*`, `generated/`, the
 skills), and every path the project's `.gitattributes` marks `linguist-generated` (any value but

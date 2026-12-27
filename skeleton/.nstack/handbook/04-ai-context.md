@@ -116,8 +116,9 @@ it, the update stops on a conflict in `.gitignore` — keep the framework's new 
 where git shows one) still holds.
 
 **One session, one task.** A session keeps what its earlier tasks needed. When the task
-changes — another deliverable, another module — it writes down what the next one needs,
-where things stand and what is left, and a fresh session starts from that. A wide search runs
+changes — another module, a deliverable outside the lot being worked — it writes down what the next
+one needs, where things stand and what is left, and a fresh session starts from that
+(`.nstack/playbooks/pause-and-resume.md` says when). A wide search runs
 in a separate agent, and only its conclusion comes back (§5).
 
 ---

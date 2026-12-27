@@ -74,7 +74,7 @@ test needed (a typo, a local rename): do it, run the local checks, summarise. No
 3.  Inventory    existing code, tests, contracts and decisions — in that module
 4.  Oracle       write the executable success criterion, watch it FAIL
                  a sheet is due (.nstack/handbook/05-workflow.md §7): write it too
-5.  Size         does the batch fit the review budget? if not, split it
+5.  Size         does it fit the review budget? split what does not, group a lot
 6.  Implement    the minimal change
 7.  Validate     actually run the local checks
 8.  Self-review  re-read the diff: scope, side effects, regressions

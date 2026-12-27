@@ -13,8 +13,8 @@
 ```mermaid
 flowchart LR
     D["Decider"] <-- "one voice" --> C["Coordinator"]
-    C -- "assigns a held deliverable" --> A1["Author 1"]
-    C -- "assigns a held deliverable" --> A2["Author 2"]
+    C -- "assigns a deliverable, or a lot" --> A1["Author 1"]
+    C -- "assigns a deliverable, or a lot" --> A2["Author 2"]
     A1 -- "pull request" --> V["Verifier<br/>never its author"]
     A2 -- "pull request" --> V
     V -- "signed sheet" --> Q["Merge order<br/>one at a time"]
@@ -29,38 +29,39 @@ keeps; the dark box is the human.*
 With several agents on one project, one of them — the **coordinator** — assigns the work, names
 who verifies each change, orders the merges and is the only one who addresses the decider. It is
 a posture, not a tool: any agent, in any client, on any forge or none, can hold it. A project
-with one agent has no coordinator; the author does all of this for its own deliverable.
+with one agent has no coordinator; the author does all of this for its own work.
 
-The coordinator adds no rule: every author still holds its deliverable, every change still has a
+The coordinator adds no rule: every author still holds each deliverable it works on, every change still has a
 verifier who is not its author, every merge still lands up to date (G22). The coordinator makes
 those rules hold for several agents at once, and keeps the decider's attention for decisions.
 
 ---
 
-## Assign: one held deliverable per author
+## Assign: one deliverable, or one whole lot, per author
 
 1. Take the deliverables from the accepted cycle (`nstack plan`), or the issues no cycle plans.
-2. Name each author its one; the author claims it from its own session before its first change
+2. Name each author its deliverable, or every deliverable of its lot (*Group a lot*, below): a lot
+   split between authors comes apart. For each, the author claims it from its own session before its first change
    (`nstack claim D<n> --session <its session> --person <the person it works for>`). A hold is
    its author's — its identity, its session, renewed by its own agent restarted —, never
    claimed for it and never worked around.
-3. Several authors may work on one module, each on its own held deliverable and its own branch:
+3. Several authors may work on one module, each on what it holds and its own branch:
    the boundary is **one writer per module's files at a time**, not one agent per module
    (`.nstack/handbook/04-ai-context.md` §5). Two deliverables that change the same files are
    given to one author, or ordered one after the other.
-4. Give the author the deliverable, its acceptance criteria, its module and its oracle — not your
+4. Give the author the deliverable or the lot, its acceptance criteria, its module and its oracle — not your
    own reading of the code. Its context is its own (`.nstack/handbook/04-ai-context.md` §3).
 
 ## Group a lot: several deliverables, one review
 
 A **lot** is several deliverables of one module delivered by one pull request — up to the project's
-`lot_size`, 4 by default — to pay one slow end-to-end run, one review and one verifier instead of
+`lot_size` — to pay one slow end-to-end run, one review and one verifier instead of
 several. Each deliverable stays the unit of acceptance: its own `Deliverable:` line, its own
 criteria and hold (K3 and K5 judge each), its own rows on the one sheet, each opening with its id (`D<n> — Given …`) or naming it in a
 `Deliverable` column (T2 checks each has its rows), its own
 record after the merge (`nstack deliver D<n> --held '#<pr>'`). The lot is the unit of change: one
 review, one squash, one revert — all or nothing. Its diff stays within the review budget, as any
-pull request's (P2): the budget bounds what one verifier reads.
+pull request's (P2; `.nstack/handbook/05-workflow.md` §4).
 
 Group intelligently:
 

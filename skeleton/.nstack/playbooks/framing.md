@@ -129,11 +129,15 @@ on.
    what is delivered and where, never who takes a deliverable: that is a hold, taken with
    `nstack claim` and changed at each hand-over (`.nstack/handbook/project.md`, *Who holds a
    deliverable*); a name written here is stale by the first one.
-5. **Appetite** — ask the decider how many weeks they **want** to spend, not how long it
+5. **Lots** — say which deliverables go together in one pull request: which ones belong together is
+   `coordination.md`, *Group a lot*, with one agent as with several. Estimate each lot against the
+   review budget (`.nstack/handbook/05-workflow.md` §4), and cut what would not fit, a deliverable
+   too large by itself included.
+6. **Appetite** — ask the decider how many weeks they **want** to spend, not how long it
    will take — in days for a cycle shorter than a week, such as an engagement whose date an outside
    party sets (`appetite_days`), never rounded up to a week nobody agreed to. When the deliverables
    do not fit, cut the scope; never stretch the appetite.
-6. **Out of scope and later** — out of scope is not done even if time remains; *later* holds
+7. **Out of scope and later** — out of scope is not done even if time remains; *later* holds
    the candidates for the next framing.
 
 Write `docs/project/cycles/NN-<slug>.md` from `.nstack/forms/cycle.md`, with
