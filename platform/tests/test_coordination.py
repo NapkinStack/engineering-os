@@ -71,18 +71,22 @@ def test_a_skill_is_generated_from_the_playbook(tmp_path):
 
 def test_a_lot_is_said_where_it_is_decided_and_no_page_undoes_it():
     """D435: framing groups the lots, a session and an author take one whole, and
-    no sentence that undid it comes back; the settings are named, their values left to 05-workflow §4."""
+    no sentence that undid it comes back; the settings are named: 05-workflow §4 holds
+    the budget's values, `nstack config` says the lot's."""
     read = {name: flat((SKELETON / name).read_text(encoding="utf-8")) for name in (
         "AGENTS.md", ".nstack/playbooks/framing.md", ".nstack/playbooks/pause-and-resume.md",
         ".nstack/handbook/04-ai-context.md", ".nstack/handbook/05-workflow.md", ".nstack/handbook/glossary.md",
-        ".nstack/handbook/INSTALL.md.jinja", ".nstack/forms/cycle.md")}
+        ".nstack/handbook/INSTALL.md.jinja", ".nstack/forms/cycle.md", ".nstack/handbook/09-platform.md", ".nstack/skills.yaml")}
     assert "**Lots** — say in the cycle file, in each one's section, which deliverables go together" in read[".nstack/playbooks/framing.md"]
     assert "one whole lot, per author" in flat(PLAYBOOK)
     assert "a lot is sized whole" in read["AGENTS.md"]
     assert "a deliverable done — in a lot, the whole lot" in read[".nstack/playbooks/pause-and-resume.md"]
     assert "another deliverable unless both are in one lot" in read[".nstack/handbook/04-ai-context.md"]
     assert "the section of each deliverable it works on" in read[".nstack/forms/cycle.md"]
-    undone = ("another deliverable, another module", "one held deliverable per author", "its own deliverable's section, never",
+    for name in ("AGENTS.md", ".nstack/handbook/04-ai-context.md", ".nstack/handbook/09-platform.md"):
+        assert "the section of each deliverable you work on" in read[name], name
+    assert "naming each author its deliverable or lot" in read[".nstack/skills.yaml"]
+    undone = ("your deliverable's section", "another deliverable, another module", "one held deliverable per author", "its own deliverable's section, never",
               "a deliverable done, or the next work being another deliverable than")
     for name, text in {**read, "coordination": flat(PLAYBOOK)}.items():
         assert not [said for said in undone if said in text], name
@@ -90,4 +94,4 @@ def test_a_lot_is_said_where_it_is_decided_and_no_page_undoes_it():
     assert "| `review_budget_lines` |" in workflow and "| `review_budget_files` |" in workflow
     assert "a larger window is no reason to raise it" in workflow
     for name, text in {**read, "coordination": flat(PLAYBOOK)}.items():
-        assert "4 by default" not in text and "~400" not in text, f"{name} copies a setting's value"
+        assert "4 by default" not in text and "~400" not in text and "400 lines / 15" not in text, f"{name} copies a setting's value"
