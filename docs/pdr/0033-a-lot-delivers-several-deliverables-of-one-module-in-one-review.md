@@ -7,10 +7,11 @@
   amended D393: a deliverable already on record is warned of, as built, and one of no module goes
   on its own. Amended 2026-12-25 (D429, #759), by the decider: the trial ends before its date, lots
   are kept and `lot_size` stays 4 by default, on a first reading that settles one measure of the four
-  (*First reading*)
+  (*First reading*). Amended 2026-12-27 (D437, #823), on the decider's word: the lots are written in
+  the cycle and read when it is accepted (Decision 7), which comes back on #792
 - **Date**: 2026-12-12
 - **Decision makers**: NapkinStack maintainers (`@NapkinStack/maintainers`)
-- **Modules affected**: `nstack pr-check` (K3, K5), a setting `lot_size`, `nstack deliver` and
+- **Modules affected**: `nstack pr-check` (K3, K5, C13), a setting `lot_size`, `nstack deliver` and
   `nstack plan` (#753), the test sheet (#754), the coordination playbook, the Author posture
 
 > The PDR describes **what the product must do and why**, never its implementation.
@@ -35,8 +36,10 @@ held and recorded on its own.
 
 ## Out of scope
 
-- A new planning unit: the deliverable stays the unit of acceptance — its criteria, its hold, the
-  decider's acceptance.
+- A new unit of acceptance: the deliverable stays the one that is accepted — its criteria, its hold, the
+  decider's acceptance. A lot is planned (Decision 7), never accepted on its own.
+- A command that writes the lots: the refusal gives the line to paste where one correction exists. It
+  reopens if, in the first cycle under C13, the form is refused several times or lots are often reworked.
 - A lot across modules: one module per pull request stays (P1).
 - Trains (PDR-0029 §5, stage 6, not built since D426): a train pools the run and keeps one review per deliverable,
   isolating a red member; a lot pools both and gives that isolation up. Stage 6
@@ -85,6 +88,15 @@ Surveyed on #755 (2026-12-12), each with its source:
 6. **Grouping is the coordinator's judgment**, written in the coordination playbook: one module;
    one coherent subject (a shared surface or code); dependent risks together, independent ones
    apart; within the budget.
+7. **The lots are planned in the cycle** (amended 2026-12-27): `lots:` in its front matter, each with its
+   deliverables, the lots it waits for and, for a lot of one, why it is not grouped. The pull request that
+   gives the cycle the decider's word is refused without them or when they do not hold together (C13), and so is a
+   later one that breaks them; a cycle already accepted is exempt, with no marker and no date.
+   This comes back on #792, which had declined such a key (D423): how a team groups was its own, and the order went
+   to the deliverables. What changed: an independent audit of 100 delivery pull requests of a real project,
+   private — of 24 groups planned for one pull request, 11 came apart, 9 of them over the budget —,
+   with a plan written in a form that changed from one cycle to the next. The audit advised an optional field,
+   later; the decider chose the rule, now: what they accept must be readable when they accept it.
 
 ## Success criterion
 

@@ -129,9 +129,11 @@ on.
    what is delivered and where, never who takes a deliverable: that is a hold, taken with
    `nstack claim` and changed at each hand-over (`.nstack/handbook/project.md`, *Who holds a
    deliverable*); a name written here is stale by the first one.
-5. **Lots** — say in the cycle file, in each one's section, which deliverables go together in one
-   pull request: which ones belong together is `coordination.md`, *Group a lot*, with one agent as
-   with several. Estimate each lot against the review budget (`.nstack/handbook/05-workflow.md` §4),
+5. **Lots** — write in the cycle's front matter, `lots:`, which deliverables go together in one
+   pull request, one entry each (the form shows it): which ones belong together is `coordination.md`,
+   *Group a lot*, with one agent as with several; a lot of one says why in `alone`. The pull request
+   that gives the cycle the decider's word is refused without them, or where they do not hold together
+   (C13): `nstack plan` says it before, on the proposed cycle. Estimate each lot against the review budget (`.nstack/handbook/05-workflow.md` §4),
    and split one that would not fit; a deliverable too large by itself becomes two, or is delivered
    in parts (same section, *a stack*).
 6. **Appetite** — ask the decider how many weeks they **want** to spend, not how long it
@@ -181,7 +183,7 @@ from then on the plan check refuses an accepted charter over a form left as it c
 - **A new idea** goes to *later*. It enters the cycle only if the decider re-frames:
   swapping a deliverable out, adding one they judge fits what is left of the appetite —
   the end date does not move — or closing the cycle early. An added deliverable takes its
-  criteria like the others, and its section says on whose word and on what it entered.
+  criteria and its lot (§2, *Lots*) like the others, and its section says on whose word and on what it entered.
   A deliverable a closed cycle deferred comes back the same way, under its id and its title
   (under another title, the board takes it for other work and shows neither). `nstack deliver`
   counts the merges that name it — a title opening `D<n> —`, `D<n>:` or `D<n> <scope>:`, or ending `(D<n>)`, a part

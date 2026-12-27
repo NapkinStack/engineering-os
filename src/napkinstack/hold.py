@@ -50,7 +50,7 @@ from pathlib import Path
 import yaml
 
 from napkinstack.attest import _remote
-from napkinstack.fitness import plan
+from napkinstack.fitness import lots, plan
 from napkinstack.project import ANSWERS
 
 PREFIX = "nstack/hold"
@@ -681,6 +681,11 @@ def claim(root: Path, ident: str, session: str | None = None, person: str | None
           + (f" — the same agent identity {agent} as session {latest(current.sessions)}"
              if agent and event == "renew" else "")
           + f"; {where}.")
+    if at and (grouped := lots.mates(lots.of_cycle(root, at[1])[0], ident)) and grouped[1]:
+        others = {mate: read(root, cycle, mate) for mate in grouped[1]}
+        print(f"Lot {grouped[0]}, one pull request: with " + ", ".join(
+            f"{mate} ({said(other) if other.held else 'delivered' if _stands(root, name, cycle, mate, other, at=at[:2]) else 'held by nobody'})"
+            for mate, other in others.items()) + ".")
     if event != "renew":
         made, branch, kept = _work_branch(root, name, ident, title, session)
         print(made)
@@ -913,9 +918,14 @@ def holds(root: Path, just_read=_NOT_READ) -> dict | None:
     line = f"{MIRROR}/base" if name else "refs/heads/main"  # the one `_read_merges` reads
     known = (not found_all["shallow"] and plan.as_date(data.get("start")) is not None
              and _git(root, "rev-parse", "--verify", "--quiet", line).returncode == 0)
+    planned = lots.of_cycle(root, data)[0]
     for row in rows:
         item = written.get(row["id"])
         row["takes"] = plan.taken(item)
+        grouped = lots.mates(planned, row["id"])
+        row["lot"] = grouped[0] if grouped else None
+        if grouped and row["state"] not in ("delivered", "ended"):
+            row["said"] += f" · lot {grouped[0]}" + (f", with {', '.join(grouped[1])}" if grouped[1] else "")
         row["waits_for"] = [] if row["state"] in ("delivered", "ended") else [
             ident for ident in plan.after(item) if ident not in done]
         if row["waits_for"]:

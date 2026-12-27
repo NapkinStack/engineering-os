@@ -42,8 +42,8 @@ def change(root, manifest=VALID, frame: bool = True) -> tuple[str, str]:
     write_module(root, "login", manifest, {"src/page.txt": "page\n"})
     git(root, "add", "-A")
     git(root, "commit", "-q", "-m", "change")
-    if frame:
-        framed(root)
+    if frame:  # a commit may bring the framing in: its cycle is accepted with its lots (C13)
+        framed(root, cycles={"01-first.md": cycle(lots=[{"id": "L1", "deliverables": ["D1"], "alone": "the only one"}])})
     return base, git(root, "rev-parse", "HEAD")
 
 

@@ -63,6 +63,10 @@ record after the merge (`nstack deliver D<n> --held '#<pr>'`). The lot is the un
 review, one squash, one revert — all or nothing. Its diff stays within the review budget, as any
 pull request's (P2; `.nstack/handbook/05-workflow.md` §4).
 
+The lots are planned at framing, in the cycle's front matter (`framing.md` §2, *Lots*), and accepted with
+the cycle; `nstack plan` and `nstack claim` say each deliverable's. A regrouping during the cycle changes them in a
+pull request: a deliverable that turned red leaves its lot for one of its own; each lot left with a single deliverable says why in `alone`.
+
 Group intelligently:
 
 - **One module** — K3 refuses a lot across two; a deliverable of no module (a spike, a record) goes on its own.

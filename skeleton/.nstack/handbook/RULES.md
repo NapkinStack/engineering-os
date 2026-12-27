@@ -12,7 +12,7 @@ identity: *The agent commits as the App*); `[labels]` the labels the pull reques
 flowchart LR
     W["Workstation<br/>and forge settings"]:::place --> L["L · G"]:::rule
     C["Every commit<br/>and every CI run"]:::place --> F["M · B · S · C · H"]:::rule
-    P["A pull request"]:::place --> R["P · T · K · V · A · R · C1 · C9 · C11"]:::rule
+    P["A pull request"]:::place --> R["P · T · K · V · A · R · C1 · C9 · C11 · C13"]:::rule
     D["The default branch"]:::place --> X["W"]:::rule
 
     classDef place fill:#374151,color:#fff
@@ -72,7 +72,7 @@ Run by `nstack skills --check`, and `nstack fitness` with the others.
 
 ## C — the discovery, the charter and the cycles
 
-Run by `nstack plan` and `nstack fitness`; `C1`, `C9` and `C11` on a pull request by `nstack pr-check`.
+Run by `nstack plan` and `nstack fitness`; `C1`, `C9`, `C11` and `C13` on a pull request by `nstack pr-check`.
 
 | Code | Refuses | Why |
 |---|---|---|
@@ -88,6 +88,7 @@ Run by `nstack plan` and `nstack fitness`; `C1`, `C9` and `C11` on a pull reques
 | `C10` | *(warning)* An accepted decision record due at a closure — its criterion names the cycle, or a date in bold, `**YYYY-MM-DD**`, its end reached — with no reading line; a criterion with neither, holding a plain date its end reached, is told to bold its due date; the paragraph saying what is done if it is not met is not read | `06-decisions.md` §5 |
 | `C11` | *(warning)* In a framed project, a pull request that changes a cycle and leaves it `proposed` with no `accepted_on`: its approval does not accept it | `.nstack/playbooks/framing.md` §3 |
 | `C12` | A cycle closed after the `until` of a quarantine still in a manifest: the closure waits until the entry is renewed or removed | `.nstack/playbooks/tests.md` §5 |
+| `C13` | A pull request that gives a cycle the decider's word — `status: accepted`, or `accepted_on` — with `lots:` absent or not conformant: a deliverable with a module in no lot or in two, a lot across modules or over `lot_size` (read at the base), a lot of one with no `alone`, a loop across the lots' order and the deliverables'; then, a pull request that changes the cycle and breaks them. A cycle accepted before without them, or closed, is not judged; the `out-of-cycle` label does not lift it. *(warning)* `nstack plan`, on a proposed cycle | `.nstack/playbooks/framing.md` §2 |
 
 ## H — hygiene
 
