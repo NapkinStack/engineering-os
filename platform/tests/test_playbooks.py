@@ -365,6 +365,7 @@ def test_a_heavy_check_runs_under_the_project_s_named_lock(tmp_path):
     import subprocess
     import sys
     import time
+    from concurrent.futures import ThreadPoolExecutor
 
     tests = (SKELETON / "playbooks/tests.md").read_text(encoding="utf-8")
     rule = tests[tests.index("**Heavy checks beyond `nstack e2e`"): tests.index("## 2. The oracle")]
@@ -458,16 +459,23 @@ def test_a_heavy_check_runs_under_the_project_s_named_lock(tmp_path):
                               stderr=subprocess.DEVNULL).returncode == 0, f"{sent.name}: the lock went before the command"
         assert slow.wait(timeout=5) == expected, sent.name
     # Ctrl-C stops the script that calls the wrapper too: a shell goes on to its next line unless what
-    # it ran died of the signal
-    up, after = tmp_path / "up-script", tmp_path / "after"
-    script = subprocess.Popen(["bash", "-c", f'"$0" {name} sh -c "touch {up}; sleep 5"; touch {after}', str(locked)],
-                              env=env, start_new_session=True)
-    deadline = time.monotonic() + 10
-    while not up.exists() and time.monotonic() < deadline:
-        time.sleep(0.02)
-    os.killpg(script.pid, signal.SIGINT)
-    assert script.wait(timeout=4) == -signal.SIGINT
-    assert not after.exists(), "Ctrl-C ended the locked command and the script that called it went on"
+    # it ran died of the signal. D439: at once, and many times — the wrapper lost the command's end one time in
+    # five. `: >` and not `touch`: a child that ends well as the signal comes hides it from its shell.
+    def interrupted(turn: int) -> tuple[int, bool]:
+        own = tmp_path / f"interrupted-{turn}"
+        own.mkdir()
+        up, after = own / "up", own / "after"
+        script = subprocess.Popen(["bash", "-c", f'"$0" {name} sh -c ": > {up}; sleep 5"; touch {after}', str(locked)],
+                                  env={**env, "XDG_RUNTIME_DIR": str(own)}, start_new_session=True)
+        deadline = time.monotonic() + 10
+        while not up.exists() and time.monotonic() < deadline:
+            time.sleep(0.001)
+        os.killpg(script.pid, signal.SIGINT)
+        return script.wait(timeout=10), after.exists()
+
+    with ThreadPoolExecutor(4) as pool:
+        ends = list(pool.map(interrupted, range(60)))
+    assert set(ends) == {(-signal.SIGINT, False)}, "Ctrl-C ended the locked command and the script that called it went on"
     # Stopped just after its command starts, before it has noted its pid, the wrapper still stops it
     early, ran_on = tmp_path / "early.sh", tmp_path / "ran-on"
     early.write_text("""trap '[ "$BASH_COMMAND" != "child=\\$!" ] || kill -TERM $$' DEBUG\n""")
