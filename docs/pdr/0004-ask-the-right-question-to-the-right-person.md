@@ -201,6 +201,10 @@ already records every question and every point of friction as it happens.
 should have raised, and one contradiction** — above the three the criterion asks for. The
 direction stands; its design was M11 (`PRODUCT.md` §5: corrected in place).
 
+**Note of 2026-12-27**: the maintainers remove the public repository `NapkinStack/tool-library`, a
+trial. The issue cited above as evidence is then no longer online; its content, comments included,
+is kept by the maintainers. What was observed, and the decision, do not change.
+
 If the criterion is not met: the problem is the maintainer's vigilance rather than the
 framework's shape, and this direction is abandoned rather than built. Fewer than three, or
 questions that no stage would have produced, means routing would have added a step instead

@@ -220,10 +220,8 @@ the maintainer's credentials (ADR-0004).
 
 ```mermaid
 flowchart LR
-    F["NapkinStack<br/>the published version"]:::fw --> T["tool-library<br/>the validation project"]:::pr
-    F --> S["a real product<br/>private"]:::pr
-    T -.->|"what it finds"| R["The register,<br/>then the next version"]:::rec
-    S -.-> R
+    F["NapkinStack<br/>the published version"]:::fw --> S["a real product<br/>private"]:::pr
+    S -.->|"what it finds"| R["The register,<br/>then the next version"]:::rec
     R --> F
 
     classDef fw fill:#1e3a8a,color:#fff
@@ -236,8 +234,6 @@ findings land. Solid line: a version; dotted: a finding.
 
 | Project | What it is for | How it is run |
 |---|---|---|
-| `tool-library`, public | An invented subject, to rehearse a team's cycle and attack the barriers | By this repository's sessions |
-| `flet`, public | The pilot: a real subject, run by a session that knew nothing of this repository. **Set aside by the maintainer on 2026-10-15**; what it found stays in the register, its row *Pilot* | No longer run |
 | A real product, private | Framed with the maintainer as decider | Beside the framework: a defect it meets is fixed here and proven there |
 
 **Open**: the table of open work in

@@ -46,6 +46,14 @@ class AddressError(ValueError):
     """The framework's new address could not be recorded for the merge."""
 
 
+class HeadError(ValueError):
+    """HEAD could not be put back after the merge; `back` is the command that returns the project to its commit."""
+
+    def __init__(self, text: str, back: str):
+        super().__init__(text)
+        self.back = back
+
+
 def official(source: str) -> str:
     """The framework's address as it is now, in the form the project recorded, where it recorded the former
     one; any other source as it is. Nothing the engine reads then rests on the forge's redirection."""
@@ -135,6 +143,10 @@ def _explain(exc: Exception, command: str, where: Path, source: str, ref: str) -
 
     text = str(exc).strip()
     action = "      Action: "
+    if isinstance(exc, HeadError):
+        return (f"FAIL [{command}] git could not put HEAD back where the run started: {text}.\n{action}clear what git "
+                "names — a HEAD.lock no running git holds is deleted —, then undo what this run wrote, and run "
+                f"again:\n      {exc.back}")
     if isinstance(exc, AddressError):
         return (f"FAIL [{command}] The framework's repository was renamed, and its new address could not be recorded: "
                 f"{text}.\n{action}write the line _src_path: {source} in {ANSWERS} in place of the former address, "
@@ -486,6 +498,14 @@ def _readdressed(root: Path):
     branch = _git(root, "symbolic-ref", "--quiet", "HEAD").stdout.strip()
     base = _git(root, "rev-parse", "HEAD").stdout.strip()
 
+    def restore(stopped: BaseException | None = None) -> None:
+        done = _git(root, *(("symbolic-ref", "HEAD", branch) if branch else ("update-ref", "--no-deref", "HEAD", base)))
+        if done.returncode:
+            first = f" (the merge had stopped first: {type(stopped).__name__} {stopped})" if stopped else ""
+            back = f"git switch {branch.removeprefix('refs/heads/')}" if branch else f"git switch --detach {base}"
+            raise HeadError((done.stderr.strip() or "it gave no reason") + first,
+                            f"git reset --hard {base} && git clean -fd && {back}") from stopped
+
     def step(*args: str) -> str:
         done = _git(root, *args)
         if done.returncode:
@@ -502,8 +522,10 @@ def _readdressed(root: Path):
              step("-c", "user.name=nstack", "-c", "user.email=nstack@localhost",  # held by no branch: nobody's commit
                   "commit-tree", step("write-tree"), "-p", base, "-m", "The framework's new address"))
         yield
-    finally:
-        step(*(("symbolic-ref", "HEAD", branch) if branch else ("update-ref", "--no-deref", "HEAD", base)))
+    except BaseException as stopped:
+        restore(stopped)
+        raise
+    restore()
 
 
 def _renamed(recorded: str) -> str:
