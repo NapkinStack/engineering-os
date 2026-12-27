@@ -23,6 +23,8 @@ Rules:
   C12 a cycle does not close while a quarantined test is past its until: the latest closed cycle's
       ended_on is on or before every quarantine's until (PDR-0029 §3.3) — the debt stops the cycle's end,
       never a delivery
+  C13 (a warning here, a refusal in `nstack pr-check`) a proposed cycle's lots: which deliverables go
+      together in one pull request, read by fitness/lots.py (PDR-0033)
   C10 (a warning) a closure reads the decisions whose criterion is due: an accepted record of
       docs/pdr/ or docs/adr/ whose success criterion names a closed or stopped cycle, or a date
       in bold its end has reached, says so in a reading line (PDR-0020, PDR-0023); one with neither,
@@ -98,9 +100,14 @@ def read_front_matter(path: Path) -> tuple[dict | None, str]:
     is not UTF-8, or a date no calendar holds — YAML builds it and Python refuses it — is a reason
     like the others, never a traceback (#268)."""
     try:
-        match = FRONT_MATTER.match(path.read_text(encoding="utf-8"))
+        return front_matter(path.read_text(encoding="utf-8"))
     except UnicodeDecodeError as exc:
         return None, f"not UTF-8 text: {exc.reason} at byte {exc.start}; save the file as UTF-8"
+
+
+def front_matter(text: str) -> tuple[dict | None, str]:
+    """`read_front_matter` on a text already read, such as a file at another commit."""
+    match = FRONT_MATTER.match(text)
     if not match:
         return None, "no front matter: the file must start with a YAML block between two --- lines"
     try:
@@ -400,9 +407,12 @@ def cycles(root: Path) -> list[dict]:
         found = as_date(value)
         return found.isoformat() if found else None
 
+    from napkinstack.fitness import lots
+
     said = []
     for path in cycle_files(root):
         data = read_front_matter(path)[0] or {}
+        planned, problems = lots.of_cycle(root, data)
         title, number = re.search(r"^#[ \t]+(.+?)[ \t]*$", _prose(path), re.M), re.match(r"\d+", path.stem)
         delivered, items = delivered_in(root, path, data), data.get("deliverables")
         said.append({
@@ -415,7 +425,9 @@ def cycles(root: Path) -> list[dict]:
                 # one entry per criterion written: its place is the number a delivery answers with
                 "acceptance": [text(line) for line in listed]
                 if isinstance(listed := item.get("acceptance"), list) else [listed] if isinstance(listed, str) else [],
-                "takes": taken(item), "after": after(item)} for item in (items if isinstance(items, list) else []) if isinstance(item, dict)]})
+                "takes": taken(item), "after": after(item)} for item in (items if isinstance(items, list) else []) if isinstance(item, dict)],
+            # C13: the lots when they are conformant; else null, and why — null too when none is written
+            "lots": planned, "lots_problem": problems[0][0] if problems and data.get("lots") is not None else None})
     return said
 
 
@@ -913,6 +925,8 @@ def run(root: Path) -> int:
         print(progress(root))
     for warning in _due(root, [(path, read_front_matter(path)[0]) for path in cycles]):
         print(f"  WARNING {warning}")
+    for warning in _lots_unread(root, cycles):
+        print(f"  WARNING {warning}")
     for failure in failures:
         print(f"  FAIL {failure}")
     if failures:
@@ -920,6 +934,20 @@ def run(root: Path) -> int:
         return 1
     print("Plan: compliant.")
     return 0
+
+
+def _lots_unread(root: Path, cycles: list[Path]) -> list[str]:
+    """C13 on a cycle still proposed, without the decider's word: what `nstack pr-check` will refuse in the
+    pull request that gives it. Never on another: without the base, a running cycle is not told from a new one."""
+    from napkinstack.fitness import lots
+
+    said = []
+    for path in cycles:
+        data = read_front_matter(path)[0] or {}
+        if data.get("status") == "proposed" and "accepted_on" not in data and (problems := lots.of_cycle(root, data)[1]):
+            said.append(f"[C13] {path.name}: its lots are not ready for the decider's word\n" + "\n".join(
+                f"      {cause}.\n      Action: {action}." for cause, action in problems))
+    return said
 
 
 def after(item) -> list[str]:

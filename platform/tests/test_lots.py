@@ -1,0 +1,243 @@
+"""
+C13 (PDR-0033, D437): a cycle's lots, read when the decider accepts them. Every refusal proves it fails (P5)
+and gives its Action (P6); what a cycle's life changes without touching the plan refuses nothing.
+"""
+
+from __future__ import annotations
+
+import datetime
+
+import pytest
+import yaml
+
+from napkinstack.fitness import lots, plan
+from test_plan import CHARTER, TODAY, cycle, deliverable, framed, write
+from test_pull_request import check, git
+
+
+def items(**changes) -> list[dict]:
+    """D1 and D2 in `login`, D3 in `billing`, D4 of no module; `D2={...}` changes one."""
+    given = {"D1": {}, "D2": {}, "D3": {"module": "billing"}, "D4": {"module": None}}
+    made = []
+    for ident, own in given.items():
+        item = {**deliverable(id=ident), **own, **changes.get(ident, {})}
+        made.append(item)
+    return made
+
+
+PAIR = {"id": "L1", "deliverables": ["D1", "D2"]}
+SINGLE = {"id": "L2", "deliverables": ["D3"], "alone": "the only one in its module"}
+GOOD = [PAIR, SINGLE]
+
+
+def read(listed, size=4, **changes):
+    return lots.read({"lots": listed, "deliverables": items(**changes)}, size)
+
+
+CONFORMANT = {
+    "a pair and a single, the one of no module out": (GOOD, {}),
+    "the one of no module alone in its lot": ([*GOOD, {"id": "L3", "deliverables": ["D4"], "alone": "a record"}], {}),
+    "a lot after another": ([PAIR, {**SINGLE, "after": ["L1"]}], {}),
+    "ids of digits, dashes and underscores, as text": ([{**PAIR, "id": "2-a_b"}, {**SINGLE, "id": "7"}], {}),
+    "a deferred one left in its lot": (GOOD, {"D2": {"state": "deferred"}}),
+    "a dropped one left in its lot, alone": (GOOD, {"D3": {"state": "dropped"}}),
+    "a deferred one in no lot": ([PAIR], {"D3": {"state": "deferred"}}),
+    "an after between two of the same lot": (GOOD, {"D2": {"after": ["D1"]}}),
+}
+
+
+@pytest.mark.parametrize(("listed", "changes"), CONFORMANT.values(), ids=CONFORMANT)
+def test_conformant_lots_are_read(listed, changes):
+    found, problems = read(listed, **changes)
+    assert problems == []
+    assert [one["id"] for one in found] == [one["id"] for one in listed]
+    assert all(set(one) == {"id", "deliverables", "after", "alone"} for one in found)
+
+
+# the entry, the deliverables' changes, what the cause says, what the Action gives
+REFUSED = {
+    "no list": ("L1", {}, "expected a list", "one entry per pull request"),
+    "an entry not a mapping": ([PAIR, SINGLE, "D4"], {}, "lot no. 3", "{id: "),
+    "no id": ([{"deliverables": ["D1", "D2"]}, SINGLE], {}, "lot no. 1: id missing", "an id"),
+    "an id of a number": ([{**PAIR, "id": 1}, SINGLE], {}, "id 1", '- {id: "1", deliverables: [D1, D2]}'),
+    "an id with a space": ([{**PAIR, "id": "lot 1"}, SINGLE], {}, "id 'lot 1'", "letters, digits"),
+    "an id twice": ([PAIR, {**SINGLE, "id": "L1"}], {}, "L1: id used twice", "another id"),
+    "no deliverable": ([*GOOD, {"id": "L3", "deliverables": []}], {}, "L3: deliverables", "at least one"),
+    "an unknown deliverable": ([{**PAIR, "deliverables": ["D1", "D2", "D9"]}, SINGLE], {}, "D9", "correct"),
+    "one listed twice in its lot": ([{**PAIR, "deliverables": ["D1", "D2", "D1"]}, SINGLE], {}, "D1 listed twice",
+                                    "- {id: L1, deliverables: [D1, D2]}"),
+    "two modules": ([{"id": "L1", "deliverables": ["D1", "D2", "D3"]}], {}, "two modules or more", "one lot per module"),
+    "one of no module with others": ([{**PAIR, "deliverables": ["D1", "D2", "D4"]}, SINGLE], {}, "D4, of no module", "take D4 out"),
+    "over the size": ([{"id": "L1", "deliverables": ["D1", "D2"]}, SINGLE], {}, "2 deliverables", "lot_size"),
+    "in two lots": ([PAIR, {**SINGLE, "deliverables": ["D3"]}, {"id": "L3", "deliverables": ["D1"], "alone": "x"}], {},
+                    "D1 is in L1 and L3", "one of them"),
+    "in no lot": ([PAIR], {}, "D3 is in no lot", '- {id: L2, deliverables: [D3], alone: "<reason>"}'),
+    "a lot of one with no reason": ([PAIR, {"id": "L2", "deliverables": ["D3"]}], {}, "L2: one deliverable, and no alone",
+                                    '- {id: L2, deliverables: [D3], alone: "<reason>"}'),
+    "a reason left as the model": ([PAIR, {**SINGLE, "alone": "<reason>"}], {}, "L2: one deliverable, and no alone", "alone"),
+    "a reason on two lines": ([PAIR, {**SINGLE, "alone": "a\nb"}], {}, "L2: alone", "one line"),
+    "a reason that is no text": ([PAIR, {**SINGLE, "alone": True}], {}, "L2: alone", "one line"),
+    "a reason on a lot of several": ([{**PAIR, "alone": "why"}, SINGLE], {}, "L1: alone on a lot of 2",
+                                     "- {id: L1, deliverables: [D1, D2]}"),
+    "an unknown key": ([{**PAIR, "owner": "ada"}, SINGLE], {}, "L1: unknown key owner", "id, deliverables, after, alone"),
+    "after no list": ([PAIR, {**SINGLE, "after": "L1"}], {}, "L2: after 'L1'", "- {id: L2, deliverables: [D3], after: [L1]"),
+    "after an unknown lot": ([PAIR, {**SINGLE, "after": ["L9"]}], {}, "L2: after L9", "correct"),
+    "a lot after itself": ([PAIR, {**SINGLE, "after": ["L2"]}], {}, "loop: L2 → L2", "remove"),
+    "a loop between lots": ([{**PAIR, "after": ["L2"]}, {**SINGLE, "after": ["L1"]}], {}, "loop: ", "remove"),
+    "a loop across both orders": ([PAIR, {**SINGLE, "after": ["L1"]}], {"D1": {"after": ["D3"]}}, "D1 is after D3", "remove"),
+    "a loop between deliverables' lots": (GOOD, {"D1": {"after": ["D3"]}, "D3": {"after": ["D2"]}}, "D3 is after D2", "remove"),
+    "a loop through one in no lot": ([PAIR, {**SINGLE, "after": ["L1"]}],
+                                     {"D1": {"after": ["D4"]}, "D4": {"after": ["D3"]}}, "D1 is after D3, through D4", "remove"),
+}
+
+
+@pytest.mark.parametrize(("listed", "changes", "cause", "action"), REFUSED.values(), ids=REFUSED)
+def test_lots_not_conformant_are_refused_with_their_action(request, listed, changes, cause, action):
+    found, problems = read(listed, size=1 if "over the size" in request.node.callspec.id else 4, **changes)
+    assert found is None
+    assert any(cause in said and action in then for said, then in problems), problems
+
+
+def test_every_problem_is_said_at_once_so_a_red_one_taken_out_shows_both_lines():
+    found, problems = read([{**PAIR, "deliverables": ["D1"]}, SINGLE])
+    assert found is None and len(problems) == 2
+    said = "\n".join(then for _, then in problems)
+    assert '- {id: L1, deliverables: [D1], alone: "<reason>"}' in said
+    assert '- {id: L3, deliverables: [D2], alone: "<reason>"}' in said  # the next id nobody uses
+
+
+def test_a_line_to_paste_is_read_back_as_it_was_meant():
+    awkward = {"id": "no", "deliverables": ["D3"], "after": ["1"], "alone": 'says "why": é # not a comment'}
+    assert yaml.safe_load(lots.line(awkward)) == [awkward]
+
+
+def test_the_joined_order_holds_what_the_deliverables_impose_each_once():
+    found, problems = read([PAIR, {**SINGLE, "after": ["L1"]}], D3={"after": ["D1", "D2"]})
+    assert problems == [] and found[1]["after"] == ["L1"]
+    found, _ = read(GOOD, D3={"after": ["D4"]}, D4={"after": ["D2"]})
+    assert found[1]["after"] == ["L1"], "through a deliverable in no lot"
+
+
+def test_absent_lots_are_a_problem_only_when_one_is_owed():
+    assert len(lots.read({"deliverables": items()}, 4)[1]) == 1
+    owed_none = [{**one, "state": "deferred"} if one["module"] else one for one in items()]
+    assert lots.read({"deliverables": owed_none}, 4) == (None, [])
+
+
+def test_the_size_is_not_read_on_a_cycle_that_is_over():
+    listed = [PAIR, SINGLE]
+    assert read(listed, size=None)[1] == [] and read(listed, size=1)[1]
+
+
+# --- what the plan says ----------------------------------------------------------------------
+
+def test_plan_warns_of_a_proposed_cycle_and_never_refuses_it(tmp_path, capsys):
+    framed(tmp_path, cycles={"01-first.md": cycle(status="proposed")})
+    assert plan.run(tmp_path) == 0
+    said = capsys.readouterr().out
+    assert "WARNING [C13] 01-first.md" in said and "Action:" in said
+    for quiet in (cycle(), cycle(status="proposed", accepted_on=TODAY.isoformat()),
+                  cycle(status="proposed", lots=[{"id": "L1", "deliverables": ["D1"], "alone": "the only one"}])):
+        write(tmp_path, "cycles/01-first.md", quiet)
+        assert plan.run(tmp_path) == 0
+        assert "C13" not in capsys.readouterr().out
+
+
+def test_plan_json_gives_the_lots_or_why_not(tmp_path):
+    def said(**changes):
+        framed(tmp_path, cycles={"01-first.md": cycle(**changes)})
+        one = plan.cycles(tmp_path)[0]
+        return one["lots"], one["lots_problem"]
+
+    good = [{"id": "L1", "deliverables": ["D1"], "alone": "the only one"}]
+    assert said(lots=good) == ([{"id": "L1", "deliverables": ["D1"], "after": [], "alone": "the only one"}], None)
+    assert said() == (None, None)
+    found, why = said(lots=[{"id": "L1", "deliverables": ["D1", "D9"]}])
+    assert found is None and "D9" in why and "\n" not in why
+
+
+# --- pr-check, which has the base ------------------------------------------------------------
+
+LOTS = [{"id": "L1", "deliverables": ["D1", "D2"]}]
+TWO = [deliverable(id="D1"), deliverable(id="D2")]
+OLD = [{"id": "L1", "deliverables": ["D1", "D3"], "after": []}]  # two modules in one entry, and a lot of one with no reason
+OLD_ITEMS = [deliverable(id="D1"), deliverable(id="D2"), deliverable(id="D3", module="billing")]
+
+
+def moved(root, before: dict | None, after: dict, size: int | None = None) -> tuple[str, str]:
+    """A framed repository whose cycle goes from `before` to `after`; returns (base, head)."""
+    git(root, "init", "-q", "--initial-branch=main")
+    framed(root, CHARTER, {} if before is None else {"01-first.md": before})
+    if size:
+        (root / ".copier-answers.yml").write_text(f"lot_size: {size}\n", encoding="utf-8")
+    git(root, "add", "-A")
+    git(root, "commit", "-q", "-m", "base")
+    base = git(root, "rev-parse", "HEAD")
+    write(root, "cycles/01-first.md", after)
+    git(root, "add", "-A")
+    git(root, "commit", "-q", "--allow-empty", "-m", "the cycle")
+    return base, git(root, "rev-parse", "HEAD")
+
+
+def two(**changes) -> dict:
+    return cycle(**{"deliverables": TWO, **changes})
+
+
+DAY = TODAY.isoformat()
+OVER = {"status": "closed", "outcome": "shipped", "ended_on": DAY}
+ACCEPTANCES = {
+    "a new cycle accepted with no lots": (None, two(), True),
+    "a proposed cycle accepted with no lots": (two(status="proposed"), two(), True),
+    "accepted while another runs, with no lots": (two(status="proposed"), two(status="proposed", accepted_on=DAY), True),
+    "accepted with lots not conformant": (two(status="proposed"), two(lots=[{"id": "L1", "deliverables": ["D1"]}]), True),
+    "accepted with its lots": (two(status="proposed"), two(lots=LOTS), False),
+    "left proposed with no lots": (None, two(status="proposed"), False),
+    "a running cycle that never had any": (two(), two(goal="Said better"), False),
+    "a running cycle with the old lots": (cycle(deliverables=OLD_ITEMS, lots=OLD),
+                                          cycle(deliverables=OLD_ITEMS, lots=OLD, goal="Said better"), False),
+    "a running cycle whose old lots are changed": (cycle(deliverables=OLD_ITEMS, lots=OLD),
+                                                   cycle(deliverables=OLD_ITEMS, lots=[*OLD, "x"]), False),
+    "one the decider had accepted, now started": (two(status="proposed", accepted_on=DAY), two(accepted_on=DAY), False),
+    "lots that no longer pass": (two(lots=LOTS), two(lots=[{"id": "L1", "deliverables": ["D1"]}]), True),
+    "lots removed": (two(lots=LOTS), two(), True),
+    "one added in no lot": (two(lots=LOTS), two(lots=LOTS, deliverables=[*TWO, deliverable(id="D3")]), True),
+    "one deferred, left in its lot": (two(lots=LOTS), two(
+        lots=LOTS, deliverables=[TWO[0], deliverable(id="D2", state="deferred")]), False),
+    "a red one taken out, each with its reason": (two(lots=LOTS), two(lots=[
+        {"id": "L1", "deliverables": ["D1"], "alone": "D2 came out red"},
+        {"id": "L2", "deliverables": ["D2"], "alone": "red, fixed apart"}]), False),
+    "the closure": (two(lots=LOTS), two(lots=LOTS, **OVER, deliverables=[
+        deliverable(id="D1", state="accepted"), deliverable(id="D2", state="deferred")]), False),
+    "the closure of a cycle with none": (two(), two(**OVER), False),
+    "a closed cycle touched": (two(**OVER), two(**OVER, goal="Said better"), False),
+    "a proposal stopped before its word": (two(status="proposed"), two(status="stopped", outcome="stopped", ended_on=DAY), False),
+}
+
+
+@pytest.mark.parametrize(("before", "after", "refused"), ACCEPTANCES.values(), ids=ACCEPTANCES)
+def test_c13_the_decider_accepts_lots_that_are_read(tmp_path, capsys, monkeypatch, before, after, refused):
+    base, head = moved(tmp_path, before, after)
+    code = check(tmp_path, base, head, "A cycle.", monkeypatch, deliverable_line=None)
+    said = capsys.readouterr().out
+    assert ("FAIL [C13] 01-first.md" in said) is refused, said
+    assert code == (1 if refused else 0), said
+
+
+def test_c13_judges_both_sides_with_the_base_s_lot_size(tmp_path, capsys, monkeypatch):
+    """A lot over the size at the base never passed there: the running cycle is not judged by it."""
+    base, head = moved(tmp_path, two(lots=LOTS), two(lots=LOTS, goal="Said better"), size=1)
+    assert check(tmp_path, base, head, "A cycle.", monkeypatch, deliverable_line=None) == 0
+    assert "C13" not in capsys.readouterr().out
+
+
+def test_c13_is_not_lifted_by_the_out_of_cycle_label(tmp_path, capsys, monkeypatch):
+    base, head = moved(tmp_path, two(status="proposed"), two())
+    assert check(tmp_path, base, head, "Out of cycle: a reason.", monkeypatch, labels="out-of-cycle", deliverable_line=None) == 1
+    assert "FAIL [C13]" in capsys.readouterr().out
+
+
+def test_c13_refers_to_the_budget_and_copies_no_figure(tmp_path, capsys, monkeypatch):
+    base, head = moved(tmp_path, two(status="proposed"), two())
+    check(tmp_path, base, head, "A cycle.", monkeypatch, deliverable_line=None)
+    said = capsys.readouterr().out
+    assert "Action:" in said and "05-workflow.md §4" in said and "400" not in said

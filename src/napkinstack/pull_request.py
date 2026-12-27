@@ -35,6 +35,8 @@ Rules:
   C1  the charter readable: the project's stage is never assumed
   C9  an accepted charter changed with no decision record, warned
   C11 a cycle left proposed, which its approval does not accept, warned (D312)
+  C13 a cycle the decider accepts carries its lots, conformant, and keeps them so (PDR-0033); the
+      out-of-cycle label does not lift it, and a cycle already accepted without them is not judged
   R1  an approval given before commits other than the base branch's, warned (D227)
   R2  every approval Copilot's code review, warned (D246)
 
@@ -1196,6 +1198,42 @@ def cycle_left_proposed(root: Path, files: list[str]) -> list[str]:
     return said
 
 
+def cycle_lots(root: Path, base: str, fork: str, files: list[str], fail: Fail) -> None:
+    """C13 (D437, #823, PDR-0033): the lots are what the decider accepts with the cycle. The pull request that
+    gives a cycle their word — `status: accepted`, or `accepted_on` — carries them conformant, and from then on
+    a pull request that changes the cycle keeps them so. A cycle whose lots did not pass at the base, accepted
+    before the rule or closed, is never judged; both sides are read with the base's lot_size."""
+    from napkinstack.fitness import lots
+
+    def over(data: dict) -> bool:
+        return plan.one_of(data.get("status"), plan.OUTCOMES)
+
+    def word(data: dict) -> bool:
+        return data.get("status") == "accepted" or "accepted_on" in data
+
+    size = lot_size(root, base)[0]
+    for path in plan.cycle_files(root):
+        name = path.relative_to(root).as_posix()
+        now = plan.read_front_matter(path)[0] if name in files else None
+        if not now:
+            continue  # untouched; or not read, which is C1's
+        was = plan.front_matter(_git(root, "show", f"{fork}:{name}").stdout)[0] or {}
+        if over(was):
+            continue
+        if word(was):
+            if was.get("lots") is None or lots.read(was, size)[1]:
+                continue
+            cause = "its lots passed when the decider accepted them, and no longer do"
+        elif word(now) and not over(now):
+            cause = "the decider's word is on lots that are not ready"
+        else:
+            continue
+        if not (problems := lots.read(now, size)[1]):
+            continue
+        fail("C13", f"{path.name}: {cause}.\n" + "\n".join(
+            f"      {one}.\n      Action: {action}." for one, action in problems))
+
+
 def this_pull(root: Path, head: str) -> dict:
     """What names the pull request a record is made for (#508): its number where the forge gives it,
     and the branch it is made on — a branch started on another's carries that one's records too."""
@@ -1626,6 +1664,7 @@ def run(root: Path, base: str, body_file: Path | None = None, labels_given: str 
 
     if refused:
         fail("labels", refused)
+    cycle_lots(root, base, fork, files, fail)
 
     reasons = [reason for folder, found in modules.items() if (reason := sheet_reason(folder, found))]
     # #762: a dependency bot's update owes no deliverable and no hand-run sheet — the module's automated
