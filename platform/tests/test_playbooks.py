@@ -135,7 +135,7 @@ def test_the_handbook_draws_no_list_of_triggers():
 
 def test_a_session_reads_its_deliverable_s_section_of_the_cycle():
     loading = KERNEL[KERNEL.index("Load, in this order"): KERNEL.index("**Playbooks — triggers.**")]
-    assert "of the current cycle, its front matter and your deliverable's section" in loading, loading
+    assert "of the current cycle, its front matter and the section of each deliverable you work on" in loading, loading
     assert "MANIFEST.yaml and AGENTS.md of the module concerned" in loading, loading
 
 

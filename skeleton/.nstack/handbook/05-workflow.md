@@ -108,19 +108,21 @@ request a human approves; the pull requests after its merge are measured by it. 
 reviews at Cisco (Cohen, *Best Kept Secrets of Peer Code Review*, 2006): past 200 to 400 lines in one
 review, the rate at which a reviewer finds defects drops. A larger budget is the
 decider's to choose, knowing that. A *lot* — several deliverables of one module in one pull request, up to
-`lot_size` (4 by default) — is one review by one verifier, measured by the same budget: the budget bounds
+`lot_size` — is one review by one verifier, measured by the same budget: the budget bounds
 what one reviewer reads, never how many deliverables it covers (`.nstack/playbooks/coordination.md`, *Group a lot*). Adjusting it per module, by criticality, is not automated: it
 is in the automation backlog. It covers:
 
-| Dimension | Indicative ceiling |
+| Dimension | Ceiling |
 |---|---|
-| Lines changed (excluding generated and lock files) | ~400 |
-| Files touched | ~15 |
+| Lines changed (excluding generated and lock files) | `review_budget_lines` |
+| Files touched | `review_budget_files` |
 | Modules touched | **1** |
 | Contracts changed | 1, and a dedicated PR |
 
-These values are starting points to calibrate, not truths. The principle matters more
-than the number: **the batch must be reviewable in one session of attention**.
+`nstack config` shows the project's values: starting points to calibrate, not truths. The principle
+matters more than the number: **the batch must be reviewable in one session of attention**, with room
+to spare for the files, the sheet and the evidence read beside it. A reviewer with a small context
+window may need a lower budget; a larger window is no reason to raise it.
 
 `nstack pr-scope` leaves out lock files and generated names (`*.generated.*`, `generated/`, the
 skills), and every path the project's `.gitattributes` marks `linguist-generated` (any value but
@@ -644,7 +646,7 @@ never verifies its own work, and never approves it.
 | **Framer** | An agent | Interview the decider; propose the charter, the cycle, the deliverables and their criteria, the modules | Decide; propose more than the need; split on day one without a reason | Proposals (`.nstack/playbooks/framing.md`) |
 | **Author** | An agent | Deliver one deliverable — or a lot, up to `lot_size` of one module in one pull request —, within its criteria | Widen the scope; verify or approve its own work | The pull request and its oracle |
 | **Challenger** | An agent session other than the framer's, or a human | Attack a discovery: pre-mortem, the four risks, counter-evidence | Rewrite the document; soften an objection | Objections with their evidence (`.nstack/playbooks/discovery.md`) |
-| **Coordinator** | One agent, where several work on a project | Name each author its deliverable, which the author holds; name each change's verifier, order the merges, address the decider alone | Verify or approve a change it wrote; work around a hold; decide for the decider | The merge order, one message per milestone (`.nstack/playbooks/coordination.md`) |
+| **Coordinator** | One agent, where several work on a project | Name each author its deliverable or lot, which the author holds; name each change's verifier, order the merges, address the decider alone | Verify or approve a change it wrote; work around a hold; decide for the decider | The merge order, one message per milestone (`.nstack/playbooks/coordination.md`) |
 | **Verifier** | An agent session other than the author's, or a human | Run the test sheet against the change, before reading the diff | Fix the code; report a preference as a gap | Results and evidence (`.nstack/playbooks/verification.md`) |
 | **Approver** | A human code owner — or, on `approval: agent`, another agent for a `prototype` or `standard` module | Decide the merge on the evidence | Approve without the sheet where one is required; approve what it pushed | The approval |
 | **Decider** | The human who owns the project | Validate the charter, the cycle and its appetite; accept a change of scope; choose at the circuit breaker | Extend a cycle silently | Decisions recorded in `docs/project/` |

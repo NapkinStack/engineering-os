@@ -74,7 +74,7 @@ test needed (a typo, a local rename): do it, run the local checks, summarise. No
 3.  Inventory    existing code, tests, contracts and decisions — in that module
 4.  Oracle       write the executable success criterion, watch it FAIL
                  a sheet is due (.nstack/handbook/05-workflow.md §7): write it too
-5.  Size         does the batch fit the review budget? if not, split it
+5.  Size         does it fit the review budget? if not, split it; a lot is sized whole
 6.  Implement    the minimal change
 7.  Validate     actually run the local checks
 8.  Self-review  re-read the diff: scope, side effects, regressions
@@ -119,7 +119,7 @@ Load, in this order, what exists — a file not written yet is skipped — and n
 
 ```
 kernel (this file)
-  → the charter; of the current cycle, its front matter and your deliverable's section
+  → the charter; of the current cycle, its front matter and the section of each deliverable you work on
   → the project's own rules (docs/project/rules/): always.md, then <x>.md with playbook <x>
   → MANIFEST.yaml and AGENTS.md of the module concerned
   → triggered playbook(s), from the table below — the only list of triggers

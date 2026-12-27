@@ -44,8 +44,8 @@ alone decide. Past it, the session restarts at the **next work boundary**, never
 task:
 
 - a pull request merged, or handed to its verifier;
-- a deliverable done, or the next work being another deliverable than the one the context is
-  full of;
+- a deliverable done — in a lot, the whole lot —, or the next work being another deliverable or lot
+  than the one the context is full of;
 - **before a wait longer than the prompt cache lives** — a review, a run, the decider's answer:
   past the cache's life the whole context is paid again at the next turn, so a large context
   that waits costs most, and the restart loses nothing the wait would not;
