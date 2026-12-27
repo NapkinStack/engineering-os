@@ -83,7 +83,7 @@ by default; Claude Code from v2.1.281, unless a `CLAUDE.md`, `.claude/CLAUDE.md`
 `CLAUDE.local.md` is found first — that file then holds the line `@AGENTS.md`. Gemini CLI and
 Aider read it through an adapter, which the project writes only when the team declares them: the
 `agents` answer, changed with `nstack config agents "<list>"`. `nstack doctor` checks each way in
-(L11); the skills go only to the folders the declared tools read.
+(L11); the skills go only to the folders the declared tools read, to both while none is declared.
 
 Before exploring, an agent must be able to answer five questions. If one has no answer,
 the problem is the framing, not the context:
@@ -108,7 +108,8 @@ the project measured. A project-shared `.mcp.json` stays ignored (`.gitignore`) 
 record allows it, on three conditions: each server pinned — an exact version (`npx -y pkg@1.2.3`)
 or an image digest (`@sha256:…`), never `latest` nor a bare package name; no secret — a
 credential is a variable each person sets (`${VAR}`), never a value in the file; no workstation
-path — commands and paths relative to the repository, as hygiene H1 then checks. That record's
+path — commands and paths relative to the repository: hygiene H1 refuses a home directory's, the
+reviewer reads the rest. That record's
 pull request removes the line from `.gitignore`, and the file is reviewed like code from then on.
 `nstack update` never adds the line back by itself: where the framework changed the lines next to
 it, the update stops on a conflict in `.gitignore` — keep the framework's new lines, without the

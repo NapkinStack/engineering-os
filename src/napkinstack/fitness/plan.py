@@ -702,8 +702,8 @@ def _check_cycle(path: Path, fail, numbers: list[int] | None = None) -> str | No
     if data is None:
         fail("C1", path, reason)
         return None
-    if not str(data.get("goal") or "").strip():
-        fail("C3", path, "goal missing: one sentence")
+    if unfilled(data.get("goal")):
+        fail("C3", path, "goal missing, or still the template's: one sentence")
     status = data.get("status")
     if not one_of(status, CYCLE_STATUSES):
         fail("C3", path, f"status '{status}': expected one of {sorted(CYCLE_STATUSES)}")
