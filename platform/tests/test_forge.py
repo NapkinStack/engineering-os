@@ -53,7 +53,7 @@ def snapshot(tmp_path_factory) -> Path:
     import shutil
     import subprocess
 
-    destination = tmp_path_factory.mktemp("source") / "engineering-os"
+    destination = tmp_path_factory.mktemp("source") / "napkinstack"
     subprocess.run(["git", "clone", "-q", str(ROOT), str(destination)], check=True)
     listed = subprocess.run(["git", "ls-files", "-co", "--exclude-standard", "-z"], cwd=ROOT, check=True,
                             capture_output=True, text=True).stdout.split("\0")

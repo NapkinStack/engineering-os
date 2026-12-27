@@ -38,7 +38,7 @@ echo "Installed 1 executable: nstack"
         (bin_ / tool).chmod(0o755)
     project = tmp_path / "project"
     project.mkdir()
-    (project / ".copier-answers.yml").write_text(f"_commit: {commit}\n_src_path: gh:NapkinStack/engineering-os\n",
+    (project / ".copier-answers.yml").write_text(f"_commit: {commit}\n_src_path: gh:NapkinStack/napkinstack\n",
                                                  encoding="utf-8")
     result = subprocess.run(["bash", str(SCRIPT)], cwd=project, capture_output=True, text=True,
                             env={**os.environ, "PATH": f"{bin_}:{os.environ['PATH']}", "TMPDIR": str(tmp_path)}, timeout=60)
@@ -115,7 +115,7 @@ def test_the_command_named_for_a_commit_runs_as_printed(tmp_path):
     (tmp_path / "tools-bin" / "pre-commit").symlink_to(tmp_path / "other")
     result, _, _ = _run(tmp_path, failures=1, said=EXISTS, commit="v0.31.0-4-gabc1234")
     assert result.returncode == 1
-    assert "uv tool install napkinstack\\ @\\ git+https://github.com/NapkinStack/engineering-os@abc1234 " in result.stdout, \
+    assert "uv tool install napkinstack\\ @\\ git+https://github.com/NapkinStack/napkinstack@abc1234 " in result.stdout, \
         result.stdout
 
 

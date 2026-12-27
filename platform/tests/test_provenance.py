@@ -27,27 +27,27 @@ def installed(monkeypatch, record: dict | None) -> None:
     monkeypatch.setattr(provenance.importlib.metadata, "distribution", lambda name: Distribution(record))
 
 
-def project(root, commit="v0.4.0", source="https://github.com/NapkinStack/engineering-os.git"):
+def project(root, commit="v0.4.0", source="https://github.com/NapkinStack/napkinstack.git"):
     answers = {"_commit": commit, "_src_path": source, "github_repo": "acme/demo"}
     (root / ".copier-answers.yml").write_text(yaml.safe_dump(answers), encoding="utf-8")
 
 
 ARCHIVE = {"url": "file:///somewhere/napkinstack-0.4.0-py3-none-any.whl", "archive_info": {}}
-VCS = {"url": "https://github.com/NapkinStack/engineering-os.git",
+VCS = {"url": "https://github.com/NapkinStack/napkinstack.git",
        "vcs_info": {"vcs": "git", "commit_id": "1a2b3c4d5e6f7a8b9c0d"}}
 # uv records the ref it was asked for beside the commit (PEP 610); measured on 2026-09-20.
-VCS_TAG = {"url": "https://github.com/NapkinStack/engineering-os.git",
+VCS_TAG = {"url": "https://github.com/NapkinStack/napkinstack.git",
            "vcs_info": {"vcs": "git", "commit_id": "1a2b3c4d5e6f7a8b9c0d",
                         "requested_revision": "v0.4.0"}}
 JUDGED = {
     "published engine, published project": (None, "v0.4.0",
                                              "Judged by NapkinStack 0.4.0, published, project recorded at v0.4.0."),
     "an engine from the repository": (VCS, "v0.4.0", "UNPUBLISHED NapkinStack — "
-                                      "https://github.com/NapkinStack/engineering-os.git@1a2b3c4d5e6f"),
+                                      "https://github.com/NapkinStack/napkinstack.git@1a2b3c4d5e6f"),
     "a project pinned to a commit": (None, "v0.4.0-3-g1a2b3c4", "project pinned to v0.4.0-3-g1a2b3c4"),
     "an engine from an archive (D40)": (ARCHIVE, "v0.4.0", "UNPUBLISHED NapkinStack — an archive, not the registry"),
     "an engine from the repository at a tag (ADR-0002)": (
-        VCS_TAG, "v0.4.0", "UNPUBLISHED NapkinStack — https://github.com/NapkinStack/engineering-os.git "
+        VCS_TAG, "v0.4.0", "UNPUBLISHED NapkinStack — https://github.com/NapkinStack/napkinstack.git "
         "at v0.4.0 (commit 1a2b3c4d5e6f)"),
 }
 
@@ -215,8 +215,8 @@ def test_no_other_command_asks_the_registry(tmp_path, monkeypatch):
 def forge(monkeypatch, status: str | None) -> None:
     """The framework's repository as the forge answers about it, without a network: None when
     it does not answer."""
-    pages = {"/repos/NapkinStack/engineering-os": {"default_branch": "main"},
-             "/repos/NapkinStack/engineering-os/compare/main...1a2b3c4": {"status": status}}
+    pages = {"/repos/NapkinStack/napkinstack": {"default_branch": "main"},
+             "/repos/NapkinStack/napkinstack/compare/main...1a2b3c4": {"status": status}}
     monkeypatch.setattr(doctor, "_forge", lambda path: pages.get(path) if status else None)
 
 

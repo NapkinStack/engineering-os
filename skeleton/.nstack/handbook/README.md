@@ -1,6 +1,6 @@
-# AI Engineering OS
+# Engineering handbook
 
-A system of rules, boundaries, contracts, documentation and deterministic guardrails that
+The OS: a system of rules, boundaries, contracts, documentation and deterministic guardrails that
 lets **several teams and their AI agents develop in parallel** without generation speed
 blowing up complexity.
 

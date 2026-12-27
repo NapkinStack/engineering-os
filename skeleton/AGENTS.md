@@ -1,4 +1,4 @@
-# AI Engineering OS — Kernel
+# Engineering kernel
 
 > This file is **resident**: it is loaded for every task. It is therefore deliberately short. Anything not
 > needed for *every* task lives elsewhere: in a playbook, in a module's local `AGENTS.md`, or — preferably — in an automated check.

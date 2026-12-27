@@ -117,7 +117,7 @@ def made(tmp_path_factory):
     import shutil
 
     os.environ.update(IDENTITY)
-    source = tmp_path_factory.mktemp("source") / "engineering-os"
+    source = tmp_path_factory.mktemp("source") / "napkinstack"
     subprocess.run(["git", "clone", "-q", str(ROOT), str(source)], check=True)
     listed = subprocess.run(["git", "ls-files", "-co", "--exclude-standard", "-z"], cwd=ROOT, check=True,
                             capture_output=True, text=True).stdout.split("\0")

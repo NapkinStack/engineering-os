@@ -132,6 +132,17 @@ The merge keeps the project's adaptations and never touches the modules' code. A
 stays marked in the file, uncommitted: the team decides, and both the hook and {{ ci }} reject
 any remaining marker.
 
+**The framework's repository was renamed**, `NapkinStack/engineering-os` to `NapkinStack/napkinstack`.
+A project made before records the former address, `_src_path` in `.copier-answers.yml`: `nstack
+update` reads the new one, writes it in the same commit and says so, whatever the form recorded
+(`https`, `ssh`, `gh:`); a mirror, or any other source, stays as it is. A project that stays at its
+version for now changes that one line, in a pull request of its own, and any later update starts
+from it:
+
+```bash
+sed -i.bak -E '/^_src_path:/s#((//|@)github\.com[:/]|gh:)NapkinStack/engineering-os(\.git)?$#\1NapkinStack/napkinstack\3#' .copier-answers.yml && rm .copier-answers.yml.bak
+```
+
 ## When the framework is wrong
 
 A message that misleads, a check that misjudges, a page that contradicts a command: it is not

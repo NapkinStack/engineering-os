@@ -36,7 +36,7 @@ def _git(root: Path, *args: str) -> str:
 def template(tmp_path_factory):
     """The working tree, committed: the skeleton a project is made from."""
     os.environ.update(IDENTITY)
-    source = tmp_path_factory.mktemp("template") / "engineering-os"
+    source = tmp_path_factory.mktemp("template") / "napkinstack"
     subprocess.run(["git", "clone", "-q", str(ROOT), str(source)], check=True)
     listed = subprocess.run(["git", "ls-files", "-co", "--exclude-standard", "-z"], cwd=ROOT, check=True,
                             capture_output=True, text=True).stdout.split("\0")

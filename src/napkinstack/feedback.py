@@ -38,7 +38,7 @@ import yaml
 
 from napkinstack import __version__, config, project
 
-UPSTREAM = "NapkinStack/engineering-os"
+UPSTREAM = project.REPOSITORY
 FORM = "01-request.yml"
 # The upstream Request form's fields, by id, and the headings a draft writes them under.
 FIELDS = (("need", "Who asks, and what they cannot do today"),
@@ -155,7 +155,7 @@ def _private_names(root: Path) -> list[str]:
         names.append(_git(root, "config", key))
     origin = _git(root, "remote", "get-url", "origin")
     from napkinstack import agent  # the forge's own reading of a remote: the framework's clone names no project (#736)
-    if (agent._github_repository(origin) or "").lower() != UPSTREAM.lower():
+    if (agent._github_repository(origin) or "").lower() not in (UPSTREAM.lower(), project.FORMER.lower()):
         names.append(origin)
     names += [socket.gethostname(), root.resolve().name]
     upstream = {part.lower() for part in ("napkinstack", "engineering-os", "nstack")}
