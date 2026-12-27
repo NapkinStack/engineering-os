@@ -46,7 +46,7 @@ flowchart TD
     L --> S["SYNC: bring the branch current<br/>before its pull request"]
     S --> M["SUMMARISE: done / verified /<br/>assumed / not verified / risks"]
     M --> V["VERIFY: a verifier who is not the author<br/>runs the test sheet — when §7 requires one"]
-    V --> N["Human review + CI"]
+    V --> N["Approval + checks"]
     N --> Z["CLOSE: once merged and each criterion held,<br/>nstack deliver; the branch is gone —<br/>forge, workstation, worktree"]
 
     style D fill:#1f2937,color:#fff
@@ -257,15 +257,15 @@ the turn, the head the forge will merge is verified, so that its evidence is not
    push to it (a fork that does not let maintainers edit): the lander asks, the turn waits;
 2. `nstack attest` on that head — the **landing attest**: a module's checks run in full when the
    update moved what they read — a module's manifest is one of them —, and are kept when it did
-   not and the same person attests: a lander attesting another's head runs them once — its line
+   not, within §7's bounds, and the same person attests: a lander attesting another's head runs them once — its line
    says which, *run in full* or *kept from* an earlier run; the sheet's check fails only because
    the signature names the earlier head;
 3. where a sheet is owed, the verifier **re-signs** on the landing attest's record, kept or fresh, running nothing
    again: the rows follow §7's rules for a new commit, with the landing head as the head, and
    mutants only on what moved since the signed commit (`verification.md`, *Mutants*);
 4. where a sheet is owed, `nstack attest` again, to read the signed sheet into the record — a
-   re-read: on the same head, base and engine, by the same person, every step that reads only the tree is kept from
-   the landing attest, and only what reads the description, the sheet or the forge runs: seconds;
+   re-read: on the same head, base and engine, by the same person, the steps that read only the tree are kept from
+   the landing attest (`07-governance.md` §7), and only what reads the description, the sheet or the forge runs: seconds;
 5. where stale approvals are dismissed (G13), the approval, which reads only what the update
    brought; then the merge, and the next entry's turn. With no forge, the lander makes the squash
    (`git merge --squash`, then one commit: the title the pull request would have, its author
@@ -374,7 +374,7 @@ refuses a change reads it here.
 
 Each row says who judges it:
 
-- **machine** — a check in CI fails when it is missing. You cannot forget it, and you cannot
+- **machine** — a check, in CI or in `nstack attest`, fails when it is missing. You cannot forget it, and you cannot
   talk your way past it.
 - **owed** — no check reads it. It is owed to a human, by name, and a row marked *owed* that
   nobody does is a decision the project took in silence.
@@ -507,8 +507,8 @@ the lot with no row — every deliverable of a lot, whichever of its files asks 
   `github-actions[bot]` is not among them: an agent run in a workflow commits as it.
 - **A dependency bot's update** — a pull request opened by one of these bots (when the forge says who opened
   it), whose every commit is by that same bot, committed by it or by the forge, co-authored by no one else — owes **no deliverable**
-  and **no hand-run sheet**: the module's automated checks are its evidence, the approval stays, so a
-  major bump still meets a person. The matrix's row *A dependency bot's update carries the test sheet*
+  and **no hand-run sheet**: the module's automated checks are its evidence, the approval the
+  project asks for stays (`07-governance.md` §7). The matrix's row *A dependency bot's update carries the test sheet*
   keeps the sheet owed at `critical`. `pr-check` says the exemption in one line, never silently, and runs
   no cycle or hold rule (K1 to K5). A commit of a person, an agent or a second bot, another co-author, or a
   merge other than the forge's own *Update branch* (one that writes nothing of its own) ends it — read

@@ -198,7 +198,7 @@ Run by `nstack doctor`.
 
 Run by `nstack doctor`, read-only; `nstack settings` prints the calls that close a gap; `nstack pr-check` warns of some.
 
-The twenty-two lines of GitHub's checklist (`INSTALL.md`, on GitHub). Read on
+The lines of GitHub's checklist (`INSTALL.md`, on GitHub). Read on
 GitHub only: off it, `doctor` lists what the forge should refuse, reads none of it, and says the
 repository *unguarded*; `W1` does not run.
 

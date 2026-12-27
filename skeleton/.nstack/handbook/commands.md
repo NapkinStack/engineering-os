@@ -900,7 +900,8 @@ Builds an upstream report from your sections with the versions and doctor's
 findings, lists issues that may already say it, and refuses addresses, home
 paths, secrets and this project's names. Use it on a friction with the
 framework itself; when an open issue says it, --on <issue> drafts a comment
-there. Sent at once where upstream_feedback is auto, else kept for a person.
+there. Sent at once where upstream_feedback is auto, refused where it is off,
+else kept for a person.
 
 options:
   -h, --help        show this help message and exit

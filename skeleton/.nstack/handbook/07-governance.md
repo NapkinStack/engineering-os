@@ -353,7 +353,7 @@ head's record: attest's own run keeps the row or fails it with the head's inputs
 (an agent's App made by `nstack agent add` has it; an older App gets Commit statuses: write in
 its settings, accepted on its installation); without one, the record is said *not shown*, and
 the merge waits. A required name is matched by any status of that name unless the ruleset names
-its source. The CI's five checks are required from GitHub Actions (`G4`): the token that posts the
+its source. The CI's checks are required from GitHub Actions (`G4`): the token that posts the
 record's status may write any status, and without a source an agent's App could post `Module
 checks` green on its own head. `nstack / local checks` names one source at most: where one
 identity attests, pin its App; where several do, any source stays — the status is no stronger
@@ -456,8 +456,8 @@ settings close that door, and they only hold together:
    `.github/workflows/` needs Workflows, which only `nstack agent add --workflows` grants. Both are
    otherwise the person's gestures. The agent hands over the literal command (`gh workflow run <file> --ref <branch>`) and
    never asks another session to make it — that would be one identity borrowing another's rights.
-2. **The merge requires a human code owner's approval**, and `CODEOWNERS` starts with a
-   default owner: an App can approve, but it is never a code owner. On `approval: agent`, below,
+2. **The merge requires a human code owner's approval wherever `CODEOWNERS` names one** — every
+   path, unless the project answers otherwise: it starts with a default owner. An App can approve, but it is never a code owner. On `approval: agent`, below,
    the code owners file names a human only where one must approve.
 3. **Nobody is on the rulesets' bypass list**, administrators included.
 4. **An approval is dismissed when new commits are pushed**: otherwise a force-push after
