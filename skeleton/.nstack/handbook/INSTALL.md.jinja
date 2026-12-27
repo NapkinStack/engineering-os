@@ -140,7 +140,7 @@ version for now changes that one line, in a pull request of its own, and any lat
 from it:
 
 ```bash
-sed -i.bak '/^_src_path:/s#NapkinStack/engineering-os#NapkinStack/napkinstack#' .copier-answers.yml && rm .copier-answers.yml.bak
+sed -i.bak -E '/^_src_path:/s#((//|@)github\.com[:/]|gh:)NapkinStack/engineering-os(\.git)?$#\1NapkinStack/napkinstack\3#' .copier-answers.yml && rm .copier-answers.yml.bak
 ```
 
 ## When the framework is wrong

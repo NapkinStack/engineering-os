@@ -82,7 +82,7 @@ done
 echo "-> front page: every version it names is the one being published"
 # The front page is the registry's page, frozen at the tag. v0.7.0 went out saying
 # "Status: v0.6.2": the page was corrected in the pull request after the release.
-names_only() { ! grep -oE "(Status: |engineering-os@)v[0-9]+\.[0-9]+\.[0-9]+" "$1" | grep -vE "v$2\$" | grep -q .; }
+names_only() { ! grep -oE "(Status: |napkinstack@)v[0-9]+\.[0-9]+\.[0-9]+" "$1" | grep -vE "v$2\$" | grep -q .; }
 VERSION=$(sed -n 's/^version = "\(.*\)"/\1/p' pyproject.toml)
 FP=$(mktemp)
 sed "s/napkinstack@v$VERSION/napkinstack@v0.0.1/" README.md > "$FP"

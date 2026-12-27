@@ -37,10 +37,13 @@ DOWNGRADE = re.compile(r"You are downgrading from (\S+) to (\S+)\.")
 GITHUB = re.compile(r"^(?:https://github\.com/|git@github\.com:|gh:)(?P<repo>[^/]+/[^/]+?)(?:\.git)?/?$")
 
 
-# The former address in every form Copier takes, on github.com alone: a mirror, or another host, is the
-# project's choice.
-FORMER_SOURCE = re.compile(r"((?:git\+)?(?:https://(?:[^@/?#]+@)?github\.com/|ssh://(?:[^@/?#]+@)?github\.com/)"
+# The former address as Copier takes it, on github.com alone: a mirror, or another host, is the project's choice.
+FORMER_SOURCE = re.compile(r"((?:git\+)?(?:https?://(?:[^@/?#]+@)?github\.com/|git://github\.com/|ssh://(?:[^@/?#]+@)?github\.com/)"
                            rf"|(?:git\+)?git@github\.com:|gh:/?){re.escape(FORMER)}((?:\.git)?/?)", re.I)
+
+
+class AddressError(ValueError):
+    """The framework's new address could not be recorded for the merge."""
 
 
 def official(source: str) -> str:
@@ -132,6 +135,10 @@ def _explain(exc: Exception, command: str, where: Path, source: str, ref: str) -
 
     text = str(exc).strip()
     action = "      Action: "
+    if isinstance(exc, AddressError):
+        return (f"FAIL [{command}] The framework's repository was renamed, and its new address could not be recorded: "
+                f"{text}.\n{action}write the line _src_path: {source} in {ANSWERS} in place of the former address, "
+                "commit it, then run again.")
     if isinstance(exc, UnsafeTemplateError):
         return (f"FAIL [{command}] Template {source} runs code ({text.splitlines()[0]}): "
                 f"refused.\n{action}check --source; NapkinStack never enables those features.")
@@ -469,7 +476,8 @@ def _undo(root: Path, base: str) -> None:
 def _readdressed(root: Path):
     """The former address of the framework replaced before Copier reads it (D431). Copier takes the source
     from the answers file alone, in a clean tree: the new address stands in a commit no branch holds, for
-    the time of the merge, and HEAD is then put back where it was — the change is in the update's own commit."""
+    the time of the merge, and HEAD is then put back where it was — the change is in the update's own commit.
+    A run killed meanwhile leaves HEAD detached there, the default branch untouched: the next one says git switch."""
     text = (root / ANSWERS).read_text(encoding="utf-8")
     recorded = str((yaml.safe_load(text) or {}).get("_src_path") or "")
     if official(recorded) == recorded:
@@ -481,22 +489,28 @@ def _readdressed(root: Path):
     def step(*args: str) -> str:
         done = _git(root, *args)
         if done.returncode:
-            raise ValueError(f"the framework's new address could not be recorded: {done.stderr.strip()}")
+            raise AddressError(done.stderr.strip() or f"git {args[0]} failed")
         return done.stdout.strip()
 
     try:
         (root / ANSWERS).write_text(re.sub(r"^_src_path:.*$", lambda line: line[0].replace(recorded, official(recorded)),
                                            text, flags=re.M), encoding="utf-8")
+        if _answers(root).get("_src_path") != official(recorded):
+            raise AddressError("_src_path is not one plain line")
         step("add", "--", ANSWERS)
         step("update-ref", "--no-deref", "HEAD",
              step("-c", "user.name=nstack", "-c", "user.email=nstack@localhost",  # held by no branch: nobody's commit
                   "commit-tree", step("write-tree"), "-p", base, "-m", "The framework's new address"))
         yield
     finally:
-        if branch:
-            _git(root, "symbolic-ref", "HEAD", branch)
-        else:
-            _git(root, "update-ref", "--no-deref", "HEAD", base)
+        step(*(("symbolic-ref", "HEAD", branch) if branch else ("update-ref", "--no-deref", "HEAD", base)))
+
+
+def _renamed(recorded: str) -> str:
+    """What a change of the project says when it also followed the framework's new address; "" otherwise."""
+    return "" if official(recorded) == recorded else (
+        "The framework's repository was renamed: the address this project reads it from follows, in "
+        f"{ANSWERS} —\n  _src_path: {recorded} -> {official(recorded)}")
 
 
 def _merge(**update) -> None:
@@ -750,9 +764,8 @@ def update(root: Path, ref: str, session: str | None = None) -> int:
 
     print(f"Branch {branch}: NapkinStack {previous} -> {current}, merged with the project's "
           "adaptations.")
-    if official(recorded) != recorded:
-        print("The framework's repository was renamed: the address this project reads it from follows, in "
-              f"{ANSWERS} —\n  _src_path: {recorded} -> {official(recorded)}")
+    if renamed := _renamed(recorded):
+        print(renamed)
     if carried:
         print("The framework's files moved, and what the project had adapted in them moved with it:")
         for pair in carried:
@@ -1070,6 +1083,8 @@ def change_forge(root: Path, new: str, github_repo: str | None = None, repositor
               f"      Action: fix it, then {_commit_steps(root)}.")
         return 1
     print(f"Branch {branch}: forge {old} -> {new}, at NapkinStack {version}.")
+    if renamed := _renamed(str(answers.get("_src_path") or "")):
+        print(renamed)
     if carried:
         print("What the project had written in the files that moved moved with them:")
         for pair in carried:
@@ -1176,6 +1191,8 @@ def change_answer(root: Path, name: str, wanted: object, was: str, session: str 
     print(f"Branch {branch}: {name} {was} -> {shown}, at NapkinStack {version} — "
           f"{len(changed)} file(s), the answers file among them. The decider's word: a pull request a human "
           "approves.")
+    if renamed := _renamed(str(answers.get("_src_path") or "")):
+        print(renamed)
     print(f"\n{next_step(root, branch)}")
     return 0
 

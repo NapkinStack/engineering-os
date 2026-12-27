@@ -18,7 +18,8 @@ FORMER, NOW = "NapkinStack/engineering-os", "NapkinStack/napkinstack"
 
 FORMS = ["https://github.com/{}.git", "https://github.com/{}", "https://github.com/{}/", "gh:{}", "gh:{}.git",
          "git@github.com:{}.git", "git@github.com:{}", "ssh://git@github.com/{}.git", "git+ssh://git@github.com/{}.git",
-         "git+https://github.com/{}.git", "git+https://github.com/{}", "https://x-access-token@github.com/{}.git"]
+         "git+https://github.com/{}.git", "git+https://github.com/{}", "http://github.com/{}.git", "git://github.com/{}.git",
+         "https://x-access-token@github.com/{}.git"]
 
 
 @pytest.mark.parametrize("form", FORMS)
@@ -155,3 +156,52 @@ def test_doctor_says_a_former_address_and_never_a_mirror(tmp_path, monkeypatch):
     recorded(root, "https://git.corp.internal/NapkinStack/engineering-os.git")
     row = next(one for one in doctor._workstation(root, project._answers(root)) if one[0] == "L7")
     assert row[2:] == (doctor.OK, ""), row
+
+
+def test_a_change_of_forge_reads_writes_and_says_the_new_address(tmp_path, monkeypatch, forge):
+    root = made(tmp_path, "v0.51.0", FORMS[0].format(FORMER), monkeypatch)
+    done = nstack(root, forge, "update", "--forge", "gitlab", "--repository", "acme/demo")
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert project.answer(root, "_src_path") == FORMS[0].format(NOW)
+    assert f"-> {FORMS[0].format(NOW)}" in done.stdout, done.stdout
+
+
+def test_a_detached_worktree_takes_it_in_one_commit_on_the_default_branch(tmp_path, monkeypatch, forge):
+    root = made(tmp_path, "v0.35.5", FORMS[0].format(FORMER), monkeypatch)
+    beside = tmp_path / "beside"
+    git(root, "worktree", "add", "--quiet", "--detach", str(beside), "main")
+    done = nstack(beside, forge, "update", "--ref", "HEAD")
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert git(beside, "rev-parse", "HEAD^") == git(root, "rev-parse", "main")
+    assert project.answer(beside, "_src_path") == FORMS[0].format(NOW)
+
+
+def test_an_address_written_another_way_is_refused_with_the_line_to_write(tmp_path, monkeypatch, forge):
+    """Copier writes one plain line; another spelling is a person's, and is never half followed."""
+    root = made(tmp_path, "v0.51.0", FORMS[0].format(FORMER), monkeypatch)
+    recorded(root, f">-\n  {FORMS[0].format(FORMER)}")
+    git(root, "commit", "--quiet", "--all", "--message", "Folded")
+    done = nstack(root, forge, "update", "--ref", "HEAD")
+    assert done.returncode == 1, done.stdout + done.stderr
+    assert f"Action: write the line _src_path: {FORMS[0].format(NOW)}" in done.stdout, done.stdout
+    assert git(root, "branch", "--show-current") == "main" and not git(root, "status", "--porcelain")
+
+
+@pytest.mark.parametrize(("source", "after"), [
+    *((form.format(FORMER), form.format(NOW)) for form in FORMS if not form.endswith("/")),
+    *((kept, kept) for kept in ("https://git.corp.internal/NapkinStack/engineering-os.git",
+                                "https://git.corp.internal/github.com/NapkinStack/engineering-os.git",
+                                "https://github.com/NapkinStack/engineering-os-fork.git",
+                                "git@git.corp.internal:NapkinStack/engineering-os.git"))])
+def test_the_handbook_s_command_changes_the_official_address_alone(tmp_path, source, after):
+    manual = (ROOT / "skeleton/.nstack/handbook/INSTALL.md.jinja").read_text(encoding="utf-8")
+    command = next(line for line in manual.splitlines() if line.startswith("sed -i.bak"))
+    answers = tmp_path / project.ANSWERS
+    answers.write_text(f"_commit: v0.35.5\n_src_path: {source}\n", encoding="utf-8")
+    subprocess.run(["bash", "-c", command], cwd=tmp_path, check=True)
+    assert answers.read_text(encoding="utf-8") == f"_commit: v0.35.5\n_src_path: {after}\n"
+    assert [one.name for one in tmp_path.iterdir()] == [project.ANSWERS]
+
+
+def test_the_notes_are_named_at_the_new_address():
+    assert project.release_notes(FORMS[0].format(FORMER), "v1", "v2").startswith(f"https://github.com/{NOW}/blob/v2/")
