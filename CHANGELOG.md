@@ -30,7 +30,7 @@ A minor: the next cycle a project accepts needs its lots, and a cycle whose `goa
 
 **In the engine**
 
-- **C13**, in `nstack pr-check`, refuses the pull request that gives a cycle the decider's word (`status: accepted`, or `accepted_on`) with no lots or lots that do not hold together: a deliverable with a module in no lot or in two, two modules in one, more than `lot_size`, a lot of one with no reason in `alone`, a loop. Each refusal says its Action, with the line to paste where only one correction exists. From then on, a pull request that changes the cycle keeps its lots so. A cycle that is closed, or was accepted without conformant lots, is never judged (D437).
+- **C13**, in `nstack pr-check`, refuses the pull request that gives a cycle the decider's word (`status: accepted`, or `accepted_on`) with no lots or lots that do not hold together: a deliverable with a module in no lot or in two, two modules in one, more than `lot_size`, a lot of one with no reason in `alone`, a loop. Each refusal says its Action, with the line to paste where only one correction exists. From then on, a pull request that changes the cycle keeps its lots so. A cycle that is closed, or was accepted without conformant lots, is never judged. The `out-of-cycle` label does not lift it (D437).
 - **`nstack plan`** warns of a proposed cycle whose lots are not ready, and says each deliverable's lot; **`nstack claim`** says it too, and who holds the others. `--json`, still schema 1, gains `lots` and `lots_problem` in `cycles`, and `lot` in `holds.deliverables` (D437).
 - **`nstack board`** shows a lot's pull request on the issue of each of its deliverables, no longer the first alone (D438).
 - **C3** refuses a cycle's `goal` that still holds the form's `<placeholder>`, or opens with TODO (D438).
@@ -46,9 +46,10 @@ A minor: the next cycle a project accepts needs its lots, and a cycle whose `goa
 **Migration.** `nstack update` touches no running cycle: one accepted without conformant lots is never judged, and its `lots` in the JSON is null, `lots_problem` saying why when some are written. Then, where it applies:
 
 - **Before the next cycle is accepted**, write its `lots:` as the form shows; `nstack plan` warns while they are missing. Take this version before the pull request that accepts that cycle: a cycle accepted without conformant lots under an earlier one is never judged.
-- **A `goal` still the form's**, closed cycles included: write it, in one sentence.
+- **A `goal` still the form's**, closed cycles included: write it, in one sentence. One that names an element, such as `<select>`, puts it in backticks; one that opens with the word *todo* is reworded.
+- **If you edited the figures of the budget's table in `05-workflow.md` §4**, the update marks a conflict there: keep the settings' names, and set yours with `nstack config review_budget_lines <n>` and `nstack config review_budget_files <n>`.
 - **If your project copied `scripts/locked.sh`** from `playbooks/tests.md`, copy it again: the update does not touch your copy.
-- **If a script of yours reads `nstack plan --json`**, the new keys come beside the others; none is renamed.
+- **If a script of yours reads `nstack plan --json`**, the new keys come beside the others; none is renamed. `said` now names the lot too: read `lot`, never `said`.
 
 ## v0.52.0 — 2026-12-27
 
