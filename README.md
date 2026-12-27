@@ -76,8 +76,8 @@ To try it without installing anything, or to install it from this repository ins
 registry — always pinned to a release tag:
 
 ```bash
-uvx --from "git+https://github.com/NapkinStack/engineering-os@v0.51.0" nstack init my-project
-uv tool install "napkinstack @ git+https://github.com/NapkinStack/engineering-os@v0.51.0"
+uvx --from "git+https://github.com/NapkinStack/napkinstack@v0.51.0" nstack init my-project
+uv tool install "napkinstack @ git+https://github.com/NapkinStack/napkinstack@v0.51.0"
 ```
 
 **Two channels, one published artefact.** The registry publishes: the PyPI artefact of a
@@ -96,7 +96,7 @@ Each project then pins its version and changes it through `nstack update`.
 
 Each command says what it is for, when to use it, and an example: `nstack <command> --help`;
 in a project, `.nstack/handbook/commands.md` holds the same text, generated from it, for an agent
-that reads the repository without running nstack ([#674](https://github.com/NapkinStack/engineering-os/issues/674)).
+that reads the repository without running nstack ([#674](https://github.com/NapkinStack/napkinstack/issues/674)).
 
 | Command | Role |
 |---|---|

@@ -1,7 +1,7 @@
 # ADR-0002 — Distribute NapkinStack on PyPI
 
 - **Status**: Accepted (2026-09-15, after the v0.1.0 release); clarified 2026-09-20 (two
-  channels, one published artefact)
+  channels, one published artefact); note of 2026-12-27 (the repository renamed)
 - **Date**: 2026-09-15
 - **Decision makers**: NapkinStack maintainers (`@NapkinStack/maintainers`)
 - **Scope**: project (the engine)
@@ -205,3 +205,18 @@ line of code from us.
 attestations, or the definition of a published version. A project still moves between
 published versions on demand (PDR-0001), and the registry stays the only channel that
 publishes.
+
+---
+
+## Note of 2026-12-27 — the repository is renamed
+
+The maintainers decided on 2026-12-27 to rename the repository `NapkinStack/engineering-os` to
+`NapkinStack/napkinstack`, the name of the distribution. The decision above does not change: same
+registry, same distribution, same command, same workflow, same `pypi` environment.
+
+- What was observed on 2026-09-15 keeps the former name: the attestations of the versions published
+  before the rename name the repository that built them, and are not reissued.
+- PyPI ties a trusted publisher to the repository's name: one for `NapkinStack/napkinstack` is added
+  before the first tag pushed from it, and the former is removed once that version is published.
+- The name `engineering-os` is never given to another repository of the organisation: GitHub's
+  redirection, which the published versions up to v0.51.0 use, would end there.

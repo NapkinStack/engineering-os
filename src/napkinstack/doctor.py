@@ -91,7 +91,7 @@ import yaml
 
 from napkinstack import __version__, provenance
 from napkinstack.fitness import plan
-from napkinstack.project import ANSWERS
+from napkinstack.project import ANSWERS, official
 
 OK, GAP, UNKNOWN, NOT_APPLICABLE = "OK", "FAIL", "NOT VERIFIED", "NOT APPLICABLE"
 SOURCES = "SOURCES"  # a contributor's checkout holding the project's version: said, not a gap (D136)
@@ -599,7 +599,7 @@ def _left_behind(answers: dict) -> str | None:
     does, or when the forge could not say. A fix may be pinned while it is reviewed; its squash
     then gives the default branch another commit, and leaves this one on no branch."""
     commit = str(answers.get("_commit") or "")
-    repository = ON_GITHUB.match(str(answers.get("_src_path") or ""))
+    repository = ON_GITHUB.match(official(str(answers.get("_src_path") or "")))
     if "-g" not in commit or not repository:
         return None
     sha, repo = commit.rsplit("-g", 1)[1], repository.group(1)
@@ -723,7 +723,9 @@ def _workstation(root: Path, answers: dict) -> list[tuple[str, str, str, str]]:
     local = not REMOTE.match(source)
     results.append(("L7", "Template source reachable by anyone", GAP if local else OK,
                     f"The project was generated from '{source}', a path on one machine: nobody else can "
-                    "update it.\nAction: nstack update, from the published source." if local else ""))
+                    "update it.\nAction: nstack update, from the published source." if local else
+                    f"Said: the framework's repository was renamed: nstack update writes {official(source)} here."
+                    if official(source) != source else ""))
 
     name = forge(root)
     written, remote = written_for(root), remote_forge(root)

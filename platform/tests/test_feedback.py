@@ -114,7 +114,7 @@ def test_a_draft_holds_the_form_s_sections_the_environment_and_related_issues(sh
                     "## Environment", "## Possibly related"):
         assert heading in body
     assert "#726 An agent's tokens cover the repositories (open)" in body
-    assert "repo:NapkinStack/engineering-os is:issue" in Search.queries[0] and " OR " in Search.queries[0]
+    assert "repo:NapkinStack/napkinstack is:issue" in Search.queries[0] and " OR " in Search.queries[0]
     said = capsys.readouterr().out
     assert "may already say it" in said and "at their terminal" in said and "tell your person" in said
     assert not Path(shop / ".nstack").exists(), "never in a repository"
@@ -182,7 +182,7 @@ def test_gitleaks_reads_the_draft_on_standard_input_in_an_agent_s_sandbox(shop, 
 
 def test_public_addresses_and_upstream_names_pass(shop):
     assert _draft(shop, BODY.replace("by hand.", "by hand. Signed 1+x@users.noreply.github.com, "
-                                                  "NapkinStack/engineering-os, noreply@anthropic.com")) == 0
+                                                  "NapkinStack/napkinstack, noreply@anthropic.com")) == 0
 
 
 def test_an_off_project_drafts_and_sends_nothing(shop, capsys):
@@ -221,7 +221,7 @@ def _gh(tmp_path: Path, monkeypatch, logged_in: bool = True, refuse: bool = Fals
                       f"if sys.argv[1:3] == ['auth', 'status']: sys.exit({0 if logged_in else 1})\n"
                       f"if sys.argv[1:3] == ['issue', 'create'] and {refuse!r}: "
                       "print('HTTP 403', file=sys.stderr); sys.exit(1)\n"
-                      "print('https://github.com/NapkinStack/engineering-os/issues/999')\n")
+                      "print('https://github.com/NapkinStack/napkinstack/issues/999')\n")
     script.chmod(0o755)
     monkeypatch.setenv("PATH", str(bin_) + os.pathsep + os.environ["PATH"])
     return log
@@ -235,7 +235,7 @@ def test_send_asks_then_creates_the_issue_with_the_person_s_gh(shop, tmp_path, m
     assert feedback.send(shop, ask=lambda prompt: asked.append(prompt) or "y") == 0
     assert asked and "as you, with gh" in asked[0]
     created = [json.loads(line) for line in log.read_text().splitlines() if '"issue"' in line][0]
-    assert created[:4] == ["issue", "create", "--repo", "NapkinStack/engineering-os"]
+    assert created[:4] == ["issue", "create", "--repo", "NapkinStack/napkinstack"]
     assert created[created.index("--body-file") + 1] == "-", "the body on standard input, not on the command line"
     body = created[-1]
     assert body.startswith("### Who asks, and what they cannot do today")
@@ -280,7 +280,7 @@ def test_without_gh_the_form_opens_pre_filled_in_the_browser(shop, tmp_path, mon
 
     assert feedback.send(shop, browser=Browser, ask=lambda prompt: "y") == 0
     query = urllib.parse.parse_qs(urllib.parse.urlsplit(opened[0]).query)
-    assert opened[0].startswith("https://github.com/NapkinStack/engineering-os/issues/new?")
+    assert opened[0].startswith("https://github.com/NapkinStack/napkinstack/issues/new?")
     assert query["template"] == ["01-request.yml"] and query["title"] == ["agent run cannot reach a sibling repository"]
     assert "sibling repository" in query["need"][0] and "Proposal" in query["evidence"][0]
     [kept] = _drafts()
@@ -500,7 +500,7 @@ def test_a_comment_on_an_open_issue_is_drafted_checked_and_never_searched(shop, 
     assert meta["on"] == 627 and meta["title"] == "Comment on #627"
     assert body.startswith("## What is new") and "## Evidence" in body and "## Environment" in body
     assert "## Possibly related" not in body and not Search.queries, "the target is known: no search"
-    assert Search.reads == ["/repos/NapkinStack/engineering-os/issues/627"]
+    assert Search.reads == ["/repos/NapkinStack/napkinstack/issues/627"]
     said = capsys.readouterr().out
     assert "a comment on #627" in said and "checked: no address" in said
 
@@ -530,7 +530,7 @@ def test_send_posts_a_comment_on_its_issue_with_the_cli(shop, tmp_path, monkeypa
     assert feedback.send(shop, ask=lambda prompt: asked.append(prompt) or "y") == 0
     assert asked and "comment on #627" in asked[0]
     posted = [json.loads(line) for line in log.read_text().splitlines() if '"comment"' in line][0]
-    assert posted[:5] == ["issue", "comment", "627", "--repo", "NapkinStack/engineering-os"]
+    assert posted[:5] == ["issue", "comment", "627", "--repo", "NapkinStack/napkinstack"]
     assert posted[posted.index("--body-file") + 1] == "-"
     assert posted[-1].startswith("### What is new") and "**Environment**" in posted[-1]
     [record] = (feedback.outbox() / "sent").glob("*.md")
@@ -570,7 +570,7 @@ def test_without_the_cli_a_comment_opens_its_issue_and_stays_listed(shop, tmp_pa
             return True
 
     assert feedback.send(shop, browser=Browser, ask=lambda prompt: "y") == 0
-    assert opened == ["https://github.com/NapkinStack/engineering-os/issues/627"]
+    assert opened == ["https://github.com/NapkinStack/napkinstack/issues/627"]
     [kept] = _drafts()
     said = capsys.readouterr().out
     assert "paste" in said and str(kept) in said and "Sent:" not in said
@@ -610,12 +610,16 @@ def test_in_ask_the_refusal_says_where_the_person_sends_it(shop, monkeypatch, ca
 def test_a_report_from_the_framework_s_own_clone_may_name_the_framework(shop, capsys):
     """#736: drafted in a clone of the framework itself, its origin is the upstream: no private name."""
     (shop / ".copier-answers.yml").unlink()
-    subprocess.run(["git", "remote", "add", "origin", "https://github.com/NapkinStack/engineering-os.git"],
+    subprocess.run(["git", "remote", "add", "origin", "https://github.com/NapkinStack/napkinstack.git"],
                    cwd=shop, check=True)
-    assert not feedback.leaks("see https://github.com/NapkinStack/engineering-os.git and its issue #736", shop)
+    assert not feedback.leaks("see https://github.com/NapkinStack/napkinstack.git and its issue #736", shop)
+    # D431: a clone made before the repository was renamed is the framework's all the same.
+    former = "https://github.com/NapkinStack/engineering-os.git"
+    subprocess.run(["git", "remote", "set-url", "origin", former], cwd=shop, check=True)
+    assert not feedback.leaks(f"see {former} and its issue #736", shop)
     subprocess.run(["git", "remote", "set-url", "origin", "https://github.com/acme/shopfront.git"], cwd=shop, check=True)
     assert feedback.leaks("see https://github.com/acme/shopfront.git", shop), "another origin stays private"
-    subprocess.run(["git", "remote", "set-url", "origin", "https://git.corp.internal/mirrors/NapkinStack/engineering-os.git"],
+    subprocess.run(["git", "remote", "set-url", "origin", "https://git.corp.internal/mirrors/NapkinStack/napkinstack.git"],
                    cwd=shop, check=True)
-    assert feedback.leaks("pulled from https://git.corp.internal/mirrors/NapkinStack/engineering-os.git", shop), \
+    assert feedback.leaks("pulled from https://git.corp.internal/mirrors/NapkinStack/napkinstack.git", shop), \
         "a mirror on a private host stays private"

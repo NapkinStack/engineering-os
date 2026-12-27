@@ -4,7 +4,7 @@
 The templates declared `request`, `architecture`, `debt` and `acceptance`; the checklist (G11)
 and `settings` knew only the three pull-request exceptions. GitHub drops a label that does not
 exist without a word, so an issue filed through such a template arrived unlabelled — on every
-project set up by nstack (engineering-os #190).
+project set up by nstack (napkinstack #190).
 """
 
 from pathlib import Path

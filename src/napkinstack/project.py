@@ -12,6 +12,7 @@ hook and CI reject any remaining marker.
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import re
@@ -27,11 +28,26 @@ import yaml
 
 from napkinstack import __version__
 
-SOURCE = "https://github.com/NapkinStack/engineering-os.git"
+REPOSITORY = "NapkinStack/napkinstack"
+FORMER = "NapkinStack/engineering-os"  # its name until the rename (D431): recorded by every project made before
+SOURCE = f"https://github.com/{REPOSITORY}.git"
 ANSWERS = ".copier-answers.yml"
 DOWNGRADE = re.compile(r"You are downgrading from (\S+) to (\S+)\.")
 # The forms of a GitHub source Copier records, from which a release page can be named.
 GITHUB = re.compile(r"^(?:https://github\.com/|git@github\.com:|gh:)(?P<repo>[^/]+/[^/]+?)(?:\.git)?/?$")
+
+
+# The former address in every form Copier takes, on github.com alone: a mirror, or another host, is the
+# project's choice.
+FORMER_SOURCE = re.compile(r"((?:git\+)?(?:https://(?:[^@/?#]+@)?github\.com/|ssh://(?:[^@/?#]+@)?github\.com/)"
+                           rf"|(?:git\+)?git@github\.com:|gh:/?){re.escape(FORMER)}((?:\.git)?/?)", re.I)
+
+
+def official(source: str) -> str:
+    """The framework's address as it is now, in the form the project recorded, where it recorded the former
+    one; any other source as it is. Nothing the engine reads then rests on the forge's redirection."""
+    found = FORMER_SOURCE.fullmatch(source.strip())
+    return f"{found[1]}{REPOSITORY}{found[2]}" if found else source
 
 
 def organisation_owner(owner: str, command: str, instead: str) -> bool:
@@ -90,6 +106,7 @@ def release_notes(source: str, previous: str, current: str) -> str:
     can cross several versions, and the change that conflicts with the project's own files may
     come from any of them: a release page holds one version and cannot answer for the others.
     The CHANGELOG at the tag holds them all."""
+    source = official(source)
     found = GITHUB.match(source.strip())
     if found:
         # An unpublished version is recorded as git describes it, vX.Y.Z-N-g<commit>: a
@@ -448,17 +465,50 @@ def _undo(root: Path, base: str) -> None:
     _git(root, "clean", "-fdq")
 
 
+@contextlib.contextmanager
+def _readdressed(root: Path):
+    """The former address of the framework replaced before Copier reads it (D431). Copier takes the source
+    from the answers file alone, in a clean tree: the new address stands in a commit no branch holds, for
+    the time of the merge, and HEAD is then put back where it was — the change is in the update's own commit."""
+    text = (root / ANSWERS).read_text(encoding="utf-8")
+    recorded = str((yaml.safe_load(text) or {}).get("_src_path") or "")
+    if official(recorded) == recorded:
+        yield
+        return
+    branch = _git(root, "symbolic-ref", "--quiet", "HEAD").stdout.strip()
+    base = _git(root, "rev-parse", "HEAD").stdout.strip()
+
+    def step(*args: str) -> str:
+        done = _git(root, *args)
+        if done.returncode:
+            raise ValueError(f"the framework's new address could not be recorded: {done.stderr.strip()}")
+        return done.stdout.strip()
+
+    try:
+        (root / ANSWERS).write_text(re.sub(r"^_src_path:.*$", lambda line: line[0].replace(recorded, official(recorded)),
+                                           text, flags=re.M), encoding="utf-8")
+        step("add", "--", ANSWERS)
+        step("update-ref", "--no-deref", "HEAD",
+             step("-c", "user.name=nstack", "-c", "user.email=nstack@localhost",  # held by no branch: nobody's commit
+                  "commit-tree", step("write-tree"), "-p", base, "-m", "The framework's new address"))
+        yield
+    finally:
+        if branch:
+            _git(root, "symbolic-ref", "HEAD", branch)
+        else:
+            _git(root, "update-ref", "--no-deref", "HEAD", base)
+
+
 def _merge(**update) -> None:
     """Copier's update, without its "Make sure Git >= 2.24" line: it prints it when a diff option
     newer gits reject fails, falls back, and merges all the same — not a broken workstation."""
-    import contextlib
     import io
 
     import copier
 
     said = io.StringIO()
     try:
-        with contextlib.redirect_stderr(said):
+        with contextlib.redirect_stderr(said), _readdressed(Path(update["dst_path"])):
             copier.run_update(**update)
     finally:
         kept = [line for line in said.getvalue().splitlines(keepends=True) if "Make sure Git >= 2.24" not in line]
@@ -506,7 +556,7 @@ def _carry(root: Path, base: str, previous: str, moved=_moved) -> tuple[list[str
     conflicted: list[str] = []
     with tempfile.TemporaryDirectory() as scratch:
         before = Path(scratch) / "before"  # the skeleton as the project received it last
-        copier.run_copy(str(answers.get("_src_path")), before, data=data, vcs_ref=previous,
+        copier.run_copy(official(str(answers.get("_src_path"))), before, data=data, vcs_ref=previous,
                         quiet=True, unsafe=False, defaults=True)
         for path in held:
             mine = _git(root, "show", f"{base}:{path}").stdout
@@ -623,7 +673,8 @@ def update(root: Path, ref: str, session: str | None = None) -> int:
     previous = str(_answers(root).get("_commit"))
     if (refused := _by_hand(root, "update")) is not None:
         return refused
-    if previous == ref:
+    recorded = str(_answers(root).get("_src_path") or "")
+    if previous == ref and official(recorded) == recorded:
         print(f"Already up to date: NapkinStack {ref}.")
         return 0
     branch = f"nstack/update-{ref}"
@@ -659,7 +710,7 @@ def update(root: Path, ref: str, session: str | None = None) -> int:
         contracts_kept = _keep_contracts(root, base)
         readdressed, left = _readdress(root) if crossed else ([], [])
     except (CopierError, ValueError, OSError) as exc:
-        said = _explain(exc, "update", root, str(_answers(root).get("_src_path")), ref)
+        said = _explain(exc, "update", root, official(str(_answers(root).get("_src_path"))), ref)
         _undo(root, base)
         print(said)
         return 1
@@ -699,6 +750,9 @@ def update(root: Path, ref: str, session: str | None = None) -> int:
 
     print(f"Branch {branch}: NapkinStack {previous} -> {current}, merged with the project's "
           "adaptations.")
+    if official(recorded) != recorded:
+        print("The framework's repository was renamed: the address this project reads it from follows, in "
+              f"{ANSWERS} —\n  _src_path: {recorded} -> {official(recorded)}")
     if carried:
         print("The framework's files moved, and what the project had adapted in them moved with it:")
         for pair in carried:
@@ -877,7 +931,7 @@ def _reseat(root: Path, base: str) -> tuple[list[str], list[str]]:
         renders = {}
         for name, answers in (("before", before_answers), ("after", after_answers)):
             renders[name] = Path(scratch) / name
-            copier.run_copy(str(answers.get("_src_path")), renders[name], vcs_ref=str(answers.get("_commit")),
+            copier.run_copy(official(str(answers.get("_src_path"))), renders[name], vcs_ref=str(answers.get("_commit")),
                             data={key: value for key, value in answers.items() if not key.startswith("_")},
                             quiet=True, unsafe=False, defaults=True, exclude=["*", *(f"!{seat}" for seat in SEATS)])
         for seat in SEATS:
@@ -989,7 +1043,7 @@ def change_forge(root: Path, new: str, github_repo: str | None = None, repositor
         reseated, seat_conflicts = _reseat(root, base)
         contact = _contact(root, old, new, answers, data.get("github_repo"))
     except (CopierError, ValueError, OSError) as exc:
-        said = _explain(exc, "update", root, str(answers.get("_src_path")), version)
+        said = _explain(exc, "update", root, official(str(answers.get("_src_path"))), version)
         _undo(root, base)
         print(said)
         return 1
@@ -1074,7 +1128,7 @@ def change_answer(root: Path, name: str, wanted: object, was: str, session: str 
         if clean:  # what Copier wrote before it stopped is undone; a tree it found dirty is left as it was
             _git(root, "reset", "--quiet", "--hard", base)
             _git(root, "clean", "-fdq")
-        said = _explain(exc, "config", root, str(answers.get("_src_path")), version)
+        said = _explain(exc, "config", root, official(str(answers.get("_src_path"))), version)
         refused = str(exc).strip().removeprefix("Validation error for question '").partition("'")[0]
         if str(exc).strip().startswith("Validation error for question '") and refused != name:
             said = (said.partition("\n")[0] + f"\n      The answer refused is {refused}, already in {ANSWERS}, "

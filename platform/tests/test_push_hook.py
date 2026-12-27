@@ -51,7 +51,7 @@ echo "$1" >> "{tmp_path}/checks"
     (project / ".nstack").mkdir(parents=True)
     for script in (ROOT / "skeleton" / ".nstack").glob("*.sh"):
         (project / ".nstack" / script.name).write_bytes(script.read_bytes())
-    (project / ".copier-answers.yml").write_text(f"_commit: {commit}\n_src_path: gh:NapkinStack/engineering-os\n",
+    (project / ".copier-answers.yml").write_text(f"_commit: {commit}\n_src_path: gh:NapkinStack/napkinstack\n",
                                                  encoding="utf-8")
     path = f"{bin_}:/usr/bin:/bin"
     result = subprocess.run(["sh", "-c", _entry()], cwd=project, capture_output=True, text=True,

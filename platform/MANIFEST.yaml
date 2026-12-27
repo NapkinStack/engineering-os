@@ -3,7 +3,7 @@ module:
   responsibility: >
     Provides the standard verbs, the fitness functions and the module scaffolding.
   owner: NapkinStack/maintainers
-  contact: "https://github.com/NapkinStack/engineering-os/discussions"
+  contact: "https://github.com/NapkinStack/napkinstack/discussions"
   lifecycle: active
   criticality: high
   user_facing: false

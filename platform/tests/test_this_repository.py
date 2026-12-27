@@ -42,7 +42,7 @@ def test_an_issue_form_is_the_skeleton_s_with_this_repository_s_paths(form: str)
         source = SKELETON_FORMS / f"{form}.jinja"
     assert source.exists(), f".github/ISSUE_TEMPLATE/{form}: no skeleton form of that name. Action: remove it."
     expected = re.sub(r"(?<![\w/])\.nstack/", "skeleton/.nstack/", source.read_text(encoding="utf-8"))
-    expected = expected.replace("{{ github_repo }}", "NapkinStack/engineering-os")
+    expected = expected.replace("{{ github_repo }}", "NapkinStack/napkinstack")
     assert (FORMS / form).read_text(encoding="utf-8") == expected, (
         f".github/ISSUE_TEMPLATE/{form} drifted from {source.relative_to(ROOT)}.\n"
         "Action: copy the skeleton's form, with this repository's paths.")

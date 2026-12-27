@@ -85,7 +85,7 @@ echo "-> front page: every version it names is the one being published"
 names_only() { ! grep -oE "(Status: |engineering-os@)v[0-9]+\.[0-9]+\.[0-9]+" "$1" | grep -vE "v$2\$" | grep -q .; }
 VERSION=$(sed -n 's/^version = "\(.*\)"/\1/p' pyproject.toml)
 FP=$(mktemp)
-sed "s/engineering-os@v$VERSION/engineering-os@v0.0.1/" README.md > "$FP"
+sed "s/napkinstack@v$VERSION/napkinstack@v0.0.1/" README.md > "$FP"
 if names_only "$FP" "$VERSION"; then echo "FAIL: a front page pinning another version passed."; rm -f "$FP"; exit 1; fi
 rm -f "$FP"
 grep -qE "Status: v$VERSION" README.md && names_only README.md "$VERSION" \
@@ -326,7 +326,7 @@ engine() {  # $1 = _commit, $2 = _src_path; prints what CI would run
 ! grep -qw yq skeleton/.nstack/install-engine.sh \
   || { echo "FAIL: install-engine.sh needs yq to read two lines of the answers file."; exit 1; }
 rm "$EI/bin/yq"
-URL=https://github.com/NapkinStack/engineering-os.git
+URL=https://github.com/NapkinStack/napkinstack.git
 printf "_commit: 'v0.4.0'\n_src_path: '%s'\n" "$URL" > "$EI/project/.copier-answers.yml"
 (cd "$EI/project" && PATH="$EI/bin:$PATH" bash .nstack/install-engine.sh 2>&1) \
   | grep -qxF 'uv tool install napkinstack==0.4.0 --refresh-package napkinstack --with-executables-from pre-commit' \
@@ -346,9 +346,9 @@ OUT=$(engine v0.4.0-3-g1a2b3c4 "$URL")
 grep_text "$OUT" -qF "::warning::UNPUBLISHED NapkinStack: $URL@1a2b3c4" \
   && grep_text "$OUT" -qF "uv tool install napkinstack @ git+$URL@1a2b3c4" \
   || { echo "FAIL: an unpublished commit is not installed from the repository, announced."; echo "$OUT"; exit 1; }
-engine v0.4.0-3-g1a2b3c4 gh:NapkinStack/engineering-os | grep -qF "git+https://github.com/NapkinStack/engineering-os@1a2b3c4" \
-  && engine v0.4.0-3-g1a2b3c4 git@github.com:NapkinStack/engineering-os.git \
-     | grep -qF "git+ssh://git@github.com/NapkinStack/engineering-os.git@1a2b3c4" \
+engine v0.4.0-3-g1a2b3c4 gh:NapkinStack/napkinstack | grep -qF "git+https://github.com/NapkinStack/napkinstack@1a2b3c4" \
+  && engine v0.4.0-3-g1a2b3c4 git@github.com:NapkinStack/napkinstack.git \
+     | grep -qF "git+ssh://git@github.com/NapkinStack/napkinstack.git@1a2b3c4" \
   || { echo "FAIL: Copier's short and scp-like sources not read as doctor L7 reads them."; exit 1; }
 if OUT=$(engine v0.4.0-3-g1a2b3c4 /srv/checkouts/framework); then
   echo "FAIL: a source on one machine accepted in CI."; echo "$OUT"; exit 1
@@ -1367,7 +1367,7 @@ INIT_OUT=$(nstack init "$C" --source "$TPL" --ref "v$V" --project-name "Project 
   || { echo "FAIL: nstack init of project C."; echo "$INIT_OUT"; exit 1; }
 repo_c() { in_place "s#^github_repo: .*#github_repo: $1#" "$C/.copier-answers.yml"; }
 # Project C as the published template would have made it: its source a repository (L7).
-in_place "s#^_src_path: .*#_src_path: https://github.com/NapkinStack/engineering-os.git#" "$C/.copier-answers.yml"
+in_place "s#^_src_path: .*#_src_path: https://github.com/NapkinStack/napkinstack.git#" "$C/.copier-answers.yml"
 # The engine under test as the registry installs it: no direct_url.json, so published. The
 # engine this suite runs is a checkout, unpublished, and has its own test below (PDR-0005).
 published() {
