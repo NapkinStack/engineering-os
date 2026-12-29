@@ -3682,12 +3682,17 @@ def _branches(root: Path) -> list[str]:
     return git(root, "for-each-ref", "--format=%(refname:lstrip=2)", "refs/heads").split()
 
 
-def _close_the_cycle(alice: Path) -> None:
+def _written_closed(alice: Path) -> None:
+    """The closure as its pull request writes it, before the merge."""
     cycle = alice / "docs/project/cycles/03-the-window.md"
-    git(alice, "switch", "-q", "main")
     text = cycle.read_text(encoding="utf-8")
     assert "status: accepted" in text
     cycle.write_text(text.replace("status: accepted", "status: closed", 1), encoding="utf-8")
+
+
+def _close_the_cycle(alice: Path) -> None:
+    git(alice, "switch", "-q", "main")
+    _written_closed(alice)
     git(alice, "commit", "-q", "-am", "cycle closed")
     git(alice, "push", "-q", "origin", "main")
 
@@ -3772,3 +3777,20 @@ def test_plan_json_says_null_for_what_is_left_when_the_remote_is_unreachable(sha
     alice = clone(shared, "alice")
     git(alice, "remote", "set-url", "origin", str(shared.parent / "gone.git"))
     assert hold.left(alice) == {"empty_starts": None, "finished_holds": None}
+    _written_closed(alice)
+    capsys.readouterr()
+    hold.refresh(alice)
+    hold.show(alice)
+    assert "Holds and empty start branches not read" in capsys.readouterr().out, "never silent with no cycle"
+
+
+def test_a_closure_not_merged_yet_has_finished_no_hold(shared, capsys):
+    """D441: the holds follow the default branch's cycle; one line called finished what another said held."""
+    alice = clone(shared, "alice")
+    hold.claim(alice, "D1", session="s", person="@alice")
+    _written_closed(alice)
+    capsys.readouterr()
+    hold.show(alice)
+    out = capsys.readouterr().out
+    assert "D1  held by @alice" in out and "Hold branches of closed cycles" not in out, out
+    assert hold.left(alice, "origin", hold.holds(alice, "origin"))["finished_holds"] == 0

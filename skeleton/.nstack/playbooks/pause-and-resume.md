@@ -80,7 +80,7 @@ Before you stop, or when you are told the session will end:
 2. **Nothing running.** No background job, watcher or server left for the next session to find.
 3. **Nothing left over.** Scratch clones, worktrees and local branches of your own that hold no
    work are removed; a worktree that holds work is pushed first. Never the start branch your
-   claim made: `nstack deliver` removes it.
+   claim made: `nstack deliver` removes a deliverable's, `nstack unclaim` an issue's.
 4. **Holds stay.** A deliverable you will resume stays held (`nstack plan` shows it). Past
    `hold_days` without work, anyone may take it over: give back with `nstack unclaim` what you
    will not resume by then.

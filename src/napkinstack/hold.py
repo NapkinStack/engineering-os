@@ -815,7 +815,8 @@ def release(root: Path, ident: str, session: str | None = None, person: str | No
     for line in removed:
         print(line)
     if kept:
-        print("WARNING [hold] its empty start branch is not removed:\n" + "\n".join(kept))
+        print("WARNING [hold] its empty start branch is not removed:\n" + "\n".join(kept)
+              + "\n      Action: nstack plan --prune, once what is said here is settled.")
     return 0
 
 
@@ -990,10 +991,12 @@ def left(root: Path, just_read=_NOT_READ, found: dict | None = None) -> dict:
     if isinstance(name, Unreachable):
         return {"empty_starts": None, "finished_holds": None}
     return {"empty_starts": found["empty_starts"] if found else [one.strip() for one in _empty_starts(root, name, [])],
-            "finished_holds": _finished_holds(root)}
+            "finished_holds": _finished_holds(root, found["cycle"] if found else None)}
 
 
 def _show_left(found: dict) -> None:
+    if found["empty_starts"] is None:
+        print("\nHolds and empty start branches not read — the remote cannot be read.")
     if found["empty_starts"]:
         print("\nEmpty start branches left — one empty commit each, nothing to lose; nstack plan --prune removes them:")
         print("\n".join(f"  {one}" for one in found["empty_starts"]))
@@ -1007,10 +1010,11 @@ def _closed_cycles(root: Path) -> set[str]:
             if plan.one_of((plan.read_front_matter(path)[0] or {}).get("status"), plan.OUTCOMES)}
 
 
-def _finished_holds(root: Path) -> int:
-    """How many hold branches belong to a cycle this checkout has closed; an issue's belongs to none."""
+def _finished_holds(root: Path, followed: str | None) -> int:
+    """How many hold branches belong to a cycle this checkout has closed; an issue's belongs to none. Never
+    those of the cycle the holds follow, the default branch's: a closure not merged yet has ended nothing."""
     prefix = f"{MIRROR}/hold" if remote(root) else f"refs/heads/{PREFIX}"
-    closed = _closed_cycles(root)
+    closed = _closed_cycles(root) - {followed}
     return sum(ref.split("/")[-2] in closed
                for ref in _git(root, "for-each-ref", "--format=%(refname)", f"{prefix}/").stdout.split())
 
