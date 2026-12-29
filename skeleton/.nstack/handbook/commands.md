@@ -755,9 +755,10 @@ Then, usually: nstack check <module>, nstack test <module>
 ```text
 usage: nstack unclaim [-h] [--root ROOT] [--session SESSION] [--person PERSON] deliverable
 
-Gives a held deliverable back: by its holder, the decider, or anyone once the
-hold is stale; a closed cycle's hold has already ended. Use it when you stop
-working on it without delivering it.
+Gives a held deliverable or issue back: by its holder, the decider, or anyone
+once the hold is stale; a closed cycle's hold has already ended. Use it when
+you stop working on a deliverable without delivering it, and once an issue's
+work is merged: an issue's empty start branch goes with it.
 
 positional arguments:
   deliverable        the deliverable's identifier, D<n>, or '#<n>', an issue
@@ -773,6 +774,8 @@ options:
 Examples:
   # give D12 back
   nstack unclaim D12 --session s-42
+  # issue 14's work is merged
+  nstack unclaim '#14' --session s-42
 ```
 
 ## `nstack deliver`

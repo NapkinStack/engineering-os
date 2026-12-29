@@ -807,7 +807,15 @@ def release(root: Path, ident: str, session: str | None = None, person: str | No
         print(refused)
         return 1
     where = where if ok else f"pushed to {name}"
-    print(f"{ident} released by {person}; {where}. Its branches are kept.")
+    # An issue meets no deliver: its empty start branch goes as it is given back (#827).
+    starts = {branch: places for branch, places in _empty_start_branches(root, name, []).items()
+              if branch.startswith(f"{ident}-")} if number else {}
+    print(f"{ident} released by {person}; {where}. Its branches {'holding work ' if starts else ''}are kept.")
+    removed, kept = _remove_starts(root, name, starts)
+    for line in removed:
+        print(line)
+    if kept:
+        print("WARNING [hold] its empty start branch is not removed:\n" + "\n".join(kept))
     return 0
 
 
@@ -947,7 +955,8 @@ def show(root: Path) -> int:
         print(f"\nIssues held ({len(lines)}):")
         print("\n".join(lines))
     found = holds(root, just_read)
-    if found is None:
+    if found is None:  # no cycle in progress: what the closed ones and the issues left is said all the same (#827)
+        _show_left(left(root, just_read, None))
         return 0
     if found["unread"]:
         print(f"\nHolds in {found['cycle']}: holds not read — the remote cannot be read.\n      {found['unread']}")
@@ -966,10 +975,44 @@ def show(root: Path) -> int:
         print("\n".join(f"  {one}" for one in found["merged"]))
     if found["shallow"]:
         print("\nA shallow clone: merges not read, so what is merged is not said here.\n      Action: git fetch --unshallow.")
+    _show_left(left(root, just_read, found))
+    return 0
+
+
+def left(root: Path, just_read=_NOT_READ, found: dict | None = None) -> dict:
+    """What finished work leaves on the remote, a cycle in progress or not, as data: `empty_starts`, the
+    branches `nstack plan --prune` removes (#827), and `finished_holds`, how many hold branches belong to
+    a closed cycle (#828). Each null when the remote cannot be read. `found`: what `holds` just read."""
+    try:
+        name = fetch(root) if just_read is _NOT_READ else just_read
+    except Unreachable as error:
+        name = error
+    if isinstance(name, Unreachable):
+        return {"empty_starts": None, "finished_holds": None}
+    return {"empty_starts": found["empty_starts"] if found else [one.strip() for one in _empty_starts(root, name, [])],
+            "finished_holds": _finished_holds(root)}
+
+
+def _show_left(found: dict) -> None:
     if found["empty_starts"]:
         print("\nEmpty start branches left — one empty commit each, nothing to lose; nstack plan --prune removes them:")
         print("\n".join(f"  {one}" for one in found["empty_starts"]))
-    return 0
+    if found["finished_holds"]:
+        print(f"\nHold branches of closed cycles: {found['finished_holds']}, {PREFIX}/<cycle>/… — finished, kept as the "
+              "record of who held what: nothing to clean.")
+
+
+def _closed_cycles(root: Path) -> set[str]:
+    return {path.stem for path in plan.cycle_files(root)
+            if plan.one_of((plan.read_front_matter(path)[0] or {}).get("status"), plan.OUTCOMES)}
+
+
+def _finished_holds(root: Path) -> int:
+    """How many hold branches belong to a cycle this checkout has closed; an issue's belongs to none."""
+    prefix = f"{MIRROR}/hold" if remote(root) else f"refs/heads/{PREFIX}"
+    closed = _closed_cycles(root)
+    return sum(ref.split("/")[-2] in closed
+               for ref in _git(root, "for-each-ref", "--format=%(refname)", f"{prefix}/").stdout.split())
 
 
 def issues(root: Path, just_read=_NOT_READ) -> list[dict]:
@@ -990,7 +1033,7 @@ def issues(root: Path, just_read=_NOT_READ) -> list[dict]:
 
 
 def _empty_starts(root: Path, name: str | None, items: list) -> list[str]:
-    """Each empty start branch its deliverable no longer needs (#316), and where; `nstack plan --prune`
+    """Each empty start branch its deliverable or issue no longer needs (#316, #827), and where; `nstack plan --prune`
     removes them, never a bare delete that would take work pushed since (#516)."""
     return [f"  {branch}  ({', '.join(sorted(places))})"
             for branch, places in sorted(_empty_start_branches(root, name, items).items())]
@@ -1032,7 +1075,8 @@ def _first_line(done: subprocess.CompletedProcess) -> str:
 
 def prune_starts(root: Path) -> int:
     """`nstack plan --prune` (#516): removes every empty start branch `nstack plan` names — the ones no
-    delivery meets, a deliverable deferred or of another cycle, and those left before deliver removed them."""
+    delivery meets, a deliverable deferred or of another cycle, an issue given back (#827), and those left before
+    deliver removed them."""
     try:
         name = fetch(root)
     except Unreachable as error:
@@ -1053,8 +1097,9 @@ def _empty_start_branches(root: Path, name: str | None, items: list) -> dict[str
     """Each branch `claim` started that its deliverable no longer needs (#316), and where: its
     state moved on, or its work landed from other branches — the default branch names it since —
     or it belongs to another cycle. An id no cycle here knows may be newer than this checkout, and
-    is left alone. Only such a branch: the claim's own subject, one empty commit on the default
-    branch, here or on the remote."""
+    is left alone. An issue's, once its hold is given back (#827): the forge, which knows it closed, is
+    optional. Only such a branch: the claim's own subject, one empty commit on the default branch, here
+    or on the remote."""
     states = {str(item.get("id")).lower(): item.get("state") for item in items if isinstance(item, dict)}
     known = set()
     for path in plan.cycle_files(root):
@@ -1062,18 +1107,24 @@ def _empty_start_branches(root: Path, name: str | None, items: list) -> dict[str
         known |= {str(item.get("id")).lower() for item in (listed if isinstance(listed, list) else []) if isinstance(item, dict)}
     base = f"{MIRROR}/base" if name else "refs/heads/main"
     branches: dict[str, set[str]] = {}
-    read: dict[str, set[str]] = {}  # the main line's commits to the ids each delivers, read once for every branch
+    delivered: dict[str, set[str]] = {}  # the main line's commits to the ids each delivers, read once for every branch
     for where, prefix, strip in (("remote", f"{MIRROR}/work", 3), ("local", "refs/heads", 2)):
         if where == "remote" and not name:
             continue
-        shown = _git(root, "for-each-ref", f"--format=%(refname:lstrip={strip})%09%(refname)%09%(subject)", f"{prefix}/d*").stdout
+        shown = _git(root, "for-each-ref", f"--format=%(refname:lstrip={strip})%09%(refname)%09%(subject)", f"{prefix}/d*", f"{prefix}/issue-*").stdout
         for line in shown.splitlines():
             branch, ref, subject = (line.split("\t", 2) + ["", ""])[:3]
+            if number := re.match(r"issue-([1-9][0-9]*)-", branch):
+                ident = f"issue-{number[1]}"
+                if (subject.startswith(f"Start {ident} — ") and read(root, ISSUES, ident).event == "release"
+                        and _empty(root, ref, base)):
+                    branches.setdefault(branch, set()).add(where)
+                continue
             ident = branch.split("-")[0]
             if (ident not in known or not subject.startswith(f"Start {ident.upper()} — ")
                     or not _empty(root, ref, base)):
                 continue
-            if ident in states and plan.one_of(states[ident], TAKEABLE) and not _landed(root, ident, ref, base, read):
+            if ident in states and plan.one_of(states[ident], TAKEABLE) and not _landed(root, ident, ref, base, delivered):
                 continue
             if ident not in states and _held_in_a_live_cycle(root, ident.upper()):
                 continue
@@ -1646,8 +1697,7 @@ def _held_in_a_live_cycle(root: Path, ident: str) -> bool:
     """A hold on the remote this checkout's cycle files do not explain: its id moved on a commit not
     pulled here. A hold of a closed cycle ended with it."""
     prefix = f"{MIRROR}/hold" if remote(root) else f"refs/heads/{PREFIX}"
-    closed = {path.stem for path in plan.cycle_files(root)
-              if plan.one_of((plan.read_front_matter(path)[0] or {}).get("status"), plan.OUTCOMES)}
+    closed = _closed_cycles(root)
     cycles = _git(root, "for-each-ref", "--format=%(refname)", f"{prefix}/*/{ident}").stdout.split()
     return any(ref.split("/")[-2] not in closed and read(root, ref.split("/")[-2], ident).held for ref in cycles)
 

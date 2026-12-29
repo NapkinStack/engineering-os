@@ -129,9 +129,11 @@ PURPOSE: dict[str, tuple[str, tuple[tuple[str, str], ...]]] = {
               "your first change to it. Held by someone else: stop and say who.",
               (("take D12 for this session", "nstack claim D12 --session s-42 --person @alice"),
                ("an issue no cycle plans", "nstack claim '#87' --session s-42 --person @alice"))),
-    "unclaim": ("Gives a held deliverable back: by its holder, the decider, or anyone once the hold is "
-                "stale; a closed cycle's hold has already ended. Use it when you stop working on it without delivering it.",
-                (("give D12 back", "nstack unclaim D12 --session s-42"),)),
+    "unclaim": ("Gives a held deliverable or issue back: by its holder, the decider, or anyone once the hold is "
+                "stale; a closed cycle's hold has already ended. Use it when you stop working on a deliverable without "
+                "delivering it, and once an issue's work is merged: an issue's empty start branch goes with it.",
+                (("give D12 back", "nstack unclaim D12 --session s-42"),
+                 ("issue 14's work is merged", "nstack unclaim '#14' --session s-42"))),
     "deliver": ("Records that a merged deliverable is delivered, criterion by criterion, with no pull "
                 "request of its own, and removes its empty start branch; refused with no merge of it. "
                 "Use it once the pull requests holding its criteria are merged; --write-states at a "

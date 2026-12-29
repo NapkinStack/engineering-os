@@ -217,7 +217,9 @@ there, the claim says so, and `nstack plan` is where the hold is seen.
 An issue is held as a deliverable is, in a framed project or not: the forge's assignee says who
 works on it and refuses nobody, the hold does. `nstack plan` lists the issues held. Quote `'#14'`
 — `#` starts a shell comment — or write `14`. Its work merged, its holder gives it back
-(`nstack unclaim '#14'`): an issue's hold does not end with a cycle.
+(`nstack unclaim '#14'`): an issue's hold does not end with a cycle. The empty branch its claim started
+goes with it, here and on the remote, unless a push gave it work; an issue closed on the forge and never
+given back keeps its hold and that branch.
 
 Two agents one person runs are two holders: a session renews only a hold it is on, or one its
 own agent put there. Another agent's session of that person, or any session outside `nstack
@@ -257,7 +259,9 @@ lines); `holds` (null with no accepted cycle, here or on the default branch, els
 `stale_after_days`, `unread` — why the holds were not read, or null —, `differs` — why this
 checkout's cycle is not the default branch's, which the holds follow when it has one, or null —,
 `held`, `stale`, `deliverables`, `merged` and `empty_starts` — each a line as the text says it —,
-`shallow`); `issues`. Each of `holds.deliverables` and `issues` is `{id, state, person, agents,
+`shallow`); `issues`; `empty_starts`, the same lines with or without an accepted cycle, and
+`finished_holds`, how many hold branches belong to closed cycles — both null when the remote cannot be
+read. Each of `holds.deliverables` and `issues` is `{id, state, person, agents,
 sessions, since, last_worked, said}` — `id` a string for a deliverable (`D3`), a number for an issue
 (`40`); `person` null when free —, `state` one of `free`, `held`, `stale`, `ended`, `delivered`,
 times in UTC (`2026-12-14T08:00:00Z`); one of `holds.deliverables` also has `takes`, the issue
@@ -280,7 +284,7 @@ When a deliverable's work went on other branches, the empty branch its claim sta
 commit — is the framework's own: `nstack deliver` removes it with the delivery, here and on the
 remote, unless a push since gave it work. `nstack plan` names those left — the default branch
 records the deliverable's delivery on its main line (its `Deliverable:` line, or a subject opening `D<n> —`, `D<n>:` or `D<n> <scope>:` or
-ending `(D<n>)` or a lot's `(D<n>, D<m>)`, a part letter or a marked part allowed after the id, as `nstack deliver` counts them — `.nstack/playbooks/framing.md` §4), it is no longer `ready` or `in-progress`, or it belongs to another cycle — and
+ending `(D<n>)` or a lot's `(D<n>, D<m>)`, a part letter or a marked part allowed after the id, as `nstack deliver` counts them — `.nstack/playbooks/framing.md` §4), it is no longer `ready` or `in-progress`, or it belongs to another cycle —, and those of issues given back, whether or not a cycle is in progress;
 `nstack plan --prune` removes them all, the decider's one command for what no delivery meets.
 
 The hold is a branch of the shared remote, `nstack/hold/<cycle>/D30`, whose commits are its
@@ -307,7 +311,8 @@ accountable; it proves nobody's identity.
 **A hold lasts its cycle.** Once the cycle is closed or stopped, nothing it guarded can be delivered, and
 a deliverable framed again is held afresh, on a branch of the new cycle. `nstack unclaim` says such a
 hold ended rather than refusing it. Its branch is never deleted (G20, where the forge can refuse it): it is the
-hold's record, and the cycle in its name tells a finished hold from a live one.
+hold's record, and the cycle in its name tells a finished hold from a live one. On a long project they are
+most of the remote's branches: `nstack plan` says how many, and there is nothing to clean.
 
 The charter changes only through a PDR (`.nstack/handbook/06-decisions.md` §4). A cycle is never
 extended: past its end date, delivery work stops until the decider records a decision.

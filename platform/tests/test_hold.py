@@ -3673,3 +3673,102 @@ def test_unclaim_from_a_checkout_behind_never_takes_an_earlier_cycle_s_hold_for_
     assert hold.release(late, "D1", session="s", person="@alice") == 0
     assert "ended" not in capsys.readouterr().out
     assert not hold.read(late, "04-the-next", "D1").held and hold.read(late, "03-the-window", "D1").held
+
+
+ISSUE_START = "issue-14-work"
+
+
+def _branches(root: Path) -> list[str]:
+    return git(root, "for-each-ref", "--format=%(refname:lstrip=2)", "refs/heads").split()
+
+
+def _close_the_cycle(alice: Path) -> None:
+    cycle = alice / "docs/project/cycles/03-the-window.md"
+    git(alice, "switch", "-q", "main")
+    text = cycle.read_text(encoding="utf-8")
+    assert "status: accepted" in text
+    cycle.write_text(text.replace("status: accepted", "status: closed", 1), encoding="utf-8")
+    git(alice, "commit", "-q", "-am", "cycle closed")
+    git(alice, "push", "-q", "origin", "main")
+
+
+def _given_back_leaving_its_start(alice: Path) -> None:
+    """An issue given back as an engine before D440 did: the start branch stays, here and on the remote."""
+    hold.claim(alice, "#14", session="s", person="@alice")
+    git(alice, "switch", "-q", "main")
+    start = git(alice, "rev-parse", ISSUE_START).strip()
+    assert hold.release(alice, "#14", session="s") == 0
+    git(alice, "push", "-q", "origin", f"{start}:refs/heads/{ISSUE_START}")
+    git(alice, "branch", "-f", ISSUE_START, start)
+
+
+def test_unclaim_removes_the_empty_start_branch_of_an_issue(shared, capsys):
+    """#827 (D440): an issue meets no deliver, so its start branch goes as it is given back."""
+    alice = clone(shared, "alice")
+    hold.claim(alice, "#14", session="s", person="@alice")
+    hold.claim(alice, "#141", session="s", person="@alice")
+    git(alice, "switch", "-q", "main")
+    capsys.readouterr()
+    assert hold.release(alice, "#14", session="s") == 0
+    assert f"Empty start branch {ISSUE_START} removed" in capsys.readouterr().out
+    assert ISSUE_START not in _branches(shared) + _branches(alice)
+    assert "issue-141-work" in _branches(shared), "another issue's, still held"
+    assert ISSUE_REF in _branches(shared), "the hold's record stays"
+
+
+def test_unclaim_keeps_an_issue_s_branch_holding_work_and_one_checked_out(shared, capsys):
+    alice = clone(shared, "alice")
+    hold.claim(alice, "#14", session="s", person="@alice")
+    git(alice, "switch", "-q", ISSUE_START)
+    git(alice, "commit", "-q", "--allow-empty", "-m", "work")
+    git(alice, "push", "-q", "origin", ISSUE_START)
+    assert hold.release(alice, "#14", session="s") == 0
+    assert ISSUE_START in _branches(shared) and ISSUE_START in _branches(alice)
+    hold.claim(alice, "#9", session="s", person="@alice")
+    git(alice, "switch", "-q", "issue-9-work")
+    capsys.readouterr()
+    assert hold.release(alice, "#9", session="s") == 0, "given back, whatever its branch"
+    assert "WARNING [hold] its empty start branch is not removed" in capsys.readouterr().out
+    assert "issue-9-work" in _branches(alice) and "issue-9-work" not in _branches(shared)
+
+
+def test_plan_names_and_prunes_an_issue_s_empty_start_once_given_back(shared, capsys):
+    """#827 (D440): never while it is held, stale or not."""
+    alice = clone(shared, "alice")
+    _given_back_leaving_its_start(alice)
+    hold.claim(alice, "#9", session="s", person="@alice")
+    capsys.readouterr()
+    hold.show(alice)
+    out = capsys.readouterr().out
+    assert f"{ISSUE_START}  (local, remote)" in out and "issue-9-work" not in out, out
+    assert hold.prune_starts(alice) == 0
+    assert ISSUE_START not in _branches(shared) + _branches(alice)
+    assert "issue-9-work" in _branches(shared)
+
+
+def test_plan_names_what_is_left_with_no_cycle_in_progress(shared, capsys):
+    """#827 (D440), #828 (D441): the closed cycle's start branch and hold, in the text and as data."""
+    from napkinstack import cli
+
+    alice = clone(shared, "alice")
+    hold.claim(alice, "D1", session="s", person="@alice")
+    hold.claim(alice, "#9", session="s", person="@alice")
+    capsys.readouterr()
+    hold.show(alice)
+    assert "Hold branches of closed cycles" not in capsys.readouterr().out, "a running cycle's hold is no finished one"
+    _close_the_cycle(alice)
+    capsys.readouterr()
+    hold.show(alice)
+    out = capsys.readouterr().out
+    assert f"{START}  (local, remote)" in out, out
+    assert "Hold branches of closed cycles: 1, nstack/hold/<cycle>/…" in out, "the issue's hold is not counted"
+    cli.main(["plan", "--root", str(alice), "--json"])
+    data = json.loads(capsys.readouterr().out)
+    assert data["holds"] is None and data["finished_holds"] == 1
+    assert data["empty_starts"] == [f"{START}  (local, remote)"]
+
+
+def test_plan_json_says_null_for_what_is_left_when_the_remote_is_unreachable(shared, capsys):
+    alice = clone(shared, "alice")
+    git(alice, "remote", "set-url", "origin", str(shared.parent / "gone.git"))
+    assert hold.left(alice) == {"empty_starts": None, "finished_holds": None}
