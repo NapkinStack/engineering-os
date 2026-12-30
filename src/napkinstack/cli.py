@@ -57,6 +57,7 @@ def _plan_json(root: Path) -> int:
         with contextlib.redirect_stdout(io.StringIO()) as said:
             code = plan.run(root)
         cycle = plan.accepted_cycle(root)
+        holds = hold.holds(root, just_read)
         data = {
             "schema": 1,
             "stage": plan.stage(root),
@@ -66,8 +67,9 @@ def _plan_json(root: Path) -> int:
             "cycle": {"name": cycle[0].stem, "progress": plan.progress(root)} if cycle else None,
             "cycles": plan.cycles(root),
             "project": plan.project(root),
-            "holds": hold.holds(root, just_read),
+            "holds": holds,
             "issues": hold.issues(root, just_read),
+            **hold.left(root, just_read, holds),
         }
     print(json.dumps(data, indent=2, ensure_ascii=False))
     return code
