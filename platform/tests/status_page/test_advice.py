@@ -178,6 +178,35 @@ def test_records_all_unreadable_never_answer_nothing_found():
     assert verdicts["budget-out-of-step"].findings is None
 
 
+def test_checks_that_name_no_pull_request_are_never_nothing_found():
+    why = Unread("check records", "9 records name no pull request")
+    unnamed = [_run(None, "a", hour) for hour in range(1, 10)]
+    verdicts = _verdicts(unnamed)
+    for rule in ("repeated-checks", "budget-out-of-step"):
+        assert (verdicts[rule].findings, verdicts[rule].unread) == (None, (why,))
+    verdicts = _verdicts([*unnamed, *(_run(1, "a", hour) for hour in (11, 12, 13))])
+    assert [finding.pull for finding in verdicts["repeated-checks"].findings] == [1]
+    assert verdicts["budget-out-of-step"].findings == ()
+    assert verdicts["repeated-checks"].unread == verdicts["budget-out-of-step"].unread == (why,)
+
+
+def test_checks_of_another_period_that_name_no_pull_request_are_not_this_one_s():
+    verdict = _verdicts([_run(None, "a", -5), _run(None, "a", 24 * 40)])["repeated-checks"]
+    assert (verdict.findings, verdict.unread) == ((), ())
+
+
+def test_budgets_not_read_that_could_change_the_answer_make_it_not_known():
+    for over, missing, findings in ((4, 1, None), (0, 5, None), (0, 4, ()), (3, 1, ())):
+        runs = [_run(n, f"c{n}", n, lines=500 if n <= over else 10, budget=n <= 20 - missing) for n in range(1, 21)]
+        assert _verdicts(runs)["budget-out-of-step"].findings == findings, (over, missing)
+
+
+def test_an_old_budget_not_read_is_no_part_of_the_last_twenty():
+    runs = [_run(n, f"c{n}", n, budget=n > 10) for n in range(1, 31)]
+    verdict = _verdicts(runs)["budget-out-of-step"]
+    assert (verdict.findings, verdict.unread) == ((), ())
+
+
 def test_no_budget_read_at_all_is_not_nothing_found():
     verdict = _verdicts([_run(n, f"c{n}", n, budget=False) for n in range(1, 21)])["budget-out-of-step"]
     assert verdict.findings is None

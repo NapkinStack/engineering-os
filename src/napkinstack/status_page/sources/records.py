@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import re
 import subprocess
 from collections.abc import Iterator
 from dataclasses import dataclass
@@ -18,6 +19,8 @@ from .git import _run
 
 # nstack writes the first and fetches a remote's into the second before it merges them.
 _REFS = (f"refs/notes/{attest.NOTES}", attest.FETCHED)
+# A note is written by anyone who may push one: only a whole commit id is given to git.
+_COMMIT = re.compile(r"[0-9a-f]{40}|[0-9a-f]{64}")
 _WHAT = "check records"
 # A record holds the whole output of its checks: a project's notes are never all in memory.
 _AT_ONCE = 100
@@ -119,17 +122,19 @@ def _one(record: dict[str, Any], commit: str, at: datetime) -> tuple[Run, bool]:
     checks = checks if isinstance(checks, list) else []
     module = _check(checks, "Module checks")
     passed = module.get("passed") if module is not None else None
-    base = record.get("base_commit")
+    named = record.get("base_commit")
+    base = named if isinstance(named, str) and _COMMIT.fullmatch(named) else None
     run = Run(
         pull=number if type(number) is int else None,
         commit=commit,
-        base=base if isinstance(base, str) else None,
+        base=base,
         at=at,
         ran=_ran(module) if module is not None else None,
         passed=passed if isinstance(passed, bool) else None,
         budget=_budget(_check(checks, "PR scope and review budget")),
     )
-    return run, run.ran is not None and run.passed is not None and (pull is None or isinstance(pull, dict))
+    whole = run.ran is not None and run.passed is not None and (pull is None or isinstance(pull, dict))
+    return run, whole and (named is None or base is not None)
 
 
 def _lines(root: Path, notes: set[tuple[str, str]]) -> Iterator[tuple[str, dict[str, Any] | None]]:
@@ -155,7 +160,8 @@ def _parse(root: Path, notes: set[tuple[str, str]]) -> tuple[list[Run], int, int
             broken += 1
         elif record.get("void"):
             voids = record.get("voids")
-            voided.update((commit, str(name)) for name in (voids if isinstance(voids, list) else ()))
+            names = voids if isinstance(voids, list) else ()
+            voided.update((commit, name) for name in names if isinstance(name, str))
         else:
             records[commit, record["at"]] = _one(record, commit, at)
     runs = []

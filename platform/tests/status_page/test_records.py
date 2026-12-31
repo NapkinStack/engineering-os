@@ -157,11 +157,31 @@ def test_the_parents_of_the_recorded_commits_are_read(tmp_path):
     root = _repo(tmp_path)
     first = _commit(root, "one")
     second = _commit(root, "two")
-    _note(root, second, _line(second))
     gone = "c" * 40
+    _note(root, second, _line(second, base_commit=gone))
     records = read_records(root)
     assert records.parents[second] == (first,)
     assert gone not in records.parents
+
+
+@pytest.mark.parametrize("base", ["--not", "--bogus", "--all", "-", "^HEAD", "main", "B" * 40, "\ud800", 7])
+def test_a_base_that_is_no_commit_id_never_reaches_git(tmp_path, base):
+    root = _repo(tmp_path)
+    first = _commit(root, "one")
+    second = _commit(root, "two")
+    _note(root, second, _line(second, base_commit=base))
+    records = read_records(root)
+    assert [run.base for run in records.runs] == [None]
+    assert records.parents == {first: (), second: (first,)}
+    assert [item.reason for item in records.unread] == ["1 record not wholly read"]
+
+
+def test_a_void_s_names_that_are_not_text_name_nothing(tmp_path):
+    root = _repo(tmp_path)
+    commit = _commit(root, "one")
+    head = f'{{"record": "attested-checks/v1", "commit": "{commit}", "at": "2024-03-02T00:00:00+00:00"'
+    _note(root, commit, _line(commit), f'{head}, "void": "invented", "voids": [{"[" * 60_000}{"]" * 60_000}]}}')
+    assert len(read_records(root).runs) == 1
 
 
 def test_no_notes_is_unread_not_empty(tmp_path):
