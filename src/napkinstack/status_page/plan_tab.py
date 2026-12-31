@@ -205,6 +205,8 @@ def _holder_cell(item: Deliverable, project: str) -> str:
     every, shown = who_label(item.holders, project)
     if not every:
         return '<span class="holder"></span>'
+    if item.stale:
+        every, shown = f"{every}, hold gone stale", f"{shown} (stale)"
     return f'<span class="holder" title="{escape(every)}">{escape(shown)}</span>'
 
 

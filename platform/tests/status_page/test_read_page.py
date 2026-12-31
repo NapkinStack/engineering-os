@@ -1,0 +1,313 @@
+"""`read_page`: a project's sources assembled into one page, and what could not be read said."""
+
+import json
+import subprocess
+from datetime import UTC, date, datetime
+from pathlib import Path
+from types import SimpleNamespace
+
+import page_builders as build
+import pytest
+from page_project import _base_plan, _cycle, _hold, _planned, git_project
+
+from napkinstack.status_page import read
+from napkinstack.status_page.lots_map import lots_map
+from napkinstack.status_page.model import Need, State, Unread
+from napkinstack.status_page.render import render
+from napkinstack.status_page.sources.forge import Forge, Issue, PullRequest
+
+READ_AT = datetime(2026, 1, 7, 12, 0)
+
+
+def _pr(number: int, deliverable: str, draft: bool = False) -> PullRequest:
+    return PullRequest(number, "ada", draft, (deliverable,), datetime(2026, 1, 6, 12, tzinfo=UTC), None)
+
+
+class Acme:
+    """The invented project of `page_project`; each test changes what it is about."""
+
+    def __init__(self, folder: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+        self.plan = {**_base_plan(), "cycles": [_cycle()]}
+        self.root = git_project(folder)
+        self.plan_says: tuple[int, bytes] | None = None  # the plan command's answer, in place of the plan
+        self.open: list | None = []  # None: that question fails
+        self.issues: list | None = []
+        monkeypatch.setattr(read, "subprocess", SimpleNamespace(
+            run=self._plan, DEVNULL=subprocess.DEVNULL, TimeoutExpired=subprocess.TimeoutExpired))
+        monkeypatch.setattr(read, "read_forge", self._forge)
+
+    def _plan(self, args, **options):
+        assert args[1:] == ["-m", "napkinstack", "plan", "--json", "--root", str(self.root)]
+        assert options["timeout"] == 120
+        code, said = self.plan_says or (0, json.dumps(self.plan).encode())
+        return subprocess.CompletedProcess(args, code, said, b"secret")
+
+    def _forge(self, root: Path, since: date) -> Forge:
+        assert (root, since) == (self.root, date(2026, 1, 5))
+        unread = [Unread(what, "no answer") for what, said in (("open pull requests", self.open), ("issues", self.issues))
+                  if said is None]
+        return Forge(None if self.open is None else tuple(self.open), (),
+                     None if self.issues is None else tuple(self.issues), tuple(unread))
+
+    def hold(self, ident: str, state: str | None, agent: str | None = None, *merges: int | None) -> None:
+        """Replace the line of one deliverable; `None` leaves none."""
+        lines = self.plan["holds"]["deliverables"]
+        lines[:] = [line for line in lines if line["id"] != ident]
+        if state is not None:
+            lines.append(_hold(ident, state, agent, *merges))
+
+    def read(self, read_at: datetime = READ_AT):
+        return read.read_page(self.root, read_at)
+
+    def unread(self, what: str) -> list[str]:
+        return [item.reason for item in self.read().unread if item.what == what]
+
+
+@pytest.fixture
+def acme(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Acme:
+    return Acme(tmp_path, monkeypatch)
+
+
+def test_complete_page(acme: Acme) -> None:
+    acme.open = [_pr(9, "D2"), _pr(7, "D2", draft=True), _pr(11, "D2")]
+    acme.issues = [Issue(3, "D2", 20), Issue(2, "D2", 20), Issue(1, "D2", 19), Issue(4, "D3", None)]
+    page = acme.read()
+    assert (page.project.name, page.project.url) == ("acme", "https://github.example/acme")
+    assert len(page.project.commit or "") == 40
+    assert page.project.read_at == READ_AT
+    assert page.cycle == build.cycle(
+        number=20,
+        name="short-name",
+        file="docs/project/cycles/20-short-name.md",
+        start=date(2026, 1, 5),
+        end=date(2026, 1, 12),
+        day=3,
+        length=7,
+    )
+    assert page.deliverables == (
+        build.deliverable("D1", State.DONE, pull_request=5),
+        build.deliverable("D2", State.REVIEW, pull_request=9, issue=2),
+        build.deliverable("D3", State.PROGRESS, "ada[bot]"),
+        build.deliverable("D4", State.ACCEPTED),
+    )
+    assert page.lots == (build.lot("L1", ("D1", "D2")), build.lot("L2", ("D3", "D4"), ("L1",)))
+    assert page.needs == (Need(text="Approve D2"),)
+    assert (page.checks_passed, page.past, page.unread) == (True, (), ())
+
+
+HELD, UNKNOWN = "ada[bot]", State.UNKNOWN
+
+
+@pytest.mark.parametrize(
+    ("ident", "hold", "opened", "state", "holder", "pull_request"),
+    [
+        pytest.param("D1", ("held", HELD), [], State.PROGRESS, HELD, None, id="held"),
+        pytest.param("D2", ("held", HELD), [_pr(9, "D2")], State.REVIEW, HELD, 9, id="held in review"),
+        pytest.param("D4", ("held", HELD), [], State.ACCEPTED, HELD, None, id="held and accepted"),
+        pytest.param("D2", ("stale",), [], State.PROGRESS, "Grace", None, id="stale is still held"),
+        pytest.param("D2", ("held", HELD, 5), [], State.PROGRESS, HELD, None, id="held with a merge"),
+        pytest.param("D4", ("accepted", None, 5), [], State.ACCEPTED, None, 5, id="accepted keeps its PR"),
+        pytest.param("D1", ("delivered", None, 5), [_pr(9, "D1")], State.DONE, None, 5, id="delivered wins"),
+        pytest.param("D2", ("delivered", None, 5, None, 12), [], State.DONE, None, 12, id="last merge"),
+        pytest.param("D2", ("free",), [_pr(9, "D2", True)], State.FREE, None, None, id="draft, no review"),
+        pytest.param("D1", ("free",), [], State.FREE, None, None, id="a commit naming it delivers nothing"),
+        pytest.param("D2", (None,), [], UNKNOWN, None, None, id="no hold line"),
+        pytest.param("D2", (None,), [_pr(9, "D2")], UNKNOWN, None, None, id="no hold line, open PR"),
+        pytest.param("D2", ("blocked",), [], UNKNOWN, None, None, id="unknown word"),
+        pytest.param("D2", ("",), [], UNKNOWN, None, None, id="empty word"),
+        pytest.param("D2", ("ended",), [], UNKNOWN, None, None, id="ended is not free"),
+        pytest.param("D4", ("ended",), [], State.ACCEPTED, None, None, id="the cycle's verdict wins"),
+        pytest.param("D1", ("held", HELD), None, State.PROGRESS, HELD, None, id="forge not read"),
+    ],
+)
+def test_the_state_the_holder_and_the_pull_request(acme, ident, hold, opened, state, holder, pull_request):
+    acme.hold(ident, *hold)
+    acme.open = opened
+    found = next(item for item in acme.read().deliverables if item.id == ident)
+    assert (found.state, found.holder, found.pull_request) == (state, holder, pull_request)
+
+
+def test_two_agents_on_one_hold_are_both_named(acme: Acme) -> None:
+    acme.hold("D1", "held")
+    acme.plan["holds"]["deliverables"][-1]["agents"] = ["ada[bot]", "zed[bot]"]
+    page = acme.read()
+    assert page.deliverables[0].holders == ("ada[bot]", "zed[bot]")
+    assert 'title="ada[bot], zed[bot]">ada +1</span>' in render(page)
+
+
+@pytest.mark.parametrize(
+    ("said", "reason"),
+    [
+        pytest.param((1, b""), "plan command failed", id="fails"),
+        pytest.param((1, b"not json"), "plan command failed", id="fails with words"),
+        pytest.param((1, b"\xff\xfe"), "plan command failed", id="fails, not UTF-8"),
+        pytest.param((0, b"not json"), "plan output unreadable", id="not JSON"),
+        pytest.param((0, b"\xff\xfe"), "plan output unreadable", id="not UTF-8"),
+    ],
+)
+def test_a_plan_not_read_is_said_and_keeps_the_project(acme: Acme, said: tuple, reason: str) -> None:
+    acme.plan_says = said
+    page = acme.read()
+    assert page.project.name == "acme"
+    assert (page.cycle, page.needs, page.checks_passed, page.past) == (None, None, None, ())
+    assert Unread("plan", reason) in page.unread
+
+
+def test_a_plan_whose_checks_fail_is_read_all_the_same(acme: Acme) -> None:
+    acme.plan["checks"]["passed"] = False
+    acme.plan_says = (1, json.dumps(acme.plan).encode())
+    page = acme.read()
+    assert (len(page.deliverables), page.checks_passed, page.unread) == (4, False, ())
+
+
+def test_a_plan_that_never_ends_is_said(acme: Acme, monkeypatch: pytest.MonkeyPatch) -> None:
+    def late(args, **options):
+        raise subprocess.TimeoutExpired(args, 120)
+
+    monkeypatch.setattr(read.subprocess, "run", late)
+    assert acme.unread("plan") == ["plan command timed out"]
+
+
+def test_a_stale_hold_never_reads_as_an_ordinary_one(acme: Acme) -> None:
+    acme.hold("D3", "stale", "ada[bot]")
+    html = render(acme.read())
+    assert 'title="ada[bot], hold gone stale">ada (stale)</span>' in html
+    acme.hold("D3", "held", "ada[bot]")
+    assert "stale" not in "".join(line for line in render(acme.read()).splitlines() if "ada[bot]" in line)
+
+
+@pytest.mark.parametrize(
+    ("title", "shown"),
+    [
+        ("Cycle 23 \u2014 First sale", "First sale"),
+        ("Cycle 23: First sale", "First sale"),
+        ("First sale", "First sale"),
+        ("Cycle 23", "first-sale"),
+        ("Cycle 23 \u2014 Version 1.3.0", "Version 1.3.0"),
+    ],
+)
+def test_the_title_of_a_cycle_reads_without_its_number(acme: Acme, title: str, shown: str) -> None:
+    acme.plan["cycle"] = {"name": "23-first-sale"}
+    past = _cycle("22-first-sale", title=title, status="closed")
+    acme.plan["cycles"] = [_cycle("23-first-sale", title=title), past]
+    page = acme.read()
+    assert (page.cycle.name, page.past[0].name) == (shown, shown)
+
+
+NOT_READ, NONE_OPEN = "The cycle could not be read.", "No cycle is open."
+
+
+@pytest.mark.parametrize(
+    ("current", "cycle", "said", "words"),
+    [
+        (None, {}, None, NONE_OPEN),
+        ("20-a", {"end": "no"}, ("cycle", "cycle 20-a is unreadable"), NOT_READ),
+        ("20-a", {"start": None}, ("cycle", "cycle 20-a is unreadable"), NOT_READ),
+        (None, {"end": "no", "status": "closed"}, ("past cycles", "cycle 20-a is unreadable"), NONE_OPEN),
+        ("21-c", {}, ("cycle", "cycle 21-c is not in the plan"), NOT_READ),
+        ("../x", {}, ("cycle", "cycle ../x is not in the plan"), NOT_READ),
+    ],
+    ids=["none open", "broken", "no date", "broken past", "not listed", "a path"],
+)
+def test_a_cycle_that_cannot_be_shown_is_said_for_what_it_is(acme: Acme, current, cycle, said, words) -> None:
+    acme.plan["cycle"] = current and {"name": current}
+    acme.plan["cycles"] = [_cycle("20-a", **cycle)]
+    page = acme.read()
+    assert (page.project.name, page.cycle, page.deliverables) == ("acme", None, ())
+    assert page.unread == ((Unread(*said),) if said else ())
+    assert words in render(page)
+
+
+def test_the_past_cycles_are_the_closed_and_the_stopped_ones_by_number(acme: Acme) -> None:
+    rows = [_planned("D1"), _planned("D2", "weird"), _planned("D3", "accepted"), _planned("D4", None)]
+    ended = {"status": "closed", "ended_on": "2026-01-06", "outcome": "Shipped"}
+    acme.plan["cycles"] += [
+        _cycle("3-old", deliverables=rows, lots=None, title=None, **ended),
+        _cycle("1-old", status="stopped"),
+        _cycle("4-broken", status="closed", end="not a date"),
+        _cycle("5-later", status="planned"),
+        _cycle("2-old", status="closed", lots=None, lots_problem="a past problem"),
+    ]
+    page = acme.read()
+    assert [item.number for item in page.past] == [1, 2, 3]
+    third = page.past[2]
+    assert third.counts == {State.UNKNOWN: 3, State.ACCEPTED: 1}
+    assert (third.name, third.ended_on, third.outcome) == ("old", date(2026, 1, 6), "Shipped")
+    assert page.unread == (Unread("past cycles", "cycle 4-broken is unreadable"),)
+
+
+def test_a_lots_problem_is_said_and_keeps_the_deliverables(acme: Acme) -> None:
+    acme.plan["cycles"] = [_cycle(lots=None, lots_problem="lot A: see https://user:secret@forge.example/x")]
+    page = acme.read()
+    assert (len(page.deliverables), page.lots) == (4, ())
+    assert page.unread == (Unread("lots", "lot A: see https://forge.example/x"),)
+
+
+def test_null_fields_cost_themselves_and_never_the_cycle(acme: Acme) -> None:
+    """The four nulls nstack writes for what a file does not say readably, at once."""
+    rows = [_planned("D1", title=None), _planned("D2", None), _planned("D3", acceptance=["It opens", None])]
+    acme.plan["cycles"] = [_cycle(deliverables=rows, lots=None, title=None)]
+    page = acme.read()
+    assert (page.unread, page.cycle.name) == ((), "short-name")
+    html = render(page)
+    for ident, title in (("D1", ""), ("D2", "Title D2"), ("D3", "Title D3")):
+        assert f'<span class="id">{ident}</span><span class="title">{title}</span>' in html
+    assert "<li>It opens</li><li>This criterion could not be read.</li>" in html
+    assert "None" not in html
+
+
+def test_no_holds_and_no_cycle_is_nothing_to_say(acme: Acme) -> None:
+    acme.plan |= {"cycle": None, "holds": None, "checks": {"passed": False}}
+    page = acme.read()
+    assert (page.cycle, page.deliverables, page.checks_passed, page.unread) == (None, (), False, ())
+
+
+def test_holds_not_read_leave_every_state_unknown_but_the_verdicts(acme: Acme) -> None:
+    acme.plan["holds"] = {"unread": "holds unavailable", "deliverables": []}
+    page = acme.read()
+    assert [item.state for item in page.deliverables] == [UNKNOWN, UNKNOWN, UNKNOWN, State.ACCEPTED]
+    assert page.deliverables[0].pull_request is None
+    assert page.unread == (Unread("holds", "holds unavailable"),)
+
+
+@pytest.mark.parametrize("differs", ["this checkout is behind main", None])
+def test_a_differing_checkout_keeps_its_holds_and_says_why(acme: Acme, differs: str | None) -> None:
+    acme.plan["holds"]["differs"] = differs
+    assert acme.read().deliverables[2].holder == "ada[bot]"
+    assert acme.unread("holds") == ([differs] if differs else [])
+
+
+def test_issues_not_read_cost_the_issues_alone(acme: Acme) -> None:
+    acme.open, acme.issues = [_pr(9, "D2")], None
+    d2 = acme.read().deliverables[1]
+    assert (d2.state, d2.issue) == (State.REVIEW, None)
+    assert acme.unread("issues")
+
+
+def test_what_is_said_unread_carries_no_password(acme: Acme) -> None:
+    acme.plan["holds"]["differs"] = "https://user:secret@forge.example/x"
+    [item] = acme.read().unread
+    assert item.reason == "https://forge.example/x"
+
+
+@pytest.mark.parametrize("stage", ["framed", "unframed", "unreadable", None])
+def test_the_stage_is_kept_and_needs_not_given_are_said(acme: Acme, stage: str | None) -> None:
+    acme.plan |= {"needs_you": None, "stage": stage}
+    page = acme.read()
+    assert (page.stage, page.needs) == (stage, None)
+    assert acme.unread("needs") == ([] if stage == "unframed" else ["nstack gave no reason"])
+
+
+def test_a_lot_comes_after_the_lots_its_deliverables_wait_for_on_the_map(acme: Acme) -> None:
+    rows = [_planned("D1"), _planned("D2"), _planned("D3", after=["D1", "D2"])]
+    lots = [{"id": lot, "deliverables": [f"D{n}"]} for n, lot in enumerate("ABC", 1)]
+    acme.plan["cycles"] = [_cycle(deliverables=rows, lots=lots)]
+    page = acme.read()
+    assert page.lots[2].after == ("A", "B")
+    assert ">C<" not in lots_map(page).split('<li class="col">')[1]
+
+
+def test_the_page_says_who_worked_on_what(acme: Acme) -> None:
+    acme.open = [_pr(9, "D2")]
+    page = acme.read(READ_AT.replace(tzinfo=UTC))
+    assert [lane.holder for lane in page.work.lanes] == ["ada", "ada[bot]"]

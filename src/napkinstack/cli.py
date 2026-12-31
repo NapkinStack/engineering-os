@@ -304,6 +304,12 @@ def build_parser() -> argparse.ArgumentParser:
     bd = _add(sub, "board", "shows the cycles and deliverables on GitHub as milestones and issues",
               lambda a: board.run(a.root, a.dry_run))
     bd.add_argument("--dry-run", action="store_true", help="say what would change, change nothing — and preview what a proposed cycle's acceptance would create")
+    sp = _add(sub, "status-page", "writes one page a person reads: where the project stands, lots, past cycles, who did what",
+              lambda a: _status_page(a))
+    sp.add_argument("--out", type=Path, metavar="DIR",
+                    help="the folder index.html is written to, replacing one there (default: a new folder outside the "
+                         "project, since the page holds people's names)")
+    sp.add_argument("--no-open", action="store_true", help="write the page and print its path, without opening a browser")
     ds = _add(sub, "discover", "starts a discovery from an idea file, for the team's agent",
               lambda a: discovery.run(a.root, a.idea))
     ds.add_argument("idea", type=Path, help="the idea, a .md or .txt file")
@@ -449,6 +455,12 @@ def _release(a) -> int:
         at = arguments.index("--root")
         root, arguments = _root(arguments[at + 1]), arguments[:at] + arguments[at + 2:]
     return modules.run_verb(root, "release", a.module, arguments)
+
+
+def _status_page(a) -> int:
+    from napkinstack.status_page import command  # the page's modules, for the one command that draws it
+
+    return command.run(a.root, a.out, not a.no_open)
 
 
 def _run(a) -> int:

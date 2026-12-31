@@ -36,6 +36,7 @@ nstack runs, `--help` says the same for the version this project pins.
 | [`nstack unclaim`](#nstack-unclaim) | gives a held deliverable back: its holder, the decider, or anyone once stale |
 | [`nstack deliver`](#nstack-deliver) | records a merged deliverable as delivered, criterion by criterion |
 | [`nstack board`](#nstack-board) | shows the cycles and deliverables on GitHub as milestones and issues |
+| [`nstack status-page`](#nstack-status-page) | writes one page a person reads: where the project stands, lots, past cycles, who did what |
 | [`nstack discover`](#nstack-discover) | starts a discovery from an idea file, for the team's agent |
 | [`nstack feedback`](#nstack-feedback) | reports a friction with nstack itself upstream: a draft, sent at once or by a person |
 | [`nstack feedback draft`](#nstack-feedback-draft) | builds a report from your sections: versions, doctor, related issues, leak check |
@@ -100,6 +101,8 @@ positional arguments:
     unclaim       gives a held deliverable back: its holder, the decider, or anyone once stale
     deliver       records a merged deliverable as delivered, criterion by criterion
     board         shows the cycles and deliverables on GitHub as milestones and issues
+    status-page   writes one page a person reads: where the project stands, lots, past cycles, who
+                  did what
     discover      starts a discovery from an idea file, for the team's agent
     feedback      reports a friction with nstack itself upstream: a draft, sent at once or by a
                   person
@@ -840,6 +843,32 @@ options:
 Examples:
   # preview, changing nothing
   nstack board --dry-run
+```
+
+## `nstack status-page`
+
+```text
+usage: nstack status-page [-h] [--root ROOT] [--out DIR] [--no-open]
+
+Writes one HTML page that says where the project stands — what waits for a
+person, the lots, the past cycles, who did what — and opens it; it changes
+nothing in the project. Use it when the person who decides wants to see the
+project without asking an agent. Not for choosing the next work (use nstack
+plan). The page holds people's names.
+
+options:
+  -h, --help   show this help message and exit
+  --root ROOT  project root (default: the nearest folder holding .copier-answers.yml, this one or
+               above; else the current folder)
+  --out DIR    the folder index.html is written to, replacing one there (default: a new folder
+               outside the project, since the page holds people's names)
+  --no-open    write the page and print its path, without opening a browser
+
+Examples:
+  # write the page and open it
+  nstack status-page
+  # write it to a folder, for a script or an agent
+  nstack status-page --out ../status --no-open
 ```
 
 ## `nstack discover`

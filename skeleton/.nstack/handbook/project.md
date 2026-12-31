@@ -157,6 +157,35 @@ names it in a pull request the decider approves.
 A pull request whose description says `Closes #40` is harmless: at its merge the taken issue is
 already closed, as a duplicate of the deliverable.
 
+### On one page
+
+`nstack status-page` writes one HTML file and opens it, for the person who decides: what waits for
+them, the lots and what each unlocks, the past cycles, who did what. An agent choosing its work reads
+`nstack plan` instead.
+
+```mermaid
+flowchart LR
+    P["nstack plan --json"]:::src --> S["nstack status-page"]:::eng
+    C["Check records"]:::src --> S
+    F["The forge"]:::opt -.-> S
+    S --> H["index.html"]:::out
+
+    classDef src fill:#1e3a5f,color:#fff
+    classDef eng fill:#14532d,color:#fff
+    classDef opt fill:#4b5563,color:#fff
+    classDef out fill:#92400e,color:#fff
+```
+
+Legend: blue, what is read; grey, read when there is one; green, the command; brown, what opens.
+
+- **It changes nothing** in the project or on the forge, and shows the moment it was written: run it
+  again for a newer one. Opening it needs no network.
+- **What was not read is said so**, never shown as zero or free. With no forge the page is written all the
+  same, and says that pull requests were not read: a deliverable in review may then show as in progress.
+- **It holds people's names**, and titles. It goes to a new folder outside the project, whose path is
+  printed; `--out DIR` names another, where it replaces the page already there. Share it as you
+  would those names.
+
 ## The project across its cycles
 
 There is no backlog to measure the project against: framing bounds one cycle at a time, and

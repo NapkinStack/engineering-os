@@ -90,4 +90,6 @@ def _holder_of(deliverable: Deliverable, project: str) -> str:
     if not deliverable.holders or deliverable.state in DELIVERED:
         return ""
     every, shown = who_label(deliverable.holders, project)
+    if deliverable.stale:
+        every, shown = f"{every}, hold gone stale", f"{shown} (stale)"
     return f'<span class="who" title="{escape(every)}">{escape(shown)}</span>'
