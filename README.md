@@ -11,6 +11,20 @@ Positioning and vocabulary: [`PRODUCT.md`](PRODUCT.md) §1.
 > What each version changes, engine and project apart: [`CHANGELOG.md`](CHANGELOG.md).
 > What is open: [`docs/governance/workstreams.md`](docs/governance/workstreams.md).
 
+## Start with your agent
+
+Paste this to your coding agent, opened in an empty folder, with your idea at the end:
+
+```text
+Build this with nstack (if the command is missing: uv tool install napkinstack --with-executables-from pre-commit).
+Before any code, create the project with nstack init; nstack init --help says its options, and --forge none
+suits a project with no repository online yet. Then read AGENTS.md in the project's folder and follow it.
+Give me a first version I can try, in this session. My idea:
+```
+
+It makes this start likely, never certain: if your agent writes code before the project exists, stop it
+and paste this again. The package is `napkinstack`; its command is `nstack`.
+
 ## A project's journey
 
 ```mermaid

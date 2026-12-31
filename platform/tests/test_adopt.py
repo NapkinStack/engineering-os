@@ -357,6 +357,10 @@ def test_an_agent_s_run_with_no_terminal_is_told_which_answers_to_give(tmp_path,
     out = capsys.readouterr().out
     assert "--owner-team" in out and "--github-repo" in out and "--project-name" not in out, out
     assert "Interactive session" not in out and not (tmp_path / "p").exists()
+    assert "--forge none in place of --github-repo" in out, out  # a project may start with no repository online
+    assert adopt.start(str(folder), tmp_path / "p", {"project_name": "Demo", "forge": "none"}, str(template), "HEAD", None) == 1
+    out = capsys.readouterr().out
+    assert "--owner-team" in out and "--forge none" not in out and "--github-repo" not in out, out
 
 
 def test_a_commit_git_refuses_leaves_no_half_made_project_and_a_rerun_starts_it(tmp_path, template, capsys,
