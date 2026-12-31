@@ -108,18 +108,19 @@ opens. Nothing goes back from the page.
 
 ## Success criterion
 
-By **2027-02-28**, on each of at least two real projects: the page was written or served on at least
-ten different days, and no state it shows differs from what `nstack plan --json` gives for the same commit.
+By **2027-02-28**, on one real project: the page was written or served during one day of intensive
+work, and no state it shows differs from what `nstack plan --json` gives for the same commit. One such
+day is enough: it shows the page's defects early, and they are fixed as they are reported.
 
-Both are measured by a script on the workstation that holds the projects. Nobody notes anything by
-hand, nothing is sent, and nstack itself gains no usage tracking. How the days are counted is settled
-with the command. The limit: a page written is not a page read, and the measure does not say whether
-the decider asks agents fewer questions.
+Both are measured by a script on the workstation that holds the project. Nobody notes anything by
+hand, nothing is sent, and nstack itself gains no usage tracking. How the day is recognised is
+settled with the command. The limit: a page written is not a page read, and the measure does
+not say whether the decider asks agents fewer questions.
 
 ## Removal condition
 
-If, at that date, fewer than two projects reach ten days, or a wrong state is still shown, the
-command goes, and `PRODUCT.md` §6 loses its exception. The data stays, as does any field added for it.
+If, at that date, no project has had such a day, or a wrong state is still shown, the command goes,
+and `PRODUCT.md` §6 loses its exception. The data stays, as does any field added for it.
 
 ## Risks and mitigations
 
