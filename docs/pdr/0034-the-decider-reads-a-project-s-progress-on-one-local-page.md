@@ -1,6 +1,6 @@
 # PDR-0034 — The decider reads a project's progress on one local page
 
-- **Status**: Proposed (2026-12-31, D442), from #830
+- **Status**: Accepted (2026-12-31, D442), from #830
 - **Date**: 2026-12-31
 - **Decision makers**: NapkinStack maintainers (`@NapkinStack/maintainers`)
 - **Modules affected**: a new command `nstack status-page` and its package, `PRODUCT.md` §6, the
@@ -67,7 +67,7 @@ opens a local page.
 
 ## Decision
 
-**Option C**, proposed.
+**Option C.**
 
 ```mermaid
 flowchart LR
