@@ -33,9 +33,11 @@ Never copy the source in by hand: a copy has no lock, and nothing proves it equa
 
 **The project exists already, and the source is to become one of its modules.** `nstack adopt start`
 refuses a folder that is not empty. Before the project's first push, copy `.nstack/forms/adoption.md`
-to `docs/project/adoption.md` — create the folder when it is not there —, fill in the two lines below,
-commit it, and go on from stage 1: `nstack adopt import` reads that file. Once the project has been
-pushed, the import refuses and there is no route yet: say so to the decider, and stop.
+to `docs/project/adoption.md` — create the folder when it is not there; when the file is, it records
+an earlier adoption: do not overwrite it, ask the decider —, fill in the two lines below,
+commit it, and go on from stage 1: `nstack adopt import` reads that file. The project's charter, front
+page, language and rules stay as they are: the stages add only what concerns the new module. Once the
+project has been pushed, the import refuses and there is no route yet: say so to the decider, and stop.
 
 - `source`: the path, relative to the project, or the URL.
 - `read_at`, a git source with nothing uncommitted: its full commit, 40 characters (`git rev-parse HEAD`).
