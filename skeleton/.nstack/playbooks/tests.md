@@ -9,6 +9,15 @@
 > **This project's own rules** on the subject, when it has any: `docs/project/rules/tests.md`
 > — read them with this playbook. They add to it or tighten it.
 
+| You have | Read |
+|---|---|
+| A test level to choose | §1, its diagram |
+| End-to-end logs to declare, a run that shares the machine, a heavy check to lock | §1, from *What the run said* |
+| A criterion you cannot make executable | §2 |
+| What to test first, and the edge cases | §3 and §4 |
+| A flaky test | §5 |
+| A double to write | §6 |
+
 ---
 
 ## 1. Choosing the test level
@@ -36,8 +45,8 @@ flowchart TD
 **Legend** — green: the levels to prefer · red: the level to use sparingly.
 
 Preference rule: **the lowest level that actually verifies the behaviour**. An E2E test
-that could have been a unit test costs a hundred times more, breaks ten times more
-often, and diagnoses ten times worse.
+that could have been a unit test costs more, breaks more often, and says less of
+the cause.
 
 A scenario replayable end to end belongs in the module's `e2e` command, and its evidence in
 `.evidence/`: CI keeps it for the test sheet (`.nstack/handbook/05-workflow.md` §7) — where checks are
