@@ -1,0 +1,132 @@
+# PDR-0034 — The decider reads a project's progress on one local page
+
+- **Status**: Proposed (2026-12-31, D442), from #830
+- **Date**: 2026-12-31
+- **Decision makers**: NapkinStack maintainers (`@NapkinStack/maintainers`)
+- **Modules affected**: a new command `nstack status-page` and its package, `PRODUCT.md` §6, the
+  handbook, this repository's CI
+- **Comes back on**: D397 (#767) and D412 (#794), which gave a page's data and left the page to each
+  project. **Beside** PDR-0016, which shows the cycles on the forge
+
+> The PDR describes **what the product must do and why**, never its implementation.
+> The how belongs to an ADR.
+
+---
+
+## User problem
+
+The person who decides on a project carried by agents cannot see at a glance what waits for them,
+which lot unlocks which, or what the past cycles gave. `nstack plan` lists the present as text.
+`nstack board` shows the cycles on GitHub (PDR-0016), but not off it, nor what waits for the person.
+The rest is asked of an agent, at a cost each time.
+
+nstack left the page out twice and gave its data instead (`nstack plan --json`), on the idea that a
+page over it is small. One was then written over that data for a pilot project: about 9,000 lines
+without its tests, none of them tied to that project. Every project would have to write it again.
+
+#794 announced a trial of that page until 2027-01-31 before this question was reopened. It is reopened
+earlier because the page is written and in use, and the projects that use nstack can judge it only once they
+all have it: the success criterion below carries the trial on.
+
+## Goal
+
+One command and one page, which the decider reads without asking an agent, and which says
+*not read* where it could not read.
+
+## Out of scope
+
+- A service, hosting, an account.
+- Any writing: no approval, claim or edit from the page.
+- An overall percentage, a score or a ranking, by person or by agent.
+- In the first version, tokens and models: they can be read today from one agent tool's own files
+  only. They may come later, as an optional addition for those who use that tool.
+
+## Prior art
+
+Read on 2026-12-31 from the projects' published descriptions; none was installed.
+
+| Product / reference | Solution chosen | What we keep from it |
+|---|---|---|
+| [Playwright](https://playwright.dev/docs/test-reporters) | One command writes an HTML report, another serves it on localhost | **The two forms**: a file to read, a local address on demand |
+| [Serenity/JS](https://serenity-js.org/handbook/reporting/html-reporter/) | A self-contained report, a page and its data beside it, that opens with no server; its serve command listens on every interface by default | **The file alone is enough.** Its default is the one not to take |
+| [Backlog.md](https://github.com/MrLesk/Backlog.md) | Tasks as Markdown in the repository, one CLI, a command that opens a local web interface, which edits too | **The page ships with the tool that owns the data**; not the editing |
+| [Spec Kitty](https://pypi.org/project/spec-kitty-cli/) | A local dashboard, a command of the CLI | The same choice as option C |
+| [spec-view](https://pypi.org/project/spec-view/) | A separate dashboard over several frameworks' files, served locally | The need is shared; and option B's cost, following formats others own |
+| [Beads](https://github.com/steveyegge/beads) | Dependencies and ready work as JSON in the core, viewers written by its community | **The data first**, the page on top of it |
+
+**The convention the user already knows**: a command of the tool they have writes a report, or
+opens a local page.
+
+## Options considered
+
+| Option | What it is | For | Against |
+|---|---|---|---|
+| A. The data only | As today | Nothing to maintain | Each project writes the page again, or has none |
+| B. A separate tool | A second package over `plan --json` | The engine stays small | A second install, and two versions to keep in step |
+| **C. A command of nstack** | The page in the engine's package | One install, one version, the engine's own readings | About 9,000 lines and browser tests to maintain here |
+
+## Decision
+
+**Option C**, proposed.
+
+```mermaid
+flowchart LR
+    R["The repository<br/>cycles, holds, check records"]:::src --> P["nstack plan --json<br/>and the engine's readers"]:::eng
+    F["The forge<br/>optional"]:::opt -.-> P
+    P --> S["nstack status-page"]:::eng
+    S --> H["One HTML file<br/>read-only"]:::out
+    S -->|"--live"| L["The same page, served<br/>while the command runs"]:::out
+
+    classDef src fill:#1e3a5f,color:#fff
+    classDef eng fill:#14532d,color:#fff
+    classDef opt fill:#4b5563,color:#fff
+    classDef out fill:#92400e,color:#fff
+```
+
+Legend: blue, what is read; grey, read when it is there; green, the engine; brown, what the person
+opens. Nothing goes back from the page.
+
+1. **A file.** `nstack status-page` writes one HTML file, outside the repository unless the
+   person names a place: it holds people's names. Opening it needs no network; writing it reads the
+   remote, as `nstack plan` does, and the forge when there is one.
+2. **One truth.** The page takes the plan from `nstack plan --json` and the rest from the engine's
+   own readers. It decides no state the engine already gives. Without a forge the page is whole,
+   and says what it did not read.
+3. **`--live`** serves the same page, read-only, for as long as the command runs, at 127.0.0.1. The
+   person may name another address of their machine (`--host`), to read it from another device; it
+   is never the default. Every address carries a random token, 127.0.0.1's too.
+4. **No new runtime dependency.** Browser tests run in a job of their own, on the pull requests that
+   touch the page and every night.
+5. **`PRODUCT.md` §6** keeps its exclusion, and names this one exception.
+
+## Impacts
+
+- **Users**: one more command, none changed. A project that never runs it sees nothing new.
+- **Documentation**: the handbook says what the page shows, what it reads, and what `--host` exposes.
+- **Personal data**: names, handles and titles already in the repository or its forge, gathered in one
+  file on the person's machine. Nothing is sent anywhere.
+
+## Success criterion
+
+By **2027-02-28**, on each of two real projects, private, whose decider notes in one issue each day
+they opened the page, each wrong state it showed, and each question they still asked an agent though
+the page answers it: opened on at least ten different days, no wrong state left open, and fewer such
+questions in the last two weeks than in the first two.
+
+## Removal condition
+
+If, at that date, either decider opened it on fewer than ten days, or a wrong state is still open, the
+command goes, and `PRODUCT.md` §6 loses its exception. The data stays, as does any field added for it.
+
+## Risks and mitigations
+
+- **A second truth**: decision 2; a figure the engine lacks is added to the engine, not to the page.
+- **A page read by others on the network** (`--host`): it travels unencrypted, with no password. A
+  random token in the address is the only key, and whoever has the whole address, or sees the
+  traffic, reads names and titles. Never the default, and said by the command when it starts.
+- **A file published by mistake**: written outside the repository by default; the documentation
+  names what it holds.
+- **Text written by others** (a title, a pull request's author) shown in a page: escaped, under a
+  content policy that runs the page's own script alone.
+- **Upkeep**: an area new here, browsers and accessibility. The removal condition is its answer, and
+  the page's tests never hide the engine's.
