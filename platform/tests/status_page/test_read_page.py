@@ -206,11 +206,12 @@ NOT_READ, NONE_OPEN = "The cycle could not be read.", "No cycle is open."
         ("20-a", {"start": None}, ("cycle", "cycle 20-a is unreadable"), NOT_READ),
         (None, {"start": None, "end": None, "status": None}, ("cycle", "cycle 20-a is unreadable"), NOT_READ),
         (None, {"start": None, "status": "proposed"}, None, NONE_OPEN),
+        (None, {"status": "acepted"}, ("cycle", "cycle 20-a has a status nstack does not know"), NOT_READ),
         (None, {"end": "no", "status": "closed"}, ("past cycles", "cycle 20-a is unreadable"), NONE_OPEN),
         ("21-c", {}, ("cycle", "cycle 21-c is not in the plan"), NOT_READ),
         ("../x", {}, ("cycle", "cycle ../x is not in the plan"), NOT_READ),
     ],
-    ids=["none open", "broken", "no date", "front matter unreadable", "proposed with no date", "broken past", "not listed", "a path"],
+    ids=["none open", "broken", "no date", "front matter unreadable", "proposed with no date", "a status misspelt", "broken past", "not listed", "a path"],
 )
 def test_a_cycle_that_cannot_be_shown_is_said_for_what_it_is(acme: Acme, current, cycle, said, words) -> None:
     acme.plan["cycle"] = current and {"name": current}
@@ -369,3 +370,32 @@ def test_no_file_of_the_project_is_run_to_read_its_plan(tmp_path: Path) -> None:
     plan, unread = read.ask_plan(root)
     assert unread is None and plan is not None
     assert not (root / "ran").exists()
+
+
+@pytest.mark.parametrize(
+    ("accepted", "ended", "state"),
+    [
+        pytest.param("2026-01-02", None, State.REVIEW, id="opened once the cycle was accepted, before its start"),
+        pytest.param("2026-01-03", None, State.FREE, id="opened before it was accepted"),
+        pytest.param("2026-01-01", "2026-01-03", State.FREE, id="opened while the cycle before it ran"),
+        pytest.param("2026-01-01", "2026-01-02", State.REVIEW, id="opened the day the one before it ended"),
+        pytest.param(None, None, State.FREE, id="no day of acceptance: its start"),
+    ],
+)
+def test_the_work_of_a_cycle_begins_once_it_is_accepted_and_the_one_before_ended(acme, accepted, ended, state) -> None:
+    acme.plan["cycles"] = [_cycle(accepted_on=accepted), _cycle("19-old", status="closed", ended_on=ended)]
+    acme.open = [PullRequest(9, "zoe", False, ("D2",), datetime(2026, 1, 2, 12, tzinfo=UTC), None)]
+    assert acme.read(READ_AT.replace(tzinfo=UTC)).deliverables[1].state == state
+
+
+def test_a_hold_ended_by_a_return_to_proposed_is_nobody_s(acme: Acme) -> None:
+    acme.plan["cycles"] = [_cycle(deliverables=[_planned("D7", "proposed")], lots=None)]
+    acme.hold("D7", "ended", "ada[bot]")
+    found = acme.read().deliverables[0]
+    assert (found.state, found.holder) == (State.FREE, None)
+
+
+def test_a_broken_cycle_file_is_said_once_when_the_default_branch_has_it_whole(acme: Acme) -> None:
+    acme.plan["cycle"], acme.plan["cycles"] = None, [_cycle("20-a", status=None, start=None)]
+    acme.plan["holds"]["cycle"] = "20-a"
+    assert acme.unread("cycle") == ["cycle 20-a is unreadable"]

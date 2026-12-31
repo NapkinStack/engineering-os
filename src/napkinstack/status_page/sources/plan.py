@@ -184,6 +184,8 @@ def read_plan(text: str) -> Plan:
     named = _cycle(data)
     holds, holds_unread = _holds(data, named)
     cycles, cycles_unread = read_cycles(data.get("cycles"), named)
+    if any(item.what == "cycle" for item in cycles_unread):  # its file is here, and said unreadable
+        holds_unread = tuple(item for item in holds_unread if item.what != "cycle")
     # The plan names a cycle the list does not carry, and nothing said it yet.
     said = any(item.what == "cycle" for item in cycles_unread)
     if named is not None and not said and not any(item.name == named for item in cycles):

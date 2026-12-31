@@ -132,15 +132,24 @@ def _open_by_id(open_prs: tuple[PullRequest, ...] | None) -> dict[str, list[int]
     return by_id
 
 
+def _first_day(cycle: PlannedCycle, cycles: tuple[PlannedCycle, ...]) -> date:
+    """The day the work of the cycle could begin: its deliverables can be claimed once it is accepted,
+    even before its start, but not while the cycle before it still runs."""
+    if cycle.accepted_on is None:
+        return cycle.start
+    ended = [other.ended_on for other in cycles if other.ended_on and other.number < cycle.number]
+    return min(cycle.start, max([cycle.accepted_on, *ended]))
+
+
 def _of_the_cycle(
-    prs: tuple[PullRequest, ...] | None, start: date, holds: tuple[Hold, ...] | None, zone: tzinfo | None
+    prs: tuple[PullRequest, ...] | None, first: date, holds: tuple[Hold, ...] | None, zone: tzinfo | None
 ) -> tuple[PullRequest, ...] | None:
-    """The pull requests of the cycle that starts on `start`. An identifier may serve in several cycles:
-    one opened before that day names another's, unless a hold of this one names it as a merge."""
+    """The pull requests of the cycle whose work could begin on `first`. An identifier may serve in several
+    cycles: one opened before that day names another's, unless a hold of this one names it as a merge."""
     if prs is None:
         return None
     merges = {number for hold in holds or () for number in hold.merges or ()}
-    return tuple(item for item in prs if item.number in merges or item.opened_at.astimezone(zone).date() >= start)
+    return tuple(item for item in prs if item.number in merges or item.opened_at.astimezone(zone).date() >= first)
 
 
 def _hold_facts(hold: Hold | None) -> tuple[bool | None, bool | None]:
@@ -172,8 +181,8 @@ def _build_deliverables(
     for item in planned:
         hold = hold_by_id.get(item.id)
         delivered, held = _hold_facts(hold)
-        if hold is None and item.state.lower() == "proposed":
-            delivered = held = False  # nstack writes no line for one nobody can take yet
+        if item.state.lower() == "proposed" and (hold is None or hold.state.lower() == "ended"):
+            delivered = held = False  # nobody can take it yet: no line, or a hold that ended with it
         facts = Facts(
             verdict=_VERDICTS.get(item.state.lower()),
             delivered=None if holds is None else delivered,
@@ -271,7 +280,7 @@ def read_page(root: Path, read_at: datetime) -> Page:
     if cycle is not None:
         holds = plan.holds if plan is not None else None
         opened, merged = (
-            _of_the_cycle(prs, cycle.start, holds, read_at.tzinfo)
+            _of_the_cycle(prs, _first_day(cycle, cycles), holds, read_at.tzinfo)
             for prs in ((forge.open, forge.merged) if forge is not None else (None, None))
         )
         deliverables = _build_deliverables(cycle.deliverables, holds, forge, opened, cycle.number)

@@ -202,7 +202,9 @@ def who_label(names: Sequence[str], project: str, stale: Collection[str] = ()) -
         return ", ".join(names), shown
     if all(name in stale for name in names):
         return f"{', '.join(names)}, hold gone stale", f"{shown} (stale)"
-    return ", ".join(f"{name} (hold gone stale)" if name in stale else name for name in names), f"{shown} (stale)"
+    late = sum(name in stale for name in names)
+    every = ", ".join(f"{name} (hold gone stale)" if name in stale else name for name in names)
+    return every, f"{shown} ({late} stale)"
 
 
 def stale_names(deliverables: Iterable[Deliverable]) -> set[str]:

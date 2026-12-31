@@ -42,7 +42,7 @@ def without(entry: dict, key: str) -> dict:
 
 
 def read(entry: dict) -> Cycle:
-    (found,), unread = read_cycles([entry])
+    (found,), unread = read_cycles([entry], NAME)
     assert unread == ()
     return found
 

@@ -19,8 +19,8 @@ from .lots_map import (
     icon,
     listing,
     sentence,
-    unlocks_of,
     stale_names,
+    unlocks_of,
     who_label,
 )
 from .marks import marks

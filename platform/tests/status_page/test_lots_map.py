@@ -327,7 +327,7 @@ def test_a_link_is_drawn_from_port_to_port_in_a_hidden_layer_of_the_size_of_the_
     ("late", "title", "shown"),
     [
         ((), "ada, bo", "ada +1"),
-        (("D2",), "ada, bo (hold gone stale)", "ada +1 (stale)"),
+        (("D2",), "ada, bo (hold gone stale)", "ada +1 (1 stale)"),
         (("D1", "D2"), "ada, bo, hold gone stale", "ada +1 (stale)"),
     ],
 )
