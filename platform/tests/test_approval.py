@@ -212,6 +212,36 @@ def test_a_squash_keeps_its_session_above_the_co_authors_and_a_committer_counts(
     assert doctor._agent_identities(tmp_path) == ["2+b[bot]@users.noreply.github.com", "1+a[bot]@users.noreply.github.com"]
 
 
+@pytest.mark.parametrize("answers, authors, rules, said", [
+    ({"approval": "agent"}, ("alice",), None, True),
+    ({"approval": "human"}, ("1+a[bot]", "2+b[bot]"), None, True),                              # two agents
+    ({"approval": "human"}, ("1+a[bot]", "alice"), None, False),                               # one, and a person
+    ({"approval": "agent"}, ("alice",), "| 1 | The coordinator is agent A. |", True),          # a file without it
+    ({"approval": "agent"}, ("alice",), "| 1 | Start\n  command: `docs/project/open-peer.sh <peer>` |", False),
+    ({"approval": "agent"}, ("alice",), "no start command: a person opens them", False),       # the Action's own words
+    ({"approval": "agent"}, ("alice",), "**Start** command: `x`", False)])
+def test_doctor_says_that_no_start_command_is_named_and_never_counts_it(tmp_path, capsys, answers, authors, rules, said):
+    """#840: learned until then with a change already waiting for its verifier."""
+    import subprocess
+
+    subprocess.run(["git", "init", "-q", "--initial-branch=main"], cwd=tmp_path, check=True)
+    for author in authors:
+        subprocess.run(["git", "-c", f"user.name={author}", "-c", f"user.email={author}@users.noreply.github.com",
+                        "commit", "-q", "--allow-empty", "-m", "x\n\nAgent-Session: s"], cwd=tmp_path, check=True)
+    if rules:
+        (tmp_path / "docs/project/rules").mkdir(parents=True)
+        (tmp_path / "docs/project/rules/coordination.md").write_text(rules + "\n", encoding="utf-8")
+    (tmp_path / doctor.ANSWERS).write_text(f"_commit: v0.1.0\nforge: none\napproval: {answers['approval']}\n", encoding="utf-8")
+    without = doctor.run(tmp_path)
+    out = capsys.readouterr().out
+    assert ("no start command is named" in out and "information, not a gap" in out) is said, out
+    if said:
+        assert f"Action: name it in {doctor.START_COMMAND}" in out and '"no start command: a person opens them"' in out, out
+        (tmp_path / "docs/project/rules").mkdir(parents=True, exist_ok=True)
+        (tmp_path / "docs/project/rules/coordination.md").write_text("start command: x\n", encoding="utf-8")
+        assert doctor.run(tmp_path) == without, "said, never counted"
+
+
 @pytest.mark.parametrize("authors, said", [
     (("1+a-agent[bot]", "1+a-agent[bot]", "alice"), True),   # one agent identity: nobody else's agent
     (("1+a-agent[bot]", "2+b-agent[bot]"), False),            # two: another agent may approve
