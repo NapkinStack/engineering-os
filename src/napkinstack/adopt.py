@@ -91,7 +91,8 @@ def _read_source(source: str) -> tuple[str, Path | None] | str:
         return commit, None
     folder = Path(source).expanduser().resolve()
     if not folder.is_dir():
-        return f"{source} is no folder on this workstation, nor a repository's address."
+        return (f"{source} is no folder on this workstation, nor a repository's address.\n      Action: give a folder that exists "
+                "here, or a public repository's address.")
     top = _git(folder, "rev-parse", "--show-toplevel")
     if "dubious ownership" in top.stderr:
         return (f"{source} is a repository git refuses to read: {top.stderr.strip().splitlines()[0]}\n"
@@ -105,7 +106,8 @@ def _read_source(source: str) -> tuple[str, Path | None] | str:
                     "      Action: whoever owns the source commits or sets them aside there; nstack never writes it.")
         head = _git(folder, "rev-parse", "HEAD")
         if head.returncode:
-            return f"{source} is a repository with no commit: {head.stderr.strip()}."
+            return (f"{source} is a repository with no commit: {head.stderr.strip()}.\n      Action: whoever owns the source "
+                    "commits there; nstack never writes it.")
         return head.stdout.strip(), folder
     return f"{datetime.date.today().isoformat()} sha256:{tree_hash(folder)}", folder
 
@@ -154,7 +156,9 @@ def start(source: str, destination: Path, answers: dict, template: str, ref: str
                                                              session))):
         done = _git(destination, *args)
         if done.returncode:
-            print(f"FAIL [adopt start] git {args[0]}: {done.stderr.strip()}")
+            print(f"FAIL [adopt start] git {args[0]}: {done.stderr.strip()}\n      Action: the project is created, its adoption "
+                  f"not committed: fix what git names, then in {destination} git add and commit "
+                  f"{ADOPTION.as_posix()}, an agent with its Agent-Session: line; do not start again.")
             return 1
     print(f"\nAdoption started: source {recorded}, read at {read_at}, recorded in {ADOPTION.as_posix()}.\n"
           "Next: your agent runs .nstack/playbooks/adoption.md — study, interview, proposal — then, once the "
@@ -236,14 +240,15 @@ def import_module(root: Path, name: str, from_: str, owner: str, criticality: st
         print("FAIL [adopt import] --accept names a difference of the output: it needs --output.")
         return 1
     if not (root / ADOPTION).is_file():
-        print(f"FAIL [adopt import] no {ADOPTION.as_posix()}: the project was not started by nstack adopt start.")
+        print(f"FAIL [adopt import] no {ADOPTION.as_posix()}: the project was not started by nstack adopt start.\n"
+              "      Action: run this in the project nstack adopt start created, or start one with it.")
         return 1
     from napkinstack.fitness.plan import read_front_matter
 
     front, why = read_front_matter(root / ADOPTION)
     if front is None:
-        print(f"FAIL [adopt import] {ADOPTION.as_posix()}: {why}.\n      Action: correct it at that line; "
-              "quote a value opening with @, as \"@alice\".")
+        print(f"FAIL [adopt import] {ADOPTION.as_posix()}: {why.partition(chr(10) + '      Action:')[0].rstrip('.')}.\n"
+              "      Action: correct it there; quote a value opening with @, as \"@alice\".")
         return 1
     recorded, read_at = str(front.get("source") or ""), str(front.get("read_at") or "")
     if why := _undecided(front):
@@ -262,7 +267,8 @@ def import_module(root: Path, name: str, from_: str, owner: str, criticality: st
         print(f"FAIL [adopt import] invalid name '{name}': kebab-case expected, for example billing.")
         return 1
     if (root / "modules" / name).exists():
-        print(f"FAIL [adopt import] modules/{name} already exists.")
+        print(f"FAIL [adopt import] modules/{name} already exists.\n      Action: if it is this module, already "
+              "imported, nothing is left to import: nstack adopt check compares it; otherwise ask the decider for another name.")
         return 1
     if why := _pushed(root):
         print(f"FAIL [adopt import] {why}")
@@ -293,7 +299,8 @@ def import_module(root: Path, name: str, from_: str, owner: str, criticality: st
             checked = _git(work, f"--work-tree={tree}", "checkout", "refs/heads/nstack-adopt", "--", "." if output else from_)
             if checked.returncode or not (tree / inner).is_dir():
                 print(f"FAIL [adopt import] {from_} is not in the source at {read_at}"
-                      + (f": {checked.stderr.strip()}" if checked.stderr.strip() else "."))
+                      + (f": {checked.stderr.strip()}" if checked.stderr.strip() else ".")
+                      + "\n      Action: give --from a folder of the source, relative to its root, as it was when the study read it.")
                 return 1
         elif match := TREE.fullmatch(read_at):
             if (now := tree_hash(source)) != match["hash"]:
@@ -302,17 +309,19 @@ def import_module(root: Path, name: str, from_: str, owner: str, criticality: st
                       "or give the folder that was read with --source.")
                 return 1
             if not (source / inner).is_dir():
-                print(f"FAIL [adopt import] {from_} is no folder of the source.")
+                print(f"FAIL [adopt import] {from_} is no folder of the source.\n      Action: give --from a folder "
+                      "of the source, relative to its root.")
                 return 1
             _copy(source, tree)
         else:
             print(f"FAIL [adopt import] read_at in {ADOPTION.as_posix()} is neither a commit nor a date and tree hash: "
-                  f"'{read_at}'.")
+                  f"'{read_at}'.\n      Action: put back the last valid value, a full commit or a date and sha256:<hash>, from the file's history.")
             return 1
         module_files = tree / inner
         files = digests(module_files)
         if not files:
-            print(f"FAIL [adopt import] {from_} holds no file in the source.")
+            print(f"FAIL [adopt import] {from_} holds no file in the source.\n      Action: give --from the folder "
+                  "that holds the module's code.")
             return 1
         if "MANIFEST.yaml" in files:
             print(f"FAIL [adopt import] {from_}/MANIFEST.yaml exists in the source: the folder is a module already, and "
@@ -325,7 +334,8 @@ def import_module(root: Path, name: str, from_: str, owner: str, criticality: st
             return 1
         produced = _run_output(tree, inner, output, scratch, "source") if output else None
         if isinstance(produced, str):
-            print(f"FAIL [adopt import] {produced}")
+            print(f"FAIL [adopt import] {produced}\n      Action: correct the arguments the build is called with, never "
+                  "its content; when that is not enough, ask the decider (.nstack/playbooks/adoption.md, stage 4).")
             return 1
         target = f"modules/{name}"
         before = _git(root, "rev-parse", "HEAD").stdout.strip()
@@ -338,7 +348,8 @@ def import_module(root: Path, name: str, from_: str, owner: str, criticality: st
             fetched = _git(root, "fetch", "--quiet", "--no-tags", str(work), "refs/heads/nstack-adopt")
             if rewritten.returncode or fetched.returncode:
                 print(f"FAIL [adopt import] the history could not be rewritten: "
-                      f"{(rewritten.stderr + fetched.stderr).strip()}")
+                      f"{(rewritten.stderr + fetched.stderr).strip()}\n      Action: fix what git names, then import "
+                      "again: the project is unchanged.")
                 return 1
             landed = _git(root, "merge", "--quiet", "--no-verify", "--allow-unrelated-histories", "--no-ff",
                           "--message", _message(f"Import {target} from {recorded} at {read_at[:12]}, with its history",
@@ -360,7 +371,8 @@ def import_module(root: Path, name: str, from_: str, owner: str, criticality: st
                                    f"{from_} of the source, unchanged, with no history: it had none.",
                                    session))
         if landed.returncode:
-            print(f"FAIL [adopt import] the import did not land: {(landed.stdout + landed.stderr).strip()}")
+            print(f"FAIL [adopt import] the import did not land: {(landed.stdout + landed.stderr).strip()}"
+                  "\n      Action: fix what git names, then import again.")
             return _undo(root, before)
     if modules.create(root, name, owner, criticality, user_facing, beside=True):
         return _undo(root, before)
@@ -381,7 +393,8 @@ def import_module(root: Path, name: str, from_: str, owner: str, criticality: st
                      _message(f"Module {name}: its description, and the lock of its import",
                               "Written beside the imported code, which is unchanged.", session))
     if described.returncode:
-        print(f"FAIL [adopt import] the description did not commit: {(described.stdout + described.stderr).strip()}")
+        print(f"FAIL [adopt import] the description did not commit: {(described.stdout + described.stderr).strip()}"
+              "\n      Action: fix what git names, then import again.")
         return _undo(root, before)
     print(f"\nImported: {target}, {len(files)} files unchanged" + (", output locked" if output else "")
           + f", lock in {(LOCKS / f'{name}.yaml').as_posix()}; nstack adopt check passes.\n"

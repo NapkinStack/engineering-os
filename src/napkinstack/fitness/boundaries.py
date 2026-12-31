@@ -474,7 +474,8 @@ def run(root: Path) -> int:
     for cycle in find_cycles(graph):
         fail("B3", " → ".join(cycle),
              "circular dependency: these modules have become inseparable "
-             "(.nstack/handbook/02-modules.md §9).")
+             "(.nstack/handbook/02-modules.md §9).\n      Action: open an Architecture issue: merge them, or split "
+             "them differently; never one more contract.")
 
     print(f"Modules checked: {len(modules)}")
     print("Real graph detected:")

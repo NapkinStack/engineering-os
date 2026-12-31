@@ -655,7 +655,8 @@ def claim(root: Path, ident: str, session: str | None = None, person: str | None
         event, previous = "take-over", current
     elif take_over:
         print(f"FAIL [hold] {ident} is {said(current)}: it is not stale — work on it is younger than "
-              f"{days} days (hold_days).\n      It will be stale from {when(stale_at)}, if nobody works on it.")
+              f"{days} days (hold_days).\n      It will be stale from {when(stale_at)}, if nobody works on it.\n      Action: take another "
+              "deliverable (nstack plan lists them), or ask its holder to give it back with nstack unclaim.")
         return 1
     else:
         stale = time.time() >= stale_at
@@ -786,8 +787,10 @@ def release(root: Path, ident: str, session: str | None = None, person: str | No
         if ended:
             print(ended)
             return 0
-        print(f"FAIL [hold] {ident} is not held: nothing to release." if stem else
-              "FAIL [hold] no accepted cycle: there is no hold to release.")
+        print(f"FAIL [hold] {ident} is not held: nothing to release.\n      Action: none if you meant to free it; nstack plan "
+              "shows what is held, and by whom." if stem else
+              "FAIL [hold] no accepted cycle: there is no hold to release.\n      Action: none for a deliverable, its hold lasts its "
+              "cycle; an issue's is given back by its number, nstack unclaim '#<n>'.")
         return 1
     charter = plan.read_front_matter(root / plan.CHARTER)[0] if (root / plan.CHARTER).is_file() else None
     decider = str((charter or {}).get("decider") or "")
@@ -1071,7 +1074,8 @@ def _remove_starts(root: Path, name: str | None, branches: dict[str, set[str]]) 
             elif (_git(root, "ls-remote", name, f"refs/heads/{branch}").stdout.split() or [""])[0] != seen:
                 removed.append(f"Empty start branch {branch} kept on {name}: it was pushed to since — work, never removed.")
             else:
-                why.append(f"{name} refused its removal: {_first_line(pushed)}")
+                why.append(f"{name} refused its removal: {_first_line(pushed)}: someone who may delete branches there "
+                           "runs nstack plan --prune")
         if "local" in places:
             if branch != current and _git(root, "branch", "-D", branch).returncode == 0:
                 done.append("here")
@@ -1103,7 +1107,8 @@ def prune_starts(root: Path) -> int:
     if removed or not kept:
         print("\n".join(removed) or "No empty start branch to remove.")
     if kept:
-        print("FAIL [hold] these empty start branches are not removed:\n" + "\n".join(kept))
+        print("FAIL [hold] these empty start branches are not removed:\n" + "\n".join(kept)
+              + "\n      Action: as each line says; until then they do no harm, each holds one empty commit.")
         return 1
     return 0
 
@@ -1675,13 +1680,15 @@ def write_states(root: Path) -> int:
     """At a closure, what the records say goes in the cycle file, for its one pull request."""
     cycle = plan.accepted_cycle(root)
     if cycle is None:
-        print("FAIL [deliver] no accepted cycle: there is no state to write.")
+        print("FAIL [deliver] no accepted cycle: there is no state to write.\n      Action: none when no cycle is in progress, or "
+              "its closure is merged; in a closure not merged yet, run it before the cycle's status changes.")
         return 1
     path, data = cycle
     try:
         fetch(root)
     except Unreachable as error:
-        print(f"FAIL [deliver] the remote cannot be read: nothing is known of the records.\n      {error}")
+        print(f"FAIL [deliver] the remote cannot be read: nothing is known of the records.\n      {error}"
+              f"{_then(error, 'check it, then again.')}")
         return 1
     if _shallow(root):
         print("FAIL [deliver] a shallow clone cannot tell whether a record still stands.\n      Action: git fetch --unshallow, then again.")

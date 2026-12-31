@@ -81,10 +81,12 @@ def create(root: Path, name: str, owner: str, criticality: str, user_facing: boo
         return 1
     folder = root / "modules" / name
     if folder.exists() and not beside:
-        print(f"FAIL [new-module] modules/{name} already exists.")
+        print(f"FAIL [new-module] modules/{name} already exists.\n      Action: give another name, or work in that module: its "
+              "AGENTS.md and MANIFEST.yaml describe it.")
         return 1
     if (folder / "MANIFEST.yaml").exists():
-        print(f"FAIL [new-module] modules/{name}/MANIFEST.yaml already exists: the folder is a module already.")
+        print(f"FAIL [new-module] modules/{name}/MANIFEST.yaml already exists: the folder is a module already."
+              "\n      Action: work from that description, or give another name.")
         return 1
 
     values = {"{{MODULE_NAME}}": name, "{{OWNER}}": owner, "{{CRITICALITY}}": criticality}
@@ -168,7 +170,8 @@ def create_contract(root: Path, name: str, owner: str | None = None) -> int:
         print(f"FAIL [new-contract] invalid name '{name}': kebab-case expected, for example session-audio.")
         return 1
     if name in RESERVED:
-        print(f"FAIL [new-contract] '{name}' is reserved: it is a folder of the contracts module itself.")
+        print(f"FAIL [new-contract] '{name}' is reserved: it is a folder of the contracts module itself."
+              "\n      Action: give another name, the exchange it describes, for example session-audio.")
         return 1
     try:
         answers = yaml.safe_load((root / ".copier-answers.yml").read_text(encoding="utf-8")) or {}
