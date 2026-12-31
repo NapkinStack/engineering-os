@@ -10,7 +10,7 @@ import re
 
 _BOLD = re.compile(r"(?<!\*)\*\*(?!\s)((?:[^*\s]|\s+[^*\s])+?)\*\*(?!\*)")
 _EMPHASIS = re.compile(r"(?<!\*)\*(?!\s)((?:[^*\s]|\s+[^*\s])+?)\*(?!\*)")
-_ADDRESS = re.compile(r"&lt;(https?://\S+?)&gt;")
+_ADDRESS = re.compile(r"&lt;(https?://(?:(?!&lt;)\S)+?)&gt;")
 
 
 def marks(text: str) -> str:

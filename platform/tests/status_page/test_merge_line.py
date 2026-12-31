@@ -48,7 +48,7 @@ def _lots(count: int) -> tuple[Page, str]:
 
 def test_the_first_step_is_a_card_with_its_pull_request_titles_and_holders() -> None:
     items = (
-        _item(1, State.REVIEW, 15, "acme-marc[bot]", 'A <b> and a "quote"'),
+        _item(1, State.REVIEW, 15, "acme-milo[bot]", 'A <b> and a "quote"'),
         _item(2, State.REVIEW, 15, "acme-nina[bot]", "Second"),
     )
     markup = merge_line(_page(items))
@@ -57,7 +57,7 @@ def test_the_first_step_is_a_card_with_its_pull_request_titles_and_holders() -> 
     card = markup.split('<div class="next review">')[1].split("</div>")[0]
     assert f'<a href="{URL}/pull/15">Pull request #15</a>' in card
     assert "A &lt;b&gt; and a &quot;quote&quot;" in card and "Second" in card
-    assert '<span title="acme-marc[bot], acme-nina[bot]">marc, nina</span>' in card
+    assert '<span title="acme-milo[bot], acme-nina[bot]">milo, nina</span>' in card
     assert "In review" in card
 
 

@@ -12,12 +12,14 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import date
 from html import escape
+from urllib.parse import quote
 
 from .dates import day_label, plural
 from .flow import flow
 from .marks import marks
 from .model import Cycle, Page, PastCycle, Project, State
 from .pen import underline
+from .plan_tab import forge_link
 from .state import DELIVERED
 
 # A sheet of 5px and a gap of 1.5px. Over `_SHRINK_AFTER` sheets in one pile,
@@ -77,9 +79,9 @@ def history_tab(page: Page) -> str:
     """The shelf, one label card per pile and the table of every cycle. With no
     past cycle, one line says so; a current cycle still shows. Then what the rules found."""
     past = sorted(page.past, key=lambda cycle: cycle.number)
-    spans = [(cycle.start, _last_day(cycle)) for cycle in past]
+    spans = [(cycle.start, cycle.last) for cycle in past]
     if page.cycle is not None:
-        spans.append((page.cycle.start, page.cycle.end))
+        spans.append((page.cycle.start, page.cycle.last))
     year = len({day.year for span in spans for day in span}) > 1
     entries = [_past_entry(cycle, year) for cycle in past]
     shelved = entries[-_PILES:]
@@ -131,7 +133,7 @@ def _pile(number: int, name: str, states: Iterable[tuple[State, int]], live: boo
 
 def _past_entry(cycle: PastCycle, year: bool) -> _Entry:
     pile = _pile(cycle.number, cycle.name, cycle.counts.items(), live=False)
-    dates = _dates(cycle.start, _last_day(cycle), year)
+    dates = _dates(cycle.start, cycle.last, year)
     return _Entry(pile, cycle.file, dates, _length(cycle), cycle.outcome)
 
 
@@ -139,7 +141,7 @@ def _live_entry(cycle: Cycle, page: Page, year: bool) -> _Entry:
     """The current cycle: its planned dates, its pile counted from its deliverables."""
     states = ((item.state, 1) for item in page.deliverables)
     pile = _pile(cycle.number, cycle.name, states, live=True)
-    return _Entry(pile, cycle.file, _dates(cycle.start, cycle.end, year), cycle.length)
+    return _Entry(pile, cycle.file, _dates(cycle.start, cycle.last, year), cycle.length)
 
 
 def _legend(kinds: _Kinds) -> str:
@@ -212,11 +214,6 @@ def _px(value: float) -> str:
     return f"{round(value, 3):g}"
 
 
-def _last_day(cycle: PastCycle) -> date:
-    """The day the cycle really ended, else its planned end."""
-    return cycle.ended_on or cycle.end
-
-
 def _dates(first: date, last: date, year: bool) -> str:
     """ "1 Dec to 14 Dec", or "1 Dec" alone; `year` when the cycles span several."""
     if first == last:
@@ -225,17 +222,13 @@ def _dates(first: date, last: date, year: bool) -> str:
 
 
 def _length(cycle: PastCycle) -> int:
-    """The days of a cycle. nstack's planned `end` is the day after the last one; `ended_on` was worked."""
-    if cycle.ended_on is None:
-        return (cycle.end - cycle.start).days
-    return (cycle.ended_on - cycle.start).days + 1
+    return (cycle.last - cycle.start).days + 1
 
 
 def _label(entry: _Entry, project: Project, hidden: bool) -> str:
     """The label card of a cycle: name, dates and days, counts, outcome, file."""
     if project.url and project.commit:
-        href = escape(f"{project.url}/blob/{project.commit}/{entry.file}")
-        file = f'<a href="{href}">Cycle file</a>'
+        file = forge_link(project, f"blob/{project.commit}/{quote(entry.file)}", "Cycle file")
     else:
         file = escape(entry.file)
     live = ", in progress" if entry.pile.live else ""

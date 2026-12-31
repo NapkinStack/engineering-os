@@ -103,13 +103,13 @@ def test_the_holder_shows_only_while_the_deliverable_is_not_delivered():
     markup = state_board(
         page(
             [
-                deliverable("D1", "review", "Marc"),
-                deliverable("D2", "done", "Marc"),
-                deliverable("D3", "accepted", "Marc"),
+                deliverable("D1", "review", "Milo"),
+                deliverable("D2", "done", "Milo"),
+                deliverable("D3", "accepted", "Milo"),
             ]
         )
     )
-    assert '<span class="who" title="Marc">Marc</span>' in markup
+    assert '<span class="who" title="Milo">Milo</span>' in markup
     assert markup.count('<span class="who"') == 1
 
 
@@ -133,7 +133,7 @@ def test_every_column_carries_its_own_state_class(state: str) -> None:
 def test_the_board_writes_no_inline_style() -> None:
     """`style` and `style=` are both forbidden: the sheet owns every colour."""
     deliverables = [
-        deliverable("D1", "review", "Marc"),
+        deliverable("D1", "review", "Milo"),
         deliverable("D2", "progress"),
         deliverable("D3", "done"),
     ]
@@ -152,7 +152,7 @@ def test_a_summary_of_the_state_board_lands_inside_its_column():
 
 
 def test_the_whole_page_of_a_project_without_lots():
-    page_without_lots = page([deliverable("D1", "review", "Marc")])
+    page_without_lots = page([deliverable("D1", "review", "Milo")])
     html = render(page_without_lots)
     assert '<div class="map">' in html
     assert '<p class="question">' in html
@@ -166,8 +166,8 @@ def test_the_columns_go_from_free_to_delivered_then_the_states_set_apart():
 
 
 def test_a_holder_reads_by_its_short_name_the_full_one_in_the_title():
-    markup = state_board(page([deliverable("D1", "progress", "acme-nora[bot]")], project="Acme"))
-    assert '<span class="who" title="acme-nora[bot]">nora</span>' in markup
+    markup = state_board(page([deliverable("D1", "progress", "acme-nell[bot]")], project="Acme"))
+    assert '<span class="who" title="acme-nell[bot]">nell</span>' in markup
 
 
 def test_a_hostile_holder_stays_text():

@@ -196,7 +196,7 @@ def _names_of_work(page: Page, lot: Lot) -> list[str]:
 
 def who_label(names: Sequence[str], project: str) -> tuple[str, str]:
     """The first holder by short name, the rest counted: every full name for the
-    `title`, one comma and a space apart, `Marc +1` beyond the first."""
+    `title`, one comma and a space apart, `Milo +1` beyond the first."""
     if not names:
         return "", ""
     extra = len(names) - 1

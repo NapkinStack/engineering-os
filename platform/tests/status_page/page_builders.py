@@ -22,7 +22,7 @@ def cycle(**fields: Any) -> Cycle:
         "name": "Alpha",
         "file": "cycles/alpha.md",
         "start": date(2026, 12, 1),
-        "end": date(2026, 12, 14),
+        "end": date(2026, 12, 15),
         "day": 6,
         "length": 14,
     }
@@ -72,7 +72,7 @@ def past_cycle(number: int = 1, **fields: Any) -> PastCycle:
         "name": f"Name {number}",
         "file": f"cycles/{number}.md",
         "start": date(2026, 11, 1),
-        "end": date(2026, 11, 14),
+        "end": date(2026, 11, 15),
         "ended_on": None,
         "outcome": None,
         "counts": {},

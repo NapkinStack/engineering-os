@@ -234,8 +234,8 @@ def _criterion(text: str | None) -> str:
 
 
 def forge_link(project: Project, path: str, text: str) -> str:
-    """A link to the forge, or the same text plain when the project has no url."""
-    if project.url is None:
+    """A link to the forge, or the same text plain when the project has no web address."""
+    if not (project.url or "").startswith(("https://", "http://")):
         return escape(text)
     return f'<a href="{escape(f"{project.url}/{path}")}">{escape(text)}</a>'
 

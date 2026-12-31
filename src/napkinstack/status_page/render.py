@@ -9,7 +9,6 @@ from __future__ import annotations
 import html
 import re
 from collections.abc import Callable
-from datetime import date
 
 from .assets import policy, script, sheet
 from .board import state_board
@@ -22,7 +21,7 @@ from .merge_line import merge_line
 from .model import Cycle, Deliverable, Page, Project, State
 from .needs import needs_card
 from .pen import underline
-from .plan_tab import plan_tab
+from .plan_tab import forge_link, plan_tab
 from .reads import pulls_unread, unread_line
 from .stack import stack
 from .state import DELIVERED
@@ -237,8 +236,8 @@ def _cycle_block(page: Page) -> str:
         # The cycle has not started: no day number, the start date instead.
         figure += f", starts {day_label(cycle.start)}"
     elif page.project.read_at.date() >= cycle.end:
-        # At or past the end: no day count, the ending said in words.
-        figure += f", {_ended(cycle, page.project.read_at.date())}"
+        # `end` is the first day it is over, the day nstack's own words name.
+        figure += f", over since {day_label(cycle.end)}"
     else:
         figure += f", day {cycle.day} of {cycle.length}"
     lines = [
@@ -253,7 +252,7 @@ def _cycle_block(page: Page) -> str:
     days = _days(cycle)
     if days:
         lines.append(days)
-    lines.append(f'<p class="dates">{day_label(cycle.start)} to {day_label(cycle.end)}</p>')
+    lines.append(f'<p class="dates">{day_label(cycle.start)} to {day_label(cycle.last)}</p>')
     lines.append("</div>")
     return "\n".join(lines)
 
@@ -277,17 +276,6 @@ def _cycle_missing(page: Page, cycle: str = "cycle") -> str:
     if any(item.what in ("plan", "cycle") for item in page.unread) or page.stage == "unreadable":
         return f"<p>The {cycle} could not be read.</p>"
     return f'<p class="no-cycle">No {cycle} is open.</p>'
-
-
-def _ended(cycle: Cycle, day: date) -> str:
-    """How the ending reads past the end: "ends today", "ended yesterday",
-    then "ended N days ago", the days counted from the end itself."""
-    past = (day - cycle.end).days
-    if past == 0:
-        return "ends today"
-    if past == 1:
-        return "ended yesterday"
-    return f"ended {past} days ago"
 
 
 def _days(cycle: Cycle) -> str:
@@ -334,11 +322,7 @@ def _states(deliverables: tuple[Deliverable, ...]) -> str:
 def _footer(project: Project) -> str:
     lines = ['<p><a href="https://github.com/NapkinStack">NapkinStack</a></p>']
     if project.commit and _COMMIT_RE.fullmatch(project.commit):
-        shown = _escape(project.commit[:8])
-        if project.url and project.url.startswith("https://"):
-            href = _escape(f"{project.url}/commit/{project.commit}")
-            lines.append(f'<p><a href="{href}">{shown}</a></p>')
-        else:
-            lines.append(f"<p>{shown}</p>")
+        link = forge_link(project, f"commit/{project.commit}", project.commit[:8])
+        lines.append(f"<p>{link}</p>")
     lines.append('<p class="updates">This page does not update itself.</p>')
     return "\n".join(["<footer>", *lines, "</footer>"])

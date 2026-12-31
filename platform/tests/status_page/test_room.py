@@ -1,7 +1,7 @@
 """Room and reading: what Overview no longer draws, the board's columns, the loom's width."""
 
 import re
-from datetime import date, datetime
+from datetime import date, timedelta, datetime
 
 import page_builders as build
 from page_css import CSS
@@ -12,7 +12,7 @@ from napkinstack.status_page.render import render
 from napkinstack.status_page.who_tab import who_tab
 
 CYCLE = build.cycle(
-    number=1, name="The spike", file="c/1.md", start=date(2026, 1, 1), end=date(2026, 1, 28), day=3, length=28
+    number=1, name="The spike", file="c/1.md", start=date(2026, 1, 1), end=date(2026, 1, 29), day=3, length=28
 )
 
 
@@ -68,7 +68,7 @@ def test_the_board_key_takes_the_state_s_tint():
 
 def widest(days):
     cycle = build.cycle(
-        number=1, name="c", file="c.md", start=date(2026, 1, 1), end=date(2026, 1, days), day=1, length=days
+        number=1, name="c", file="c.md", start=date(2026, 1, 1), end=date(2026, 1, 1) + timedelta(days=days), day=1, length=days
     )
     work = build.work(
         (),

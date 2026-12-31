@@ -14,7 +14,7 @@ def overview_page() -> Page:
         build.deliverable(
             f"D{n}",
             s,
-            "acme-marc[bot]",
+            "acme-milo[bot]",
             title="A title long enough to wrap in the column",
             pull_request=100 + n if s is State.REVIEW else None,
         )
@@ -30,7 +30,7 @@ def overview_page() -> Page:
         for n in range(12)
     )
     cycle = build.cycle(
-        name="Now", file="cycles/now.md", start=date(2026, 12, 15), end=date(2026, 12, 28), length=13
+        name="Now", file="cycles/now.md", start=date(2026, 12, 15), end=date(2026, 12, 29), length=14
     )
     project = build.project(url="https://example.org/acme/acme", read_at=datetime(2026, 12, 20, 9, 0))
     return build.page(items, lots, project=project, cycle=cycle, needs=())

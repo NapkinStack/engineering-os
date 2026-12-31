@@ -129,7 +129,7 @@ def test_work_with_no_holder_is_listed_apart():
 
 def test_today_is_drawn_only_inside_the_cycle():
     lanes, threads = [lane("ada", "D1")], [thread("D1")]
-    assert 'class="today"' in who_tab(page(lanes, threads, today=12))
+    assert 'class="today"' in who_tab(page(lanes, threads, today=11))
     assert 'class="today"' not in who_tab(page(lanes, threads, today=20))
 
 
@@ -185,7 +185,7 @@ def test_the_lane_takes_no_class_of_the_lot_cards():
 def test_the_days_are_dated_above_the_lanes():
     html = who_tab(page([lane("ada", "D1")], [thread("D1")], today=7))
     axis = html[html.index('class="axis"') : html.index('class="lane"')]
-    assert ">5 Jan</text>" in axis and ">12 Jan</text>" in axis and ">Today</text>" in axis
+    assert ">5 Jan</text>" in axis and ">11 Jan</text>" in axis and ">Today</text>" in axis
 
 
 def test_today_is_not_named_outside_the_cycle():
@@ -193,7 +193,7 @@ def test_today_is_not_named_outside_the_cycle():
 
 
 def test_today_reads_inside_the_drawing_on_the_last_day():
-    html = who_tab(page([lane("ada", "D1")], [thread("D1")], today=12))
+    html = who_tab(page([lane("ada", "D1")], [thread("D1")], today=11))
     assert re.search(r'<text class="now" x="\d+" y="\d+" text-anchor="end">Today', html)
 
 
@@ -211,3 +211,9 @@ def test_the_table_says_each_state_in_words():
     found = who_tab(page([lane("ada", "D1", "D2")], threads))
     assert '<th scope="col">State</th>' in found
     assert "<td>In review</td>" in found and "<td>In progress</td>" in found
+
+
+def test_the_first_day_after_the_cycle_is_not_drawn():
+    """`end` is the first day the cycle is over: seven days, the last one the 11th."""
+    html = who_tab(page([lane("ada", "D1")], [thread("D1")], today=12))
+    assert ">Today" not in html and "11 Jan" in html and "12 Jan" not in html

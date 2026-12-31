@@ -13,7 +13,7 @@ ACME = build.project(
     url="https://github.com/example/acme", commit="abc", read_at=datetime(2026, 12, 20, 9, 0)
 )
 NOW = build.cycle(
-    name="Third", file="cycles/3.md", start=date(2026, 12, 15), end=date(2026, 12, 28), length=13
+    name="Third", file="cycles/3.md", start=date(2026, 12, 15), end=date(2026, 12, 29), length=14
 )
 ITEM = build.deliverable("D1", title="Title")
 
@@ -69,7 +69,7 @@ def test_only_the_piles_on_the_shelf_have_a_card() -> None:
 
 def test_the_card_of_the_current_cycle_says_its_planned_dates_counts_and_file() -> None:
     assert cards(shelf())[0][1] == (
-        "<h3>Third</h3><p>15 Dec to 28 Dec, 13 days, in progress</p><p>1 other</p>"
+        "<h3>Third</h3><p>15 Dec to 28 Dec, 14 days, in progress</p><p>1 other</p>"
         '<p><a href="https://github.com/example/acme/blob/abc/cycles/3.md">Cycle file</a></p>'
     )
 

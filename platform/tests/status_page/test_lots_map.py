@@ -120,11 +120,11 @@ def test_every_state_has_its_own_drawing_hidden_from_a_screen_reader():
 @pytest.mark.parametrize(
     ("states", "holders", "title", "shown"),
     [
-        (["progress", "done"], ["Marc", "Marc"], "Marc", "Marc"),
-        (["progress"] * 3, ["Marc", "Bea", "Kit"], "Bea, Kit, Marc", "Bea +2"),
-        (["progress"] * 2, ["acme-marc[bot]", "acme-nora[bot]"], "acme-marc[bot], acme-nora[bot]", "marc +1"),
+        (["progress", "done"], ["Milo", "Milo"], "Milo", "Milo"),
+        (["progress"] * 3, ["Milo", "Bea", "Kit"], "Bea, Kit, Milo", "Bea +2"),
+        (["progress"] * 2, ["acme-milo[bot]", "acme-nell[bot]"], "acme-milo[bot], acme-nell[bot]", "milo +1"),
         (["progress"], ["acme-<b>[bot]"], "acme-<b>[bot]", "<b>"),
-        (["done", "accepted"], ["Marc", "Bea"], None, None),
+        (["done", "accepted"], ["Milo", "Bea"], None, None),
     ],
     ids=["once", "counted by name", "short", "hostile", "delivered names no one"],
 )
@@ -136,16 +136,16 @@ def test_who_has_the_work_still_to_do(states, holders, title, shown):
 @pytest.mark.parametrize(
     ("holder", "project", "shown"),
     [
-        ("acme-marc[bot]", "Acme", "marc"),
-        ("ACME-Marc[bot]", "acme", "Marc"),
-        ("Acme-marc", "ACME", "marc"),
-        ("Marc", "Acme", "Marc"),
-        ("acme-acme-marc", "acme", "acme-marc"),
+        ("acme-milo[bot]", "Acme", "milo"),
+        ("ACME-Milo[bot]", "acme", "Milo"),
+        ("Acme-milo", "ACME", "milo"),
+        ("Milo", "Acme", "Milo"),
+        ("acme-acme-milo", "acme", "acme-milo"),
         ("acme-", "acme", "acme-"),
         ("acme-[bot]", "Acme", "acme-"),
         ("[bot]", "Acme", "[bot]"),
-        ("-marc", "", "-marc"),
-        ("acme-marc[bot]", "", "acme-marc"),
+        ("-milo", "", "-milo"),
+        ("acme-milo[bot]", "", "acme-milo"),
     ],
 )
 def test_a_holder_reads_short_and_never_as_nothing(holder, project, shown):

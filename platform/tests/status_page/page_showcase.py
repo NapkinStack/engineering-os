@@ -23,7 +23,7 @@ LONG = "Meetings, notes and everything that follows them across the whole team a
 NEED = "D1 \u2014 decider: "
 ACME = build.project(url="https://example.org/acme/acme", commit="abcdef0", read_at=datetime(2026, 12, 20, 9))
 CYCLE = build.cycle(
-    number=4, name="Now", file="c/4.md", start=date(2026, 12, 15), end=date(2026, 12, 28), day=6, length=14
+    number=4, name="Now", file="c/4.md", start=date(2026, 12, 15), end=date(2026, 12, 29), day=6, length=14
 )
 # The state of the one deliverable of each lot; the lot `waiting` comes after `free`.
 STATES = [state for state in State if state is not State.WAITING]
@@ -35,7 +35,7 @@ def full() -> Page:
         build.deliverable(
             f"D{no}",
             state,
-            {State.REVIEW: "acme-a-very-long-name[bot]", State.PROGRESS: "acme-nora[bot]"}.get(state),
+            {State.REVIEW: "acme-a-very-long-name[bot]", State.PROGRESS: "acme-nell[bot]"}.get(state),
             title=LONG if state is State.REVIEW else f"Title {no}",
             pull_request=100 + no if state is State.REVIEW else None,
             criteria=("A criterion", None),
@@ -54,7 +54,7 @@ def full() -> Page:
     asked = [build.deliverable(f"D{80 + no}", State.REVIEW, "zoe", pull_request=180 + no) for no in range(6)]
     late = [
         build.deliverable("D20", title="Held back"),
-        build.deliverable("D21", State.PROGRESS, "acme-nora[bot]", title="Early", after=("D20",)),
+        build.deliverable("D21", State.PROGRESS, "acme-nell[bot]", title="Early", after=("D20",)),
         build.deliverable("D22", title="Far"),
     ]
     lots += [

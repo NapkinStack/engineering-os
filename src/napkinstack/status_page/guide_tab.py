@@ -25,7 +25,7 @@ _INVENTED_CYCLE = Cycle(
     name="Alpha",
     file="cycles/alpha.yaml",
     start=date(2026, 12, 1),
-    end=date(2026, 12, 14),
+    end=date(2026, 12, 15),
     day=1,
     length=14,
 )
@@ -113,7 +113,7 @@ _NOTES = (
 
 
 # The hand-drawn leader lines, one per note, from the note's first line to the mark
-# beside its part. Drawn in the fixed box of `.annotated` at its wide width (style.css).
+# beside its part. Drawn in the fixed box of `.annotated` at its wide width (style/guide.css).
 _LEADERS = (
     "M224 12C242 13 244 47 252 82S264 141 281 143",
     "M712 13C684 11 678 48 668 84S642 137 620 138",

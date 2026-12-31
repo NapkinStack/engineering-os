@@ -150,8 +150,8 @@ def test_the_four_track_names_stand_once_above_the_rows():
     ("holder", "title", "shown", "pull_request", "number"),
     [
         (None, None, "", None, ""),
-        ("Sam", "Sam", "Sam", 1915, "#1915"),
-        ("acme-marc[bot]", "acme-marc[bot]", "marc", None, ""),
+        ("Sal", "Sal", "Sal", 1915, "#1915"),
+        ("acme-milo[bot]", "acme-milo[bot]", "milo", None, ""),
         ("[bot]", "[bot]", "[bot]", None, ""),
         ("acme-", "acme-", "acme-", None, ""),
         ("acme-<i>[bot]", "acme-<i>[bot]", "<i>", None, ""),
@@ -264,9 +264,9 @@ def test_a_broken_lot_graph_is_said_and_the_list_stands(lots, message):
 
 
 def test_every_text_read_is_escaped_and_no_inline_style_is_written():
-    one = item(title="<b>bold</b>", holder="<i>Sam</i>", pull_request=1)
+    one = item(title="<b>bold</b>", holder="<i>Sal</i>", pull_request=1)
     markup = plan_tab(build.page([one], [lot("<L>", "D1", name="&Name")]))
-    for raw in ("<b>", "<i>Sam", "<L>", "&Name", "style="):
+    for raw in ("<b>", "<i>Sal", "<L>", "&Name", "style="):
         assert raw not in markup
     text = read(markup).text
     assert "<b>bold</b>" in text and "<L>&Name" in text

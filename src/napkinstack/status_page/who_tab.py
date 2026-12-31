@@ -82,10 +82,10 @@ def _partial(page: Page) -> str:
 def _grid(cycle: Cycle, work: Work, today: date) -> _Grid:
     """The cycle's days, both ends included, widened to hold any work outside them."""
     firsts = [t.first for t in work.threads if t.first] + [cycle.start]
-    lasts = [t.last for t in work.threads if t.last] + [cycle.end]
+    lasts = [t.last for t in work.threads if t.last] + [cycle.last]
     days = (max(lasts) - min(firsts)).days + 1
     width = max(_DAY_MIN, min(_DAY_MAX, _GRID // days))
-    return _Grid(min(firsts), days, width, today if cycle.start <= today <= cycle.end else None)
+    return _Grid(min(firsts), days, width, today if cycle.start <= today <= cycle.last else None)
 
 
 def _day(day: date | None) -> str:

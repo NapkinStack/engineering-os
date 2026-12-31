@@ -290,9 +290,10 @@ APART = (State.DEFERRED, State.DROPPED)
         ((FREE, FREE), -3, date(2026, 11, 28), "0 of 2 delivered, starts 1 Dec 2026"),
         ((), 0, date(2026, 11, 30), "0 of 0 delivered, starts 1 Dec 2026"),
         ((), 13, date(2026, 12, 13), "0 of 0 delivered, day 13 of 14"),
-        ((DONE,) * 3, 36, date(2026, 12, 14), "All 3 delivered, ends today"),
-        ((), 36, date(2026, 12, 15), "0 of 0 delivered, ended yesterday"),
-        ((), 36, date(2027, 1, 16), "0 of 0 delivered, ended 33 days ago"),
+        ((), 14, date(2026, 12, 14), "0 of 0 delivered, day 14 of 14"),
+        # `end` is the first day the cycle is over, as nstack's own words count it.
+        ((DONE,) * 3, 15, date(2026, 12, 15), "All 3 delivered, over since 15 Dec 2026"),
+        ((), 47, date(2027, 1, 16), "0 of 0 delivered, over since 15 Dec 2026"),
         ((DONE, UNKNOWN), 6, date(2026, 12, 6), "1 of 2 delivered, 1 not read, day 6 of 14"),
         ((FREE, UNKNOWN), 6, date(2026, 12, 6), "0 of 2 delivered, 1 not read, day 6 of 14"),
         ((UNKNOWN, UNKNOWN), 6, date(2026, 12, 6), "Deliveries not read, day 6 of 14"),

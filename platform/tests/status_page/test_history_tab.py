@@ -14,7 +14,7 @@ from napkinstack.status_page.render import render
 FORGE = "https://github.com/example/acme"
 SHA = "abcdef0123456789"
 ACME = build.project(url=FORGE, commit=SHA)
-NOW = build.cycle(number=23, name="Second pass", start=date(2026, 12, 15), end=date(2026, 12, 28), day=14)
+NOW = build.cycle(number=23, name="Second pass", start=date(2026, 12, 15), end=date(2026, 12, 29), day=14)
 DONE, ACCEPTED, DEFERRED, FREE, UNKNOWN = (
     State.DONE,
     State.ACCEPTED,
@@ -220,7 +220,7 @@ DEC_1, DEC_14 = date(2026, 12, 1), date(2026, 12, 14)
     ("fields", "dates", "days"),
     [
         ({"start": DEC_1, "end": DEC_1, "ended_on": DEC_1}, "1 Dec", "1 day"),
-        ({"ended_on": None}, "1 Nov to 14 Nov", "13 days"),  # the planned end is the day after
+        ({"ended_on": None}, "1 Nov to 14 Nov", "14 days"),  # the planned end is the day after
         (
             {"start": date(2025, 12, 28), "end": date(2026, 1, 10), "ended_on": date(2026, 1, 10)},
             "28 Dec 2025 to 10 Jan 2026",
