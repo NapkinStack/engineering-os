@@ -13,7 +13,8 @@ Positioning and vocabulary: [`PRODUCT.md`](PRODUCT.md) §1.
 
 ## Start with your agent
 
-Paste this to your coding agent, opened in an empty folder, with your idea at the end:
+You need [uv](https://docs.astral.sh/uv/) and git. Paste this to your coding agent, opened in an empty folder,
+with your idea at the end:
 
 ```text
 Build this with nstack (if the command is missing: uv tool install napkinstack --with-executables-from pre-commit).
