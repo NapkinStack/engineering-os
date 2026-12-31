@@ -117,6 +117,57 @@ or the first release carrying the fix — `nstack update --ref vX.Y.Z`.
   updates every page concerned, diagrams and their legends included.
 - **Definition of Done**: [the pull request template](.github/pull_request_template.md).
 
+## Changing what guides an agent
+
+The kernel, a playbook, the handbook, a command's output: a sentence there is worth what it makes
+an agent do, and its author is the worst judge of that. This is for a change meant to alter what
+an agent **does**. An error of fact is corrected where it stands, with none of this.
+
+```mermaid
+flowchart LR
+    N["1 · The failure seen,<br/>with its trace"]:::think --> F["2 · What exists, what others<br/>measured, one page of decisions"]:::think
+    F --> C["3 · Challenged by someone<br/>who did not write it"]:::other
+    C --> Q{"Resident text, or<br/>an effect claimed?"}:::think
+    Q -- no --> W["The change, saying<br/>that no run measured it"]:::done
+    Q -- yes --> R["4 · Rules fixed, baseline,<br/>then the same runs after"]:::run
+    R --> K["5 · Kept or set aside,<br/>figures in the row"]:::done
+
+    classDef think fill:#374151,color:#fff
+    classDef other fill:#1e3a8a,color:#fff
+    classDef run fill:#1f2937,color:#fff
+    classDef done fill:#065f46,color:#fff
+```
+
+**Legend** — light grey: the author's reasoning · blue: another person or agent · dark grey:
+runs of an agent, which cost money · green: what enters the pull request.
+
+1. **The failure.** What an agent did, on which task, with the trace that shows it. No trace, no
+   change.
+2. **The frame**, one page, a plan like any other (`docs/governance/plans/`, deleted at the merge):
+   - who already says it, and why it was written: the register's row, `git log -S '<the sentence>'`;
+     nothing is removed before its reason is understood;
+   - what was measured elsewhere, each source opened, the evidence against included;
+   - each decision, its reason, and what would change it; the questions that are a maintainer's.
+3. **The challenge.** Someone else forms their own view of the failure before reading the frame,
+   then reads it.
+4. **The runs**, when the change adds text every session loads, or when the pull request claims
+   an effect. Written down before the first run: what is measured, on the final state of the
+   project; how many runs with and without the change; when to stop, what is kept, what is
+   dropped; the cost cap, a maintainer's to accept. The situations that decide are written by
+   someone else and never read by the author. The version without the change runs first: when it
+   already succeeds, the change is not needed.
+5. **The record.** The register's row says kept or set aside, the figures, the model, the cost,
+   and what the runs do not show. Without runs, it says so: *no run has measured what this changes*.
+
+What the first use taught (D450 to D460, about two dollars of runs):
+
+- Three runs of a situation prove nothing. Ten against ten show only a large effect; a smaller one
+  is *not shown*, which is not *no effect*.
+- *The agent opened the page* is not a success: measure what it left behind. In 28 runs, eleven of
+  the thirteen playbooks were never opened, and some of their gestures were made all the same.
+- One change per measured version. The version kept held three, and the share of each is unknown.
+- A result holds for the model that ran: check that a larger one is not harmed.
+
 ## Adding a forge
 
 The method works off GitHub. The hold, the attested record, the plan and the fitness functions
