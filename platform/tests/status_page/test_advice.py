@@ -225,6 +225,15 @@ def test_an_unnamed_size_later_than_the_named_one_may_change_the_answer():
     assert _verdicts([*named, *later])["budget-out-of-step"].findings is None
 
 
+def test_a_later_unnamed_check_of_a_pull_request_already_counted_adds_none():
+    over = [_run(n, f"c{n}", n, lines=500) for n in (1, 2, 3)]
+    again = [_run(None, f"c{n}", 10 + n, lines=500) for n in (1, 2, 3)]
+    assert _verdicts([*over, *again])["budget-out-of-step"].findings == ()
+    within = [_run(n, f"c{n}", n) for n in range(1, 6)]
+    sizeless = [_run(None, f"c{n}", 10 + n, budget=False) for n in range(1, 6)]
+    assert _verdicts([*within, *sizeless])["budget-out-of-step"].findings == ()
+
+
 def test_unnamed_checks_out_of_the_period_or_the_last_twenty_are_not_said():
     verdict = _verdicts([_run(None, "a", -5), _run(None, "a", 24 * 40)])["repeated-checks"]
     assert (verdict.findings, verdict.unread) == ((), ())

@@ -160,7 +160,8 @@ def _over_budget(
             not_read += 1
         else:
             read.append(Over(pull, last.commit, last.budget))
-        until = period[1] if last is None else last.at
+        # One over its budget, or whose size is not read, is counted already: nothing later adds to it.
+        until = period[1] if last is None or last.budget is None or _exceeds(last.budget) else last.at
         counted.update((run.commit, max(until, counted.get(run.commit, until))) for run in checks)
     over = tuple(item for item in read if _exceeds(item.budget))
     # Behind twenty pull requests checked later, an unnamed check is not among the last ones.
@@ -176,8 +177,11 @@ def _over_budget(
     may_exceed = {
         run.commit
         for run in unnamed
-        if (run.budget is None or _exceeds(run.budget))
-        and (run.commit not in counted or run.at > counted[run.commit])
+        if (
+            run.commit not in counted
+            if run.budget is None
+            else _exceeds(run.budget) and (run.commit not in counted or run.at > counted[run.commit])
+        )
     }
     return (None if len(over) + not_read + len(may_exceed) >= _OVER else ()), unread
 
