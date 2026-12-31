@@ -16,9 +16,10 @@ CACHES = ("actions/cache@", "actions/cache/restore@")
 
 
 def writes(permissions) -> bool:
+    """Permissions written nowhere are the repository's default, which may write."""
     if isinstance(permissions, dict):
         return "write" in permissions.values()
-    return permissions == "write-all"
+    return permissions != "read-all"
 
 
 def restoring(workflow: dict) -> list[str]:
@@ -46,6 +47,9 @@ def test_a_job_that_can_write_restores_no_cache(path):
     ({"issues": "write"}, {"uses": "astral-sh/setup-uv@x"}, True),
     ("write-all", {"uses": "actions/cache@x"}, True),
     ({"issues": "write"}, {"uses": "astral-sh/setup-uv@x", "with": {"enable-cache": False}}, False),
+    (None, {"uses": "astral-sh/setup-uv@x"}, True),
+    ("read-all", {"uses": "astral-sh/setup-uv@x"}, False),
+    ({}, {"uses": "astral-sh/setup-uv@x"}, False),
     ({"contents": "read"}, {"uses": "astral-sh/setup-uv@x"}, False),
 ])
 @pytest.mark.parametrize("level", ["job", "workflow"])

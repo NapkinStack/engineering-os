@@ -584,9 +584,11 @@ proportionate to the risk (§6).
 **A job whose token can write restores no cache.** GitHub shares a branch's caches between its
 workflows and does not verify what they hold; what `Module checks` runs, your code and its
 dependencies, can write there. So the two delivered jobs that install the engine with such a token,
-the pull request's judge and *Plan on the forge*, set `enable-cache: false` on `setup-uv`; the
-others keep the cache. Do the same in a workflow of your own that writes or publishes. No check
-reads it.
+the pull request's judge and *Plan on the forge*, set `enable-cache: false` on `setup-uv`. The
+others keep the cache, for speed: a poisoned one could still make a check that only reads pass, which
+is one more reason a pull request waits for an approval. A self-hosted runner that outlives its jobs
+keeps uv's cache on its own disk, whatever this setting says: use one made anew for each job. Do the
+same in a workflow of your own that writes or publishes. No check reads it.
 
 **Feedback time is a quality property.** A thirty-minute CI is a CI people work around,
 launch at the end of the day, and whose results they ignore. Feedback time is a tracked

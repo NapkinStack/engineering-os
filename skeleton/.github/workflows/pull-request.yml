@@ -74,7 +74,7 @@ jobs:
 
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          # This job writes the required status: it restores nothing another run left (07-governance.md §8).
+          # This job writes the required status: it restores no Actions cache (07-governance.md §8).
           enable-cache: false
 
       - name: NapkinStack, the project version
