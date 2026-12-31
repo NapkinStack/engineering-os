@@ -49,6 +49,8 @@ task:
 - **before a wait longer than the prompt cache lives** — a review, a run, the decider's answer:
   past the cache's life the whole context is paid again at the next turn, so a large context
   that waits costs most, and the restart loses nothing the wait would not;
+- **once an update of NapkinStack is merged**, budget or not: an open session keeps the kernel and
+  the playbooks it read before it;
 - or when the person asks.
 
 **Tell your person.** A session cannot restart itself: the person, or a coordinator, opens the

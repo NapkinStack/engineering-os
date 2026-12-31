@@ -475,10 +475,10 @@ def test_a_failed_reapply_is_said_with_its_command(tmp_path, monkeypatch, capsys
     sandbox: a reapply that fails is a WARNING naming the command, never silence."""
     real = project._git
 
-    def failing(root, *args):
+    def failing(root, *args, **options):
         if args[:2] == ("sparse-checkout", "reapply"):
             return subprocess.CompletedProcess(args, 1, "", "error: file held open")
-        return real(root, *args)
+        return real(root, *args, **options)
 
     subprocess.run(["git", "init", "-q", "-b", "main"], cwd=tmp_path, check=True)
     for key, value in (("user.name", "P"), ("user.email", "p@example.com"), ("core.sparseCheckout", "true")):
