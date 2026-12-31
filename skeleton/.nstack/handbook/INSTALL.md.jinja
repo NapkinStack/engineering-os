@@ -113,6 +113,17 @@ An agent passes its session — `nstack update --session <its identifier>` — a
 carries the trailer every commit of an agent carries (`AGENTS.md`, *Identity*). In an agent's run
 (`nstack agent run`), `update` without it refuses before it writes anything.
 
+**What it changes here is said by the command, and kept in its commit**: for every version crossed,
+the *In your project* and *Migration* of the framework's `CHANGELOG.md`, the oldest first, with the
+address of the whole file, engine included. Do what the *Migration* leaves to this project before
+the merge, or as it says. Later, `git log --grep 'NapkinStack v.* -> '` finds the text again, with no
+network. Where the file could not be read, the address alone is said and the update is laid all the
+same. A commit you finish by hand, after a conflict or a hook's refusal, takes the same text with the
+`--file` its Action gives.
+
+**A session already open keeps the rules it read when it opened.** Once the update is merged, each
+one stops at its next work boundary and a new one takes over (`.nstack/playbooks/pause-and-resume.md`).
+
 **When: at a cycle's boundary** — close the cycle, take the update, then accept the next one.
 Upgrading mid-cycle changes the judge while a cycle is being judged.
 

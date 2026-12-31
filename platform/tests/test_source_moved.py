@@ -95,7 +95,9 @@ def test_an_update_reads_and_writes_the_new_address(tmp_path, monkeypatch, forge
     assert done.returncode == 0, done.stdout + done.stderr
     assert project.answer(root, "_src_path") == form.format(NOW)
     assert f"_src_path: {form.format(FORMER)} -> {form.format(NOW)}" in done.stdout, done.stdout
-    assert FORMER not in done.stdout.replace(form.format(FORMER) + " ->", ""), done.stdout
+    # What the versions crossed changed is quoted before (D461), and v0.52.0 names the former address there.
+    result = done.stdout[done.stdout.index("Branch nstack/update-HEAD: "):]
+    assert FORMER not in result.replace(form.format(FORMER) + " ->", ""), done.stdout
     # One commit on the update's branch, on main as it was: nothing of the way there is left.
     assert git(root, "rev-parse", "main") == base == git(root, "rev-parse", "HEAD^")
     assert git(root, "branch", "--show-current") == "nstack/update-HEAD"
@@ -126,7 +128,8 @@ def test_a_mirror_is_kept_by_an_update(tmp_path, monkeypatch, forge):
     root = made(tmp_path, "v0.51.0", mirror, monkeypatch)
     done = nstack(root, forge, "update", "--ref", "HEAD")
     assert done.returncode == 0, done.stdout + done.stderr
-    assert project.answer(root, "_src_path") == mirror and "_src_path:" not in done.stdout
+    assert project.answer(root, "_src_path") == mirror
+    assert "_src_path:" not in done.stdout[done.stdout.index("Branch nstack/update-HEAD: "):], done.stdout
 
 
 def test_an_update_that_fails_leaves_the_project_as_it_was(tmp_path, monkeypatch, forge):
