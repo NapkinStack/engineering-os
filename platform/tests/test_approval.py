@@ -222,12 +222,14 @@ def test_a_squash_keeps_its_session_above_the_co_authors_and_a_committer_counts(
     ({"approval": "agent"}, ("alice",), "**Start** command: `x`", False)])
 def test_doctor_says_that_no_start_command_is_named_and_never_counts_it(tmp_path, capsys, answers, authors, rules, said):
     """#840: learned until then with a change already waiting for its verifier."""
+    import os
     import subprocess
 
+    env = {key: value for key, value in os.environ.items() if not key.startswith(("GIT_AUTHOR_", "GIT_COMMITTER_"))}
     subprocess.run(["git", "init", "-q", "--initial-branch=main"], cwd=tmp_path, check=True)
     for author in authors:
         subprocess.run(["git", "-c", f"user.name={author}", "-c", f"user.email={author}@users.noreply.github.com",
-                        "commit", "-q", "--allow-empty", "-m", "x\n\nAgent-Session: s"], cwd=tmp_path, check=True)
+                        "commit", "-q", "--allow-empty", "-m", "x\n\nAgent-Session: s"], cwd=tmp_path, check=True, env=env)
     if rules:
         (tmp_path / "docs/project/rules").mkdir(parents=True)
         (tmp_path / "docs/project/rules/coordination.md").write_text(rules + "\n", encoding="utf-8")
