@@ -407,12 +407,14 @@ def test_a_command_that_runs_and_breaks_is_not_said_stopped(served: Any) -> None
     one.wait()
     one.wait()
     said = "The page could not be made. The command's terminal says why."
+    one.tab.locator(".needs-card + .unread-line", has_text=said).wait_for()
     assert one.tab.inner_text(".needs-card + .unread-line") == one.tab.inner_text(SAID) == said
     # Then it stops: the remedy is no longer in its terminal.
     one.tab.unroute("**/*")
     one.tab.route("**/*", lambda route: route.abort())
     one.wait(60)
     said = "The command has stopped. Run it again to go on."
+    one.tab.locator(".needs-card + .unread-line", has_text=said).wait_for()
     assert one.tab.inner_text(".needs-card + .unread-line") == one.tab.inner_text(SAID) == said
 
 
@@ -442,8 +444,8 @@ def test_an_answer_that_comes_once_paused_changes_nothing(served: Any) -> None:
     one.tab.wait_for_function(serving.STILL)  # an answer waits for what moves: nothing else holds this one
     one.tab.unroute("**/*")
     one.tab.route("**/*", kept.append)
-    one.wait()
-    one.tab.wait_for_timeout(100)
+    with one.tab.expect_request("**/*"):
+        one.wait()
     one.tab.click(LINE)
     one.page = serving.later(serving.having(one.page, D1=State.DONE))
     ((route),) = kept

@@ -17,9 +17,10 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from ipaddress import IPv4Address, ip_address
 from typing import Any
 
-from .kept import Late, answered, current, keep_forge, keep_plan
-from .model import Reading
+from .kept import PARTS, Late, answered, current, keep_forge, keep_plan
+from .model import Reading, Unread
 from .read import ForgeAnswer, PlanAnswer
+from .sources.forge import MERGED, Forge
 from .sources.plan import Plan
 
 # Seconds from the end of one reading to the start of the next.
@@ -111,8 +112,9 @@ class Live:
             try:
                 answer = self._ask_forge(self._said[0])
             except Exception:
-                self._forge.read(started, self._clock(), refused=True)
-                raise
+                # A defect here, said in the terminal; for the page, a forge that did not answer.
+                traceback.print_exc()
+                answer = _no_forge(self._said[0])
             self._forge.read(started, self._clock(), answer.refused)
             self._asked, late = keep_forge(self._asked, answer)
             self._note(answered(self._asked), late)
@@ -131,6 +133,12 @@ class Live:
                 self._reads[what] = replace(last, reason=reasons[what])
             else:
                 self._reads[what] = Reading(what, self._now())
+
+
+def _no_forge(plan: Plan | None) -> ForgeAnswer:
+    lost = tuple(Unread(what, "reading failed") for what in PARTS)
+    forge = Forge(None, None, None, lost) if current(plan) is not None else None
+    return ForgeAnswer(forge, None, tuple(item for item in lost if item.what == MERGED))
 
 
 def _about(plan: Plan | None) -> tuple[str | None, str | None]:

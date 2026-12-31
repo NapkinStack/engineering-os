@@ -139,15 +139,22 @@ def test_when_it_stops_the_port_closes_before_the_reading_is_waited_for() -> Non
 
 def test_a_visitor_who_leaves_midway_is_not_said_in_the_terminal(monkeypatch, capsys) -> None:
     ended, handle = threading.Event(), server._Server.handle_error
+    taken, take = threading.Event(), server._Server.process_request
+
+    def accepted(*args) -> None:
+        take(*args)
+        taken.set()
 
     def noted(*args) -> None:
         handle(*args)
         ended.set()
 
     monkeypatch.setattr(server._Server, "handle_error", noted)
+    monkeypatch.setattr(server._Server, "process_request", accepted)
     port = urlsplit(_served("127.0.0.1")[0]).port
     visitor = socket.create_connection(("127.0.0.1", port), 5)
     visitor.sendall(b"GET / HTTP/1.1\r\nHost")
+    assert taken.wait(5)
     visitor.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0))  # closed by a reset
     visitor.close()
     assert ended.wait(5)

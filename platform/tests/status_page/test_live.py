@@ -7,6 +7,7 @@ import subprocess
 import sys
 import threading
 import time
+from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -16,7 +17,9 @@ import pytest
 
 from napkinstack import cli
 from napkinstack.status_page import command
+from napkinstack.status_page import live as live_module
 from napkinstack.status_page import read as read_module
+from napkinstack.status_page.kept import PARTS
 from napkinstack.status_page.live import FORGE, HERE, LONGEST, PLAN, Live
 from napkinstack.status_page.model import Unread
 from napkinstack.status_page.read import ForgeAnswer
@@ -25,6 +28,7 @@ from napkinstack.status_page.sources.plan import Plan
 from napkinstack.status_page.sources.plan_cycles import Cycle
 
 START = datetime(2026, 1, 7, tzinfo=UTC)
+CYCLE = Cycle(1, "one", "", None, "accepted", date(2026, 1, 1), date(2026, 1, 9), None, None, (), (), None)
 REFUSED = ForgeAnswer(merged_unread=(Unread("merged pull requests", "no answer"),))
 
 
@@ -117,13 +121,30 @@ def test_a_forge_that_refuses_is_asked_less_and_less_then_as_before() -> None:
     assert "forge" in project.after(FORGE)
 
 
-def test_a_forge_that_breaks_is_asked_less_too() -> None:
+def test_a_forge_that_breaks_is_said_and_asked_less_too(capsys) -> None:
     project = Project()
-    ask, project.live._ask_forge = project.live._ask_forge, lambda plan: ask(plan) and 1 // 0
+    project.answer = ForgeAnswer(None, ())
+    project.after(FORGE)
+    ask = project.live._ask_forge
+    project.live._ask_forge = lambda plan: ask(plan) and 1 // 0
     assert "forge" in project.after(FORGE)
-    assert project.live._page is None
+    assert "ZeroDivisionError" in capsys.readouterr().err
+    assert project.shown[1] == () and project.shown[2]["merged pull requests"][1] == "reading failed"
     assert "forge" not in project.after(2 * FORGE - 1)
     assert "forge" in project.after(HERE)
+
+
+def test_a_forge_that_breaks_after_another_cycle_is_said_not_read() -> None:
+    project, given = Project(), []
+    draw = project.live._draw
+    project.live._draw = lambda plan, forge, reads: given.append(forge) or draw(plan, forge, reads)
+    project.live._ask_forge = lambda plan: 1 // 0
+    project.cycle = "two"
+    project.after(PLAN)
+    assert project.live._page is not None
+    assert [(item.what, item.reason) for item in given[0].merged_unread] == [("merged pull requests", "reading failed")]
+    open_cycle = replace(Plan("one", (), None, None, True, ()), cycles=(CYCLE,))
+    assert [item.what for item in live_module._no_forge(open_cycle).forge.unread] == list(PARTS)
 
 
 def test_an_answer_with_a_part_missing_is_a_refusal() -> None:
@@ -245,8 +266,7 @@ def test_who_is_at_work_is_said_by_the_live_page_alone(tmp_path, monkeypatch) ->
     given = []
     work = read_module.build_work
     monkeypatch.setattr(read_module, "build_work", lambda *args, now: given.append(now) or work(*args, now=now))
-    cycle = Cycle(1, "one", "", None, "accepted", date(2026, 1, 1), date(2026, 1, 9), None, None, (), (), None)
-    said = Plan("one", (cycle,), None, None, True, ()), None
+    said = Plan("one", (CYCLE,), None, None, True, ()), None
     monkeypatch.setattr(read_module, "ask_plan", lambda root: said)
     monkeypatch.setattr(read_module, "ask_forge", lambda root, plan: ForgeAnswer())
     read_module.read_page(tmp_path, START)
