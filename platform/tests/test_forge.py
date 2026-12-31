@@ -862,3 +862,45 @@ def test_init_says_who_approves_and_how_the_decider_changes_it(tmp_path, capsys,
     assert "a human code owner must approve every change (approval: human)" in out, out
     assert "only where nstack doctor does not say unguarded" in out, "off GitHub, nothing at the forge enforces it"
     assert "nstack config approval agent" in out and "07-governance.md, *Agents and approval*" in out, out
+
+
+@pytest.mark.parametrize("forge", ["github", "none"])
+def test_init_ends_on_where_the_work_starts(tmp_path, capsys, forge):
+    """An agent that ran init from the parent folder has not loaded the kernel: init says so (#834)."""
+    from napkinstack import cli
+
+    named = ["--github-repo", "acme/demo"] if forge == "github" else []
+    assert cli.main(["init", str(tmp_path / "demo"), "--project-name", "Demo", "--forge", forge, *named,
+                     "--owner-team", "alice", "--agents", "", "--source", str(ROOT), "--ref", "HEAD"]) == 0
+    last = capsys.readouterr().out.rstrip().split("\n\n")[-1]
+    assert last.startswith("Then, before any code")
+    assert str(tmp_path / "demo/AGENTS.md") in last and "nstack discover idea.md" in last
+
+
+def test_an_init_refused_does_not_say_where_the_work_starts(tmp_path, capsys):
+    from napkinstack import cli
+
+    (tmp_path / "occupied").write_text("", encoding="utf-8")
+    assert cli.main(["init", str(tmp_path), "--project-name", "Demo", "--forge", "none", "--owner-team", "alice",
+                     "--agents", "", "--source", str(ROOT), "--ref", "HEAD"]) != 0
+    assert "before any code" not in capsys.readouterr().out
+
+
+def test_the_owner_question_says_what_a_person_alone_answers():
+    import jinja2
+    import yaml
+
+    asked = yaml.safe_load((ROOT / "copier.yml").read_text(encoding="utf-8"))["owner_team"]["help"]
+    said = {forge: jinja2.Template(asked).render(forge=forge) for forge in ("none", "github")}
+    assert "for example alice" in said["none"] and "alice" not in said["github"]
+
+
+def test_an_adoption_does_not_send_its_agent_to_a_discovery(tmp_path, capsys):
+    from napkinstack import cli
+
+    source = tmp_path / "legacy"
+    source.mkdir()
+    (source / "a.txt").write_text("a\n", encoding="utf-8")
+    assert cli.main(["adopt", "start", str(source), str(tmp_path / "demo"), "--project-name", "Demo", "--forge", "none",
+                     "--owner-team", "alice", "--agents", "", "--source-template", str(ROOT), "--ref", "HEAD"]) == 0
+    assert "nstack discover" not in capsys.readouterr().out

@@ -63,9 +63,10 @@ nstack runs, `--help` says the same for the version this project pins.
 usage: nstack [-h] [--version] command ...
 
 The NapkinStack engine: it creates or adopts a project, judges it against the
-framework's rules, and carries its plan, its holds and its agents. Use nstack
-<command> --help to learn what a command is for and when; a rule's code is
-explained in .nstack/handbook/RULES.md.
+framework's rules, and carries its plan, its holds and its agents — for a team
+or a person alone, on a forge or none. Use nstack <command> --help to learn
+what a command is for and when; a rule's code is explained in
+.nstack/handbook/RULES.md.
 
 positional arguments:
   command
@@ -1176,8 +1177,8 @@ usage: nstack init [-h] [--project-name PROJECT_NAME]
 
 Creates a new project from the skeleton: files, git repository, initial commit,
 and the next steps for its forge; each answer given as an option or asked. Use
-it to start from nothing. Not for a project that already exists (use nstack
-adopt start).
+it to start from nothing, as a team or a person alone, on a forge or none. Not
+for a project that already exists (use nstack adopt start).
 
 positional arguments:
   destination           project folder, missing or empty
@@ -1195,8 +1196,9 @@ options:
                         (asked when absent)
   --owner-team OWNER_TEAM
                         owner of the foundation: organisation/team, or a user when the project has
-                        no organisation — on GitHub, never an organisation's name alone (asked
-                        when absent)
+                        no organisation — on GitHub, never an organisation's name alone; with no
+                        forge, a name for the person, in letters, digits and hyphens (asked when
+                        absent)
   --agents AGENTS       the agent tools the team uses, comma-separated — claude-code, codex,
                         gemini-cli, aider… (asked when absent; empty if not decided yet)
   --source SOURCE       template: URL or path (default: the NapkinStack repository)
@@ -1205,10 +1207,10 @@ options:
 Examples:
   # a GitHub project
   nstack init shop --project-name Shop --github-repo acme/shop --owner-team acme/core
-  # no forge yet
-  nstack init shop --forge none
+  # a person alone, no forge
+  nstack init shop --project-name Shop --forge none --owner-team alice
 
-Then, usually: nstack doctor
+Then, usually: nstack doctor, then nstack discover for an idea not framed yet
 ```
 
 ## `nstack adopt`

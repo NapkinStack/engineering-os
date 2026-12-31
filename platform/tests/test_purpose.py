@@ -157,3 +157,11 @@ def test_the_readme_lists_exactly_the_commands():
         assert re.search(rf"`(?:nstack )?{re.escape(command)}\b", table), command
     named = set(re.findall(r"`nstack ([a-z][a-z0-9-]*)", table))
     assert named <= commands, sorted(named - commands)
+
+
+def test_the_help_says_a_person_alone_with_no_forge_is_served():
+    """Read first by an agent deciding whether nstack fits its person (#834)."""
+    parsers = _parsers()
+    assert "a person alone" in " ".join(parsers[""].format_help().split())
+    init = " ".join(parsers["init"].format_help().split())
+    assert "a person alone" in init and "--forge none --owner-team alice" in init
