@@ -2,7 +2,7 @@
 
 import json
 from collections.abc import Callable
-from datetime import date
+from datetime import UTC, date, datetime
 
 import page_builders as build
 import pytest
@@ -11,7 +11,7 @@ from page_project import _base_plan, _cycle, _planned
 from napkinstack.status_page.model import Unread
 from napkinstack.status_page.sources.checks import ReadError
 from napkinstack.status_page.sources.plan import read_plan
-from napkinstack.status_page.sources.plan_cycles import Cycle, read_cycles
+from napkinstack.status_page.sources.plan_cycles import Cycle, Delivery, read_cycles
 
 NAME = "23-first-sale"
 CRITERION = "Given a plan, when it runs, then the page shows it"
@@ -204,3 +204,21 @@ NO_CYCLES = "this nstack gives no cycles, 0.53.0 or later is needed"
 def test_read_plan_carries_the_cycles_and_what_it_could_not_read_of_them(cycles, numbers, said) -> None:
     plan = read_plan(json.dumps(_base_plan() | {"cycle": None, "holds": None, "cycles": cycles}))
     assert ([item.number for item in plan.cycles], plan.unread) == (numbers, said)
+
+
+def _delivery(value: object) -> Delivery | None:
+    (cycle,), unread = read_cycles([_cycle(deliverables=[_planned("D1", "delivered", delivered=value)])])
+    assert unread == ()
+    return cycle.deliverables[0].delivered
+
+
+def test_who_recorded_a_delivery_and_when() -> None:
+    assert _delivery({"at": "2026-01-08T10:00:00Z", "person": "ada"}) == Delivery(datetime(2026, 1, 8, 10, tzinfo=UTC), "ada")
+    assert _delivery({"at": "2026-01-08T10:00:00Z", "person": None}) == Delivery(datetime(2026, 1, 8, 10, tzinfo=UTC), None)
+    assert _delivery(None) is None
+
+
+@pytest.mark.parametrize("bad", ["ada", {}, {"at": None}, {"at": "yesterday"}, {"at": "2026-01-08T10:00:00"}, {"at": "2026-01-08T10:00:00Z", "person": 4}])
+def test_a_delivery_of_another_shape_refuses_its_cycle(bad: object) -> None:
+    cycles, unread = read_cycles([_cycle(deliverables=[_planned("D1", "delivered", delivered=bad)])])
+    assert cycles == () and unread[0].what == "past cycles"

@@ -1,11 +1,10 @@
 import os
 import subprocess
-from datetime import UTC, date
 
 import pytest
 
 from napkinstack.status_page.sources import git as git_module
-from napkinstack.status_page.sources.git import read_git, read_trailers, web_url
+from napkinstack.status_page.sources.git import read_git, web_url
 
 
 def _git(root, *args, env=None, input_text=None):
@@ -255,15 +254,3 @@ def test_orphan_branch_while_main_has_a_commit_is_unread(tmp_path):
     assert result.commit is None
     assert len(result.unread) == 1
     assert result.unread[0].what == "git"
-
-
-def test_a_shallow_clone_says_its_older_trailers_are_not_here(tmp_path):
-    root = _repo(tmp_path)
-    for no in (1, 2):
-        _commit(root, f"Work\n\nDeliverable: D1\nAgent-Session: s-{no}\n", name=f"{no}.txt")
-    shallow = tmp_path / "shallow"
-    _git(tmp_path, "clone", "-q", "--depth", "1", root.as_uri(), str(shallow))
-    assert read_trailers(root, date(2024, 1, 1), UTC) == ({"D1": {"s-1", "s-2"}}, None)
-    named, unread = read_trailers(shallow, date(2024, 1, 1), UTC)
-    assert named == {"D1": {"s-2"}}
-    assert unread is not None and unread.what == "git" and "shallow" in unread.reason

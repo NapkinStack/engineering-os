@@ -139,36 +139,6 @@ class Work:
 
 
 @dataclass(frozen=True)
-class Tokens:
-    """One model's counts, the four kinds kept apart."""
-
-    model: str
-    input: int
-    output: int
-    cache_read: int
-    cache_written: int
-
-
-@dataclass(frozen=True)
-class DeliverableTokens:
-    deliverable: str
-    tokens: tuple[Tokens, ...]  # whole sessions, a shared one counted on each
-    wanted: int  # sessions
-    found: int
-    shared: tuple[str, ...]  # the other deliverables with a session in common
-
-
-@dataclass(frozen=True)
-class Ledger:
-    """The cycle's tokens, each session counted once."""
-
-    wanted: int  # sessions
-    found: int
-    tokens: tuple[Tokens, ...]  # by model, alphabetical
-    deliverables: tuple[DeliverableTokens, ...]
-
-
-@dataclass(frozen=True)
 class Unread:
     what: str
     reason: str
@@ -271,6 +241,5 @@ class Page:
     unread: tuple[Unread, ...]
     stage: str | None = None
     work: Work | None = None  # none without an open cycle
-    ledger: Ledger | None = None  # none without an open cycle
     flow: Flow | None = None  # none without a cycle, open or ended
     reads: tuple[Reading, ...] = ()  # the live page's alone

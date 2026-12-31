@@ -5,12 +5,10 @@ from __future__ import annotations
 import re
 import subprocess
 from dataclasses import dataclass
-from datetime import date, datetime, tzinfo
 from pathlib import Path
 from urllib.parse import urlsplit
 
 from ..model import Unread
-from .deliverable_lines import named_deliverables
 
 _HOST = re.compile(r"[A-Za-z0-9.-]+")
 _PATH = re.compile(r"(/[A-Za-z0-9._~+-]+)+")
@@ -119,34 +117,3 @@ def read_git(root: Path) -> Git:
         return _failed("git timed out")
     except (OSError, ValueError):
         return _failed("git unavailable")
-
-
-# Commit time, the Agent-Session trailers as git parses them, the whole message.
-_TRAILERS = "--format=%ct%x00%(trailers:key=Agent-Session,valueonly,separator=%x1f)%x00%B"
-
-
-def read_trailers(root: Path, start: date, zone: tzinfo | None) -> tuple[dict[str, set[str]], Unread | None]:
-    """The sessions named on the default branch, by deliverable, from the commits since the cycle's start.
-    Its planned end is no limit: a cycle still open works past it."""
-    failed = Unread(what="git", reason="commit trailers not read")
-    named: dict[str, set[str]] = {}
-    try:
-        commit = _resolve_branch(root)
-        if commit is None:
-            return named, None
-        shallow = None
-        if _run(root, "rev-parse", "--is-shallow-repository").stdout.strip() == "true":
-            shallow = Unread(what="git", reason="shallow clone, the older commits are not here")
-        result = _run(root, "log", "-z", "-i", "--grep=^Deliverable:", _TRAILERS, commit, "--")
-    except (subprocess.TimeoutExpired, OSError, ValueError):
-        return named, failed
-    if result.returncode != 0:
-        return named, failed
-    fields = result.stdout.split("\0")
-    for when, trailers, message in zip(fields[::3], fields[1::3], fields[2::3], strict=False):
-        if datetime.fromtimestamp(int(when), zone).date() < start:
-            continue
-        sessions = {value.strip() for value in trailers.split("\x1f")} - {""}
-        for ident in named_deliverables(message):
-            named.setdefault(ident, set()).update(sessions)
-    return named, shallow

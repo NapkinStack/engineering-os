@@ -185,12 +185,14 @@ def desired(root: Path, holders: dict[str, str] | None = None, pulls: dict[str, 
 
 def _pages(forge, path: str, stop=lambda item: False) -> list[dict]:
     """Every object a listing returns, page after page — or until `stop` says the rest is older."""
-    from napkinstack.hold import _call
+    from napkinstack.hold import Refused, _call
 
     found, page = [], 1
     while True:
         answer = _call(forge, "GET", f"{path}{'&' if '?' in path else '?'}per_page=100&page={page}")
-        if not isinstance(answer, list) or not answer:
+        if not isinstance(answer, list):  # never read as an empty listing
+            raise Refused("the answer is not a list")
+        if not answer:
             return found
         for item in answer:
             if isinstance(item, dict):

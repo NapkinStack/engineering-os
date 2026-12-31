@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
-from datetime import date
+from datetime import date, datetime
 from typing import Any
 
 from ..model import Lot, Unread
@@ -11,6 +11,14 @@ from .checks import ReadError, Source, fail, mapping, optional_string, required,
 
 SOURCE = "nstack plan --json"
 NO_CYCLES = "this nstack gives no cycles, 0.53.0 or later is needed"
+
+
+@dataclass(frozen=True)
+class Delivery:
+    """Who recorded a delivery, and when, while it stands."""
+
+    at: datetime
+    person: str | None
 
 
 @dataclass(frozen=True)
@@ -23,6 +31,7 @@ class Planned:
     state: str  # empty when nstack says null
     criteria: tuple[str | None, ...]  # None where one could not be read
     after: tuple[str, ...]
+    delivered: Delivery | None = None
 
 
 @dataclass(frozen=True)
@@ -77,6 +86,20 @@ def _nullable(obj: dict[str, Any], key: str, source: Source) -> str:
     )
 
 
+def _delivery(value: Any, source: Source) -> Delivery | None:
+    if value is None:
+        return None
+    obj = mapping(value, "deliverable delivered", source)
+    at = string(required(obj, "at", source, owner="deliverable delivered"), "delivered at", source)
+    try:
+        moment = datetime.fromisoformat(at)
+    except ValueError:
+        moment = None
+    if moment is None or moment.tzinfo is None:
+        raise fail(source, "field delivered at is not a time with its zone")
+    return Delivery(at=moment, person=optional_string(obj.get("person"), "delivered person", source))
+
+
 def _deliverable(entry: Any, source: Source) -> Planned:
     obj = mapping(entry, "deliverable", source)
     return Planned(
@@ -86,6 +109,7 @@ def _deliverable(entry: Any, source: Source) -> Planned:
         state=_nullable(obj, "state", source),
         criteria=_criteria(obj.get("acceptance", []), source),
         after=strings(obj.get("after", []), "deliverable after", source),
+        delivered=_delivery(obj.get("delivered"), source),
     )
 
 

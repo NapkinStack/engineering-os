@@ -484,15 +484,15 @@ def _work_branch(root: Path, name: str | None, ident: str, title: str, session: 
     return f"work branch {branch} created.\n      Next: git switch {branch}{aside}", branch if name else None, kept
 
 
-def _forge(root: Path, name: str | None) -> tuple[str, str, str] | None:
+def _forge(root: Path, name: str | None, token: str | None = None) -> tuple[str, str, str] | None:
     """(API, owner/name, token) when the project is on GitHub, its remote is there and a token is
-    set; else None. The remote's URL as configured, before any rewriting: on github.com, or one
+    set, or given; else None. The remote's URL as configured, before any rewriting: on github.com, or one
     naming the project's `github_repo` — GitHub Enterprise Server, its API in GITHUB_API_URL. A
     clone of a checkout names neither, and never writes to the project's forge (ADR-0010 §4)."""
     from napkinstack import project
     from napkinstack.doctor import ON_GITHUB
 
-    token = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN")
+    token = token or os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN")
     if not token or not name or project.forge(root) != "github":
         return None
     # As configured, and as git rewrites it (an `insteadOf` alias): github.com in either.

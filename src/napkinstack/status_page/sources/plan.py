@@ -24,7 +24,6 @@ class Hold:
     merges: tuple[int, ...] | None  # None when nstack could not read them
     since: datetime | None = None
     last_worked: datetime | None = None
-    sessions: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -128,7 +127,6 @@ def _hold(entry: Any) -> Hold:
         merges=_merges(obj),
         since=_time(obj.get("since")),
         last_worked=_time(obj.get("last_worked")),
-        sessions=strings(obj.get("sessions", []), "deliverable sessions", _SOURCE),
     )
 
 
