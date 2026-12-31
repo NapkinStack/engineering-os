@@ -9,9 +9,10 @@ from urllib.parse import urlsplit
 
 import pytest
 
-from status_page import __main__ as command
-from status_page import live as server
-from status_page.live import serve
+from napkinstack import cli
+from napkinstack.status_page import command
+from napkinstack.status_page import live as server
+from napkinstack.status_page.live import serve
 
 
 def _served(host: str) -> tuple[str, str | None]:
@@ -110,18 +111,9 @@ def test_the_terminal_says_who_can_read(tmp_path: Path, monkeypatch, capsys, sha
     monkeypatch.setattr(command, "serve", stub)
     monkeypatch.setattr(command, "ask_plan", lambda root: (None, None))
     chosen = [] if shared is None else ["--host", "0.0.0.0"]
-    assert command.main([str(tmp_path), "--live", "--no-open", *chosen]) == 0
+    assert cli.main(["dashboard", "--root", str(tmp_path), "--live", "--no-open", *chosen]) == 0
     out = capsys.readouterr().out
     assert asked == ["127.0.0.1" if shared is None else "0.0.0.0"]
     warned = ["Whoever has this address can read the page" in out, "unencrypted" in out]
     assert warned == [shared is not None] * 2
     assert shared is None or f"another machine: {shared}" in out
-
-
-@pytest.mark.parametrize("wrong", [["--host", "0.0.0.0"], ["--live", "--host", ""]])
-def test_a_host_that_means_nothing_is_refused(tmp_path: Path, monkeypatch, capsys, wrong: list[str]) -> None:
-    monkeypatch.setattr(command, "serve", lambda *_: None)
-    monkeypatch.setattr(command, "ask_plan", lambda root: (None, None))
-    with pytest.raises(SystemExit) as stopped:
-        command.main([str(tmp_path), *wrong])
-    assert stopped.value.code == 2 and "--host" in capsys.readouterr().err

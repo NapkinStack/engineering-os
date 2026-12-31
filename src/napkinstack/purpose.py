@@ -152,7 +152,8 @@ PURPOSE: dict[str, tuple[str, tuple[tuple[str, str], ...]]] = {
                   "when the person who decides wants to see the project without asking an agent. Not for "
                   "choosing the next work (use nstack plan). The page holds people's names.",
                   (("write the page and open it", "nstack dashboard"),
-                   ("write it to a folder, for a script or an agent", "nstack dashboard --out ../dashboard --no-open"))),
+                   ("write it to a folder, for a script or an agent", "nstack dashboard --out ../dashboard --no-open"),
+                   ("keep it open and up to date while agents work, until Ctrl-C", "nstack dashboard --live"))),
     "discover": ("Starts a discovery from an idea file: the idea kept, its document created for the team's "
                  "agent to lead. Use it when a person brings a new idea to frame.",
                  (("an idea written in a file", "nstack discover idea.md"),)),

@@ -12,13 +12,13 @@ from urllib.parse import urlsplit
 from urllib.request import url2pathname
 
 import pytest
-from page_command import COMMAND, SRC
 
-from status_page.__main__ import main
-from status_page.live import FORGE, HERE, LONGEST, PLAN, Live
-from status_page.model import Unread
-from status_page.read import ForgeAnswer
-from status_page.sources.plan import Plan
+from napkinstack import cli
+from napkinstack.status_page import command
+from napkinstack.status_page.live import FORGE, HERE, LONGEST, PLAN, Live
+from napkinstack.status_page.model import Unread
+from napkinstack.status_page.read import ForgeAnswer
+from napkinstack.status_page.sources.plan import Plan
 
 START = datetime(2026, 1, 7, tzinfo=UTC)
 REFUSED = ForgeAnswer(merged_unread=(Unread("merged pull requests", "no answer"),))
@@ -201,7 +201,7 @@ def test_the_browser_is_given_a_private_file_and_not_the_address(tmp_path: Path,
         raise KeyboardInterrupt
 
     monkeypatch.setattr("webbrowser.open", started)
-    assert main([str(tmp_path), "--live"]) == 0
+    assert cli.main(["dashboard", "--root", str(tmp_path), "--live"]) == 0
     address = capsys.readouterr().out.splitlines()[0]
     ((url, text, others, file),) = seen
     assert address not in url and f"url={address}" in text
@@ -233,11 +233,11 @@ def served(tmp_path: Path):
     root = tmp_path / "acme"
     root.mkdir()
     process = subprocess.Popen(
-        [*COMMAND, str(root), "--live", "--no-open"],
+        [sys.executable, "-P", "-m", "napkinstack", "dashboard", "--root", str(root), "--live", "--no-open"],
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
         text=True,
-        env={**os.environ, "PATH": str(tmp_path), "PYTHONPATH": SRC, "TMPDIR": str(tmp_path)},
+        env={**os.environ, "TMPDIR": str(tmp_path)},
         cwd=tmp_path,
         preexec_fn=None if sys.platform == "win32" else _default_signals,
     )
@@ -299,9 +299,38 @@ def test_it_stops_cleanly_and_leaves_no_port(under_nohup, served, sent) -> None:
         _ask(address)
 
 
-@pytest.mark.parametrize("option", [["--out", "here"], ["--advice"]])
-def test_live_writes_no_file_and_says_so(tmp_path: Path, capsys, option) -> None:
-    with pytest.raises(SystemExit) as stopped:
-        main([str(tmp_path), "--live", *option])
-    assert stopped.value.code == 2
-    assert "--live writes no file" in capsys.readouterr().err
+@pytest.mark.parametrize(
+    ("options", "said"),
+    [(["--live", "--out", "here"], "--live writes no file"), (["--host", "127.0.0.1"], "--host is for --live"),
+     (["--live", "--host", ""], "--host names no address"), (["--live", "--host", "192.0.2.1"], "cannot be served")],
+)
+def test_options_that_do_not_go_together_are_refused_before_anything_is_written(tmp_path, monkeypatch, capsys, options, said):
+    monkeypatch.chdir(tmp_path)
+    assert cli.main(["dashboard", "--root", str(tmp_path), "--no-open", *options]) == 1
+    out, err = capsys.readouterr()
+    assert out == "" and f"FAIL [dashboard] {said}" in err.replace("the page ", "") and "\n      Action: " in err
+    assert list(tmp_path.iterdir()) == []
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="file modes are not enforced on Windows")
+def test_a_project_that_cannot_be_read_is_refused_and_not_served(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(command, "serve", lambda *_: pytest.fail("served"))
+    root = tmp_path / "acme"
+    root.mkdir(mode=0o000)
+    try:
+        assert command.run(root, None, False, live=True) == 1
+    finally:
+        root.chmod(0o700)
+    out, err = capsys.readouterr()
+    assert out == "" and "cannot be read" in err and "Action: name the project's folder with --root" in err
+
+
+def test_a_browser_that_does_not_open_leaves_the_address(tmp_path, monkeypatch, capsys):
+    def stop(live, ready, host):
+        ready("http://127.0.0.1:1/key/", None)
+
+    monkeypatch.setattr(command, "serve", stop)
+    monkeypatch.setattr("webbrowser.open", lambda url: False)
+    assert cli.main(["dashboard", "--root", str(tmp_path), "--live"]) == 0
+    out, err = capsys.readouterr()
+    assert out.startswith("http://127.0.0.1:1/key/\n") and "Action: open the address above by hand" in err

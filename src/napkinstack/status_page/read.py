@@ -31,6 +31,9 @@ _VERDICTS = {"accepted": State.ACCEPTED, "deferred": State.DEFERRED, "dropped": 
 _HOLD_WORDS = {"free", "held", "stale", "delivered"}
 
 
+PlanAnswer = tuple[Plan | None, Unread | None]
+
+
 @dataclass(frozen=True)
 class ForgeAnswer:
     """What the forge said of the open cycle, else of the last one that ended."""
@@ -39,8 +42,13 @@ class ForgeAnswer:
     merged: tuple[PullRequest, ...] | None = None
     merged_unread: tuple[Unread, ...] = ()
 
+    @property
+    def refused(self) -> bool:
+        """A part of it did not come."""
+        return bool(self.merged_unread or (self.forge is not None and self.forge.unread))
 
-def ask_plan(root: Path) -> tuple[Plan | None, Unread | None]:
+
+def ask_plan(root: Path) -> PlanAnswer:
     """The plan as `nstack plan --json` gives it, from this same engine; `-P`, so that no file of the
     project (its own `json.py`) is imported in place of a module."""
     try:
@@ -271,10 +279,14 @@ def ask_forge(root: Path, plan: Plan | None) -> ForgeAnswer:
     return ForgeAnswer(None, merged, (problem,) if problem is not None else ())
 
 
-def read_page(root: Path, read_at: datetime) -> Page:
-    """Read one project into a `Page`; unreadable data is said, never raised."""
-    plan, plan_unread = ask_plan(root)
-    asked = ask_forge(root, plan)
+def read_page(root: Path, read_at: datetime, answers: tuple[PlanAnswer, ForgeAnswer] | None = None) -> Page:
+    """Read one project into a `Page`; unreadable data is said, never raised. `answers`, when given,
+    stand for the plan's and the forge's, which are then not asked: the live page."""
+    live = answers is not None
+    if answers is None:
+        said = ask_plan(root)
+        answers = said, ask_forge(root, said[0])
+    (plan, plan_unread), asked = answers
     forge = asked.forge
     plan_unread_tuple = plan.unread if plan is not None else (plan_unread,)
     cycles = plan.cycles if plan is not None else ()
@@ -291,7 +303,7 @@ def read_page(root: Path, read_at: datetime) -> Page:
             for prs in ((forge.open, forge.merged) if forge is not None else (None, None))
         )
         deliverables = _build_deliverables(cycle.deliverables, holds, forge, opened, cycle.number)
-        work = build_work(deliverables, holds, opened, merged, read_at.tzinfo)
+        work = build_work(deliverables, holds, opened, merged, read_at.tzinfo, now=read_at if live else None)
     lots_unread = (
         ()
         if cycle is None or cycle.lots_problem is None

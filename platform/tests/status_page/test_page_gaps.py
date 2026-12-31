@@ -10,15 +10,14 @@ from types import SimpleNamespace
 import pytest
 from page_builders import deliverable, lot, page
 
-from status_page.live import serve
-from status_page.lots_map import lots_map
-from status_page.model import Page, State
-from status_page.read import ForgeAnswer, read_page
-from status_page.sources.forge import Forge, PullRequest
-from status_page.sources.git import read_trailers
-from status_page.sources.plan import Hold, Plan
-from status_page.sources.plan_cycles import Cycle, Planned
-from status_page.state import merge_order
+from napkinstack.status_page.live import serve
+from napkinstack.status_page.lots_map import lots_map
+from napkinstack.status_page.model import Page, State
+from napkinstack.status_page.read import ForgeAnswer, read_page
+from napkinstack.status_page.sources.forge import Forge, PullRequest
+from napkinstack.status_page.sources.plan import Hold, Plan
+from napkinstack.status_page.sources.plan_cycles import Cycle, Planned
+from napkinstack.status_page.state import merge_order
 
 NOW = datetime(2026, 1, 10, tzinfo=UTC)
 
@@ -40,7 +39,7 @@ def _read(root: Path, holds=(), opened=(), merged=()) -> Page:
     plan = Plan("1-one", (cycle,), None, holds, True, ())
     forge = Forge(opened, merged, (), ())
     answers = ((plan, None), ForgeAnswer(forge, merged))
-    return read_page(root, NOW, transcripts=[], answers=answers)
+    return read_page(root, NOW, answers=answers)
 
 
 def test_live_listens_on_this_machine_alone(monkeypatch) -> None:
@@ -54,15 +53,6 @@ def test_live_listens_on_this_machine_alone(monkeypatch) -> None:
 def test_of_two_open_requests_the_first_is_linked(tmp_path: Path) -> None:
     held = (Hold("D1", "held", None, ("ann",), None),)
     assert _read(tmp_path, held, (_pull(12), _pull(9))).deliverables[0].pull_request == 9
-
-
-def test_a_commit_of_the_first_day_names_its_session(tmp_path: Path, monkeypatch) -> None:
-    monkeypatch.setenv("GIT_COMMITTER_DATE", "2026-01-06T12:00:00+00:00")
-    _git(tmp_path, "init", "-q")
-    message = "Work\n\nDeliverable: D1\n\nAgent-Session: s1\n"
-    who = ("-c", "user.name=Invented", "-c", "user.email=invented@example.invalid")
-    _git(tmp_path, *who, "commit", "-q", "--allow-empty", "-m", message)
-    assert read_trailers(tmp_path, date(2026, 1, 6), UTC) == ({"D1": {"s1"}}, None)
 
 
 def test_a_request_on_two_lots_waits_for_the_deeper_one() -> None:

@@ -6,13 +6,13 @@ from datetime import UTC, date, datetime
 import page_builders as build
 import pytest
 
-from status_page.kept import answered, keep_forge, keep_plan
-from status_page.model import Need, Reading, Unread
-from status_page.read import ForgeAnswer
-from status_page.render import render
-from status_page.sources.forge import MERGED, Forge, Issue, PullRequest
-from status_page.sources.plan import Hold, Plan
-from status_page.sources.plan_cycles import Cycle
+from napkinstack.status_page.kept import answered, keep_forge, keep_plan
+from napkinstack.status_page.model import Need, Reading, Unread
+from napkinstack.status_page.read import ForgeAnswer
+from napkinstack.status_page.render import render
+from napkinstack.status_page.sources.forge import MERGED, Forge, Issue, PullRequest
+from napkinstack.status_page.sources.plan import Hold, Plan
+from napkinstack.status_page.sources.plan_cycles import Cycle
 
 DAY = datetime(2026, 1, 7, tzinfo=UTC)
 NOW = build.project(read_at=DAY.replace(day=8, hour=19))
