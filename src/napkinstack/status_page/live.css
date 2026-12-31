@@ -1,0 +1,44 @@
+
+/* The read line of the live page: a button that stops and resumes the updates. */
+.read-line button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 24px;
+  padding: 0 var(--space-1);
+  border: 0;
+  border-radius: var(--radius-sm);
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  cursor: pointer;
+}
+.read-line button:hover { color: var(--ink); background: var(--card); }
+.read-line button::before {
+  content: "";
+  box-sizing: border-box;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--done);
+}
+.read-line:not(.on) button::before { border: 1px solid var(--edge); background: transparent; }
+
+/* While its ring is shown: a row beside it, drawn later, would cover the ring. */
+.lifted { position: relative; z-index: 1; }
+
+/* Beside a holder whose last work is less than ten minutes old. */
+.at-work { display: inline-block; width: 6px; height: 6px; margin-left: var(--space-2); border-radius: 50%; background: var(--done); vertical-align: middle; }
+
+@media (pointer: coarse), (max-width: 759px) {
+  .read-line button { min-height: 44px; margin-left: calc(-1 * var(--space-1)); }
+}
+
+@media (max-width: 759px) {
+  main > .read-line.stopped { position: sticky; top: 0; z-index: 2; background: var(--page); }
+}
+
+/* Forced colours drop a background: the dot is then drawn by its border. */
+@media (forced-colors: active) {
+  .read-line.on button::before, .at-work { border: 3px solid CanvasText; }
+}
