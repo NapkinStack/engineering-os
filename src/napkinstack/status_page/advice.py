@@ -131,7 +131,9 @@ def _repeats_not_known(runs: Sequence[Run], unnamed: Sequence[Run], period: Peri
         return True
     others = [*unnamed, *(run for checks in named for run in checks)]
     return any(
-        (one.commit, one.base) == (run.commit, run.base) and one.passed != run.passed
+        one.base is not None
+        and (one.commit, one.base) == (run.commit, run.base)
+        and one.passed != run.passed
         for one in unnamed
         for run in others
     )
@@ -150,12 +152,16 @@ def _over_budget(
     checked = sorted(_by_pull(before).items(), key=lambda item: item[1][-1].at)[-_LAST:]
     read: list[Over] = []
     not_read = 0
+    # Until when a commit's checks are counted by its own pull request.
+    counted: dict[str, datetime] = {}
     for pull, checks in checked:
         last = next((run for run in reversed(checks) if run.budget is not None), None)
         if last is None or last.budget is None:
             not_read += 1
         else:
             read.append(Over(pull, last.commit, last.budget))
+        until = period[1] if last is None else last.at
+        counted.update((run.commit, max(until, counted.get(run.commit, until))) for run in checks)
     over = tuple(item for item in read if _exceeds(item.budget))
     # Behind twenty pull requests checked later, an unnamed check is not among the last ones.
     since = checked[0][1][-1].at if len(checked) == _LAST else None
@@ -166,9 +172,13 @@ def _over_budget(
         unread = (*unread, Unread("review budget", said))
     if len(over) >= _OVER:
         return (OverBudget(over, len(read)),), unread
-    # Each commit may be a pull request of its own, but one a named check has too.
-    named = {run.commit for _, checks in checked for run in checks}
-    may_exceed = {run.commit for run in unnamed if run.budget is None or _exceeds(run.budget)} - named
+    # Each commit may be a pull request of its own, or give the later size of one already counted.
+    may_exceed = {
+        run.commit
+        for run in unnamed
+        if (run.budget is None or _exceeds(run.budget))
+        and (run.commit not in counted or run.at > counted[run.commit])
+    }
     return (None if len(over) + not_read + len(may_exceed) >= _OVER else ()), unread
 
 

@@ -209,13 +209,20 @@ def test_two_unnamed_answers_that_differ_on_one_commit_may_be_unstable():
 
 
 def test_two_unnamed_answers_on_two_bases_are_not_unstable():
-    runs = [_run(None, "a", 1, base="m1"), _run(None, "a", 2, base="m2", passed=False)]
-    assert _verdicts(runs)["repeated-checks"].findings == ()
+    for one, other in (("m1", "m2"), (None, None)):
+        runs = [_run(None, "a", 1, base=one), _run(None, "a", 2, base=other, passed=False)]
+        assert _verdicts(runs)["repeated-checks"].findings == ()
 
 
 def test_a_commit_checked_before_and_after_its_pull_request_was_opened_counts_once():
     runs = [_run(pull, f"c{n}", n, lines=500) for n in (1, 2, 3) for pull in (None, n)]
     assert _verdicts(runs)["budget-out-of-step"].findings == ()
+
+
+def test_an_unnamed_size_later_than_the_named_one_may_change_the_answer():
+    named = [_run(n, f"c{n}", n) for n in range(1, 6)]
+    later = [_run(None, f"c{n}", 10 + n, base="moved", lines=500) for n in range(1, 6)]
+    assert _verdicts([*named, *later])["budget-out-of-step"].findings is None
 
 
 def test_unnamed_checks_out_of_the_period_or_the_last_twenty_are_not_said():
