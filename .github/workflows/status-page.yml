@@ -62,7 +62,7 @@ jobs:
       - name: One font, whatever the image holds
         run: |
           sudo apt-get install --yes --no-install-recommends fontconfig fonts-liberation
-          fc-match system-ui | grep "Liberation Sans"
+          fc-match 'system\-ui' | grep "Liberation Sans" # a bare dash would start a size
         env:
           FONTCONFIG_FILE: ${{ github.workspace }}/platform/tests/status_page/one_font.conf
 
