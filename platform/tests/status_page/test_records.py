@@ -6,12 +6,15 @@ import subprocess
 import tracemalloc
 from datetime import UTC, datetime
 
+import pytest
+
 from napkinstack.status_page.model import Budget
 from napkinstack.status_page.sources import records as records_module
 from napkinstack.status_page.sources.records import read_records
 
 NOTES = "refs/notes/nstack/checks"
 FETCHED = "refs/notes/nstack-remote/checks"
+BUDGET = {"lines": 41, "max_lines": 400, "files": 1, "max_files": 15}
 
 
 def _git(root, *args, input_text=None):
@@ -39,7 +42,7 @@ def _commit(root, message):
 
 
 def _line(
-    commit, minute=0, passed=True, check=(), output="Review budget : 41/400 lines, 1/15 files\n", **more
+    commit, minute=0, passed=True, check=(), budget=BUDGET, output="", **more
 ):
     record = {
         "record": "attested-checks/v1",
@@ -48,7 +51,7 @@ def _line(
         "base_commit": "b" * 40,
         "pull": {"number": 7, "branch": "invented"},
         "checks": [
-            {"name": "PR scope and review budget", "passed": True, "steps": [{"output": output}]},
+            {"name": "PR scope and review budget", "passed": True, "steps": [{"output": output, "budget": budget}]},
             {
                 "name": "Module checks",
                 "passed": passed,
@@ -121,7 +124,7 @@ def test_what_cannot_be_read_is_said_and_never_green(tmp_path):
         "not json",
         _line(commit, 1, record="attested-checks/v9"),
         _line(commit, 2, at="yesterday"),
-        _line(commit, 3, checks="broken", pull="broken", output=""),
+        _line(commit, 3, checks="broken", pull="broken"),
     )
     records = read_records(root)
     [run] = records.runs
@@ -132,10 +135,21 @@ def test_what_cannot_be_read_is_said_and_never_green(tmp_path):
     ]
 
 
-def test_a_budget_line_of_another_shape_is_not_read(tmp_path):
+@pytest.mark.parametrize(
+    "budget",
+    [None, "41/400", {}, {**BUDGET, "lines": "41"}, {**BUDGET, "files": True}, {**BUDGET, "max_files": None}, {**BUDGET, "lines": -1}],
+)
+def test_a_budget_of_another_shape_is_not_read(tmp_path, budget):
     root = _repo(tmp_path)
     commit = _commit(root, "one")
-    _note(root, commit, _line(commit, output="Review budget : about 40 lines\n"))
+    _note(root, commit, _line(commit, budget=budget))
+    assert read_records(root).runs[0].budget is None
+
+
+def test_the_size_is_never_read_out_of_a_sentence(tmp_path):
+    root = _repo(tmp_path)
+    commit = _commit(root, "one")
+    _note(root, commit, _line(commit, budget=None, output="Review budget : 41/400 lines, 1/15 files\n"))
     assert read_records(root).runs[0].budget is None
 
 

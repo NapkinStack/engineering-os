@@ -2,9 +2,7 @@
 
 from __future__ import annotations
 
-import json
 import os
-import re
 import subprocess
 from collections.abc import Iterator
 from dataclasses import dataclass
@@ -13,14 +11,13 @@ from itertools import batched
 from pathlib import Path
 from typing import Any
 
+from napkinstack import attest
+
 from ..model import Budget, Unread
 from .git import _run
 
 # nstack writes the first and fetches a remote's into the second before it merges them.
-_REFS = ("refs/notes/nstack/checks", "refs/notes/nstack-remote/checks")
-_RECORD = "attested-checks/v1"
-# A record has no field for the size: the line `nstack pr-scope` prints is the one place it is kept.
-_BUDGET = re.compile(r"^Review budget : (\d+)/(\d+) lines, (\d+)/(\d+) files\b", re.M)
+_REFS = (f"refs/notes/{attest.NOTES}", attest.FETCHED)
 _WHAT = "check records"
 # A record holds the whole output of its checks: a project's notes are never all in memory.
 _AT_ONCE = 100
@@ -100,9 +97,9 @@ def _ran(check: dict[str, Any]) -> bool:
 def _budget(check: dict[str, Any] | None) -> Budget | None:
     steps = check.get("steps") if check is not None else None
     for step in steps if isinstance(steps, list) else ():
-        output = step.get("output") if isinstance(step, dict) else None
-        if isinstance(output, str) and (found := _BUDGET.search(output)):
-            return Budget(*(int(value) for value in found.groups()))
+        # A record made before the engine kept the size as a field (D443) says it in a sentence alone: not read.
+        if isinstance(step, dict) and (said := attest.budget_of(step.get("budget"))):
+            return Budget(**said)
     return None
 
 
@@ -142,15 +139,8 @@ def _lines(root: Path, notes: set[tuple[str, str]]) -> Iterator[tuple[str, dict[
         for blob, commit in some:
             if blob not in blobs:
                 yield commit, None
-            # nstack's lines; an output may hold other separators
-            for text in blobs.get(blob, "").split("\n"):
-                if not text.strip():
-                    continue
-                try:
-                    record = json.loads(text)
-                except (ValueError, RecursionError):
-                    record = None
-                yield commit, record if isinstance(record, dict) else None
+            for record in attest.objects(blobs.get(blob, "")):
+                yield commit, record
 
 
 def _parse(root: Path, notes: set[tuple[str, str]]) -> tuple[list[Run], int, int]:
@@ -159,11 +149,11 @@ def _parse(root: Path, notes: set[tuple[str, str]]) -> tuple[list[Run], int, int
     voided: set[tuple[str, str]] = set()
     other = broken = 0
     for commit, record in _lines(root, notes):
-        if record is not None and record.get("record") != _RECORD:
+        if record is not None and record.get("record") != attest.RECORD:
             other += 1
         elif record is None or record.get("commit") != commit or (at := _time(record.get("at"))) is None:
             broken += 1
-        elif "void" in record:
+        elif record.get("void"):
             voids = record.get("voids")
             voided.update((commit, str(name)) for name in (voids if isinstance(voids, list) else ()))
         else:
@@ -201,7 +191,7 @@ def read_records(root: Path) -> Records:
     unread = []
     if other:
         records = "record" if other == 1 else "records"
-        unread.append(Unread(_WHAT, f"{other} {records} of another version than {_RECORD}, not read"))
+        unread.append(Unread(_WHAT, f"{other} {records} of another version than {attest.RECORD}, not read"))
     if broken:
         unread.append(Unread(_WHAT, f"{broken} record{'' if broken == 1 else 's'} not wholly read"))
     return Records(tuple(runs), parents, tuple(unread))
