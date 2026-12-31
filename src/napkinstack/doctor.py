@@ -905,6 +905,28 @@ def _local_checks_source(client: GitHub) -> None:
           "stays: the status is no stronger than the record, whose notes anyone with contents: write pushes.")
 
 
+START_COMMAND = "docs/project/rules/coordination.md"  # where coordination.md asks for it, on a line saying "start command"
+
+
+def _start_command(root: Path, answers: dict) -> None:
+    """#840: where several agents work, or approve one another, a coordinator opens a verifier's session only with
+    a command the project names. Not named, that is learned with a change already waiting. Said, never a gap:
+    a person may open those sessions, and a line that says so is an answer."""
+    if answers.get("approval") != "agent" and len(_agent_identities(root)) < 2:
+        return
+    try:
+        written = (root / START_COMMAND).read_text(encoding="utf-8", errors="replace")
+        named = bool(re.search(r"start[\s-]+command", re.sub(r"[*_`]", "", written), re.I))
+    except OSError:
+        named = False
+    if not named:
+        print("\nAgents\n  SAID           no start command is named for a verifier's session — information, not a gap\n"
+              "                 Without it, a coordinator asks a person to open each one.\n"
+              f"                 Action: name it in {START_COMMAND}, on a line that says \"start command\", or\n"
+              "                 write there \"no start command: a person opens them\" (.nstack/playbooks/coordination.md, *Name the\n"
+              "                 verifier of each change*)")
+
+
 def _private(client: GitHub) -> bool:
     """Repository not public (private or internal); visibility unreadable: treated as public."""
     try:
@@ -987,6 +1009,7 @@ def run(root: Path) -> int:
         _display(*result)
 
     _newer(answers)
+    _start_command(root, answers)
 
     if plan.stage(root) == plan.UNFRAMED:
         # Said here and nowhere else, once: every other run names the stage in one line and
