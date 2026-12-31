@@ -21,10 +21,10 @@ the decider still wants it. Never frame to make a check pass: no check asks for 
 
 | You are asked to | Read |
 |---|---|
-| Frame a project | §1, then §2 and §3 for its first cycle, and *Decisions* once it chooses a module, a stack or a contract |
-| Plan the next cycle | §2 and §3 |
+| Frame a project | *Your posture*, §1, then §2 and §3 for its first cycle, and *Decisions* once it chooses a module, a stack or a contract |
+| Plan the next cycle | *Your posture*, §2 and §3 |
 | Take in a new idea or an urgent fix during a cycle | §4 |
-| Close a cycle, or answer its end date | §5, then *Decisions*, last row |
+| Close a cycle, or answer its end date | §4, *A deliverable's state*, then §5 and *Decisions*, last row |
 
 ## Your posture
 
