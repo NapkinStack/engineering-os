@@ -1,0 +1,266 @@
+/* Overview: headline, needs card, cycle summary. */
+
+#overview > .headline { margin-top: 0; }
+.headline { font-size: var(--text-display); font-weight: 680; letter-spacing: -.045em; line-height: 1.05; margin: var(--space-4) 0; }
+
+/* The line runs under the last line of the headline, clear of its letters. */
+.said { position: relative; display: inline-block; padding-bottom: var(--space-3); }
+.said > .pen { left: 0; width: 100%; height: 8px; stroke: var(--waiting); }
+.said.calm > .pen { stroke: var(--done); }
+
+.unread-line { font-size: var(--text-label); }
+
+/* One card holds the needs lists and their opening: the border, the background
+   and the shadow stand here once, so "N more" opens inside the same card. */
+.needs-card {
+  background: var(--card);
+  box-shadow: var(--shadow-lift);
+  border: var(--stroke) solid var(--waiting);
+  border-radius: var(--radius-md);
+  padding: var(--space-4);
+  overflow-wrap: anywhere;  /* a long address wraps inside the card */
+}
+
+.needs-card.none { border-color: transparent; }
+.needs-card.none p { margin: 0; }
+
+ul.needs {
+  list-style: none;
+  margin: var(--space-4) 0;
+  padding: 0;
+}
+
+ul.needs:first-child { margin-top: 0; }
+
+.needs-card > ul.needs:last-child { margin-bottom: 0; }
+
+ul.needs li { margin: var(--space-2) 0; }
+
+/* The needs of one deliverable stand under its key, drawn here and not written, so it is
+   neither copied nor part of the need's words; the prefix they carry is out of sight. */
+.needs > li.of { position: relative; padding-left: 48px; min-height: 24px; }
+.needs > li[data-key]::before { content: attr(data-key); content: attr(data-key) / ""; box-sizing: border-box; position: absolute; left: 0; top: -3px; }
+
+/* The word that says one can open: quiet, at least 24px high, its own chevron
+   drawn in CSS (no image, no character in the HTML), turning at the opening. */
+.more-needs { margin: var(--space-2) 0 0; }
+
+.more-needs > summary {
+  min-height: 24px;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  color: var(--soft);
+  font-size: var(--text-label);
+  cursor: pointer;
+}
+
+.more-needs > summary::before {
+  content: "";
+  flex: none;
+  margin-left: 2px;
+  width: 6px;
+  height: 6px;
+  border-right: 1.5px solid var(--soft);
+  border-bottom: 1.5px solid var(--soft);
+  transform: rotate(-45deg);
+}
+
+.more-needs[open] > summary::before { transform: rotate(45deg); }
+
+@media (pointer: coarse), (max-width: 759px) {
+  .more-needs > summary { min-height: 44px; }
+}
+
+.more-needs > summary:focus-visible {
+  outline: var(--ring) solid var(--link);
+  outline-offset: var(--ring);
+}
+
+/* A long need: the whole text sits in the `summary`, written once, cut to two
+   lines while closed and shown whole when the `details` opens. */
+details.need > summary {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  min-height: 24px;
+  cursor: pointer;
+}
+
+details.need[open] > summary {
+  display: block;
+  overflow: visible;
+  -webkit-line-clamp: none;
+}
+
+/* On paper a closed `details` hides its text, so the need rule is written
+   again here: same weight, later in the sheet, and a long need stays whole. */
+@media print {
+  details.need > summary {
+    display: block;
+    -webkit-line-clamp: none;
+    overflow: visible;
+  }
+}
+
+details.need > summary::before {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-right: 1.5px solid var(--soft);
+  border-bottom: 1.5px solid var(--soft);
+  transform: rotate(-45deg);
+  margin-right: var(--space-2);
+}
+
+details.need[open] > summary::before { transform: rotate(45deg); }
+
+details.need > summary:focus-visible {
+  outline: var(--ring) solid var(--link);
+  outline-offset: var(--ring);
+}
+
+/* The hidden list is the same card as the visible one, class included. */
+
+.cycle { margin: var(--space-5) 0; }
+
+.cycle-name { font-size: var(--text-label); color: var(--soft); margin: 0; overflow-wrap: anywhere; }
+
+.figure { font-size: var(--text-body); margin: var(--space-2) 0; }
+/* On touch, the targets of "Cycle" and of the count under it must not meet. */
+@media (pointer: coarse), (max-width: 759px) {
+  .cycle-name + .figure { margin-top: var(--space-4); }
+}
+
+.figure strong { font-size: var(--text-figure); font-weight: 680; letter-spacing: -.04em; }
+
+/* A finished cycle: the hand-drawn line under its count, drawn once by the script. */
+.all { position: relative; display: inline-block; }
+.all > .pen { left: 0; bottom: -2px; width: 100%; stroke: var(--done); transform-origin: left; }
+.celebrate .pen { animation: draw 240ms var(--ease-out) 560ms backwards; }
+@keyframes draw { from { transform: scaleX(0); } }
+/* A bar grows from its left end. */
+ul.days, .strip { transform-origin: left; }
+
+ul.days {
+  display: flex;
+  gap: var(--space-1);
+  list-style: none;
+  margin: var(--space-3) 0;
+  padding: 0;
+  height: 12px;
+}
+
+ul.days li { flex: 1; background: var(--dot); border-radius: 2px; }
+
+ul.days li.past { background: var(--soft); }
+ul.days li.today { background: var(--ink); }
+
+.dates { font-size: var(--text-label); color: var(--soft); margin: var(--space-2) 0; }
+
+dl.states { margin: var(--space-4) 0; }
+
+dl.states > div {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  min-height: 28px;
+  padding: var(--space-1) 0;
+}
+
+dl.states dt { flex: 1; }
+dl.states .i { width: 14px; height: 14px; margin-right: var(--space-2); stroke-width: 1.9; fill: none; vertical-align: -2px; }
+dl.states dd { margin: 0; font-size: 17px; font-weight: 650; }
+
+dl.states .free .i { stroke: var(--free); }
+dl.states .progress .i { stroke: var(--progress); }
+dl.states .review .i { stroke: var(--review); }
+dl.states .done .i { stroke: var(--done); }
+dl.states .unknown .i { stroke: var(--edge); }
+
+/* The stack of sheets at left, its states' rows at right, standing on one line. */
+.standing { display: flex; align-items: flex-end; gap: var(--space-4); margin: var(--space-4) 0; }
+.standing > dl.states { flex: 1; margin: 0; }
+.stack { flex: 0 1 128px; min-width: 0; height: auto; overflow: visible; }
+.stack path { stroke: var(--ink); stroke-width: .8px; stroke-linejoin: round; stroke-linecap: round; }
+.stack .done path { fill: var(--done); }
+.stack .review path { fill: color-mix(in srgb, var(--review) 55%, var(--card)); }
+.stack .progress path { fill: color-mix(in srgb, var(--progress) 55%, var(--card)); }
+.stack .free path { fill: color-mix(in srgb, var(--free) 25%, var(--card)); }
+.stack .unknown path { fill: var(--card); stroke: var(--edge); stroke-dasharray: 3 2; }
+.stack .top .mark { fill: none; stroke: var(--card); stroke-width: 1.2px; opacity: 0; }
+.stack .top .check { fill: none; stroke: var(--card); stroke-width: 3px; }
+
+/* A state's row draws its sheets out. */
+@media (prefers-reduced-motion: no-preference) {
+  .stack > g { transition: transform var(--dur-1) var(--ease-out); }
+  .cycle:has(.states .done:hover) .stack > .done,
+  .cycle:has(.states .review:hover) .stack > .review,
+  .cycle:has(.states .progress:hover) .stack > .progress,
+  .cycle:has(.states .free:hover) .stack > .free,
+  .cycle:has(.states .unknown:hover) .stack > .unknown { transform: translateX(-9px); }
+}
+
+/* The celebration of a delivered pile: a wave up its bands, then its top sheet. */
+.celebrate .stack .band { animation: wave 240ms var(--ease-out) backwards; }
+.celebrate .stack .b1 { animation-delay: 30ms; }
+.celebrate .stack .b2 { animation-delay: 60ms; }
+.celebrate .stack .b3 { animation-delay: 90ms; }
+.celebrate .stack .b4 { animation-delay: 120ms; }
+.celebrate .stack .b5 { animation-delay: 150ms; }
+.celebrate .stack .b6 { animation-delay: 180ms; }
+.celebrate .stack .b7 { animation-delay: 210ms; }
+.celebrate .stack .top { animation: lift 150ms var(--ease-out) 450ms; }
+.celebrate .stack .mark { animation: fade-out 75ms var(--ease-out) 525ms backwards; }
+.celebrate .stack .check { animation: fade-in 75ms var(--ease-out) 525ms backwards; }
+@keyframes wave { 50% { transform: translateY(-8px); } }
+@keyframes lift { 50% { transform: translateY(-14px); } }
+@keyframes fade-out { from { opacity: 1; } }
+@keyframes fade-in { from { opacity: 0; } }
+
+/* Side by side from 760px: title, question and needs left, cycle right, and
+    the map full width under both. Every block keeps column 1 by default, so
+    auto-placement cannot open empty tracks between them; the last row takes
+    the height the cycle has in excess, and no gap opens under the left
+    column. Below 760px the grid is gone and `.map` keeps its own margin. */
+@media (min-width: 760px) {
+  #overview { display: grid; grid-template-columns: minmax(0, 1fr) var(--side); grid-template-rows: repeat(5, auto) 1fr; column-gap: var(--space-8); align-items: start; }
+  #overview > * { grid-column: 1; margin: var(--space-4) 0 0; }
+  #overview > .cycle { grid-column: 2; grid-row: 1 / span 6; margin: 0; }
+  #overview > .map { grid-column: 1 / -1; grid-row: 7; margin: var(--space-6) 0 0; }
+  #overview > .merges { grid-column: 1 / -1; margin: var(--space-6) 0 0; }
+}
+
+@media (min-width: 1360px) {
+  #overview { grid-template-rows: repeat(6, auto) 1fr; }
+  #overview > .map { grid-column: 1; grid-row: 6 / span 2; }
+  #overview > .merges { grid-column: 2; grid-row: 7; }
+}
+
+/* What merges next: one raised card, then quiet rows numbered by the list. */
+.merges > h3 { margin: 0 0 var(--space-3); }
+.merges p { margin: 0; overflow-wrap: anywhere; }
+.merges > p, .merges > details { margin: var(--space-2) 0; }
+.merges .next { background: var(--card); box-shadow: var(--shadow-lift); border: var(--stroke) solid; border-radius: var(--radius-md); padding: var(--space-4); }
+.merges .next.review { border-color: var(--review); }
+.merges .next.progress { border-color: var(--progress); }
+.merges .next.free { border-color: var(--free); }
+.merges .next.unknown { border-style: dashed; border-color: var(--edge); }
+.merges .word, .merges .holders, .merges .promise { font-size: var(--text-label); color: var(--soft); }
+.merges .title { font-size: var(--text-lead); font-weight: 650; }
+.merges ol { list-style: none; margin: var(--space-2) 0; padding: 0; }
+.merges li { position: relative; min-height: 32px; padding: var(--space-1) 0 var(--space-1) 38px; }
+.merges li::before { content: counter(list-item); position: absolute; left: 0; top: 3px; width: 26px; text-align: center; font: var(--text-label) / 24px var(--font-mono); }
+.merges .request { font-weight: 550; color: var(--ink); }
+.merges .request::before { border: 1px solid var(--edge); border-radius: var(--radius-pill); }
+.merges .coming { color: var(--soft); }
+.merges li a { min-height: 24px; }
+.merges summary { min-height: 24px; cursor: pointer; font-size: var(--text-label); color: var(--soft); }
+@media (pointer: coarse), (max-width: 759px) {
+  .merges li a, .merges .title a { min-height: 44px; }
+  .merges li:has(a)::before { top: 13px; }  /* level with the first line of a taller link */
+  .merges summary { min-height: 44px; }
+}
+

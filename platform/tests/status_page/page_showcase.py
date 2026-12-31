@@ -1,0 +1,159 @@
+"""Three pages that show every part of the page: what `test_page_look.py` and `test_page_sheet.py` read."""
+
+from dataclasses import replace
+from datetime import date, datetime
+
+import page_builders as build
+
+from napkinstack.status_page.model import (
+    Budget,
+    Flow,
+    Need,
+    Over,
+    OverBudget,
+    Page,
+    Repeated,
+    Scattered,
+    State,
+    Unread,
+    Verdict,
+)
+
+LONG = "Meetings, notes and everything that follows them across the whole team and its guests"
+NEED = "D1 \u2014 decider: "
+ACME = build.project(url="https://example.org/acme/acme", commit="abcdef0", read_at=datetime(2026, 12, 20, 9))
+CYCLE = build.cycle(
+    number=4, name="Now", file="c/4.md", start=date(2026, 12, 15), end=date(2026, 12, 29), day=6, length=14
+)
+# The state of the one deliverable of each lot; the lot `waiting` comes after `free`.
+STATES = [state for state in State if state is not State.WAITING]
+
+
+def full() -> Page:
+    """Every state on a card, a row, a thread and a segment; needs of each kind; past cycles; the flow."""
+    items = [
+        build.deliverable(
+            f"D{no}",
+            state,
+            {State.REVIEW: "acme-a-very-long-name[bot]", State.PROGRESS: "acme-nell[bot]"}.get(state),
+            title=LONG if state is State.REVIEW else f"Title {no}",
+            pull_request=100 + no if state is State.REVIEW else None,
+            criteria=("A criterion", None),
+        )
+        for no, state in enumerate(STATES, 1)
+    ]
+    lots = [
+        build.lot(state.value, (item.id,), name=LONG if state is State.REVIEW else state.value.title())
+        for state, item in zip(STATES, items, strict=True)
+    ]
+    mixed = [
+        build.deliverable(f"D{40 + no}", state, pull_request=140 if state is State.REVIEW else None)
+        for no, state in enumerate(STATES)
+    ]
+    large = [build.deliverable(f"D{60 + no}", State.DONE if no < 10 else State.FREE) for no in range(15)]
+    asked = [build.deliverable(f"D{80 + no}", State.REVIEW, "zoe", pull_request=180 + no) for no in range(6)]
+    late = [
+        build.deliverable("D20", title="Held back"),
+        build.deliverable("D21", State.PROGRESS, "acme-nell[bot]", title="Early", after=("D20",)),
+        build.deliverable("D22", title="Far"),
+    ]
+    lots += [
+        build.lot("W", ("D20", "D21"), ("free", "done"), name="Waiting"),
+        build.lot("F", ("D22",), ("W", "done", "accepted"), name=""),
+        *(
+            build.lot(name[0], (item.id for item in held), name=name)
+            for name, held in (("Mixed", mixed), ("Large", large), ("Requests", asked))
+        ),
+    ]
+    items += [*late, build.deliverable("D30", title="In no lot"), *mixed, *large, *asked]
+    needs = (
+        Need(NEED + "Set the secret"),
+        Need(NEED + "Name it"),
+        Need("Read this. " * 40),
+        Need("Approve one"),
+        Need("Approve two"),
+    )
+    past = tuple(
+        build.past_cycle(
+            no,
+            start=date(2026, no, 1),
+            end=date(2026, no, 9),
+            counts={State.DONE: 4 * no, State.DEFERRED: 2, State.FREE: 1, State.UNKNOWN: 1},
+        )
+        for no in (1, 2, 3)
+    )
+    dates = {"first": date(2026, 12, 15), "last": date(2026, 12, 18), "holders": ("ann",)}
+    threads = [build.thread(item.id, state=item.state, **dates) for item in items[:8]]
+    lanes = (
+        build.lane("ann", (one.deliverable for one in threads), held=2, delivered=1),
+        build.lane("zoe", ("D22",), held=1),
+    )
+    flow = Flow(
+        "Now",
+        CYCLE.start,
+        CYCLE.last,
+        True,
+        (
+            Verdict(
+                "repeated-checks",
+                3,
+                tuple(Repeated(no, (True, False, None), ()) for no in range(101, 108)),
+                (),
+            ),
+            Verdict("scattered-deliverable", 4, (Scattered("D1", (101, 102, 103, 104)),), ()),
+            Verdict(
+                "budget-out-of-step",
+                1,
+                (OverBudget((Over(102, "abcdef0", Budget(900, 400, 9, 20)),), 3),),
+                (),
+            ),
+            Verdict("repeated-checks", 3, None, (Unread("forge", "not read"),)),
+        ),
+    )
+    return build.page(
+        items,
+        lots,
+        project=ACME,
+        cycle=CYCLE,
+        needs=needs,
+        checks_passed=True,
+        past=past,
+        unread=(Unread("issues", "not read"),),
+        work=build.work(lanes, (*threads, build.thread("D22", holders=("zoe",)))),
+        flow=flow,
+    )
+
+
+def board() -> Page:
+    """The same deliverables without a lot, nothing needed: the board of the states and the calm headline."""
+    return replace(full(), lots=(), needs=())
+
+
+def finished() -> Page:
+    """Everything is delivered."""
+    items = tuple(build.deliverable(f"D{no}", State.DONE) for no in range(1, 31))
+    return build.page(
+        items, (build.lot("A", (item.id for item in items)),), project=ACME, cycle=CYCLE, needs=()
+    )
+
+
+def sizes() -> Page:
+    """A lot of 24 for each share of it delivered, from 1 to 11 twelfths."""
+    held = [
+        [build.deliverable(f"D{share}-{no}", "done" if no < 2 * share else "free") for no in range(24)]
+        for share in range(1, 12)
+    ]
+    lots = [build.lot(f"L{share}", (item.id for item in items)) for share, items in enumerate(held, 1)]
+    return build.page([item for items in held for item in items], lots, project=ACME)
+
+
+def one(state: State) -> Page:
+    """One lot of one deliverable, the first to merge."""
+    return build.page(
+        (build.deliverable("D1", state),), (build.lot("A", ("D1",)),), project=ACME, cycle=CYCLE
+    )
+
+
+def every_page() -> list[Page]:
+    alone = [one(state) for state in (State.PROGRESS, State.FREE, State.UNKNOWN)]
+    return [full(), board(), finished(), sizes(), *alone]

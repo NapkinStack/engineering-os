@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from enum import StrEnum
 
 
@@ -37,9 +37,14 @@ class Cycle:
     name: str  # the title, without the number and its dash
     file: str  # relative to the project's root
     start: date
-    end: date
+    end: date  # the first day it is over, as nstack counts it
     day: int
     length: int  # in days
+
+    @property
+    def last(self) -> date:
+        """The last day of the cycle, never before its first."""
+        return max(self.start, self.end - timedelta(days=1))
 
 
 @dataclass(frozen=True)
@@ -99,10 +104,15 @@ class PastCycle:
     name: str  # the title, without the number and its dash
     file: str
     start: date
-    end: date
-    ended_on: date | None
+    end: date  # the first day it is over, as nstack counts it
+    ended_on: date | None  # a day that was worked
     outcome: str | None
     counts: dict[State, int]
+
+    @property
+    def last(self) -> date:
+        """The day the cycle really ended, else the last one planned."""
+        return self.ended_on or max(self.start, self.end - timedelta(days=1))
 
 
 @dataclass(frozen=True)
@@ -224,7 +234,7 @@ class Flow:
 
     name: str
     first: date
-    last: date  # the planned end when the cycle is open
+    last: date  # the last day planned when the cycle is open
     live: bool
     verdicts: tuple[Verdict, ...]
 
