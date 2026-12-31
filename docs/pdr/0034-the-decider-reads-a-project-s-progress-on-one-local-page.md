@@ -108,14 +108,17 @@ opens. Nothing goes back from the page.
 
 ## Success criterion
 
-By **2027-02-28**, on each of two real projects, private, whose decider notes in one issue each day
-they opened the page, each wrong state it showed, and each question they still asked an agent though
-the page answers it: opened on at least ten different days, no wrong state left open, and fewer such
-questions in the last two weeks than in the first two.
+By **2027-02-28**, on each of at least two real projects: the page was written or served on at least
+ten different days, and no state it shows differs from what `nstack plan --json` gives for the same commit.
+
+Both are measured by a script on the workstation that holds the projects. Nobody notes anything by
+hand, nothing is sent, and nstack itself gains no usage tracking. How the days are counted is settled
+with the command. The limit: a page written is not a page read, and the measure does not say whether
+the decider asks agents fewer questions.
 
 ## Removal condition
 
-If, at that date, either decider opened it on fewer than ten days, or a wrong state is still open, the
+If, at that date, fewer than two projects reach ten days, or a wrong state is still shown, the
 command goes, and `PRODUCT.md` §6 loses its exception. The data stays, as does any field added for it.
 
 ## Risks and mitigations
