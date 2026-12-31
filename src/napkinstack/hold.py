@@ -34,6 +34,7 @@ from __future__ import annotations
 
 import base64
 import datetime
+import http.client
 import json
 import os
 import re
@@ -484,15 +485,15 @@ def _work_branch(root: Path, name: str | None, ident: str, title: str, session: 
     return f"work branch {branch} created.\n      Next: git switch {branch}{aside}", branch if name else None, kept
 
 
-def _forge(root: Path, name: str | None) -> tuple[str, str, str] | None:
+def _forge(root: Path, name: str | None, token: str | None = None) -> tuple[str, str, str] | None:
     """(API, owner/name, token) when the project is on GitHub, its remote is there and a token is
-    set; else None. The remote's URL as configured, before any rewriting: on github.com, or one
+    set, or given; else None. The remote's URL as configured, before any rewriting: on github.com, or one
     naming the project's `github_repo` — GitHub Enterprise Server, its API in GITHUB_API_URL. A
     clone of a checkout names neither, and never writes to the project's forge (ADR-0010 §4)."""
     from napkinstack import project
     from napkinstack.doctor import ON_GITHUB
 
-    token = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN")
+    token = token or os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN")
     if not token or not name or project.forge(root) != "github":
         return None
     # As configured, and as git rewrites it (an `insteadOf` alias): github.com in either.
@@ -531,7 +532,8 @@ class Refused(Exception):
 
 def _call(forge: tuple[str, str, str], method: str, path: str, body: dict | None = None):
     """One call, as doctor makes them; any failure — a status, the network, an answer that is not
-    JSON — is Refused, with the forge's own message when it gives one."""
+    JSON — is Refused, with the forge's own message when it gives one. Python's message on a
+    malformed header or address repeats it, token or password included: never said."""
     from napkinstack import __version__
     from napkinstack.doctor import API_VERSION
 
@@ -540,19 +542,28 @@ def _call(forge: tuple[str, str, str], method: str, path: str, body: dict | None
                "X-GitHub-Api-Version": API_VERSION, "User-Agent": f"nstack/{__version__}"}
     if body is not None:
         headers["Content-Type"] = "application/json"
-    request = urllib.request.Request(f"{api}/repos/{repo}{path}", method=method, headers=headers,
-                                     data=json.dumps(body).encode() if body is not None else None)
+    data = json.dumps(body).encode() if body is not None else None
+    malformed = "the token or GITHUB_API_URL is malformed"
+    if not re.match(r"https?://", api, re.I):  # a token pasted there would be named as the scheme
+        raise Refused(malformed)
     try:
+        request = urllib.request.Request(f"{api}/repos/{repo}{path}", method=method, headers=headers, data=data)
         with urllib.request.urlopen(request, timeout=10) as answer:
-            return json.loads(answer.read() or b"null")
+            text = answer.read()
     except urllib.error.HTTPError as error:
         try:
             reason = json.loads(error.read() or b"{}").get("message")
-        except (ValueError, AttributeError, OSError):
+        except Exception:  # a cut body, or one that is not JSON: the status alone is said
             reason = None
         raise Refused(f"HTTP {error.code}" + (f": {reason}" if reason else f": {error.reason}")) from None
-    except Exception as error:  # the network, a cut answer, a page that is not JSON: never past the hold
+    except (ValueError, http.client.InvalidURL):
+        raise Refused(malformed) from None
+    except Exception as error:  # the network, a cut answer: never past the hold
         raise Refused(str(error) or type(error).__name__) from None
+    try:
+        return json.loads(text or b"null")
+    except (ValueError, RecursionError):
+        raise Refused("the answer is not JSON") from None
 
 
 def _open_pulls(root: Path, forge: tuple[str, str, str], ident: str, kept: set[str] = frozenset()) -> list[int]:
