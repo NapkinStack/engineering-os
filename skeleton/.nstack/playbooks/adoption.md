@@ -20,6 +20,28 @@ criticality `high` a challenger in another session reviews the proposal.
 | Ask the decider only what the code cannot tell | Ask what reading the code answers |
 | Record what is wrong as `debt` | Fix, refactor or restyle anything while adopting it |
 
+**The route, in order.** Each stage is a section below; read it when you reach it.
+
+1. `nstack adopt start <source> <folder>`: the new project, with `docs/project/adoption.md` (*Setup*).
+2. The study, the interview and the proposal, written in that file (stages 1 to 3).
+3. The decider's dated go.
+4. `nstack adopt import` for each module, before the first push, then `nstack adopt check` (stage 4) —
+   or, for a root its users consume, the branch of its own repository.
+5. One pull request for the context files (stage 5).
+
+Never copy the source in by hand: a copy has no lock, and nothing proves it equal.
+
+**The project exists already, and the source is to become one of its modules.** `nstack adopt start`
+refuses a folder that is not empty. Before the project's first push, copy `.nstack/forms/adoption.md`
+to `docs/project/adoption.md` — create the folder when it is not there —, fill in the two lines below,
+commit it, and go on from stage 1: `nstack adopt import` reads that file. Once the project has been
+pushed, the import refuses and there is no route yet: say so to the decider, and stop.
+
+- `source`: the path, relative to the project, or the URL.
+- `read_at`, a git source with nothing uncommitted: its full commit, 40 characters (`git rev-parse HEAD`).
+- `read_at`, a source with no history: `<YYYY-MM-DD> sha256:<hash>`, the hash being what this prints
+  first, run in the source: `find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum | sha256sum`.
+
 **Setup.** `nstack adopt start <source> <folder>` creates the project, as `nstack init` does,
 and commits `docs/project/adoption.md` with the source — a path, relative to the project, or a
 URL read anonymously — and what it is read at: the commit, or with no history the date and the

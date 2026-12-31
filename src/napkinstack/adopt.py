@@ -241,7 +241,8 @@ def import_module(root: Path, name: str, from_: str, owner: str, criticality: st
         return 1
     if not (root / ADOPTION).is_file():
         print(f"FAIL [adopt import] no {ADOPTION.as_posix()}: the project was not started by nstack adopt start.\n"
-              "      Action: run this in the project nstack adopt start created, or start one with it.")
+              "      Action: run this in the project nstack adopt start created, or start one with it; in a project that "
+              "exists and was never pushed, fill in .nstack/forms/adoption.md there first (.nstack/playbooks/adoption.md).")
         return 1
     from napkinstack.fitness.plan import read_front_matter
 
