@@ -20,6 +20,7 @@ from .lots_map import (
     listing,
     sentence,
     unlocks_of,
+    stale_names,
     who_label,
 )
 from .marks import marks
@@ -202,11 +203,9 @@ def _order(item: Deliverable, page: Page) -> list[str]:
 
 def _holder_cell(item: Deliverable, project: str) -> str:
     """The holder cell: the name as it reads, the full one in `title`."""
-    every, shown = who_label(item.holders, project)
+    every, shown = who_label(item.holders, project, stale_names([item]))
     if not every:
         return '<span class="holder"></span>'
-    if item.stale:
-        every, shown = f"{every}, hold gone stale", f"{shown} (stale)"
     return f'<span class="holder" title="{escape(every)}">{escape(shown)}</span>'
 
 

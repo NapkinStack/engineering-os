@@ -126,3 +126,9 @@ def test_a_project_that_cannot_be_read_whole_is_refused_and_nothing_is_written(t
 def test_a_path_the_terminal_cannot_carry_is_escaped(tmp_path, root, capsys, monkeypatch):
     monkeypatch.setattr(sys, "stdout", type("Ascii", (), {"encoding": "ascii"})())
     assert command._printable(Path("/é€")) == "/\\xe9\\u20ac"
+
+
+def test_a_link_to_the_project_is_named_by_the_folder_it_leads_to(tmp_path, root):
+    (tmp_path / "link").symlink_to(root, target_is_directory=True)
+    assert command.run(tmp_path / "link", tmp_path / "out", False) == 0
+    assert "<title>acme</title>" in (tmp_path / "out" / "index.html").read_text(encoding="utf-8")

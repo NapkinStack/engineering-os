@@ -270,3 +270,8 @@ def test_every_text_read_is_escaped_and_no_inline_style_is_written():
         assert raw not in markup
     text = read(markup).text
     assert "<b>bold</b>" in text and "<L>&Name" in text
+
+
+def test_a_stale_hold_is_said_in_the_plan():
+    markup = plan_tab(build.page([build.deliverable("D1", "progress", "ada", stale=True)]))
+    assert '<span class="holder" title="ada, hold gone stale">ada (stale)</span>' in markup

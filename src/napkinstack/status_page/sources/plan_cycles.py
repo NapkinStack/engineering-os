@@ -189,8 +189,9 @@ def read_cycles(cycles: Any, current: str | None = None) -> tuple[tuple[Cycle, .
     """Read the `cycles` list. One cycle of another shape is refused on its own, with its name,
     and the other cycles stay; the shape of the list itself is an error. `cycles` is a list,
     or `None` when the plan gave none. `current` is the file name of the cycle the plan
-    names as open: a refused cycle carrying that name is said as `cycle`, any other as
-    `past cycles`, so a broken past cycle never claims the current one is unread."""
+    names as open: a refused cycle carrying that name is said as `cycle`. With none named, a
+    file that does not say its status may be the running one: said as `cycle` too. A proposed
+    one is not said, the page never shows it; any other is said as `past cycles`."""
     if cycles is None:
         return (), (Unread(what="cycle", reason=NO_CYCLES),)
     if not isinstance(cycles, list):
@@ -201,9 +202,20 @@ def read_cycles(cycles: Any, current: str | None = None) -> tuple[tuple[Cycle, .
         try:
             read.append(_one_cycle(entry))
         except ReadError:
-            what = "cycle" if current is not None and _cycle_name(entry) == current else "past cycles"
-            unread.append(Unread(what=what, reason=_cycle_label(entry)))
+            what = _what_is_unread(entry, current)
+            if what is not None:
+                unread.append(Unread(what=what, reason=_cycle_label(entry)))
     return tuple(read), tuple(unread)
+
+
+def _what_is_unread(entry: Any, current: str | None) -> str | None:
+    """What the page misses with this refused cycle; None when it shows nothing of it."""
+    name, status = _cycle_name(entry), entry.get("status") if isinstance(entry, dict) else None
+    if name is not None and name == current:
+        return "cycle"
+    if status == "proposed":
+        return None
+    return "cycle" if current is None and name is not None and status is None else "past cycles"
 
 
 def _cycle_name(entry: Any) -> str | None:

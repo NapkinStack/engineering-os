@@ -321,3 +321,17 @@ def test_a_link_is_drawn_from_port_to_port_in_a_hidden_layer_of_the_size_of_the_
     drawn = re.findall(r' d="(M[^"]+)"', markup)
     assert "M176 52 C200 52 200 112 224 112" in drawn
     assert "M176 172 C312 172 312 117 448 117" in drawn
+
+
+@pytest.mark.parametrize(
+    ("late", "title", "shown"),
+    [
+        ((), "ada, bo", "ada +1"),
+        (("D2",), "ada, bo (hold gone stale)", "ada +1 (stale)"),
+        (("D1", "D2"), "ada, bo, hold gone stale", "ada +1 (stale)"),
+    ],
+)
+def test_a_lot_says_whose_hold_is_stale(late, title, shown):
+    items = [build.deliverable(f"D{no}", "progress", name, stale=f"D{no}" in late) for no, name in ((1, "ada"), (2, "bo"))]
+    who = read(card(build.page(items), held_by_b(["progress"] * 2), found("progress"))).find(cls="who")[0]
+    assert (who.attrs["title"], who.text) == (title, shown)

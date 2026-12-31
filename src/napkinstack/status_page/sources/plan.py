@@ -136,7 +136,9 @@ def _hold(entry: Any) -> Hold:
     )
 
 
-def _holds(data: dict[str, Any]) -> tuple[tuple[Hold, ...] | None, tuple[Unread, ...]]:
+def _holds(data: dict[str, Any], named: str | None) -> tuple[tuple[Hold, ...] | None, tuple[Unread, ...]]:
+    """The holds of `named`, the cycle this checkout has open. nstack reads them for the default
+    branch's cycle: of another one, the same identifiers are other deliverables, so none is kept."""
     raw = data["holds"]
     if raw is None:
         return None, ()
@@ -149,6 +151,11 @@ def _holds(data: dict[str, Any]) -> tuple[tuple[Hold, ...] | None, tuple[Unread,
     differs = obj.get("differs")
     if differs is not None and not isinstance(differs, str):
         raise fail(_SOURCE, "field holds.differs is not a string or null")
+    held = optional_string(obj.get("cycle"), "holds.cycle", _SOURCE)
+    if held is not None and held != named:
+        if named is None:
+            return None, (Unread(what="cycle", reason=f"cycle {held} is open on the default branch, not in this checkout"),)
+        return None, (Unread(what="holds", reason=f"they follow cycle {held} of the default branch, this checkout has {named}"),)
     deliverables = required(obj, "deliverables", _SOURCE, owner="holds")
     if not isinstance(deliverables, list):
         raise fail(_SOURCE, "holds.deliverables is not a list")
@@ -174,8 +181,8 @@ def read_plan(text: str) -> Plan:
     for key in ("needs_you", "cycle", "holds", "checks"):
         required(data, key, _SOURCE)
     needs, needs_unread = _needs(data)
-    holds, holds_unread = _holds(data)
     named = _cycle(data)
+    holds, holds_unread = _holds(data, named)
     cycles, cycles_unread = read_cycles(data.get("cycles"), named)
     # The plan names a cycle the list does not carry, and nothing said it yet.
     said = any(item.what == "cycle" for item in cycles_unread)

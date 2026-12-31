@@ -32,12 +32,13 @@ class Acme:
         self.plan_says: tuple[int, bytes] | None = None  # the plan command's answer, in place of the plan
         self.open: list | None = []  # None: that question fails
         self.issues: list | None = []
+        self.merged: list | None = []
         monkeypatch.setattr(read, "subprocess", SimpleNamespace(
             run=self._plan, DEVNULL=subprocess.DEVNULL, TimeoutExpired=subprocess.TimeoutExpired))
         monkeypatch.setattr(read, "read_forge", self._forge)
 
     def _plan(self, args, **options):
-        assert args[1:] == ["-m", "napkinstack", "plan", "--json", "--root", str(self.root)]
+        assert args[1:] == ["-P", "-m", "napkinstack", "plan", "--json", "--root", str(self.root)]
         assert options["timeout"] == 120
         code, said = self.plan_says or (0, json.dumps(self.plan).encode())
         return subprocess.CompletedProcess(args, code, said, b"secret")
@@ -46,7 +47,7 @@ class Acme:
         assert (root, since) == (self.root, date(2026, 1, 5))
         unread = [Unread(what, "no answer") for what, said in (("open pull requests", self.open), ("issues", self.issues))
                   if said is None]
-        return Forge(None if self.open is None else tuple(self.open), (),
+        return Forge(None if self.open is None else tuple(self.open), None if self.merged is None else tuple(self.merged),
                      None if self.issues is None else tuple(self.issues), tuple(unread))
 
     def hold(self, ident: str, state: str | None, agent: str | None = None, *merges: int | None) -> None:
@@ -203,11 +204,13 @@ NOT_READ, NONE_OPEN = "The cycle could not be read.", "No cycle is open."
         (None, {}, None, NONE_OPEN),
         ("20-a", {"end": "no"}, ("cycle", "cycle 20-a is unreadable"), NOT_READ),
         ("20-a", {"start": None}, ("cycle", "cycle 20-a is unreadable"), NOT_READ),
+        (None, {"start": None, "end": None, "status": None}, ("cycle", "cycle 20-a is unreadable"), NOT_READ),
+        (None, {"start": None, "status": "proposed"}, None, NONE_OPEN),
         (None, {"end": "no", "status": "closed"}, ("past cycles", "cycle 20-a is unreadable"), NONE_OPEN),
         ("21-c", {}, ("cycle", "cycle 21-c is not in the plan"), NOT_READ),
         ("../x", {}, ("cycle", "cycle ../x is not in the plan"), NOT_READ),
     ],
-    ids=["none open", "broken", "no date", "broken past", "not listed", "a path"],
+    ids=["none open", "broken", "no date", "front matter unreadable", "proposed with no date", "broken past", "not listed", "a path"],
 )
 def test_a_cycle_that_cannot_be_shown_is_said_for_what_it_is(acme: Acme, current, cycle, said, words) -> None:
     acme.plan["cycle"] = current and {"name": current}
@@ -311,3 +314,58 @@ def test_the_page_says_who_worked_on_what(acme: Acme) -> None:
     acme.open = [_pr(9, "D2")]
     page = acme.read(READ_AT.replace(tzinfo=UTC))
     assert [lane.holder for lane in page.work.lanes] == ["ada", "ada[bot]"]
+
+
+def test_the_holds_of_another_cycle_are_never_this_one_s(acme: Acme) -> None:
+    """The checkout is behind: nstack reads the holds of the default branch's cycle, whose D3 is another."""
+    acme.plan["holds"] |= {"cycle": "21-next", "differs": "this checkout is behind"}
+    page = acme.read()
+    assert [item.state for item in page.deliverables] == [UNKNOWN, UNKNOWN, UNKNOWN, State.ACCEPTED]
+    assert [item.holder for item in page.deliverables] == [None] * 4
+    said = "they follow cycle 21-next of the default branch, this checkout has 20-short-name"
+    assert page.unread == (Unread("holds", said),)
+    acme.plan["holds"]["cycle"] = "20-short-name"
+    assert acme.read().deliverables[2].holder == "ada[bot]"
+
+
+def test_a_cycle_open_on_the_default_branch_alone_is_never_said_not_open(acme: Acme) -> None:
+    acme.plan["cycle"], acme.plan["cycles"] = None, []
+    acme.plan["holds"]["cycle"] = "21-next"
+    page = acme.read()
+    assert page.unread == (Unread("cycle", "cycle 21-next is open on the default branch, not in this checkout"),)
+    assert NOT_READ in render(page) and NONE_OPEN not in render(page)
+
+
+def test_a_pull_request_opened_before_the_cycle_is_another_one_s(acme: Acme) -> None:
+    acme.open = [PullRequest(9, "zoe", False, ("D2",), datetime(2026, 1, 2, 12, tzinfo=UTC), None)]
+    page = acme.read(READ_AT.replace(tzinfo=UTC))
+    assert (page.deliverables[1].state, page.deliverables[1].pull_request) == (State.FREE, None)
+    assert "zoe" not in [lane.holder for lane in page.work.lanes]
+
+
+def test_a_merge_the_hold_names_counts_though_opened_before_the_cycle(acme: Acme) -> None:
+    early = datetime(2026, 1, 2, 12, tzinfo=UTC), datetime(2026, 1, 6, 12, tzinfo=UTC)
+    acme.merged = [PullRequest(5, "zoe", False, ("D1",), *early), PullRequest(6, "max", False, ("D1",), *early)]
+    page = acme.read(READ_AT.replace(tzinfo=UTC))
+    assert [lane.holder for lane in page.work.lanes] == ["ada[bot]", "zoe"]
+
+
+def test_merged_pull_requests_not_read_are_never_counted_as_none(acme: Acme) -> None:
+    acme.merged = None
+    assert [lane.merged for lane in acme.read().work.lanes] == [None]
+
+
+def test_a_deliverable_still_proposed_is_nobody_s_and_not_unread(acme: Acme) -> None:
+    """nstack writes no line for one that cannot be taken yet; holds not read say nothing of it."""
+    acme.plan["cycles"] = [_cycle(deliverables=[_planned("D7", "proposed")], lots=None)]
+    assert acme.read().deliverables[0].state == State.FREE
+    acme.plan["holds"] = {"unread": "holds unavailable", "deliverables": []}
+    assert acme.read().deliverables[0].state == UNKNOWN
+
+
+def test_no_file_of_the_project_is_run_to_read_its_plan(tmp_path: Path) -> None:
+    root = git_project(tmp_path)
+    (root / "json.py").write_text("open('ran', 'w').close()\nraise SystemExit(1)\n", encoding="utf-8")
+    plan, unread = read.ask_plan(root)
+    assert unread is None and plan is not None
+    assert not (root / "ran").exists()

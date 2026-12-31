@@ -7,7 +7,7 @@ import subprocess
 import sys
 from collections import Counter
 from dataclasses import dataclass
-from datetime import date, datetime, time, timedelta
+from datetime import date, datetime, time, timedelta, tzinfo
 from pathlib import Path
 
 from .advice import judge
@@ -41,10 +41,11 @@ class ForgeAnswer:
 
 
 def ask_plan(root: Path) -> tuple[Plan | None, Unread | None]:
-    """The plan as `nstack plan --json` gives it, from this same engine."""
+    """The plan as `nstack plan --json` gives it, from this same engine; `-P`, so that no file of the
+    project (its own `json.py`) is imported in place of a module."""
     try:
         result = subprocess.run(
-            [sys.executable, "-m", "napkinstack", "plan", "--json", "--root", str(root)],
+            [sys.executable, "-P", "-m", "napkinstack", "plan", "--json", "--root", str(root)],
             cwd=root,
             capture_output=True,
             stdin=subprocess.DEVNULL,
@@ -131,6 +132,17 @@ def _open_by_id(open_prs: tuple[PullRequest, ...] | None) -> dict[str, list[int]
     return by_id
 
 
+def _of_the_cycle(
+    prs: tuple[PullRequest, ...] | None, start: date, holds: tuple[Hold, ...] | None, zone: tzinfo | None
+) -> tuple[PullRequest, ...] | None:
+    """The pull requests of the cycle that starts on `start`. An identifier may serve in several cycles:
+    one opened before that day names another's, unless a hold of this one names it as a merge."""
+    if prs is None:
+        return None
+    merges = {number for hold in holds or () for number in hold.merges or ()}
+    return tuple(item for item in prs if item.number in merges or item.opened_at.astimezone(zone).date() >= start)
+
+
 def _hold_facts(hold: Hold | None) -> tuple[bool | None, bool | None]:
     """The delivered and held facts of one holds line. `free` is a claim of not being
     held; `held` and `stale` both mean someone is on it. A word outside
@@ -145,10 +157,11 @@ def _build_deliverables(
     planned: tuple[Planned, ...],
     holds: tuple[Hold, ...] | None,
     forge: Forge | None,
+    opened: tuple[PullRequest, ...] | None,
     number: int,
 ) -> tuple[Deliverable, ...]:
     hold_by_id = _first_by_id(holds)
-    open_by_id = _open_by_id(forge.open if forge is not None else None)
+    open_by_id = _open_by_id(opened)
     issues: dict[str, list[int]] = {}
     if forge is not None and forge.issues is not None:
         for issue in forge.issues:
@@ -159,10 +172,12 @@ def _build_deliverables(
     for item in planned:
         hold = hold_by_id.get(item.id)
         delivered, held = _hold_facts(hold)
+        if hold is None and item.state.lower() == "proposed":
+            delivered = held = False  # nstack writes no line for one nobody can take yet
         facts = Facts(
             verdict=_VERDICTS.get(item.state.lower()),
             delivered=None if holds is None else delivered,
-            open_pr=None if forge is None or forge.open is None else item.id in open_by_id,
+            open_pr=None if opened is None else item.id in open_by_id,
             held=None if holds is None else held,
         )
         state = deliverable_state(facts)
@@ -251,23 +266,16 @@ def read_page(root: Path, read_at: datetime) -> Page:
     git = read_git(root)
     current = _make_cycle(cycle, read_at) if cycle is not None else None
     deliverables: tuple[Deliverable, ...] = ()
-    if cycle is not None:
-        deliverables = _build_deliverables(
-            cycle.deliverables,
-            plan.holds if plan is not None else None,
-            forge,
-            cycle.number,
-        )
     past = _past(cycles)
     work = None
     if cycle is not None:
-        work = build_work(
-            deliverables,
-            plan.holds if plan is not None else None,
-            forge.open if forge is not None else None,
-            forge.merged if forge is not None else None,
-            read_at.tzinfo,
+        holds = plan.holds if plan is not None else None
+        opened, merged = (
+            _of_the_cycle(prs, cycle.start, holds, read_at.tzinfo)
+            for prs in ((forge.open, forge.merged) if forge is not None else (None, None))
         )
+        deliverables = _build_deliverables(cycle.deliverables, holds, forge, opened, cycle.number)
+        work = build_work(deliverables, holds, opened, merged, read_at.tzinfo)
     lots_unread = (
         ()
         if cycle is None or cycle.lots_problem is None
