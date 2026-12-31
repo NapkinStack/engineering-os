@@ -178,20 +178,43 @@ def test_records_all_unreadable_never_answer_nothing_found():
     assert verdicts["budget-out-of-step"].findings is None
 
 
-def test_checks_that_name_no_pull_request_are_never_nothing_found():
-    why = Unread("check records", "9 records name no pull request")
-    unnamed = [_run(None, "a", hour) for hour in range(1, 10)]
-    verdicts = _verdicts(unnamed)
+def _unnamed(count):
+    return Unread("check records", f"{count} record{' names' if count == 1 else 's name'} no pull request")
+
+
+def test_checks_that_name_no_pull_request_and_could_change_the_answer_make_it_not_known():
+    unnamed = [_run(None, f"c{hour}", hour, lines=500) for hour in range(1, 10)]
+    for named in ([], [_run(1, "a", 11)]):
+        verdicts = _verdicts([*unnamed, *named])
+        for rule in ("repeated-checks", "budget-out-of-step"):
+            assert (verdicts[rule].findings, verdicts[rule].unread) == (None, (_unnamed(9),))
+    found = _verdicts([*unnamed, *(_run(1, "a", hour) for hour in (11, 12, 13))])["repeated-checks"]
+    assert ([finding.pull for finding in found.findings], found.unread) == ([1], (_unnamed(9),))
+
+
+def test_checks_that_name_no_pull_request_and_could_not_change_the_answer_are_said_alone():
+    verdicts = _verdicts([_run(None, "a", 1, lines=500)])
     for rule in ("repeated-checks", "budget-out-of-step"):
-        assert (verdicts[rule].findings, verdicts[rule].unread) == (None, (why,))
-    verdicts = _verdicts([*unnamed, *(_run(1, "a", hour) for hour in (11, 12, 13))])
-    assert [finding.pull for finding in verdicts["repeated-checks"].findings] == [1]
-    assert verdicts["budget-out-of-step"].findings == ()
-    assert verdicts["repeated-checks"].unread == verdicts["budget-out-of-step"].unread == (why,)
+        assert (verdicts[rule].findings, verdicts[rule].unread) == ((), (_unnamed(1),))
+    within = _verdicts([_run(None, f"c{hour}", hour) for hour in range(1, 10)])["budget-out-of-step"]
+    assert within.findings == ()
+    kept = _verdicts([_run(None, "a", hour, ran=False) for hour in range(1, 10)])["repeated-checks"]
+    assert (kept.findings, kept.unread) == ((), ())
 
 
-def test_checks_of_another_period_that_name_no_pull_request_are_not_this_one_s():
+def test_two_unnamed_answers_that_differ_on_one_commit_may_be_unstable():
+    runs = [_run(None, "a", 1), _run(None, "a", 2, passed=False)]
+    assert _verdicts(runs)["repeated-checks"].findings is None
+    assert _verdicts([_run(1, "a", 1), runs[1]])["repeated-checks"].findings is None
+
+
+def test_unnamed_checks_out_of_the_period_or_the_last_twenty_are_not_said():
     verdict = _verdicts([_run(None, "a", -5), _run(None, "a", 24 * 40)])["repeated-checks"]
+    assert (verdict.findings, verdict.unread) == ((), ())
+    before = [_run(1, "b", hour) for hour in (-4, -3, -2)]
+    assert _verdicts([*before, _run(None, "a", 1)])["repeated-checks"].findings == ()
+    old = [_run(None, f"old{n}", n - 50, budget=False) for n in range(9)]
+    verdict = _verdicts([*old, *(_run(n, f"c{n}", n) for n in range(1, 26))])["budget-out-of-step"]
     assert (verdict.findings, verdict.unread) == ((), ())
 
 

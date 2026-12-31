@@ -7,7 +7,7 @@ from datetime import datetime
 from itertools import pairwise
 
 from .dates import plural
-from .model import Cause, Over, OverBudget, Repeat, Repeated, Scattered, Unread, Verdict
+from .model import Budget, Cause, Over, OverBudget, Repeat, Repeated, Scattered, Unread, Verdict
 from .sources.forge import PullRequest
 from .sources.records import Records, Run
 
@@ -112,41 +112,58 @@ def _scattered(merged: Sequence[PullRequest], period: Period) -> list[Scattered]
     ]
 
 
-def _over_budget(runs: Sequence[Run], period: Period) -> tuple[tuple[OverBudget, ...] | None, int]:
+def _unnamed(runs: Sequence[Run]) -> tuple[Unread, ...]:
+    """What to say of checks that name no pull request: made with no forge, or before it was opened."""
+    if not runs:
+        return ()
+    names = "names" if len(runs) == 1 else "name"
+    return (Unread("check records", f"{plural(len(runs), 'record')} {names} no pull request"),)
+
+
+def _repeats_not_known(runs: Sequence[Run], unnamed: Sequence[Run], period: Period) -> bool:
+    """Whether the unnamed checks could be the ones that reach the rule's threshold."""
+    if not unnamed:
+        return False
+    pulls = [checks for checks in _by_pull(runs).values() if period[0] <= checks[-1].at < period[1]]
+    named = [[run for run in checks if run.ran] for checks in pulls]
+    if max(map(len, named), default=0) + len(unnamed) >= _RUNS:
+        return True
+    others = [*unnamed, *(run for checks in named for run in checks)]
+    return any(one.commit == run.commit and one.passed != run.passed for one in unnamed for run in others)
+
+
+def _exceeds(budget: Budget) -> bool:
+    return budget.lines > budget.max_lines or budget.files > budget.max_files
+
+
+def _over_budget(
+    runs: Sequence[Run], period: Period
+) -> tuple[tuple[OverBudget, ...] | None, tuple[Unread, ...]]:
     """The last pull requests checked before the period's end, each by its latest budget read, and
-    how many of them had none to read. None when those could change the answer: that is not \"nothing found\"."""
-    checked = [
-        (pull, checks)
-        for pull, every in _by_pull(runs).items()
-        if (checks := [run for run in every if run.at < period[1]])
-    ]
-    checked.sort(key=lambda item: item[1][-1].at)
+    what was not read of them. None when that could change the answer: it is not \"nothing found\"."""
+    before = [run for run in runs if run.at < period[1]]
+    checked = sorted(_by_pull(before).items(), key=lambda item: item[1][-1].at)[-_LAST:]
     read: list[Over] = []
     not_read = 0
-    for pull, checks in checked[-_LAST:]:
+    for pull, checks in checked:
         last = next((run for run in reversed(checks) if run.budget is not None), None)
         if last is None or last.budget is None:
             not_read += 1
         else:
             read.append(Over(pull, last.commit, last.budget))
-    over = tuple(
-        item
-        for item in read
-        if item.budget.lines > item.budget.max_lines or item.budget.files > item.budget.max_files
-    )
+    over = tuple(item for item in read if _exceeds(item.budget))
+    # Behind twenty pull requests checked later, an unnamed check is not among the last ones.
+    since = checked[0][1][-1].at if len(checked) == _LAST else None
+    unnamed = [run for run in before if run.pull is None and (since is None or run.at >= since)]
+    unread = _unnamed(unnamed)
+    if not_read:
+        said = f"missing from the records of {plural(not_read, 'pull request')}"
+        unread = (*unread, Unread("review budget", said))
     if len(over) >= _OVER:
-        return (OverBudget(over, len(read)),), not_read
-    return (None if len(over) + not_read >= _OVER or (not_read and not read) else ()), not_read
-
-
-def _unnamed(runs: Sequence[Run]) -> tuple[bool, tuple[Unread, ...]]:
-    """Whether none of these checks names its pull request, and what to say of those that do not: a
-    record made with no forge, or before the pull request was opened, has no number."""
-    count = sum(run.pull is None for run in runs)
-    if not count:
-        return False, ()
-    said = f"{plural(count, 'record')} {'names' if count == 1 else 'name'} no pull request"
-    return count == len(runs), (Unread("check records", said),)
+        return (OverBudget(over, len(read)),), unread
+    # Each commit may be a pull request of its own.
+    may_exceed = {run.commit for run in unnamed if run.budget is None or _exceeds(run.budget)}
+    return (None if len(over) + not_read + len(may_exceed) >= _OVER else ()), unread
 
 
 def judge(
@@ -158,18 +175,22 @@ def judge(
     """`merged` must hold at least the pull requests merged in the period; none when not read."""
     # Records that could all not be read are a source not read.
     runs = None if records.unread and not records.runs else records.runs
-    start, end = period
-    none_in, said_in = _unnamed([run for run in runs or () if start <= run.at < end])
-    none_before, said_before = _unnamed([run for run in runs or () if run.at < end])
-    repeated = None if runs is None or none_in else tuple(_repeated(runs, records.parents, period))
+    repeated: tuple[Repeated, ...] | None = None
+    over: tuple[OverBudget, ...] | None = None
+    repeated_unread = over_unread = records.unread
+    if runs is not None:
+        unnamed = [
+            run for run in runs if run.pull is None and run.ran is not False and period[0] <= run.at < period[1]
+        ]
+        repeated = tuple(_repeated(runs, records.parents, period))
+        if not repeated and _repeats_not_known(runs, unnamed, period):
+            repeated = None
+        repeated_unread = (*records.unread, *_unnamed(unnamed))
+        over, missing = _over_budget(runs, period)
+        over_unread = (*records.unread, *missing)
     scattered = None if merged is None else tuple(_scattered(merged, period))
-    over, missing = (None, 0) if runs is None or none_before else _over_budget(runs, period)
-    unread = (*records.unread, *said_before)
-    if missing:
-        said = f"missing from the records of {plural(missing, 'pull request')}"
-        unread = (*unread, Unread("review budget", said))
     return (
-        Verdict("repeated-checks", _RUNS, repeated, (*records.unread, *said_in)),
+        Verdict("repeated-checks", _RUNS, repeated, repeated_unread),
         Verdict("scattered-deliverable", _PULLS, scattered, merged_unread),
-        Verdict("budget-out-of-step", _OVER, over, unread),
+        Verdict("budget-out-of-step", _OVER, over, over_unread),
     )
