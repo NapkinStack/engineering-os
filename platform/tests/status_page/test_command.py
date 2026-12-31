@@ -1,4 +1,4 @@
-"""`nstack status-page`: the folder it writes to, what it refuses, and the browser."""
+"""`nstack dashboard`: the folder it writes to, what it refuses, and the browser."""
 
 import re
 import sys
@@ -31,13 +31,13 @@ def root(tmp_path):
 
 
 def page(root, *args):
-    return cli.main(["status-page", "--root", str(root), *map(str, args)])
+    return cli.main(["dashboard", "--root", str(root), *map(str, args)])
 
 
 def refused(capsys, named):
     out, err = capsys.readouterr()
     assert out == "" and err.count("\n") == 2, err
-    assert f"FAIL [status-page] {named}" in err and "\n      Action: " in err and "Traceback" not in err
+    assert f"FAIL [dashboard] {named}" in err and "\n      Action: " in err and "Traceback" not in err
 
 
 def test_a_bare_folder_gives_a_page_that_names_it_and_nothing_is_written_in_it(tmp_path, root, opened):

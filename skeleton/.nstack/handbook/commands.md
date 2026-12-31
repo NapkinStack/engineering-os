@@ -36,7 +36,7 @@ nstack runs, `--help` says the same for the version this project pins.
 | [`nstack unclaim`](#nstack-unclaim) | gives a held deliverable back: its holder, the decider, or anyone once stale |
 | [`nstack deliver`](#nstack-deliver) | records a merged deliverable as delivered, criterion by criterion |
 | [`nstack board`](#nstack-board) | shows the cycles and deliverables on GitHub as milestones and issues |
-| [`nstack status-page`](#nstack-status-page) | writes one page a person reads: where the project stands, lots, past cycles, who did what |
+| [`nstack dashboard`](#nstack-dashboard) | writes one page a person reads: where the project stands, lots, past cycles, who did what |
 | [`nstack discover`](#nstack-discover) | starts a discovery from an idea file, for the team's agent |
 | [`nstack feedback`](#nstack-feedback) | reports a friction with nstack itself upstream: a draft, sent at once or by a person |
 | [`nstack feedback draft`](#nstack-feedback-draft) | builds a report from your sections: versions, doctor, related issues, leak check |
@@ -101,7 +101,7 @@ positional arguments:
     unclaim       gives a held deliverable back: its holder, the decider, or anyone once stale
     deliver       records a merged deliverable as delivered, criterion by criterion
     board         shows the cycles and deliverables on GitHub as milestones and issues
-    status-page   writes one page a person reads: where the project stands, lots, past cycles, who
+    dashboard     writes one page a person reads: where the project stands, lots, past cycles, who
                   did what
     discover      starts a discovery from an idea file, for the team's agent
     feedback      reports a friction with nstack itself upstream: a draft, sent at once or by a
@@ -845,10 +845,10 @@ Examples:
   nstack board --dry-run
 ```
 
-## `nstack status-page`
+## `nstack dashboard`
 
 ```text
-usage: nstack status-page [-h] [--root ROOT] [--out DIR] [--no-open]
+usage: nstack dashboard [-h] [--root ROOT] [--out DIR] [--no-open]
 
 Writes one HTML page that says where the project stands — what waits for a
 person, the lots, the past cycles, who did what — and opens it; it changes
@@ -866,9 +866,9 @@ options:
 
 Examples:
   # write the page and open it
-  nstack status-page
+  nstack dashboard
   # write it to a folder, for a script or an agent
-  nstack status-page --out ../status --no-open
+  nstack dashboard --out ../dashboard --no-open
 ```
 
 ## `nstack discover`

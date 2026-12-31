@@ -304,7 +304,7 @@ def build_parser() -> argparse.ArgumentParser:
     bd = _add(sub, "board", "shows the cycles and deliverables on GitHub as milestones and issues",
               lambda a: board.run(a.root, a.dry_run))
     bd.add_argument("--dry-run", action="store_true", help="say what would change, change nothing — and preview what a proposed cycle's acceptance would create")
-    sp = _add(sub, "status-page", "writes one page a person reads: where the project stands, lots, past cycles, who did what",
+    sp = _add(sub, "dashboard", "writes one page a person reads: where the project stands, lots, past cycles, who did what",
               lambda a: _status_page(a))
     sp.add_argument("--out", type=Path, metavar="DIR",
                     help="the folder index.html is written to, replacing one there (default: a new folder outside the "

@@ -157,15 +157,15 @@ names it in a pull request the decider approves.
 A pull request whose description says `Closes #40` is harmless: at its merge the taken issue is
 already closed, as a duplicate of the deliverable.
 
-### On one page
+### The dashboard: on one page
 
-`nstack status-page` writes one HTML file and opens it, for the person who decides: what waits for
+`nstack dashboard` writes one HTML file and opens it, for the person who decides: what waits for
 them, the lots and what each unlocks, the past cycles, who did what. An agent choosing its work reads
 `nstack plan` instead.
 
 ```mermaid
 flowchart LR
-    P["nstack plan --json"]:::src --> S["nstack status-page"]:::eng
+    P["nstack plan --json"]:::src --> S["nstack dashboard"]:::eng
     C["Check records"]:::src --> S
     F["The forge"]:::opt -.-> S
     S --> H["index.html"]:::out

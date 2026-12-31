@@ -1,4 +1,4 @@
-"""`nstack status-page`: read the project, write one page, open it (PDR-0034)."""
+"""`nstack dashboard`: read the project, write one page, open it (PDR-0034)."""
 
 from __future__ import annotations
 
@@ -26,7 +26,7 @@ def run(root: Path, out: Path | None, show: bool) -> int:
         return _refuse(f"{root} cannot be read: {error.strerror or error}.",
                        "name the project's folder with --root, one you can open.")
     # Absolute without following links, so that a broken link stays broken.
-    folder = Path(tempfile.mkdtemp(prefix="nstack-status-page-")) if out is None else Path(os.path.abspath(out))
+    folder = Path(tempfile.mkdtemp(prefix="nstack-dashboard-")) if out is None else Path(os.path.abspath(out))
     written = folder / "index.html"
     try:
         folder.mkdir(parents=True, exist_ok=True)
@@ -36,7 +36,7 @@ def run(root: Path, out: Path | None, show: bool) -> int:
                        "name a folder you can write to with --out, or leave it out for a new one.")
     print(_printable(written))
     if show and not _opened(written.as_uri()):
-        print("WARNING [status-page] no browser opened the page.\n"
+        print("WARNING [dashboard] no browser opened the page.\n"
               "      Action: open the file above by hand; --no-open skips this.", file=sys.stderr)
     return 0
 
@@ -55,5 +55,5 @@ def _printable(path: Path) -> str:
 
 
 def _refuse(what: str, action: str) -> int:
-    print(f"FAIL [status-page] {what}\n      Action: {action}", file=sys.stderr)
+    print(f"FAIL [dashboard] {what}\n      Action: {action}", file=sys.stderr)
     return 1

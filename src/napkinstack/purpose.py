@@ -147,12 +147,12 @@ PURPOSE: dict[str, tuple[str, tuple[tuple[str, str], ...]]] = {
               "workflow. Use it with --dry-run to see what would change, or what accepting a proposed cycle "
               "would create or close. Not for what to do next (use nstack plan).",
               (("preview, changing nothing", "nstack board --dry-run"),)),
-    "status-page": ("Writes one HTML page that says where the project stands — what waits for a person, the lots, "
-                    "the past cycles, who did what — and opens it; it changes nothing in the project. Use it "
-                    "when the person who decides wants to see the project without asking an agent. Not for "
-                    "choosing the next work (use nstack plan). The page holds people's names.",
-                    (("write the page and open it", "nstack status-page"),
-                     ("write it to a folder, for a script or an agent", "nstack status-page --out ../status --no-open"))),
+    "dashboard": ("Writes one HTML page that says where the project stands — what waits for a person, the lots, "
+                  "the past cycles, who did what — and opens it; it changes nothing in the project. Use it "
+                  "when the person who decides wants to see the project without asking an agent. Not for "
+                  "choosing the next work (use nstack plan). The page holds people's names.",
+                  (("write the page and open it", "nstack dashboard"),
+                   ("write it to a folder, for a script or an agent", "nstack dashboard --out ../dashboard --no-open"))),
     "discover": ("Starts a discovery from an idea file: the idea kept, its document created for the team's "
                  "agent to lead. Use it when a person brings a new idea to frame.",
                  (("an idea written in a file", "nstack discover idea.md"),)),
