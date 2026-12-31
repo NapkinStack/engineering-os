@@ -140,7 +140,7 @@ A record is a file of `docs/adr/`, named `NNNN-verb-phrase-title.md` — `0001-a
 project's root: a decision about one module, or several, names them in its `Scope` field
 (`project` otherwise), and no module keeps a register of its own. `nstack claim` and `nstack new-module` show the
 accepted decisions about the module, and the project's; `nstack modules --docs <module>` lists them at any time,
-with those whose scope names no module it knows.
+with those whose status or scope it cannot read.
 
 ### PDR — Product Decision Record
 

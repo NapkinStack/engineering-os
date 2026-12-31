@@ -710,18 +710,20 @@ def claim(root: Path, ident: str, session: str | None = None, person: str | None
             print(made)
         if branch and not number:
             print(_show(root, name, ident, title, person, branch, previous, kept) + ".")
-    for line in _decisions(root, at, ident, number):
+    for line in _decisions(root, name, at, ident, number):
         print(line)
     return 0
 
 
-def _decisions(root: Path, at: tuple | None, ident: str, number: str | None) -> list[str]:
-    """The accepted decisions about what the holder is about to change (D453); an issue names no module."""
+def _decisions(root: Path, name: str | None, at: tuple | None, ident: str, number: str | None) -> list[str]:
+    """The accepted decisions about what the holder is about to change (D453), read where its branch
+    starts from; an issue names no module."""
+    ref = f"{MIRROR}/base" if name else None
     if number:
-        return ["The decisions about a module: nstack modules --docs <module>."] if decisions.accepted(root) else []
+        return ["The decisions about a module: nstack modules --docs <module>."] if decisions.accepted(root, ref) else []
     items = (at[1].get("deliverables") if at else None) or []
     module = next((item.get("module") for item in items if isinstance(item, dict) and str(item.get("id")) == ident), None)
-    return decisions.governing(root, module) if isinstance(module, str) and module.strip() else []
+    return decisions.governing(root, module.strip(), ref) if isinstance(module, str) and module.strip() else []
 
 
 def _show_issue(root: Path, name: str | None, number: str, person: str, session: str | None) -> str:

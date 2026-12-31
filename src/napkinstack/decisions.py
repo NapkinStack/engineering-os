@@ -2,22 +2,30 @@
 
 A record is a file `NNNN-<title>.md` of docs/adr/ or docs/pdr/ (.nstack/handbook/06-decisions.md §4). What it
 covers is its `Scope` — a PDR's `Modules affected` — : `project`, or one or several modules by name. A record
-whose field names neither is said apart, never guessed and never a failure: its words are its team's.
+whose status or scope says neither is listed apart, never guessed and never a failure: its words are its team's.
 """
 
 from __future__ import annotations
 
 import re
+import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 
-from napkinstack.fitness.manifests import CODE_SPAN, find_manifests, unfilled
+from napkinstack.fitness.manifests import CODE_SPAN, MODULE_DIRS, find_manifests, unfilled
 
 FOLDERS = ("docs/adr", "docs/pdr")
 RECORD = re.compile(r"\d{4}-.+\.md")
-FIELD = re.compile(r"^-\s+\*\*(?P<name>[^*]+)\*\*\s*:[ \t]*(?P<value>.*(?:\n[ \t]+\S.*)*)", re.M)
+NAMES = r"status|scope|modules affected"
+FIELD = re.compile(rf"\s*(?:[-*+]\s+)?[*_]*(?P<name>{NAMES})[*_]*\s*:[*_]*(?P<value>.*)", re.I)
+HEADING = re.compile(rf"#+\s+(?P<name>{NAMES})\s*#*", re.I)
+ENDS = re.compile(r"\s*$|\s?(?:[-*+]\s|#|>|---|[*_]*\w[\w ]*[*_]*\s*:)")  # a line that no longer continues a field's value
+BULLET = re.compile(r"^\s*[-*+]\s+", re.M)
 SPAN = re.compile(r"`([^`]+)`")
 COMMENT = re.compile(r"<!--.*?-->", re.S)
+PROJECT = re.compile(r"(?:the )?(?:whole |entire )?project(?=[\s.,;:(]|$)(?!\s+modules?\b)", re.I)
+OVER = re.compile(r"\b(?:superseded|replaced by|abandoned|deprecated|withdrawn|revoked)\b", re.I)
+NOT_IN_FORCE = re.compile(r"(?:proposed|draft|superseded|replaced|abandoned|rejected|deprecated|withdrawn|revoked)\b", re.I)
 SHOWN = 5  # the project-wide decisions a claim names one by one; beyond, the command that lists them
 
 
@@ -25,72 +33,125 @@ SHOWN = 5  # the project-wide decisions a claim names one by one; beyond, the co
 class Decision:
     path: str
     title: str
-    modules: tuple[str, ...]  # those of the project it names
-    project: bool  # it covers the whole project
-    unread: str  # why its scope, or a part of it, says nothing here; empty when all of it was read
+    names: tuple[str, ...] = ()  # the modules its scope names, by name or by folder, as written
+    project: bool = False  # it covers the whole project
+    unread: str = ""  # why its status, its scope or a part of it says nothing here; empty when all of it was read
 
     def line(self) -> str:
         return f"  {self.path} — {self.title}"
+
+    def about(self, folder: str) -> bool:
+        """Whether it names the module of this folder, or this module's name when it has no folder yet."""
+        return any(_same(name, folder) for name in self.names)
+
+
+def _same(name: str, folder: str) -> bool:
+    return name == folder or ("/" not in name or "/" not in folder) and name.split("/")[-1] == folder.split("/")[-1]
 
 
 def _one_line(text: str) -> str:
     return "".join(char for char in " ".join(text.split()) if char.isprintable())
 
 
-def _scope(value: str, known: set[str]) -> tuple[tuple[str, ...], bool, str]:
-    said = _one_line(value)
-    if not said or (unfilled(said) and not SPAN.search(said)):
-        return (), False, "it names no scope"
-    if re.match(r"(?:the )?(?:whole )?project\b", said, re.I) and "|" not in said:
-        return (), True, ""
-    names = SPAN.findall(said) or [part.strip(" .") for part in
-                                   re.split(r",|\band\b", re.sub(r"^modules?\b:?", "", said, flags=re.I))]
-    names = [name.removeprefix("modules/").strip("/ ") for name in names if name.strip()]
-    found = tuple(dict.fromkeys(name for name in names if name in known))
-    strange = [name for name in names if name not in known]
-    if not found:
-        return (), False, "its scope names no module of the project"
-    return found, False, f"no module of the project is named {', '.join(strange)}" if strange else ""
-
-
-def accepted(root: Path) -> list[Decision]:
-    """Every accepted record, in the order of its folder and number."""
-    known = {manifest.parent.name for manifest in find_manifests(root)}
-    found = []
-    for folder in FOLDERS:
-        for path in sorted((root / folder).glob("*.md")):
-            if not RECORD.fullmatch(path.name) or not path.is_file():
-                continue
-            text = COMMENT.sub("", path.read_text(encoding="utf-8", errors="replace"))
-            fields: dict[str, str] = {}
-            for match in FIELD.finditer(text.split("\n## ", 1)[0]):  # the first of a name is the record's
-                fields.setdefault(match["name"].strip().casefold(), match["value"])
-            status = fields.get("status", "").strip(" *`")
-            if not re.match(r"accepted\b", status, re.I) or "|" in status:  # the form's own line lists every status
-                continue
-            title = re.search(r"^# +(.+)$", text, re.M)
-            modules, project, unread = _scope(fields.get("scope") or fields.get("modules affected", ""), known)
-            found.append(Decision(path.relative_to(root).as_posix(), _one_line(title[1]) if title else path.stem,
-                                  modules, project, unread))
+def _fields(text: str) -> dict[str, str]:
+    """The record's own fields: a line of its header, whatever its markup, or a section of that name."""
+    lines, found = text.splitlines(), {}
+    header = next((at for at, line in enumerate(lines) if line.startswith("## ")), len(lines))
+    for at, line in enumerate(lines):
+        if at < header and (field := FIELD.fullmatch(line)):
+            value = [field["value"]]
+            for more in lines[at + 1:header]:  # wrapped, or a list under the field
+                if ENDS.match(more):
+                    break
+                value.append(more)
+        elif field := HEADING.fullmatch(line.rstrip()):
+            rest = "\n".join(lines[at + 1:]).lstrip("\n")
+            value = [] if rest.startswith("#") else re.split(r"\n\s*\n|\n#", rest, maxsplit=1)[:1]
+        else:
+            continue
+        found.setdefault(field["name"].casefold(), "\n".join(value))  # the first of a name is the record's
     return found
 
 
-def governing(root: Path, module: str) -> list[str]:
+def _scope(value: str, known: list[str]) -> tuple[tuple[str, ...], bool, str]:
+    said = _one_line(BULLET.sub(", ", value)).strip(" ,")
+    if not said or "|" in said or (unfilled(said) and not SPAN.search(said)):
+        return (), False, "it names no scope"
+    bare = re.sub(r"[*`]", "", said)
+    whole = PROJECT.match(bare) is not None and not any(_same("project", folder) for folder in known)
+    if whole and not re.match(r"\s*(?:,|and\b)", bare[PROJECT.match(bare).end():]):
+        return (), True, ""  # what follows is its team's comment
+    names = SPAN.findall(said) or re.split(r"[,;&]|\band\b|\bor\b", bare)
+    names = [re.sub(r"^(?:the )?modules?\b:?\s*|\s+modules?$", "", name.strip(" ."), flags=re.I).strip("/ ") for name in names]
+    names = [name for name in dict.fromkeys(names) if name and not (whole and PROJECT.fullmatch(name))]
+    strange = [name for name in names if not any(_same(name, folder) for folder in known)]
+    if whole:
+        return tuple(names), True, ""
+    if len(strange) == len(names):
+        return tuple(names), False, "its scope names no module of the project"
+    return tuple(names), False, f"no module of the project is named {', '.join(strange)}" if strange else ""
+
+
+def _read(path: str, text: str | None, known: list[str]) -> Decision | None:
+    """The record when it is accepted, or when nobody can tell; None when it is not in force."""
+    if text is None:
+        return Decision(path, Path(path).stem, unread="it cannot be read")
+    text = COMMENT.sub("", text.removeprefix("\ufeff"))
+    title = re.search(r"^# +(.+)$", text, re.M)
+    title = _one_line(title[1]) if title else Path(path).stem
+    fields = _fields(text)
+    status = _one_line(fields.get("status", "")).strip(" *_`\"'")
+    if NOT_IN_FORCE.match(status) or re.match(r"accepted\b", status, re.I) and OVER.search(status):
+        return None
+    if not re.match(r"accepted\b", status, re.I) or "|" in status:
+        return Decision(path, title, unread="its status is none of the form's" if status else "it says no status")
+    return Decision(path, title, *_scope(fields.get("scope") or fields.get("modules affected", ""), known))
+
+
+def _git(root: Path, *args: str) -> str:
+    got = subprocess.run(["git", *args], cwd=root, capture_output=True)
+    return got.stdout.decode("utf-8", "replace") if got.returncode == 0 else ""
+
+
+def accepted(root: Path, ref: str | None = None) -> list[Decision]:
+    """Every accepted record, in the order of its folder and number, from the working tree or, with
+    `ref`, from a commit: a checkout may be behind the branch the work starts from."""
+    if ref:
+        files = [path for path in _git(root, "ls-tree", "-r", "-z", "--name-only", ref, "--", *FOLDERS, *MODULE_DIRS).split("\0") if path]
+        known = [path.rpartition("/")[0] for path in files if path.endswith("/MANIFEST.yaml") and path.count("/") <= 2]
+    else:
+        files = [path.relative_to(root).as_posix() for folder in FOLDERS for path in sorted((root / folder).glob("*.md"))]
+        known = [manifest.parent.relative_to(root).as_posix() for manifest in find_manifests(root)]
+    found = []
+    for path in files:
+        folder, _, name = path.rpartition("/")
+        if folder not in FOLDERS or not RECORD.fullmatch(name) or not ref and (root / path).is_dir():
+            continue
+        try:
+            text = _git(root, "show", f"{ref}:{path}") if ref else (root / path).read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            text = None
+        if one := _read(path, text, known):
+            found.append(one)
+    return found
+
+
+def governing(root: Path, module: str, ref: str | None = None) -> list[str]:
     """What an agent about to change `module` is told: its decisions, the project's, and where the
     rest is; nothing when no decision is recorded."""
-    every = accepted(root)
-    own = [one for one in every if module in one.modules]
-    whole = [one for one in every if one.project]
-    unread = [one for one in every if one.unread]
+    every = accepted(root, ref)
+    own = [one for one in every if one.about(module)]
+    whole = [one for one in every if one.project and one not in own]
+    unread = [one for one in every if one.unread and one not in own]
     lines = []
     if own:
         lines += [f"Accepted decisions about {module}, which govern a change to it:", *(one.line() for one in own)]
     if whole and len(whole) <= SHOWN:
         lines += ["Accepted decisions that cover the whole project:", *(one.line() for one in whole)]
     left = ([f"{len(whole)} accepted decisions cover the whole project"] if len(whole) > SHOWN else []) + (
-        [f"{len(unread)} accepted decision{'s' if len(unread) > 1 else ''} cannot be tied to a module"] if unread else [])
-    if left:
-        lines.append(f"{' and '.join(left)}: nstack modules --docs {module} lists them.")
+        [f"{len(unread)} decision{'s' if len(unread) > 1 else ''} cannot be tied to a module"] if unread else [])
+    if left:  # with no name: the module may not be created yet
+        lines.append(f"{' and '.join(left)}: nstack modules --docs lists them.")
     return lines
 
 
@@ -99,29 +160,33 @@ def _instructions(folder: Path) -> str:
     path = folder / "AGENTS.md"
     if not path.is_file():
         return "no AGENTS.md"
-    text = CODE_SPAN.sub("", path.read_text(encoding="utf-8", errors="replace"))
+    try:
+        text = CODE_SPAN.sub("", path.read_text(encoding="utf-8", errors="replace"))
+    except OSError:
+        return "AGENTS.md, which cannot be read"
     left = len(re.findall(r"^<[^>]+>\s*$", text, re.M))
     return f"AGENTS.md, {left} of its sections still the template's" if left else "AGENTS.md"
 
 
 def show(root: Path, module: str | None = None) -> int:
     """`nstack modules --docs [<module>]`: each module, its instructions and the decisions about it."""
-    folders = {manifest.parent.name: manifest.parent for manifest in find_manifests(root)}
-    if module is not None and module not in folders:
+    folders = sorted((manifest.parent.relative_to(root).as_posix() for manifest in find_manifests(root)),
+                     key=lambda folder: (folder.split("/")[-1], folder))
+    chosen = [folder for folder in folders if module is None or _same(module.strip("/"), folder)]
+    if module is not None and not chosen:
         print(f"FAIL [modules] no module is named {module}.\n      Action: name one of "
-              f"{', '.join(sorted(folders)) or 'the modules nstack new-module creates'}.")
+              f"{', '.join(dict.fromkeys(folder.split('/')[-1] for folder in folders)) or 'the modules nstack new-module creates'}.")
         return 1
     every = accepted(root)
-    for name in [module] if module else sorted(folders):
-        folder = folders[name]
-        print(f"{name}  {folder.relative_to(root).as_posix()}  ({_instructions(folder)})")
-        own = [one for one in every if name in one.modules]
+    for folder in chosen:
+        print(f"{folder.split('/')[-1]}  {folder}  ({_instructions(root / folder)})")
+        own = [one for one in every if one.about(folder)]
         print("\n".join(one.line() for one in own) if own else "  no accepted decision about it alone")
     for heading, some in (("Whole project", [one.line() for one in every if one.project]),
                           ("Not tied to a module, or in part only", [f"{one.line()}: {one.unread}" for one in every if one.unread])):
         if some:
             print(f"\n{heading}:\n" + "\n".join(some))
     if any(one.unread for one in every):
-        print("  Read as a scope: project, or modules by name, as Scope: module `billing`, `orders` "
+        print("  Read as a status: Accepted; as a scope: project, or modules by name, as Scope: module `billing`, `orders` "
               "(.nstack/handbook/06-decisions.md §4).")
     return 0
