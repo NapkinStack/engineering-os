@@ -63,6 +63,8 @@ jobs:
         run: |
           sudo apt-get install --yes --no-install-recommends fontconfig fonts-liberation
           fc-match 'system\-ui' | grep "Liberation Sans" # a bare dash would start a size
+          fc-match 'no such family' | grep "Liberation Sans" # what the browser gets for its own default
+          fc-match monospace | grep "Liberation Mono"
         env:
           FONTCONFIG_FILE: ${{ github.workspace }}/platform/tests/status_page/one_font.conf
 
