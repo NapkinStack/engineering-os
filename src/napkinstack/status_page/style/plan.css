@@ -1,0 +1,293 @@
+/* The search and filters of Plan, as `filters.py` writes them. No `display` on
+   anything the script hides: it would undo `hidden`. */
+.filters:not([hidden]), .choice-row, .pills { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: center; }
+.filters { margin-block: var(--space-4) 0; }
+.choices { min-width: 0; max-width: 100%; }  /* a long name shortens inside its list */
+.find, .choose { display: flex; align-items: center; gap: var(--space-2); max-width: 100%; }
+.choose select { flex: 1; }
+.filters label { flex: none; }
+.find input, .choose select, .pill, .clear, .slash, .choices > summary {
+  min-height: 40px;
+  font: inherit;
+  color: var(--ink);
+}
+.find input, .choose select, .pill, .clear {
+  min-width: 0;
+  max-width: 100%;
+  padding: 0 var(--space-3);
+  border: var(--stroke) solid var(--edge);
+  border-radius: var(--radius-md);
+  background: var(--card);
+}
+.filters label, .slash, .found { font-size: var(--text-label); }
+.slash { flex: none; padding: 0; border: 0; background: none; color: var(--soft); cursor: pointer; }
+.slash[aria-pressed="false"] { text-decoration: line-through; }
+.slash kbd { font-family: var(--font-mono); border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 0 var(--space-1); }
+.pill { display: inline-flex; align-items: center; gap: var(--space-1); border-radius: var(--radius-pill); cursor: pointer; }
+.pill > .i { width: 14px; height: 14px; stroke: var(--hue); fill: none; }
+/* Pressed reads without colour: the border doubles, in ink. */
+.pill[aria-pressed="true"] { border-color: var(--ink); box-shadow: inset 0 0 0 var(--stroke) var(--ink); background: color-mix(in srgb, var(--hue) var(--tint), var(--card)); }
+.clear { cursor: pointer; }
+.choices > summary { line-height: 40px; cursor: pointer; }
+.found { flex-basis: 100%; margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); min-height: 44px; }
+@media (min-width: 760px) {
+  .choices > summary { display: none; }
+}
+@media (pointer: coarse), (max-width: 759px) {
+  .find input, .choose select, .pill, .clear, .slash, .choices > summary { min-height: 44px; }
+  .choices > summary { line-height: 44px; }
+}
+@media (max-width: 759px) {
+  .find { width: 100%; }
+  .find input { flex: 1; }
+  .choices { width: 100%; }
+}
+@media (pointer: coarse) {
+  .slash { display: none; }
+}
+@media (forced-colors: active) {
+  .pill[aria-pressed="true"] { outline: var(--stroke) solid; }
+}
+/* Filters on paper: the rows as filtered, and how many, never the controls. */
+@media print {
+  .filters:not(.filtered), .find, .choices, .clear { display: none; }
+}
+
+/* The Plan tab, as `plan_tab.py` places it: one block per lot, one row per
+   deliverable. The rows touch, so the fills of a lot form one stepped shore. */
+.plan-lot { margin: 0 0 var(--space-6); border-top: var(--stroke) solid var(--line); padding-top: var(--space-3); scroll-margin-top: var(--header); }
+
+.plan-lot > h3 { display: flex; align-items: center; gap: var(--space-2); margin: 0 0 var(--space-2); font-size: var(--text-title); }
+
+.plan-lot > .unlocks { font-size: var(--text-label); color: var(--soft); margin: var(--space-1) 0 0; }
+
+/* The early line of a lot whose work started while it waits: the same soft
+   label as the unlocks line, under the state sentence. */
+.plan-lot > .early { font-size: var(--text-label); color: var(--soft); margin: var(--space-1) 0 0; }
+
+.rows { list-style: none; margin: var(--space-3) 0 0; padding: 0; border: none; }
+
+/* A `summary` in a grid loses its triangle: the chevron is drawn in CSS,
+   decorative, before the id, and turns when the `details` opens. */
+details > summary.row { cursor: pointer; list-style: none; }
+
+details > summary.row::-webkit-details-marker { display: none; }
+
+/* The chevron is out of the flow: a grid child of the `summary` would open a
+   sixth column and push the pull request to the next line. */
+details > summary.row::before {
+  content: "";
+  position: absolute;
+  left: 2px;
+  top: 50%;
+  width: 6px;
+  height: 6px;
+  border-right: 1.5px solid var(--soft);
+  border-bottom: 1.5px solid var(--soft);
+  transform: rotate(-45deg);
+  margin: -4px 0 0;
+}
+
+details[open] > summary.row::before { transform: rotate(45deg); }
+
+details > summary.row:focus-visible {
+  outline: var(--ring) solid var(--link);
+  outline-offset: var(--ring);
+}
+
+/* The proof of a deliverable, open under its row. */
+details > .more { padding: var(--space-3) 0 var(--space-4) 20px; font-size: var(--text-body); overflow-wrap: anywhere; }
+
+details > .more > h4, details > .more > p { margin: var(--space-2) 0 0; }
+
+details > .more > ul { margin: var(--space-1) 0 0; max-width: 75ch; }
+
+/* Five children, so five columns: the track takes the width its four cells fill,
+   and nothing is left empty beside it. The `padding-left` keeps the room of the
+   chevron, which is out of the flow and so takes no column of its own. */
+.row {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr) 300px 132px 72px;
+  align-items: stretch;
+  gap: var(--space-2);
+  row-gap: 0;
+  min-height: 44px;
+  border-radius: 0;
+  font-size: var(--text-body);
+  position: relative;
+  padding-left: 20px;
+}
+
+/* The four names of the track stand once, above the rows, on the same grid:
+   sticky, so the names stay under the reader while the rows move. The page's
+   own background hides the rows under it; above the tabs, below the header.
+   One child, `.names`, so the header holds one grid item of five columns. */
+.track-head {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr) 300px 132px 72px;
+  gap: var(--space-2);
+  position: sticky;
+  top: 0;
+  z-index: 2; /* above a ringed row */
+  background: var(--page);
+  padding-block: var(--space-2);
+  padding-left: 20px;
+  font-size: var(--text-label);
+  color: var(--soft);
+}
+
+.track-head.alone { display: none; }  /* the filters left no row under it */
+
+.track-head > .names { grid-column: 3; display: grid; grid-template-columns: repeat(4, 1fr); }
+
+.track-head > .names > span { text-align: center; }
+
+/* The id, the title, the holder and the pull request stay centred on the
+   height of the row, which the track takes whole. */
+.row > .id { font-family: var(--font-mono); font-size: var(--text-label); padding-right: var(--space-2); align-self: center; }
+
+/* A title is never cut: it takes as many lines as it needs, and a long word
+   breaks rather than widening the page. */
+.row > .title { font-size: var(--text-body); overflow-wrap: anywhere; align-self: center; }
+
+.row > .title > .order { display: block; font-size: var(--text-label); color: var(--soft); }
+
+.row > .state { display: flex; flex-direction: column; justify-content: center; }
+
+.row > .state > .track { position: relative; display: grid; grid-template-columns: repeat(4, 1fr); height: 100%; min-height: 44px; }
+
+/* The track holds an icon, so it is not scaled: a cover in the tint of a cell not
+   reached, gone at rest, draws back to the right as the script shows the track. */
+.row > .state > .track::before { content: ""; position: absolute; inset: 0; background: color-mix(in srgb, var(--edge) 12%, var(--card)); transform: scaleX(0); transform-origin: right; }
+.row > .state > .track .i { position: relative; }
+
+.row > .state > .track i { border-radius: 0; box-sizing: border-box; }
+
+/* One hue per state, one line only: the block and the row both carry the
+   state's class, so one table serves both. */
+.plan-lot.review, .row.review, .pill.review { --hue: var(--review); }
+.plan-lot.done, .row.done, .pill.done { --hue: var(--done); }
+.plan-lot.accepted, .row.accepted, .pill.accepted { --hue: var(--done); }
+.plan-lot.progress, .row.progress, .pill.progress { --hue: var(--progress); }
+.plan-lot.free, .row.free, .pill.free { --hue: var(--free); }
+.plan-lot.waiting { --hue: var(--waiting); }
+.plan-lot.unknown, .row.unknown, .pill.unknown { --hue: var(--soft); }
+.plan-lot.dropped, .row.dropped, .pill.dropped { --hue: var(--soft); }
+.plan-lot.deferred, .row.deferred, .pill.deferred { --hue: var(--deferred); }
+
+/* The cells the state has not reached keep a light tint of the edge, so the
+   reader sees how many steps there are and which of them is reached. */
+.row > .state > .track i:not(.on) { background: color-mix(in srgb, var(--edge) 12%, var(--card)); }
+
+/* An unread row fills no cell: its four cells are dashed, so the track still
+   counts four steps and none of them is reached. */
+.row.unknown > .state > .track i { border: 1px dashed var(--edge); }
+
+/* The state icon, centred in the last filled cell, 14px as the spec says. */
+.row > .state > .track i.on { display: grid; place-items: center; background: color-mix(in srgb, var(--hue) var(--tint), var(--card)); }
+
+.row > .state > .track i.on > .i { width: 14px; height: 14px; stroke: var(--hue); fill: none; }
+
+/* Accepted fills the fourth cell with solid `--done`; the icon then stands in
+   the card's own colour, the only one that reads on a solid fill. */
+.row.accepted > .state > .track i.on { background: var(--done); }
+
+.row.accepted > .state > .track i.on > .i { stroke: var(--card); }
+
+/* The icon of a lot's title takes the lot's own hue: the card rules read
+   `.lot.<state>`, which the plan block never carries. */
+.plan-lot > .is > .i { width: 14px; height: 14px; stroke: var(--hue); fill: none; }
+
+/* The key of a lot takes the state's hue, on the same tint as the filled cells. */
+.plan-lot > h3 > .key { border: var(--stroke) solid var(--hue); background: color-mix(in srgb, var(--hue) var(--tint), var(--card)); }
+
+/* The word of a state apart: no cell of its own, so it stands in the page. */
+.row > .state > .word { font-size: var(--text-label); color: var(--soft); order: -1; }
+/* Only a state that fills no cell writes a word: the spec says the rows touch,
+   so the other rows keep no room above and below their track. */
+.row.unknown > .state, .row.dropped > .state, .row.deferred > .state { padding-block: 8px; }
+
+.row > .holder { font-size: var(--text-label); color: var(--soft); padding-left: var(--space-2); align-self: center; }
+
+.row > .pr { font-family: var(--font-mono); font-size: var(--text-label); padding-left: var(--space-2); align-self: center; }
+/* The words breathe; the track takes the whole height, so the tracks still touch. */
+.row > .id, .row > .title, .row > .holder, .row > .pr { padding-block: var(--space-2); }
+
+/* The whole card is the link of its name: one target, one step of the
+   keyboard, and the ring goes round the card, which cuts what overflows it. */
+.lot .name a { display: inline; min-height: 0; color: inherit; text-decoration: none; }
+.lot .name a::after { content: ""; position: absolute; inset: 0; }
+.lot .name a:focus-visible { outline: none; }
+.lot:has(a:focus-visible) { outline: var(--ring) solid var(--link); outline-offset: var(--ring); }
+/* The canvas scrolls, so it would cut the ring of a card at its edge. */
+.map .field { margin-inline: var(--space-1); }
+
+/* The lots a block of Plan names are links in a sentence, which wraps: the
+   padding makes the target, the margin gives its width back to the sentence. */
+.plan-lot > .is { white-space: normal; }
+.plan-lot > p a { display: inline; min-height: 0; padding: var(--space-1) var(--space-2); margin-inline: calc(-1 * var(--space-2)); }
+
+/* The side panel: the whole screen, then 540px at the right from 760px. Its two
+   boxes cover it, so a click that reaches the dialog itself is on the veil. */
+.panel {
+  width: 100%;
+  max-width: 100%;
+  height: 100%;
+  max-height: 100%;
+  margin: 0 0 0 auto;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  color: var(--ink);
+  background: var(--card);
+  box-shadow: var(--shadow-high);
+}
+.panel::backdrop { background: var(--shadow-veil); }
+@media (min-width: 760px) {
+  .panel {
+    width: var(--panel);
+    height: calc(100% - 2 * var(--space-3));
+    margin: var(--space-3) var(--space-3) var(--space-3) auto;
+    border-radius: var(--radius-lg);
+  }
+}
+@keyframes dialog-slide { from { transform: translateX(100%); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .panel[open] { animation: panel-in var(--dur-2) var(--ease-out); }
+}
+@media print {
+  .panel[open] { display: none; }
+}
+
+.panel-head { display: flex; justify-content: flex-end; padding: var(--space-2) var(--space-4) 0; }
+.panel-head > .close {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 var(--space-3);
+  border: var(--stroke) solid var(--line);
+  border-radius: var(--radius-md);
+  font: inherit;
+  color: var(--ink);
+  background: var(--card);
+  cursor: pointer;
+}
+.panel-head > .close:active { transform: scale(.98); }
+
+.panel-slot { container: panel / inline-size; flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 0 var(--space-4) var(--space-4); }
+.panel-slot > article { margin: 0; border-top: 0; padding-top: 0; }
+
+/* Five columns do not fit in the panel: its rows stack as on a narrow screen,
+   by the same declarations as the rule below 900px. */
+@container panel (max-width: 899px) {
+  .row { grid-template-columns: 56px minmax(0, 1fr) auto; row-gap: var(--space-1); padding-block: 8px; }
+  .row > .id { grid-row: 1; grid-column: 1; }
+  .row > .title { grid-row: 1; grid-column: 2; }
+  .row > .id, .row > .title, .row > .pr { align-self: baseline; }
+  .row > .id, .row > .title, .row > .holder, .row > .pr { padding-block: 0; }
+  .row > .state { grid-row: 2; grid-column: 1 / -1; }
+  .row > .state > .track { height: 24px; min-height: 24px; }
+  .row > .holder { grid-row: 3; grid-column: 1 / 3; }
+  .row > .pr { grid-row: 1; grid-column: 3; }
+  details > summary.row::before { top: 18px; }
+}
+

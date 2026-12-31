@@ -1,0 +1,51 @@
+/* The motion of the gestures, spec section 5: transform, opacity and colours alone.
+   Last of the sheet. What the script plays stands in script.js. */
+
+.said > .pen { transform-origin: left; }
+
+/* The line that glides from tab to tab: at rest the tab's own border is the line. */
+nav a { position: relative; }
+nav a::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; border-bottom: var(--stroke) solid var(--ink); opacity: 0; transform-origin: left; pointer-events: none; }
+
+/* The card whose lot the panel shows. */
+.field .lot.opened { outline: var(--ring) solid var(--ink); }
+
+/* A real pointer: a finger would leave the card lifted. */
+@media (hover: hover) {
+  .field .lot:hover { box-shadow: var(--shadow-high); }
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .field .lot { transition: transform var(--dur-1) var(--ease-out); }
+  .field .lot:hover { transform: translateY(-2px); }
+  .field .lot:active { transform: translateY(-2px) scale(.98); }
+}
+
+/* A drawn chevron turns; by the keyboard it is there at once. */
+@media (prefers-reduced-motion: no-preference) {
+  summary.row::before, .more-needs > summary::before, details.need > summary::before { transition: transform var(--dur-1) var(--ease-out); }
+  details > summary:focus-visible::before { transition: none; }
+}
+
+/* The side panel leaves as it came. `overlay` keeps it above the page until it has
+   left: a browser without it takes the panel away at once. */
+@supports (transition-behavior: allow-discrete) and (overlay: auto) {
+  @media screen and (prefers-reduced-motion: no-preference) {
+    .panel { position: fixed; inset: 0 0 0 auto; flex-direction: column; }
+    .panel::backdrop { transition: opacity var(--dur-2) var(--ease-out); }
+    @starting-style { .panel[open]::backdrop { opacity: 0; } }
+    .panel:not([open]) {
+      opacity: 0;
+      transform: translateX(100%);
+      pointer-events: none;
+      transition: transform 180ms var(--ease-out), opacity 180ms var(--ease-out), overlay 180ms allow-discrete, display 180ms allow-discrete;
+    }
+    .panel:not([open])::backdrop {
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 180ms var(--ease-out), overlay 180ms allow-discrete, display 180ms allow-discrete;
+    }
+  }
+}
+
+/* The theme's cross-fade. */
+::view-transition-group(root), ::view-transition-old(root), ::view-transition-new(root) { animation-duration: 200ms; }

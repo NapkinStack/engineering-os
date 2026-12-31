@@ -1,0 +1,175 @@
+/* Tokens from docs/design/spec.md, light and dark. No hard-coded colour
+   outside a token declaration. */
+
+:root {
+  color-scheme: light dark;  /* follows the system until a theme is chosen */
+  --page: #f4f3ef;
+  --card: #fdfdfb;
+  --sunk: #ebeae4;
+  --ink: #141412;
+  --soft: #5a5954;
+  --line: #dcdad2;
+  --edge: #817e75;
+  --link: #1c5cab;
+  --done: #097909;
+  --review: #2468ba;
+  --progress: #4a3aa7;
+  --waiting: #8b6000;
+  --free: #696864;
+  --deferred: #a84e27;
+  --dot: #dedcd3;
+  --shadow-lift: 0 1px 1px #28261c0a, 0 2px 5px #28261c0d, 0 10px 24px -8px #28261c1f;
+  --shadow-high: 0 2px 4px #28261c0f, 0 24px 60px -12px #28261c47;
+  --shadow-veil: #28261c33;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 40px;
+  --space-9: 48px;
+  --text-display: clamp(34px, 3.6vw, 50px);
+  --text-figure: 30px;
+  --text-title: 20px;
+  --text-lead: 17px;
+  --text-body: 15px;
+  --text-label: 13px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 14px;
+  --radius-pill: 99px;
+  --stroke: 1.5px;
+  --ring: 2px;
+  --panel: 540px;
+  --side: 372px;
+  --header: 62px;
+  --ease-out: cubic-bezier(.2,.8,.2,1);
+  --dur-1: 150ms;
+  --dur-2: 220ms;
+  --dur-3: 300ms;
+  --tint: 13%;
+  --font-sans: system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: ui-monospace, "SF Mono", "Cascadia Code", "JetBrains Mono", Menlo, monospace;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --page: #0f0f0e;
+  --card: #1c1c1a;
+  --sunk: #161615;
+  --ink: #f6f5f0;
+  --soft: #b5b3a8;
+  --line: #32312d;
+  --edge: #7c7a71;
+  --link: #86b6ef;
+  --done: #30b830;
+  --review: #5b9eee;
+  --progress: #a89df0;
+  --waiting: #fab219;
+  --free: #9c9b94;
+  --deferred: #e8855a;
+  --dot: #292825;
+  --shadow-lift: inset 0 1px 0 #ffffff0d, 0 8px 20px -8px #000c;
+  --shadow-high: inset 0 1px 0 #ffffff12, 0 30px 80px -10px #000;
+  --shadow-veil: #0009;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    --page: #0f0f0e;
+    --card: #1c1c1a;
+    --sunk: #161615;
+    --ink: #f6f5f0;
+    --soft: #b5b3a8;
+    --line: #32312d;
+    --edge: #7c7a71;
+    --link: #86b6ef;
+    --done: #30b830;
+    --review: #5b9eee;
+    --progress: #a89df0;
+    --waiting: #fab219;
+    --free: #9c9b94;
+    --deferred: #e8855a;
+    --dot: #292825;
+    --shadow-lift: inset 0 1px 0 #ffffff0d, 0 8px 20px -8px #000c;
+    --shadow-high: inset 0 1px 0 #ffffff12, 0 30px 80px -10px #000;
+    --shadow-veil: #0009;
+  }
+}
+
+/* The choice made with the theme button wins over the system preference. */
+:root[data-theme="light"] {
+  color-scheme: light;
+  --page: #f4f3ef;
+  --card: #fdfdfb;
+  --sunk: #ebeae4;
+  --ink: #141412;
+  --soft: #5a5954;
+  --line: #dcdad2;
+  --edge: #817e75;
+  --link: #1c5cab;
+  --done: #097909;
+  --review: #2468ba;
+  --progress: #4a3aa7;
+  --waiting: #8b6000;
+  --free: #696864;
+  --deferred: #a84e27;
+  --dot: #dedcd3;
+  --shadow-lift: 0 1px 1px #28261c0a, 0 2px 5px #28261c0d, 0 10px 24px -8px #28261c1f;
+  --shadow-high: 0 2px 4px #28261c0f, 0 24px 60px -12px #28261c47;
+  --shadow-veil: #28261c33;
+}
+
+/* Base */
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0 auto;
+  overflow-wrap: anywhere;  /* a long unbroken word never widens the page */
+  width: min(100% - 64px, 1376px);
+  font-family: var(--font-sans);
+  font-size: var(--text-body);
+  line-height: 1.45;
+  color: var(--ink);
+  background: var(--page);
+  font-variant-numeric: tabular-nums;  /* every figure on the page, inherited */
+}
+
+h1 { font-size: var(--text-display); font-weight: 680; letter-spacing: -.045em; line-height: 1.05; }
+h2 { font-size: var(--text-title); font-weight: 670; letter-spacing: -.02em; line-height: 1.2; margin: 0; }
+h3 { font-size: var(--text-lead); font-weight: 650; letter-spacing: -.02em; line-height: 1.35; }
+p { margin: var(--space-2) 0; }
+time, footer a { font-family: var(--font-mono); }
+
+a {
+  color: var(--link);
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px; /* every link target: the skip link, Powered by nstack, the footer */
+}
+
+:focus-visible {
+  outline: var(--ring) solid var(--link);
+  outline-offset: var(--ring);
+  border-radius: var(--radius-sm);
+}
+
+/* The skip link: out of sight until it takes focus. `transform` only, never
+   `display: none` or `visibility: hidden`, which would leave the keyboard. */
+.skip {
+  position: absolute;
+  transform: translateY(-200%);
+}
+
+.skip:focus {
+  transform: none;
+  z-index: 1; /* above the header */
+  background: var(--page);
+  padding: var(--space-3);
+}
+
+/* The scrollbar's place is kept: a short tab or the open side panel has none. */
+html { scrollbar-gutter: stable; }
+

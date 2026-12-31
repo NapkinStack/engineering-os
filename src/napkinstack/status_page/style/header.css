@@ -1,0 +1,420 @@
+/* Header */
+
+header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4);
+  min-height: var(--header);
+  border-bottom: var(--stroke) solid var(--line);
+  padding: var(--space-3) 0;
+}
+
+header h1 { font-size: var(--text-title); margin: 0; }
+
+/* The name and Powered by nstack sit side by side at every width. A long
+   name shortens first, on one line, with an ellipsis; the Powered-by link
+   keeps its whole line. min-width: 0 lets the flex item shrink below its
+   content width, which a long name would otherwise refuse. */
+header > .name-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+header > .name-row > h1 {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+header > .name-row > p {
+  flex: none;
+}
+
+header p {
+  font-size: var(--text-label);
+  color: var(--soft);
+  margin: 0;
+}
+
+nav ul {
+  display: flex;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-x: auto;
+  max-width: 100%;
+}
+
+nav li { flex: none; }
+
+nav a {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 var(--space-1);
+  border-block: var(--stroke) solid transparent;
+  min-height: 44px;
+  font-size: var(--text-label);
+  color: var(--soft);
+  text-decoration: none;
+}
+
+nav a[aria-selected="true"] {
+  color: var(--ink);
+  font-weight: 650;
+  border-bottom-color: var(--ink);
+}
+
+@media (pointer: coarse), (max-width: 759px) {
+  nav a { min-width: 44px; justify-content: center; }
+}
+
+/* The list scrolls, so it would cut a ring drawn outside a link. */
+nav a:focus-visible { outline-offset: calc(-1 * var(--ring)); }
+
+/* The time of the reading stands at the right, before the two buttons. */
+header > .read-line { margin-left: auto; }
+header > .read-line + .tour-button { margin-left: 0; }
+
+/* The tour and theme buttons, at the end of the header. No `display` here: it
+   would undo `hidden`, which holds until the script runs. */
+header > .tour-button { margin-left: auto; }
+header > .tour-button + .theme { margin-left: 0; }
+header > .tour-button, header > .theme {
+  width: 36px;
+  height: 36px;
+  margin-left: auto;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-md);
+  color: var(--ink);
+  background: transparent;
+  cursor: pointer;
+}
+@media (pointer: coarse) {
+  header > .tour-button, header > .theme { width: 44px; height: 44px; }
+}
+header > .tour-button:hover, header > .theme:hover { background: var(--card); }
+header > .tour-button:active, header > .theme:active { transform: scale(.98); }
+
+/* Tabs: one panel at a time, only when the script runs. The margin makes an
+   address that names a panel show it from the top of the page, header included. */
+.js main > section { scroll-margin-top: 100vh; }
+/* For the screen alone, so paper holds every section in its own layout.
+   `!important`: a panel laid out by its id would otherwise stay in sight. */
+@media screen {
+  .js main > section:not(.shown) { display: none !important; }
+  /* The side panel, only while open: a closed dialog stays hidden. */
+  .panel[open] { display: flex; flex-direction: column; animation: dialog-slide var(--dur-2) var(--ease-out); }
+  /* The scrollbar's place would stay a bare strip beside the veil. */
+  html:has(.panel[open]) { overflow: hidden; scrollbar-gutter: auto; padding-right: var(--gutter, 0); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .js main > section.fade { animation: panel-in var(--dur-1) var(--ease-out); }
+}
+@keyframes panel-in { from { opacity: 0; } }
+
+/* Sections */
+
+main section { margin-block: var(--space-8); }
+
+/* One line, wrapping on a narrow screen. */
+footer { display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--space-6); margin-block: var(--space-6); }
+footer > p { margin: 0; }
+
+/* A source that could not be read: dashed border, never a zero. */
+.unread {
+  border: var(--stroke) dashed var(--edge);
+  border-radius: var(--radius-md);
+  padding: var(--space-4);
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+/* Below 760px the read line is the first line of the content; above it stays
+   in the header. One of the two is shown at a time, never both. This base rule
+   comes before the media block: at equal specificity the last rule wins. */
+main > .read-line {
+  display: none;
+  font-size: var(--text-label);
+  color: var(--soft);
+}
+
+/* Small screens: header in two rows of 52px and 44px, tabs scroll. */
+@media (max-width: 759px) {
+  body { width: calc(100% - 32px); }
+  /* Two rows of 52px and 44px, no row gap and no padding: about 96px high.
+     nowrap: a wrapping column lets a long name widen the page to 627px. */
+  header { flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 0; padding: 0; min-height: 0; }
+  header > .name-row { min-height: 52px; }
+  header > nav { min-height: 44px; }
+  header > .read-line { display: none; }  /* the read line moves to the content */
+  /* Same specificity as the base rule, and written after it: this one wins. */
+  main > .read-line { display: block; }   /* it is the first line of the content */
+  nav ul { gap: var(--space-4); font-size: var(--text-label); scrollbar-width: none; }
+  /* The two buttons stand in the first row, beside the name. */
+  header { position: relative; }
+  header > .name-row { padding-right: 100px; }
+  header > .tour-button, header > .theme { position: absolute; top: 4px; right: 0; width: 44px; height: 44px; }
+  header > .tour-button { right: 48px; }
+}
+
+/* Where one row cannot hold it all, the tabs take the second, as on a phone, so
+   the time and the buttons never part; a long name shortens. */
+@media (min-width: 1120px) {
+  header { flex-wrap: nowrap; }
+  header > :not(.name-row) { flex: none; }
+}
+@media (max-width: 1119px) and (min-width: 760px) {
+  header { row-gap: 0; }
+  header > nav { order: 1; flex-basis: 100%; }
+  header > .name-row { flex: 1 1 0; }
+}
+
+/* Reduced motion removes all motion; the side panel alone keeps an opacity. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none; transition: none; }
+}
+
+/* Print: clean page. */
+@media print {
+  nav, header p, header > .tour-button, header > .theme { display: none; }
+  body { width: 100%; background: var(--card); }
+  h2, h3, h4, dt { break-after: avoid; }
+  .row-item, .lot, .next, .lane, .merges li, .needs > li, .flow li, tr { break-inside: avoid; }
+  /* Paper opens nothing: what "N more" folds is printed, and the tables, which hold
+     whole what a wide drawing cuts. A deliverable's proof stays folded: it would bury the plan. */
+  .more-needs::details-content, .merges details::details-content, .col details::details-content,
+  .work-table::details-content, .all-cycles::details-content,
+  .flow details::details-content { content-visibility: visible; block-size: auto; }
+}
+
+/* The guided tour: one card at the bottom right, not modal. No `display` on it,
+   for `hidden`. The ring is an outline: it takes no room. */
+.tour {
+  position: fixed;
+  right: var(--space-4);
+  bottom: var(--space-4);
+  z-index: 3; /* above the words' targets; the tooltip, written later, stays above */
+  width: 320px;
+  max-width: calc(100% - 2 * var(--space-4));
+  max-height: calc(100% - 2 * var(--space-4));
+  overflow-y: auto;
+  padding: var(--space-4);
+  border: var(--stroke) solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--card);
+  box-shadow: var(--shadow-high);
+}
+.tour-step h2 { font-size: var(--text-lead); margin: 0; }
+.tour-step p { margin: var(--space-2) 0 0; }
+.tour-step .tour-count { margin: 0 0 var(--space-1); font-size: var(--text-label); color: var(--soft); }
+.tour-actions { display: flex; justify-content: flex-end; gap: var(--space-2); margin-top: var(--space-4); }
+.tour-actions > button {
+  min-width: 44px;
+  min-height: 36px;
+  padding: 0 var(--space-3);
+  border: var(--stroke) solid var(--line);
+  border-radius: var(--radius-md);
+  font: inherit;
+  color: var(--ink);
+  background: var(--card);
+  cursor: pointer;
+}
+.tour-actions > button:active { transform: scale(.98); }
+.tour-actions > .tour-close { margin-right: auto; }
+.tour-actions > .tour-next { border-color: var(--ink); color: var(--page); background: var(--ink); }
+@media (pointer: coarse), (max-width: 759px) {
+  .tour-actions > button { min-height: 44px; }
+}
+.ringed { outline: 3px solid var(--link); outline-offset: 3px; border-radius: var(--radius-sm); }
+/* The next row's track is drawn later and would cover the ring's lower edge. */
+li.ringed { position: relative; z-index: 1; }
+h2.ringed { outline-offset: 0; } /* the question stands right under the heading */
+/* The names' frame scrolls and would cut the ring: room inside it, taken back outside. */
+.loom:has(.ringed) { padding: var(--space-2); margin: calc(-1 * var(--space-2)); }
+/* Room to bring the last things of a tab above the card. */
+.touring body { padding-bottom: 60vh; }
+@media print {
+  .tour { display: none; }
+  .ringed { outline: none; }
+  .touring body { padding-bottom: 0; }
+}
+
+/* A word or a figure that explains itself: a button that reads as its text, made
+   by the script; without it, plain text. Its target grows around it and takes no room. */
+.term {
+  position: relative;
+  padding: 0;
+  border: 0;
+  font: inherit;
+  letter-spacing: inherit;
+  color: inherit;
+  background: none;
+  cursor: auto;
+}
+.js .term { text-decoration: underline dotted 1px; text-underline-offset: 3px; cursor: help; }
+/* Where two words are close, a word's own box wins over the other's enlarged target. */
+.term::before { content: ""; position: absolute; inset: 0; z-index: 2; }
+.term::after {
+  content: "";
+  z-index: 1;
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: max(100%, 24px);
+  height: max(100%, 24px);
+  transform: translate(-50%, -50%);
+}
+@media (pointer: coarse), (max-width: 759px) {
+  .term::after { width: max(100%, 44px); height: max(100%, 44px); }
+}
+
+/* The one tooltip, anchored to the word the script marks. It touches the word, so
+   the pointer reaches it, and turns to the side where the screen has room. */
+.tipped { anchor-name: --tip; }
+.tip {
+  position: fixed;
+  position-anchor: --tip;
+  position-area: top;
+  position-try-fallbacks: flip-block, top span-right, top span-left, bottom span-right, bottom span-left;
+  inset: auto;
+  z-index: 3;
+  margin: 0 var(--space-2);
+  width: max-content;
+  max-width: min(280px, 100vw - 2 * var(--space-4));
+  padding: var(--space-2) var(--space-3);
+  border: 0;
+  border-radius: var(--radius-md);
+  font-size: var(--text-label);
+  font-weight: 400;
+  letter-spacing: normal;
+  line-height: 1.45;
+  text-align: left;
+  color: var(--page);
+  background: var(--ink);
+}
+/* Where a browser anchors nothing, it stands at the bottom of the screen. */
+@supports not (position-area: top) {
+  .tip { inset: auto var(--space-4) var(--space-4); margin-inline: auto; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .tip:not(.instant) { animation: tip-wait 150ms; }
+}
+@keyframes tip-wait { from, to { visibility: hidden; } }
+@media print {
+  .tip { visibility: hidden; }
+  .js .term { text-decoration: none; }
+}
+
+/* The loom: one lane per holder, in its own scrolling frame; the name stays at the left. */
+.loom { overflow-x: auto; }
+.lane { display: grid; grid-template-columns: 176px max-content; gap: var(--space-3); align-items: start; padding: var(--space-2) 0; border-top: 1px solid var(--line); min-width: max-content; }
+.lane > .lane-who { position: sticky; left: 0; align-self: stretch; background: var(--page); max-width: 176px; overflow-wrap: anywhere; }
+.axis { padding-left: calc(176px + var(--space-3)); min-width: max-content; }
+.weave text.now { font-weight: 650; }
+.lane-name { margin: 0; font-weight: 650; }
+.lane .counts, .undated, #who .note { margin: 0; font-size: var(--text-label); color: var(--soft); }
+.weave .day { stroke: var(--line); stroke-width: 1px; }
+.weave .today { stroke: var(--ink); stroke-width: var(--stroke); }
+.weave .done, .weave .accepted { --hue: var(--done); }
+.weave .review { --hue: var(--review); }
+.weave .progress { --hue: var(--progress); }
+.weave .free, .weave .dropped, .weave .unknown { --hue: var(--soft); }
+.weave .deferred { --hue: var(--deferred); }
+.weave rect { fill: color-mix(in srgb, var(--hue) var(--tint), var(--card)); stroke: var(--hue); }
+.weave text { fill: var(--ink); font-family: var(--font-mono); font-size: var(--text-label); }
+.weave .check { fill: none; stroke: var(--hue); stroke-width: 2px; }
+.work-table > summary { min-height: 44px; cursor: pointer; }
+.work-table > .scroll { overflow-x: auto; }
+.work-table th, .work-table td { text-align: left; padding: var(--space-1) var(--space-3) var(--space-1) 0; border-bottom: 1px solid var(--line); white-space: nowrap; font-size: var(--text-label); }
+@media (max-width: 759px) {
+  .lane { grid-template-columns: max-content; }
+  .axis { padding-left: 0; }
+}
+
+/* The shelf: one pile of sheets per cycle, all standing on one line. */
+.hatching { position: absolute; }
+.hatching rect { fill: var(--deferred); }
+.shelf-legend { display: flex; flex-wrap: wrap; gap: var(--space-4); list-style: none; padding: 0; font-size: var(--text-label); color: var(--soft); }
+.shelf-legend li { display: flex; align-items: center; gap: var(--space-2); }
+.shelf-frame { overflow-x: auto; }
+.shelf { display: flex; align-items: flex-end; margin: var(--space-4) 0 0; padding: 0; list-style: none; }
+.cycle-pile { position: relative; flex: 1 1 40px; max-width: 72px; }  /* holds its screen reader sentence inside the frame */
+.cycle-pile > .sr { top: 0; }  /* under the number, it would give the frame a scrollbar */
+.cycle-pile .stand { display: flex; justify-content: center; min-width: 40px; padding: 0 var(--space-1); border-bottom: 2px solid var(--ink); }
+.sheets { display: block; }
+.sheets .d { fill: var(--done); }
+.sheets .r { stroke: var(--deferred); }  /* hatched by its fill attribute */
+.sheets .o { fill: none; stroke: var(--edge); }
+.sheets .u { fill: none; stroke: var(--edge); stroke-dasharray: 3 2; }
+/* One height for every number, so the underline never lifts its pile off the line. */
+.cycle-pile .number { position: relative; height: 32px; margin: 0; padding-top: var(--space-1); text-align: center; font-size: var(--text-label); }
+.cycle-pile.live .number { font-weight: 650; }
+.pen { position: absolute; left: var(--space-1); bottom: 0; width: calc(100% - var(--space-2)); height: 9px; fill: none; stroke: var(--ink); stroke-width: var(--stroke); stroke-linecap: round; }
+.pen path { vector-effect: non-scaling-stroke; }
+.shelf-label { min-height: 150px; margin-top: var(--space-4); }  /* its five lines, so the table stays put */
+.shelf-label h3, .shelf-label p { margin: 0 0 var(--space-1); }
+.all-cycles > summary { min-height: 44px; cursor: pointer; }
+.all-cycles > .scroll { overflow-x: auto; }
+.all-cycles caption { text-align: left; font-size: var(--text-label); color: var(--soft); }
+.all-cycles th, .all-cycles td { text-align: left; padding: var(--space-1) var(--space-3) var(--space-1) 0; border-bottom: 1px solid var(--line); white-space: nowrap; font-size: var(--text-label); }
+/* End of the shelf. */
+
+/* What may have been done twice: one card per rule. */
+.flow { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: var(--space-4); align-items: start; }
+.flow > article { padding: var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--card); box-shadow: var(--shadow-lift); }
+.flow h4, .flow p { margin: 0 0 var(--space-3); }
+.flow .fact { font-size: var(--text-lead); font-weight: 650; }
+.flow ul { list-style: none; margin: 0 0 var(--space-3); padding: 0; }
+.flow li { padding: var(--space-2) 0; border-top: 1px solid var(--line); }
+.flow .why { display: block; font-size: var(--text-label); color: var(--soft); }
+.flow .rule { margin: 0; font-size: var(--text-label); color: var(--soft); }
+.flow summary { min-height: 44px; cursor: pointer; }
+/* Request links wrap on close lines, each still a target. */
+.flow li a { justify-content: center; min-width: 24px; min-height: 24px; }
+@media (pointer: coarse), (max-width: 759px) {
+  .flow li a { min-width: 44px; min-height: 44px; }
+}
+.runs { max-width: calc(100% - 72px); margin-left: var(--space-2); vertical-align: -2px; }
+/* The three cells every run uses. */
+.run-cells { position: absolute; }
+.run-cell { fill: none; stroke: var(--edge); }
+.run-cell.failed { fill: var(--ink); stroke: var(--ink); }
+.run-cell.unread { stroke-dasharray: 3 2; }
+.run-mark { fill: none; stroke: var(--ink); stroke-width: var(--stroke); stroke-linecap: round; }
+.run-mark.failed { stroke: var(--card); }
+
+/* A pile is a choice only when the script runs. The chosen one is boxed, inside the
+   focus ring; hover, box and target take no room, so no pile moves. */
+.js .cycle-pile { padding: var(--space-2) 0 var(--space-1); cursor: pointer; }  /* the box and the ring clear the drawing */
+.js .cycle-pile:hover { background: var(--card); }
+.js .cycle-pile:active { transform: scale(.98); }
+.js .cycle-pile[aria-selected="true"]::before { content: ""; position: absolute; inset: var(--ring); border: var(--stroke) solid var(--ink); border-radius: var(--radius-sm); }
+/* The frame scrolls, so it would cut a ring drawn outside a pile. */
+.js .cycle-pile:focus-visible { outline-offset: calc(-1 * var(--ring)); }
+/* A low pile's target grows upwards, over the empty air above it. */
+.js .cycle-pile::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: max(100%, 24px); }
+@media (pointer: coarse), (max-width: 759px) {
+  .js .cycle-pile::after { height: max(100%, 44px); }
+  .cycle-pile .stand { min-width: 44px; }
+}
+
+/* The token ledgers: coverage, then one table by model, a bar under each figure. */
+.coverage { display: block; max-width: 100%; height: auto; margin-top: var(--space-3); }
+.coverage .found { fill: var(--ink); }
+.coverage .missing { fill: none; stroke: var(--edge); stroke-width: 1px; stroke-dasharray: 3 2; }
+.ledgers > .scroll { overflow-x: auto; }
+.ledgers th, .ledgers td { text-align: left; padding: var(--space-1) var(--space-3) var(--space-1) 0; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.ledgers td { min-width: 96px; }
+.ledgers .figure { font-weight: 650; }
+.ledger-bar { display: block; fill: var(--soft); }
+
+/* The question a tab answers, under its title, in every tab. */
+
+.question { margin: 0 0 var(--space-2); color: var(--soft); }
+

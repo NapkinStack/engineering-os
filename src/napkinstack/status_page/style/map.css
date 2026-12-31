@@ -1,0 +1,362 @@
+/* The lots map, as `layout.py` places it: card 176x104, row pitch 120,
+   column gap 48. Only `.canvas` scrolls; the page never widens. */
+
+.map {
+  background: radial-gradient(circle, var(--dot) 1px, transparent 1.4px) 0 0 / 18px 18px var(--sunk);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  padding: var(--space-4) var(--space-5) var(--space-3);
+  min-width: 0;
+}
+
+/* Title and subtitle share one line: each is an inline box, margin 0. */
+.map > h3 { display: inline; margin: 0; }
+.map > h3 + p { display: inline; margin: 0 0 0 var(--space-2); }
+
+.map ol, .map ul { list-style: none; margin: 0; padding: 0; }
+
+.canvas {
+  overflow-x: auto;
+  max-width: 100%;
+  padding: var(--space-2) 0 var(--space-5);
+}
+
+/* The box the link layer is placed in: as wide as the cards inside it, so the
+   SVG's own `width` and `height` land where `layout.py` put the cards. */
+.field {
+  position: relative;
+  width: fit-content;
+}
+
+/* The curves lie under the cards, under the 24px column titles, and never take
+   the mouse: the cards and the scroll stay the only targets. */
+.links {
+  position: absolute;
+  top: 24px;
+  left: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.links path { stroke-width: var(--stroke); fill: none; }
+.links path.met { stroke: var(--done); }
+.links path.open { stroke: var(--waiting); stroke-dasharray: 5 5; }
+
+/* A chain followed: its links stand out, the hidden ones with them, and the
+   other cards sink, their text as it was. */
+.links path.far { opacity: 0; }
+.map.following .links path:not(.lit, .far) { opacity: .15; }
+.map.following .links path.lit { opacity: 1; stroke-width: 3px; }
+.map.following .lot:not(.lit) { background: var(--sunk); box-shadow: none; }
+/* The card with the keyboard keeps its own ring, apart from its chain's. */
+.map.following .lot.lit:not(:has(a:focus-visible)) { outline: var(--ring) solid var(--ink); }
+@media (prefers-reduced-motion: no-preference) {
+  .links path { transition: opacity var(--dur-1); }
+}
+
+/* With the script, the sentence has its own line under the title, of one
+   height at rest and followed: the cards never move. */
+.js .map:has(.field[data-rest]) > h3 + p {
+  display: -webkit-box;
+  height: 24px;
+  line-height: 24px;
+  margin: 0;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 1;
+}
+@media (max-width: 1023px) {
+  .js .map:has(.field[data-rest]) > h3 + p { height: 48px; -webkit-line-clamp: 2; }
+}
+/* Nothing is pointed at on paper. */
+@media print {
+  .js .map:has(.field[data-rest]) > h3 + p { display: none; }
+}
+
+/* What each kind of line means, under the map. The small drawing carries the
+   class of the link itself, so the sheet paints both with one rule. */
+.legend {
+  display: flex;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  font-size: var(--text-label);
+  color: var(--soft);
+}
+
+/* Measured: the stroke touched its words. The item is a flex row, centred,
+   with the token gap between the small drawing and the text. */
+.legend li { display: flex; align-items: center; gap: var(--space-2); }
+
+.legend svg { width: 32px; height: 8px; stroke-width: var(--stroke); fill: none; }
+.legend .met { stroke: var(--done); }
+.legend .open { stroke: var(--waiting); stroke-dasharray: 5 5; }
+
+.cols { display: flex; gap: var(--space-9); }
+.col {
+  display: flex;
+  flex-direction: column;
+  flex: none;
+  width: 176px;
+}
+
+/* The state board holds sentences, not cards: its columns share the width, so
+   a title is not folded in a narrow column beside an empty half. */
+.board { gap: var(--space-6); }
+.board .col { flex: 1 1 176px; min-width: 176px; max-width: 480px; }
+
+/* The card column, as the map draws it: the cards land where `layout.py`
+   places them. Scoped to `.field` so it stops at the map: the state board's
+   lists take the same column and must start at their own top. */
+.field .col ul { display: flex; flex: 1; flex-direction: column; justify-content: center; gap: var(--space-4); }
+
+/* The state board, the project's one when it has no lot: the columns are the
+   states, and each carries its state class so the sheet paints its drawing. */
+.when {
+  height: 24px;
+  margin: 0;
+  font-size: var(--text-label);
+  font-weight: 600;
+  color: var(--soft);
+}
+
+.when .i {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  margin-right: var(--space-1);
+  stroke-width: 1.9;
+  fill: none;
+  vertical-align: -2px;
+}
+
+.col.accepted .i { stroke: var(--done); }
+.col.done .i { stroke: var(--done); }
+.col.review .i { stroke: var(--review); }
+.col.progress .i { stroke: var(--progress); }
+.col.free .i { stroke: var(--free); }
+.col.deferred .i { stroke: var(--deferred); }
+.col.dropped .i { stroke: var(--soft); }
+.col.unknown .i { stroke: var(--soft); }
+
+/* One deliverable per line of the state board: the key at its own width, the
+   title at what is left, the holder under them. Over eight in one column, the
+   rest sit behind a native `details` written next to `ul.items`, inside the
+   column: at least 44px high to be tapped, and its focus ring left as it is. */
+.items { display: flex; flex-direction: column; gap: var(--space-1); }
+
+.item {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-2);
+  align-items: baseline;
+  font-size: var(--text-body);
+  overflow-wrap: anywhere;
+}
+
+.item .key { width: auto; white-space: nowrap; }
+/* Two lines of a title on the board: it is whole in Plan and under the pointer. */
+.item > .what { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+@media print {
+  .item > .what { display: block; -webkit-line-clamp: none; }
+}
+
+.item .who {
+  grid-column: 2;
+  margin: 0;
+  white-space: normal;
+  overflow: visible;
+}
+
+/* `list-item`, not `flex`: a flex summary loses its marker, and "3 more" lost
+   its triangle. The 44px tap target comes from the line height. */
+.col summary {
+  min-height: 44px;
+  display: list-item;
+  line-height: 44px;
+  font-size: var(--text-label);
+  color: var(--soft);
+  cursor: pointer;
+}
+
+.col summary:focus-visible {
+  outline: var(--ring) solid var(--link);
+  outline-offset: var(--ring);
+}
+
+/* A positioned element paints above one that is not: without `position:
+   relative` the absolute link layer hid a card's name where a link jumps. */
+.lot {
+  display: flex;
+  flex-direction: column;
+  height: 104px;
+  padding: var(--space-3);
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  background: var(--card);
+  border-radius: var(--radius-lg);
+  border: var(--stroke) dashed var(--edge);
+  position: relative;
+  z-index: 1;
+}
+
+.lot.review { border: var(--stroke) solid var(--review); box-shadow: var(--shadow-lift); }
+.lot.progress { border: var(--stroke) solid var(--progress); box-shadow: var(--shadow-lift); }
+.lot.done { border: var(--stroke) solid var(--line); box-shadow: var(--shadow-lift); }
+.lot.accepted { border: var(--stroke) solid var(--line); box-shadow: var(--shadow-lift); }
+
+.name { display: flex; gap: var(--space-2); align-items: flex-start; margin: 0; }
+
+.name strong {
+  font-weight: 650;
+  line-height: 1.2;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* The ids of the deliverables stand in the name of a lot that has none: the
+   same size and the same two lines as the name, in normal weight. */
+.name strong.names { font-weight: 400; }
+
+.is {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--text-label);
+  font-weight: 600;
+  margin: var(--space-1) 0 0;
+  white-space: nowrap;
+}
+
+/* The state's drawing takes the colour of the card's state, so no inline style
+   is needed and the sheet keeps the last word on colour. */
+.is .i {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  stroke-width: 1.9;
+  fill: none;
+}
+
+.lot.done .i { stroke: var(--done); }
+.lot.accepted .i { stroke: var(--done); }
+.lot.review .i { stroke: var(--review); }
+.lot.progress .i { stroke: var(--progress); }
+.lot.waiting .i { stroke: var(--waiting); }
+.lot.free .i { stroke: var(--free); }
+.lot.unknown .i { stroke: var(--soft); }
+.lot.deferred .i { stroke: var(--deferred); }
+.lot.dropped .i { stroke: var(--soft); }
+
+/* The sentence keeps its line; the name of who has the deliverable gives way
+   at the right, on one line, cut with an ellipsis. On a card, below, the
+   holder reads whole or not at all instead. */
+.who {
+  margin-left: auto;
+  color: var(--soft);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+
+/* On a card the holder reads whole or not at all: it keeps its full width
+   (`flex: none`) and never shrinks, the sentence keeps its place, the line
+   wraps, and with no room the holder falls to the hidden line. A cut name
+   ("n...") says nothing. The full names stay in the element's `title`. */
+.lot .is { flex-wrap: wrap; height: 1lh; overflow: hidden; }
+.lot .is > .who { flex: none; }
+
+/* A sentence wider than its place stays in its own place: the browser cuts it
+   with its own ellipsis, the whole text stays in the `title` and in Plan. */
+.lot .is > .says { max-width: calc(100% - 14px - var(--space-1)); overflow: hidden; text-overflow: ellipsis; }
+
+/* The deliverables band: pinned to the bottom of the card, the full inner
+   width, one segment per deliverable. The sheet paints every segment from its
+   state class: the page's policy refuses an inline style. */
+.strip {
+  display: flex;
+  align-self: stretch;
+  margin: auto 0 0 0;
+  height: 8px;
+  gap: 3px;
+  border-radius: 2px;
+}
+
+.strip i { flex: 1; height: 8px; border-radius: 2px; }
+
+.strip .done { background: var(--done); }
+.strip .accepted { background: var(--done); }
+
+.strip .review {
+  box-shadow: inset 0 0 0 1px var(--review);
+  background: linear-gradient(var(--review), var(--review)) center / 100% 2px no-repeat;
+}
+
+.strip .progress {
+  background: linear-gradient(var(--progress), var(--progress)) left / 50% 100% no-repeat;
+}
+
+.strip .free { border: 1px dashed var(--free); box-sizing: border-box; }
+
+.strip .unknown { border: 1px dashed var(--edge); box-sizing: border-box; }
+
+/* The states with no drawing of their own: a plain outline, never a hole. */
+.strip .deferred { border: 1px solid var(--deferred); box-sizing: border-box; }
+.strip .dropped { border: 1px solid var(--soft); box-sizing: border-box; }
+
+/* The widths of the segments when a lot has over 12 deliverables: one segment
+   per state, its width by the count, at least one segment. */
+.strip i.n1 { flex-grow: 1; }
+.strip i.n2 { flex-grow: 2; }
+.strip i.n3 { flex-grow: 3; }
+.strip i.n4 { flex-grow: 4; }
+.strip i.n5 { flex-grow: 5; }
+.strip i.n6 { flex-grow: 6; }
+.strip i.n7 { flex-grow: 7; }
+.strip i.n8 { flex-grow: 8; }
+.strip i.n9 { flex-grow: 9; }
+.strip i.n10 { flex-grow: 10; }
+.strip i.n11 { flex-grow: 11; }
+.strip i.n12 { flex-grow: 12; }
+
+/* The accepted drawing paints itself: the filled circle in the state's colour,
+   the check in the card's, whatever the state of the card around it. A rule on
+   the element wins over the stroke the card's state gives the whole `svg`. */
+.i .fill { fill: var(--done); stroke: none; }
+.i .mark { stroke: var(--card); }
+
+/* Text kept for screen readers only: out of sight, never `display: none`,
+   which would take it out of the reading order. */
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.key, .needs > li[data-key]::before {
+  min-width: 28px;
+  min-height: 28px;
+  max-width: 100%;
+  padding: var(--space-1);
+  border-radius: var(--radius-md);
+  font: 700 13px/17px var(--font-mono);
+  text-align: center;
+  border: var(--stroke) dashed var(--edge);
+}
+
+/* A short key stands on one line; a long one leaves room for the name. */
+.lot .key { flex: none; max-width: 50%; }
+
+/* The state is written on the card, so the key is reached through it. */
+.lot.done .key, .lot.accepted .key, .col.done .key, .col.accepted .key { background: var(--done); border: var(--stroke) solid var(--done); color: var(--card); }
+.lot.review .key, .col.review .key { border: var(--stroke) solid var(--review); background: color-mix(in srgb, var(--review) var(--tint), var(--card)); }
+.lot.progress .key, .col.progress .key { border: var(--stroke) solid var(--progress); background: color-mix(in srgb, var(--progress) var(--tint), var(--card)); }
+.lot.waiting .key { border: var(--stroke) dashed var(--waiting); background: color-mix(in srgb, var(--waiting) var(--tint), var(--card)); }
+.lot.free .key, .col.free .key { border: var(--stroke) dashed var(--free); background: color-mix(in srgb, var(--free) var(--tint), var(--card)); }
+
