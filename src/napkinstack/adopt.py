@@ -248,7 +248,7 @@ def import_module(root: Path, name: str, from_: str, owner: str, criticality: st
     front, why = read_front_matter(root / ADOPTION)
     if front is None:
         print(f"FAIL [adopt import] {ADOPTION.as_posix()}: {why.partition(chr(10) + '      Action:')[0].rstrip('.')}.\n"
-              "      Action: correct it at that line; quote a value opening with @, as \"@alice\".")
+              "      Action: correct it there; quote a value opening with @, as \"@alice\".")
         return 1
     recorded, read_at = str(front.get("source") or ""), str(front.get("read_at") or "")
     if why := _undecided(front):
@@ -315,7 +315,7 @@ def import_module(root: Path, name: str, from_: str, owner: str, criticality: st
             _copy(source, tree)
         else:
             print(f"FAIL [adopt import] read_at in {ADOPTION.as_posix()} is neither a commit nor a date and tree hash: "
-                  f"'{read_at}'.\n      Action: put back the value nstack adopt start wrote; the file's history holds it.")
+                  f"'{read_at}'.\n      Action: put back the last valid value, a full commit or a date and sha256:<hash>, from the file's history.")
             return 1
         module_files = tree / inner
         files = digests(module_files)
