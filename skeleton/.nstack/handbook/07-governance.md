@@ -581,6 +581,10 @@ flowchart TD
 **Do not apply every step mechanically to every module.** The level of validation is
 proportionate to the risk (§6).
 
+**A job whose token can write restores no cache.** On GitHub, a branch's workflows share their
+caches, and what `Module checks` runs can write there: the pull request's judge and *Plan on the
+forge* set `enable-cache: false`.
+
 **Feedback time is a quality property.** A thirty-minute CI is a CI people work around,
 launch at the end of the day, and whose results they ignore. Feedback time is a tracked
 indicator (`10-measurement.md`).

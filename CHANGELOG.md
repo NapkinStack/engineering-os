@@ -22,9 +22,9 @@ a patch.
 
 ---
 
-## v0.54.0 — 2026-12-31
+## v0.54.0 — 2027-01-01
 
-D442, D443, D445, D446, D449, D455 to D457: `nstack dashboard` writes a read-only page of a project's progress (PDR-0034). D461: `nstack update` says what it changes in the project. D440, D441: an issue's empty start branches are named and removed, and the hold branches of closed cycles are counted. D444, D452: where the work starts, and a text to give your agent. D451: refusals say what to do next. D462, D463: `nstack plan` names a deliverable that grew, `nstack doctor` a start command nobody wrote. D450, D458 to D460: playbooks corrected. D464 concerns the framework's repository alone.
+D442, D443, D445, D446, D449, D455 to D457: `nstack dashboard` writes a read-only page of a project's progress (PDR-0034). D461: `nstack update` says what it changes in the project. D440, D441: an issue's empty start branches are named and removed, and the hold branches of closed cycles are counted. D444, D452: where the work starts, and a text to give your agent. D451: refusals say what to do next. D462, D463: `nstack plan` names a deliverable that grew, `nstack doctor` a start command nobody wrote. D450, D458 to D460: playbooks corrected. D465: a delivered job that can write restores no cache. D464 concerns the framework's repository alone.
 
 A minor: nothing green turns red, but for one case: a void whose reason held U+2028 or U+0085 was not read, and now counts.
 
@@ -44,6 +44,7 @@ A minor: nothing green turns red, but for one case: a void whose reason held U+2
 - **`nstack dashboard`** shows the project's progress on one read-only page; `project.md` describes it (D455, D457).
 - **`pause-and-resume.md`**: once an update is merged, a session already open stops; a new one reads the new rules (D461).
 - **`verification.md`**: off GitHub, the verifier signs in the description; with no sheet owed, the verifier reviews (D450, D459).
+- **`pull-request.yml`** and **`plan-on-the-forge.yml`**, whose token writes, no longer restore uv's cache on GitHub (D465).
 - **`AGENTS.md`** sends a flaky test to `tests.md` §5 (D450).
 - **Other playbooks**, corrected: `adoption`, `coordination`, `data-migration`, `discovery`, `framing`, `operations`, `security`, `tests`, `ux` (D450, D458 to D460, D463).
 
