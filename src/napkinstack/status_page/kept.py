@@ -34,9 +34,9 @@ def keep_plan(before: PlanAnswer, now: PlanAnswer) -> tuple[PlanAnswer, Late]:
     if current(plan) is None and current(old) is not None:
         kept["cycles"] = old.cycles
     lost = {"cycle" if part == "cycles" else part for part in kept}
-    late = tuple(Unread("plan", f"{item.what}: {item.reason}") for item in plan.unread if item.what in lost)
+    late = "; ".join(f"{item.what}: {item.reason}" for item in plan.unread if item.what in lost)
     rest = tuple(item for item in plan.unread if item.what not in lost)
-    return (replace(plan, **kept, unread=rest), None), late[:1]
+    return (replace(plan, **kept, unread=rest), None), (Unread("plan", late),) if late else ()
 
 
 def _says(plan: Plan, part: str) -> bool:

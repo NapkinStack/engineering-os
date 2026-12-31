@@ -313,7 +313,7 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--live", action="store_true",
                     help="write no file: serve the page to this machine, kept up to date while it is looked at, until Ctrl-C")
     sp.add_argument("--host", metavar="ADDRESS",
-                    help="with --live, the address of this machine to serve at, to read the page from another device; 0.0.0.0 "
+                    help="with --live, the IPv4 address of this machine to serve at, to read the page from another device; 0.0.0.0 "
                          "for every one (default: 127.0.0.1, this machine alone). It travels unencrypted, and whoever has the "
                          "printed address reads it")
     ds = _add(sub, "discover", "starts a discovery from an idea file, for the team's agent",

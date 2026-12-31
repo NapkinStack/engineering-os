@@ -1,6 +1,8 @@
 """`--host`: where `--live` listens, and what it says when other machines can read the page."""
 
 import http.client
+import socket
+import struct
 import threading
 from pathlib import Path
 from queue import Queue
@@ -17,7 +19,7 @@ from napkinstack.status_page.live import serve
 
 def _served(host: str) -> tuple[str, str | None]:
     said: Queue = Queue()
-    live = SimpleNamespace(page=lambda: "the page", wait=lambda: None)
+    live = SimpleNamespace(page=lambda: "the page", wait=lambda limit: None)
     # A thread that ends with the tests: only an interruption stops the server.
     threading.Thread(target=serve, args=(live, lambda *both: said.put(both), host), daemon=True).start()
     return said.get(timeout=10)
@@ -98,6 +100,74 @@ def test_the_outside_address_is_the_one_of_the_route_else_the_name(monkeypatch, 
 def test_an_address_not_of_this_machine_is_refused(host: str) -> None:
     with pytest.raises(OSError, match="--host"):
         serve(SimpleNamespace(), lambda *_: None, host)
+
+
+def test_each_run_has_a_key_of_its_own() -> None:
+    assert urlsplit(_served("127.0.0.1")[0].strip()).path != urlsplit(_served("127.0.0.1")[0]).path
+
+
+def test_the_page_is_answered_while_the_browser_is_started() -> None:
+    """One that runs in the terminal returns only once it is closed."""
+    live = SimpleNamespace(page=lambda: "the page", wait=lambda limit: None)
+    seen = []
+
+    def browse(here: str, shared: str | None) -> None:
+        seen.append(_status(here, "127.0.0.1"))
+        raise KeyboardInterrupt
+
+    with pytest.raises(KeyboardInterrupt):
+        serve(live, browse)
+    assert seen == [200]
+
+
+def test_when_it_stops_the_port_closes_before_the_reading_is_waited_for() -> None:
+    at, waited = [], []
+
+    def wait(limit: float) -> None:
+        with pytest.raises(ConnectionRefusedError):
+            socket.create_connection(("127.0.0.1", at[0]), 5)
+        waited.append(limit)
+
+    def stop(here: str, shared: str | None) -> None:
+        at.append(urlsplit(here).port)
+        raise KeyboardInterrupt
+
+    with pytest.raises(KeyboardInterrupt):
+        serve(SimpleNamespace(wait=wait), stop)
+    assert waited == [server.ENDING]
+
+
+def test_a_visitor_who_leaves_midway_is_not_said_in_the_terminal(monkeypatch, capsys) -> None:
+    ended, handle = threading.Event(), server._Server.handle_error
+
+    def noted(*args) -> None:
+        handle(*args)
+        ended.set()
+
+    monkeypatch.setattr(server._Server, "handle_error", noted)
+    port = urlsplit(_served("127.0.0.1")[0]).port
+    visitor = socket.create_connection(("127.0.0.1", port), 5)
+    visitor.sendall(b"GET / HTTP/1.1\r\nHost")
+    visitor.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0))  # closed by a reset
+    visitor.close()
+    assert ended.wait(5)
+    assert capsys.readouterr().err == ""
+
+
+def test_a_defect_of_the_server_is_said_in_the_terminal(monkeypatch, capsys) -> None:
+    with server._Server(("127.0.0.1", 0), None) as one:
+        try:
+            raise ValueError("a defect")
+        except ValueError:
+            one.handle_error(None, ("127.0.0.1", 1))
+    assert "a defect" in capsys.readouterr().err
+
+
+def test_a_visitor_who_sends_nothing_is_let_go(monkeypatch) -> None:
+    monkeypatch.setattr(server, "SILENT", 0.1)
+    port = urlsplit(_served("127.0.0.1")[0]).port
+    with socket.create_connection(("127.0.0.1", port), 5) as visitor:
+        assert visitor.recv(1) == b""
 
 
 @pytest.mark.parametrize("shared", [None, "http://192.0.2.7:1/key/"])

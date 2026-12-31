@@ -408,3 +408,39 @@ def test_a_command_that_runs_and_breaks_is_not_said_stopped(served: Any) -> None
     one.wait()
     said = "The page could not be made. The command's terminal says why."
     assert one.tab.inner_text(".needs-card + .unread-line") == one.tab.inner_text(SAID) == said
+    # Then it stops: the remedy is no longer in its terminal.
+    one.tab.unroute("**/*")
+    one.tab.route("**/*", lambda route: route.abort())
+    one.wait(60)
+    said = "The command has stopped. Run it again to go on."
+    assert one.tab.inner_text(".needs-card + .unread-line") == one.tab.inner_text(SAID) == said
+
+
+def test_a_selection_in_a_block_that_moves_stays(served: Any) -> None:
+    one = served("#plan")
+    text = "getSelection().toString()"
+    one.tab.evaluate("getSelection().selectAllChildren(document.querySelector('#plan .title'))")
+    before = one.tab.evaluate(text)
+    one.read(replace(one.page, lots=(*one.page.lots[1:], one.page.lots[0]), deliverables=one.page.deliverables[::-1]))
+    assert before and one.tab.evaluate(text) == before
+
+
+def test_the_title_of_the_tab_follows_the_page(served: Any) -> None:
+    one = served()
+    before = one.tab.title()
+    one.read(replace(one.page, project=replace(one.page.project, name="renamed")))
+    assert one.tab.title() != before and "renamed" in one.tab.title()
+
+
+def test_an_answer_that_comes_once_paused_changes_nothing(served: Any) -> None:
+    one, kept = served("#plan"), []
+    one.tab.unroute("**/*")
+    one.tab.route("**/*", kept.append)
+    one.wait()
+    one.tab.wait_for_timeout(100)
+    one.tab.click(LINE)
+    one.page = serving.later(serving.having(one.page, D1=State.DONE))
+    ((route),) = kept
+    one.answer(route)
+    one.tab.wait_for_timeout(300)
+    assert one.tab.text_content(LINE) == "Paused, read 09:00. Resume updates"

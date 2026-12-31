@@ -26,6 +26,9 @@ def run(root: Path, out: Path | None, show: bool, live: bool = False, host: str 
     if host == "":  # it would mean every address
         return _refuse("--host names no address.",
                        "name one of this machine's, or leave --host out for this machine alone.")
+    if host is not None and ":" in host:
+        return _refuse("--host takes an IPv4 address, or a name.",
+                       "name one of this machine's, 0.0.0.0 for every one, or leave --host out.")
     return _watch(root.resolve(), show, host or LOCAL) if live else _write(root.resolve(), out, show)
 
 

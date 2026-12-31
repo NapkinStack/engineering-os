@@ -52,6 +52,12 @@ def test_a_part_the_plan_could_not_read_is_kept_and_said_late(part, what) -> Non
     assert keep_plan((WHOLE, None), (elsewhere, None)) == ((elsewhere, None), ()), "of another cycle"
 
 
+def test_two_parts_lost_at_once_are_both_said() -> None:
+    lost = Unread("needs", "no answer"), Unread("holds", "refused")
+    late = keep_plan((WHOLE, None), (replace(WHOLE, needs=None, holds=None, unread=lost), None))[1]
+    assert late == (Unread("plan", "needs: no answer; holds: refused"),)
+
+
 def test_a_part_the_plan_says_is_empty_is_not_kept() -> None:
     now = replace(WHOLE, needs=None, holds=None)  # as a project no longer framed says it
     assert keep_plan((WHOLE, None), (now, None)) == ((now, None), ())

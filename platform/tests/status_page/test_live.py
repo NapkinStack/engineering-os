@@ -6,7 +6,8 @@ import signal
 import subprocess
 import sys
 import threading
-from datetime import UTC, datetime, timedelta
+import time
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from urllib.parse import urlsplit
 from urllib.request import url2pathname
@@ -15,10 +16,13 @@ import pytest
 
 from napkinstack import cli
 from napkinstack.status_page import command
+from napkinstack.status_page import read as read_module
 from napkinstack.status_page.live import FORGE, HERE, LONGEST, PLAN, Live
 from napkinstack.status_page.model import Unread
 from napkinstack.status_page.read import ForgeAnswer
+from napkinstack.status_page.sources.forge import Forge
 from napkinstack.status_page.sources.plan import Plan
+from napkinstack.status_page.sources.plan_cycles import Cycle
 
 START = datetime(2026, 1, 7, tzinfo=UTC)
 REFUSED = ForgeAnswer(merged_unread=(Unread("merged pull requests", "no answer"),))
@@ -113,6 +117,21 @@ def test_a_forge_that_refuses_is_asked_less_and_less_then_as_before() -> None:
     assert "forge" in project.after(FORGE)
 
 
+def test_a_forge_that_breaks_is_asked_less_too() -> None:
+    project = Project()
+    ask, project.live._ask_forge = project.live._ask_forge, lambda plan: ask(plan) and 1 // 0
+    assert "forge" in project.after(FORGE)
+    assert project.live._page is None
+    assert "forge" not in project.after(2 * FORGE - 1)
+    assert "forge" in project.after(HERE)
+
+
+def test_an_answer_with_a_part_missing_is_a_refusal() -> None:
+    lost = (Unread("issues", "no answer"),)
+    assert ForgeAnswer(Forge((), (), None, lost), ()).refused
+    assert not ForgeAnswer(Forge((), (), (), ()), ()).refused
+
+
 def test_a_slow_reading_takes_a_tenth_of_the_time_at_most() -> None:
     project = Project()
     project.takes["plan"] = 12.0
@@ -177,6 +196,74 @@ def test_two_requests_never_read_at_once_and_none_waits() -> None:
     go.set()
     project.live.wait()
     assert (project.live.page(), len(count)) == ("new", 1)
+
+
+def test_requests_that_come_together_start_one_reading() -> None:
+    project, go, together = Project(), threading.Event(), threading.Barrier(8)
+    count = []
+    project.live._draw = lambda *_: count.append(1) or go.wait(5) and "new"
+    project.now += HERE
+
+    def slowly() -> float:
+        time.sleep(0.01)
+        return project.now
+
+    project.live._clock = slowly
+    askers = [threading.Thread(target=lambda: (together.wait(5), project.live.page())) for _ in range(8)]
+    for one in askers:
+        one.start()
+    for one in askers:
+        one.join(5)
+    go.set()
+    project.live.wait()
+    assert len(count) == 1
+
+
+def test_a_long_reading_does_not_hold_the_command_that_stops() -> None:
+    project, go = Project(), threading.Event()
+    project.live._draw = lambda *_: go.wait(20) and "new"
+    project.now += HERE
+    project.live.page()
+    began = time.monotonic()
+    project.live.wait(0.1)
+    assert time.monotonic() - began < 5
+    assert project.live._reader.is_alive() and project.live._reader.daemon
+    go.set()
+
+
+def test_the_page_served_is_given_when_each_source_was_read(tmp_path, monkeypatch) -> None:
+    drawn = []
+    monkeypatch.setattr(command, "ask_plan", lambda root: (Plan(None, (), None, None, True, ()), None))
+    monkeypatch.setattr(command, "ask_forge", lambda root, plan: ForgeAnswer(None, ()))
+    monkeypatch.setattr(command, "render", lambda page, live: drawn.append(page) or "page")
+    monkeypatch.setattr(command, "serve", lambda *_: None)
+    assert command.run(tmp_path, None, False, live=True) == 0
+    assert [item.what for item in drawn[0].reads] == ["plan", "merged pull requests"]
+
+
+def test_who_is_at_work_is_said_by_the_live_page_alone(tmp_path, monkeypatch) -> None:
+    given = []
+    work = read_module.build_work
+    monkeypatch.setattr(read_module, "build_work", lambda *args, now: given.append(now) or work(*args, now=now))
+    cycle = Cycle(1, "one", "", None, "accepted", date(2026, 1, 1), date(2026, 1, 9), None, None, (), (), None)
+    said = Plan("one", (cycle,), None, None, True, ()), None
+    monkeypatch.setattr(read_module, "ask_plan", lambda root: said)
+    monkeypatch.setattr(read_module, "ask_forge", lambda root, plan: ForgeAnswer())
+    read_module.read_page(tmp_path, START)
+    read_module.read_page(tmp_path, START, (said, ForgeAnswer()))
+    assert given == [None, START]
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="no such signal there")
+def test_a_command_asked_to_outlive_its_terminal_does(under_nohup, tmp_path, monkeypatch) -> None:
+    monkeypatch.setattr(command, "serve", lambda *_: None)
+    monkeypatch.setattr(command, "ask_plan", lambda root: (None, None))
+    before = signal.getsignal(signal.SIGTERM)
+    try:
+        assert command.run(tmp_path, None, False, live=True) == 0
+        assert signal.getsignal(signal.SIGHUP) is signal.SIG_IGN
+    finally:
+        signal.signal(signal.SIGTERM, before)
 
 
 def test_a_reading_that_breaks_shows_no_page_until_the_next_one(capsys) -> None:
@@ -302,7 +389,8 @@ def test_it_stops_cleanly_and_leaves_no_port(under_nohup, served, sent) -> None:
 @pytest.mark.parametrize(
     ("options", "said"),
     [(["--live", "--out", "here"], "--live writes no file"), (["--host", "127.0.0.1"], "--host is for --live"),
-     (["--live", "--host", ""], "--host names no address"), (["--live", "--host", "192.0.2.1"], "cannot be served")],
+     (["--live", "--host", ""], "--host names no address"), (["--live", "--host", "::1"], "--host takes an IPv4 address"),
+     (["--live", "--host", "192.0.2.1"], "cannot be served")],
 )
 def test_options_that_do_not_go_together_are_refused_before_anything_is_written(tmp_path, monkeypatch, capsys, options, said):
     monkeypatch.chdir(tmp_path)

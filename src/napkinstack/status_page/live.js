@@ -354,10 +354,12 @@
     if (paused) return;
     if (answer === undefined) {
       failures += 1;
-      if (failures === 2) {
-        (main.querySelector(".needs-card") ?? main.querySelector(".headline")).after(halted);
-        halted.textContent = broken ? BROKEN : HALTED;
-        tell(halted.textContent);
+      const words = broken ? BROKEN : HALTED;
+      if (failures === 2) (main.querySelector(".needs-card") ?? main.querySelector(".headline")).after(halted);
+      // A page that broke may be followed by a command that stops.
+      if (failures === 2 || (failures > 2 && halted.textContent !== words)) {
+        halted.textContent = words;
+        tell(words);
       }
     } else {
       const returned = failures > 1;

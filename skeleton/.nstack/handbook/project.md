@@ -200,7 +200,7 @@ the page to this machine and opens it, until Ctrl-C.
 - **`--host ADDRESS` opens it to other devices**, to read it from a phone for instance: `--host 0.0.0.0`
   serves it at every address of this machine, and the command prints the one to type. The page then
   travels unencrypted, with no password: whoever has the whole address, or sees the traffic, reads
-  names and titles. Use it on a network you trust; stop it with Ctrl-C.
+  names and titles. It takes an IPv4 address, or a name. Use it on a network you trust; stop it with Ctrl-C.
 
 ## The project across its cycles
 

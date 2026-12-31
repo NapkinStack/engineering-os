@@ -44,9 +44,18 @@ def _read(root: Path, holds=(), opened=(), merged=()) -> Page:
 
 def test_live_listens_on_this_machine_alone(monkeypatch) -> None:
     bound = []
-    listening = lambda server: bound.append(server.socket.getsockname()[0])  # noqa: E731
+    answer = ThreadingHTTPServer.serve_forever
+
+    def listening(server) -> None:
+        bound.append(server.socket.getsockname()[0])
+        answer(server)
+
+    def stop(*_: object) -> None:
+        raise KeyboardInterrupt
+
     monkeypatch.setattr(ThreadingHTTPServer, "serve_forever", listening)
-    serve(SimpleNamespace(wait=lambda: None), lambda *_: None)
+    with pytest.raises(KeyboardInterrupt):
+        serve(SimpleNamespace(wait=lambda limit: None), stop)
     assert bound == ["127.0.0.1"]
 
 

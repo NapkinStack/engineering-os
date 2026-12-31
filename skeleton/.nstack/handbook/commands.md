@@ -865,7 +865,7 @@ options:
   --no-open       print where the page is, without opening a browser
   --live          write no file: serve the page to this machine, kept up to date while it is
                   looked at, until Ctrl-C
-  --host ADDRESS  with --live, the address of this machine to serve at, to read the page from
+  --host ADDRESS  with --live, the IPv4 address of this machine to serve at, to read the page from
                   another device; 0.0.0.0 for every one (default: 127.0.0.1, this machine alone).
                   It travels unencrypted, and whoever has the printed address reads it
 
