@@ -195,10 +195,11 @@ def _pages(forge, path: str, stop=lambda item: False) -> list[dict]:
         if not answer:
             return found
         for item in answer:
-            if isinstance(item, dict):
-                if stop(item):
-                    return found
-                found.append(item)
+            if not isinstance(item, dict):
+                raise Refused("an entry of the answer is not an object")
+            if stop(item):
+                return found
+            found.append(item)
         if len(answer) < 100:
             return found
         page += 1

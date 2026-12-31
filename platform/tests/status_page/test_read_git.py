@@ -3,6 +3,7 @@ import subprocess
 
 import pytest
 
+from napkinstack import hold
 from napkinstack.status_page.sources import git as git_module
 from napkinstack.status_page.sources.git import read_git, web_url
 
@@ -185,6 +186,7 @@ def test_origin_head_preferred_over_head(tmp_path):
     _commit(root, "First (#1)\n\nDeliverable: D1\n", name="a.txt")
     first = _git(root, "rev-parse", "HEAD")
     _commit(root, "Second (#2)\n\nDeliverable: D2\n", name="b.txt")
+    _git(root, "remote", "add", "origin", "https://host.example/a/b.git")
     _git(root, "update-ref", "refs/remotes/origin/HEAD", first)
     result = read_git(root)
     assert result.commit == first
@@ -246,11 +248,52 @@ def test_branch_ref_file_with_garbage_is_unread(tmp_path):
     assert result.unread[0].what == "git"
 
 
-def test_orphan_branch_while_main_has_a_commit_is_unread(tmp_path):
+def test_with_no_remote_the_commit_is_main_s_as_the_engine_reads_it(tmp_path):
     root = _repo(tmp_path)
     _commit(root, "Work (#1)\n\nDeliverable: D1\n")
+    main = _git(root, "rev-parse", "HEAD")
+    _git(root, "checkout", "-q", "-b", "d2-work")
+    _commit(root, "Not merged\n", name="b.txt")
+    assert read_git(root).commit == main
+    _git(root, "checkout", "-q", "--orphan", "orphan")
+    assert read_git(root).commit == main
+
+
+def test_orphan_branch_with_no_main_is_unread(tmp_path):
+    root = _repo(tmp_path)
+    _commit(root, "Work (#1)\n\nDeliverable: D1\n")
+    _git(root, "branch", "-m", "trunk")
     _git(root, "checkout", "-q", "--orphan", "orphan")
     result = read_git(root)
     assert result.commit is None
     assert len(result.unread) == 1
     assert result.unread[0].what == "git"
+
+
+def test_the_commit_is_the_one_the_engine_fetched(tmp_path):
+    """`nstack plan` fetches the default branch; `origin/HEAD` is as old as the clone."""
+    source = _repo(tmp_path, "source")
+    _commit(source, "First\n")
+    subprocess.run(["git", "clone", "-q", str(source), str(tmp_path / "clone")], check=True)
+    root = tmp_path / "clone"
+    _commit(source, "Second\n", name="b.txt")
+    subprocess.run(["git", "clone", "-q", "--bare", str(source), str(tmp_path / "hub.git")], check=True)
+    _git(root, "remote", "set-url", "origin", str(tmp_path / "hub.git"))
+    before = _git(root, "rev-parse", "refs/remotes/origin/HEAD")
+    assert read_git(root).commit == before
+    assert hold.fetch(root) == "origin"
+    assert read_git(root).commit == _git(source, "rev-parse", "HEAD") != before
+
+
+def test_the_address_is_the_remote_s_the_engine_reads(tmp_path):
+    """On a branch that follows the shared repository, `origin` may be a person's fork."""
+    root = _repo(tmp_path)
+    _commit(root, "First\n")
+    first = _git(root, "rev-parse", "HEAD")
+    _git(root, "remote", "add", "origin", "https://host.example/ada/shop.git")
+    _git(root, "remote", "add", "upstream", "https://host.example/acme/shop.git")
+    _commit(root, "Second\n", name="b.txt")
+    _git(root, "update-ref", "refs/remotes/upstream/HEAD", first)
+    _git(root, "config", "branch.main.remote", "upstream")
+    result = read_git(root)
+    assert (result.url, result.commit) == ("https://host.example/acme/shop", first)

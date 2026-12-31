@@ -1,7 +1,8 @@
 """The state of each deliverable and lot, the counts and the order: from plain facts, reading nothing.
 
-A fact that could not be read is `None`, and a
-state that depends on it is `unknown`: never guessed, never free.
+A fact that could not be read is `None`, and a state that depends on it is `unknown`, never free.
+Pull requests are the exception: a forge is optional, so without one the hold decides between
+progress and free, and the page says beside it that pull requests were not read.
 """
 
 from __future__ import annotations
@@ -29,7 +30,8 @@ class Facts:
 
 
 def deliverable_state(facts: Facts) -> State:
-    """The first fact that holds decides, unless one that would outweigh it is unread."""
+    """The first fact that holds decides, unless one that would outweigh it is unread; pull requests
+    unread are passed over, as in a project with no forge."""
     if facts.verdict:
         return facts.verdict
     for fact, state in (
@@ -37,7 +39,7 @@ def deliverable_state(facts: Facts) -> State:
         (facts.open_pr, State.REVIEW),
         (facts.held, State.PROGRESS),
     ):
-        if fact is None:
+        if fact is None and state != State.REVIEW:
             return State.UNKNOWN
         if fact:
             return state

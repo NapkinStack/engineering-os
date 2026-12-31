@@ -48,9 +48,8 @@ def test_each_deliverable_state(known, state):
     [
         facts(delivered=None),
         facts(delivered=None, open_pr=True),
-        facts(open_pr=None),
-        facts(open_pr=None, held=True),
         facts(held=None),
+        facts(open_pr=None, held=None),
     ],
 )
 def test_an_unread_fact_gives_unknown_never_free(known):
@@ -67,6 +66,11 @@ def test_an_unread_fact_gives_unknown_never_free(known):
 )
 def test_an_unread_fact_that_could_not_change_the_state_is_ignored(known, state):
     assert deliverable_state(known) == State(state)
+
+
+@pytest.mark.parametrize(("held", "state"), [(True, "progress"), (False, "free")])
+def test_with_no_forge_the_hold_decides(held, state):
+    assert deliverable_state(facts(open_pr=None, held=held)) == State(state)
 
 
 @pytest.mark.parametrize(
@@ -237,4 +241,22 @@ def test_merge_order_keeps_a_lot_partly_in_review_and_names_what_is_left():
     assert merge_order(deliverables, [lot("L1", ["D1", "D2", "D3"])]) == (
         MergeStep(5, None, ("D1",)),
         MergeStep(None, "L1", ("D2",)),
+    )
+
+
+def test_merge_order_keeps_an_unknown_deliverable_in_what_is_left():
+    deliverables = states_of("done", "unknown")
+    assert merge_order(deliverables, [lot("L1", ["D1", "D2"])]) == (MergeStep(None, "L1", ("D2",)),)
+
+
+def test_a_pull_request_over_two_lots_goes_at_the_depth_of_the_later_one():
+    deliverables = [
+        deliverable("D1", "review", 5),
+        deliverable("D2", "review", 9),
+        deliverable("D3", "review", 5),
+    ]
+    lots = [lot("L2", ["D3"], ["L1"]), lot("L1", ["D1", "D2"])]
+    assert merge_order(deliverables, lots) == (
+        MergeStep(9, None, ("D2",)),
+        MergeStep(5, None, ("D1", "D3")),
     )

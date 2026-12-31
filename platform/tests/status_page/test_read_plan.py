@@ -189,6 +189,23 @@ def test_passwords_are_redacted(field: str, password: str) -> None:
     assert unread.reason == "see https://forge.example/x for details"
 
 
+@pytest.mark.parametrize(
+    ("text", "want"),
+    [
+        ("fatal: '/home/ada/my shop.git' does not appear to be a git repository", "fatal: 'a local path' does not appear to be a git repository"),
+        ("origin is a working clone (/srv/x/shop), not the shared remote", "origin is a working clone (a local path), not the shared remote"),
+        ("origin is a working clone (file:///srv/x/shop), not it", "origin is a working clone (a local path), not it"),
+        ("error: cannot open /home/ada/shop/.git/FETCH_HEAD: Permission denied", "error: cannot open a local path: Permission denied"),
+        (r"cannot open C:\Users\ada\shop, sorry", "cannot open a local path, sorry"),
+        ("cannot open ~/shop/x", "cannot open a local path"),
+        ("fatal: unable to access 'https://forge.example/acme/shop.git/': timed out", "fatal: unable to access 'https://forge.example/acme/shop.git/': timed out"),
+        ("yes and/or no, 3 / 4, docs/project/plan.md, git@forge.example:acme/shop.git", "yes and/or no, 3 / 4, docs/project/plan.md, git@forge.example:acme/shop.git"),
+    ],
+)
+def test_a_path_of_this_machine_is_never_said(text: str, want: str) -> None:
+    assert read(at("holds", unread=text)).unread == said("holds", want)
+
+
 def test_a_hold_gives_its_times_and_an_unreadable_one_costs_that_time_alone() -> None:
     first, second = read(at(*FIRST, since="2026-01-05T08:00:00Z", last_worked="not a time")).holds
     assert (first.since, first.last_worked) == (datetime(2026, 1, 5, 8, tzinfo=UTC), None)

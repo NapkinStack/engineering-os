@@ -991,6 +991,17 @@ def test_an_odd_answer_from_the_forge_never_escapes_after_the_hold(shared, monke
     assert remote_events(shared) == ["claim"]
 
 
+@pytest.mark.parametrize(("name", "value"), [("GH_TOKEN", "s3cret\r"), ("GITHUB_API_URL", "https://ada:s3cret@forge.invalid:s3cret")])
+def test_a_malformed_token_or_address_is_never_repeated(shared, monkeypatch, capsys, name, value):
+    """Python's own message quotes the header, or the address with its password (D445)."""
+    monkeypatch.setenv("GH_TOKEN", "token")
+    monkeypatch.setenv(name, value)
+    assert hold.claim(on_github(clone(shared, "alice"), shared), "D1", session="alice-d1", person="@alice") == 0
+    out = "".join(capsys.readouterr())
+    assert "the token or GITHUB_API_URL is malformed" in out and "s3cret" not in out
+    assert remote_events(shared) == ["claim"]
+
+
 def test_a_truncated_answer_never_escapes_after_the_hold(shared, monkeypatch, capsys):
     import http.client
 

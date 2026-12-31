@@ -185,7 +185,7 @@ def test_the_cycles_list_must_be_a_list() -> None:
         read_cycles({"23": cycle()})
 
 
-NO_CYCLES = "this nstack gives no cycles, 0.53.0 or later is needed"
+NO_CYCLES = "this nstack gives no cycles: a newer one is needed"
 
 
 @pytest.mark.parametrize(
@@ -215,10 +215,11 @@ def _delivery(value: object) -> Delivery | None:
 def test_who_recorded_a_delivery_and_when() -> None:
     assert _delivery({"at": "2026-01-08T10:00:00Z", "person": "ada"}) == Delivery(datetime(2026, 1, 8, 10, tzinfo=UTC), "ada")
     assert _delivery({"at": "2026-01-08T10:00:00Z", "person": None}) == Delivery(datetime(2026, 1, 8, 10, tzinfo=UTC), None)
+    assert _delivery({"at": None, "person": "ada"}) == Delivery(None, "ada")  # its time alone is unread
     assert _delivery(None) is None
 
 
-@pytest.mark.parametrize("bad", ["ada", {}, {"at": None}, {"at": "yesterday"}, {"at": "2026-01-08T10:00:00"}, {"at": "2026-01-08T10:00:00Z", "person": 4}])
+@pytest.mark.parametrize("bad", ["ada", {}, {"at": 4}, {"at": "yesterday"}, {"at": "2026-01-08T10:00:00"}, {"at": "2026-01-08T10:00:00Z", "person": 4}])
 def test_a_delivery_of_another_shape_refuses_its_cycle(bad: object) -> None:
     cycles, unread = read_cycles([_cycle(deliverables=[_planned("D1", "delivered", delivered=bad)])])
     assert cycles == () and unread[0].what == "past cycles"

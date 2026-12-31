@@ -4,6 +4,7 @@ import http.server
 import json
 import subprocess
 import threading
+import time
 import urllib.parse
 from datetime import date
 
@@ -40,9 +41,14 @@ def forge(monkeypatch):
     monkeypatch.setenv("GITHUB_API_URL", f"http://127.0.0.1:{server.server_port}")
     monkeypatch.setenv("GH_TOKEN", "t0ken")
     monkeypatch.delenv("GITHUB_TOKEN", raising=False)
+    monkeypatch.delenv("NSTACK_AGENT", raising=False)
+    monkeypatch.setenv("TZ", "UTC")
+    time.tzset()
     yield server
     server.shutdown()
     server.server_close()
+    monkeypatch.undo()
+    time.tzset()
 
 
 @pytest.fixture
@@ -83,6 +89,8 @@ def test_each_part_is_read_and_sorted(forge, root):
     assert second.opened_at.tzinfo is not None and second.merged_at is None
     assert [item.number for item in result.merged] == [4, 9]  # 5 was closed, never merged
     assert result.issues == (Issue(5, "D3"), Issue(8, "D12"))
+    asked = {path.rsplit("/", 1)[1]: query for path, query, _ in forge.calls if query["state"] != "open"}
+    assert asked["issues"]["labels"] == "deliverable" and asked["issues"]["state"] == "all"
     assert {call[2] for call in forge.calls} == {"Bearer t0ken"}
 
 
@@ -95,6 +103,14 @@ def test_an_issue_the_board_did_not_make_is_never_a_deliverable_s(forge, root):
     marked = "<!-- nstack:deliverable D1 -->"
     forge.said = {"issues": [_issue(1, marked, author_association="NONE"), _issue(2, marked, pull_request={}), _issue(4, marked), _issue(3, marked)]}
     assert read_forge(root, SINCE).issues == (Issue(3, "D1"),)  # the older of the board's two
+
+
+@pytest.mark.parametrize(("milestone", "cycle"), [
+    ({"description": "Goal\n<!-- nstack:cycle 03 -->"}, 3), ({"description": "A person's own"}, None), ({"description": None}, None), (None, None)])
+def test_an_issue_says_the_cycle_its_milestone_names(forge, root, milestone, cycle):
+    """Many projects restart their identifiers at D1 each cycle: D1 alone does not say whose issue it is."""
+    forge.said = {"issues": [_issue(3, "<!-- nstack:deliverable D1 -->", milestone=milestone)]}
+    assert read_forge(root, SINCE).issues == (Issue(3, "D1", cycle),)
 
 
 def test_every_page_is_read(forge, root):
@@ -112,15 +128,52 @@ def test_merged_reading_stops_at_the_first_one_untouched_since(forge, root):
     assert forge.calls[0][1]["sort"] == "updated" and forge.calls[0][1]["direction"] == "desc"
 
 
-def test_a_refusal_costs_its_own_part_alone(forge, root):
-    forge.status, forge.said = {"open": 403}, {"merged": [_pr(1, merged_at="2024-02-02T12:00:00Z")]}
+def test_one_updated_on_the_day_itself_does_not_stop_the_reading(forge, root):
+    on_the_day = _pr(2, updated_at="2024-01-01T00:00:00Z")  # closed that day, never merged
+    forge.said = {"merged": [on_the_day, _pr(3, updated_at="2024-01-01T00:00:00Z", merged_at="2024-01-01T00:00:00Z")]}
+    assert [item.number for item in read_forge(root, SINCE).merged] == [3]
+
+
+@pytest.mark.parametrize(("zone", "kept"), [("UTC", [2]), ("UTC-2", [1, 2]), ("UTC+2", [])])
+def test_a_day_starts_at_midnight_where_the_page_is_read(forge, root, monkeypatch, zone, kept):
+    """POSIX names: `UTC-2` is two hours ahead of UTC, so its 1 January starts at 22:00Z the day before."""
+    monkeypatch.setenv("TZ", zone)
+    time.tzset()
+    moments = {2: "2024-01-01T00:30:00Z", 1: "2023-12-31T22:30:00Z"}
+    forge.said = {"merged": [_pr(number, updated_at=at, merged_at=at) for number, at in moments.items()]}
+    assert [item.number for item in read_forge(root, SINCE).merged] == kept
+
+
+def test_one_returned_on_two_pages_is_kept_once(forge, root):
+    """One updated while the pages are read moves, and the next page returns another again."""
+    merged = [_pr(number, merged_at="2024-02-02T12:00:00Z") for number in range(1, 101)]
+    forge.said = {"merged": [*merged, merged[-1]], "open": [_pr(7), _pr(7)]}
     result = read_forge(root, SINCE)
-    assert result.open is None and result.merged[0].number == 1 and result.issues == ()
-    assert [item.what for item in result.unread] == [OPEN]
+    assert [item.number for item in result.merged] == list(range(1, 101))
+    assert [item.number for item in result.open] == [7]
+
+
+@pytest.mark.parametrize(("kind", "what"), [("open", OPEN), ("merged", MERGED), ("issues", ISSUES)])
+def test_a_refusal_costs_its_own_part_alone(forge, root, kind, what):
+    forge.status = {kind: 403}
+    result = read_forge(root, SINCE)
+    parts = {"open": result.open, "merged": result.merged, "issues": result.issues}
+    assert parts == {"open": (), "merged": (), "issues": (), kind: None}
+    assert [item.what for item in result.unread] == [what]
     assert "403" in result.unread[0].reason and "t0ken" not in result.unread[0].reason
 
 
-@pytest.mark.parametrize("bad", [b"{not json", b"{}", b"42", b"null"])
+@pytest.mark.parametrize(("name", "value"), [
+    ("GH_TOKEN", "t0ken\r"), ("GH_TOKEN", "t0ken\u2026"), ("GITHUB_API_URL", "https://ada:p4ss@forge.invalid:p4ss"),
+    ("GITHUB_API_URL", "p4ss"), ("GITHUB_API_URL", "https://ada:p4ss@forge.invalid/a b")])
+def test_a_malformed_token_or_address_is_said_without_its_text(forge, root, monkeypatch, name, value):
+    monkeypatch.setenv(name, value)
+    result = read_forge(root, SINCE)
+    assert {item.reason for item in result.unread} == {"the token or GITHUB_API_URL is malformed"}
+    assert len(result.unread) == 3
+
+
+@pytest.mark.parametrize("bad", [b"{not json", b"{}", b"42", b"null", b"[null, 1]", b"\xff"])
 def test_an_answer_that_is_no_list_is_not_read_as_nothing(forge, root, bad):
     forge.said = {"issues": bad}
     result = read_forge(root, SINCE)
@@ -144,9 +197,20 @@ def test_a_missing_field_refuses_the_part(forge, root):
     assert read_forge(root, SINCE).unread[0].reason == "missing field: user"
 
 
-def test_an_issue_of_another_shape_refuses_the_issues(forge, root):
-    forge.said = {"issues": [_issue("3", "<!-- nstack:deliverable D1 -->")]}
-    assert read_forge(root, SINCE).issues is None
+@pytest.mark.parametrize("fields", [
+    {"number": "3"}, {"number": "abc"}, {"number": None}, {"user": "ada"}, {"user": {"type": []}, "author_association": []},
+    {"author_association": []}, {"body": 42}, {"milestone": "03"}, {"milestone": {"description": 3}}])
+def test_an_issue_of_another_shape_refuses_the_issues_alone(forge, root, fields):
+    forge.said = {"issues": [{**_issue(3, "<!-- nstack:deliverable D1 -->"), **fields}]}
+    result = read_forge(root, SINCE)
+    assert result.issues is None and result.open == () and [item.what for item in result.unread] == [ISSUES]
+
+
+def test_an_issue_with_no_body_field_refuses_the_issues(forge, root):
+    entry = _issue(3, "")
+    del entry["body"]
+    forge.said = {"issues": [entry]}
+    assert read_forge(root, SINCE).unread[0].reason == "missing field: body"
 
 
 def test_with_no_token_nothing_is_asked_and_each_part_says_so(forge, root, monkeypatch):

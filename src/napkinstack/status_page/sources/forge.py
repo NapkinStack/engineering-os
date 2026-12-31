@@ -5,7 +5,7 @@ from __future__ import annotations
 import os
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import date, datetime, time
 from pathlib import Path
 from typing import Any
 
@@ -35,6 +35,7 @@ class PullRequest:
 class Issue:
     number: int
     deliverable: str
+    cycle: int | None = None  # the cycle its milestone shows; an identifier may serve in several
 
 
 @dataclass(frozen=True)
@@ -96,6 +97,28 @@ def _author(entry: dict[str, Any]) -> str | None:
     return login or None
 
 
+def _cycle(entry: dict[str, Any]) -> int | None:
+    """The cycle of the board's milestone the issue is in; none in no milestone, or a person's own."""
+    milestone = entry.get("milestone")
+    if milestone is None:
+        return None
+    text = milestone.get("description") if isinstance(milestone, dict) else milestone
+    if not isinstance(milestone, dict) or not (text is None or isinstance(text, str)):
+        raise _Bad("field milestone is not an object with a description")
+    found = board.MARKER.search(text or "")
+    return int(found[2]) if found and found[1] == "cycle" and found[2].isdecimal() else None
+
+
+def _checked_issue(entry: dict[str, Any]) -> dict[str, Any]:
+    """The entry, once every field the board's own functions read has the shape they expect."""
+    for check in (_number, _body, _author, _cycle):
+        check(entry)
+    association = entry.get("author_association")
+    if association is not None and not isinstance(association, str):
+        raise _Bad("field author_association is not a string")
+    return entry
+
+
 def _pull_request(entry: dict[str, Any]) -> PullRequest:
     draft = _required(entry, "draft")
     if not isinstance(draft, bool):
@@ -134,25 +157,30 @@ def _read[T](what: str, read: Callable[[], tuple[T, ...]]) -> tuple[tuple[T, ...
 
 
 def _sorted(entries: list[dict[str, Any]]) -> tuple[PullRequest, ...]:
-    return tuple(sorted(map(_pull_request, entries), key=lambda item: item.number))
+    """By number, each once: one updated while the pages are read moves, and another comes twice."""
+    found = {item.number: item for item in map(_pull_request, entries)}
+    return tuple(found[number] for number in sorted(found))
 
 
 def _merged(forge: Access, since: date) -> tuple[PullRequest, ...]:
-    """Merged on `since` or later. A merge updates its pull request: past the first one last updated
-    before that day, none was merged since."""
+    """Merged on `since` or later, a day starting at midnight where the page is read. A merge updates
+    its pull request: past the first one last updated before that, none was merged since."""
+    start = datetime.combine(since, time()).astimezone()
 
     def older(entry: dict[str, Any]) -> bool:
-        return _datetime(entry, "updated_at").date() < since
+        return _datetime(entry, "updated_at") < start
 
     closed = board._pages(forge, "/pulls?state=closed&sort=updated&direction=desc", older)
-    return tuple(item for item in _sorted(closed) if item.merged_at and item.merged_at.date() >= since)
+    return tuple(item for item in _sorted(closed) if item.merged_at and item.merged_at >= start)
 
 
 def _issues(forge: Access) -> tuple[Issue, ...]:
     """The issues the board made, one for each deliverable: the engine says which are its own."""
-    entries = [item for item in board._pages(forge, "/issues?state=all&labels=deliverable") if "pull_request" not in item]
+    listed = board._pages(forge, "/issues?state=all&labels=deliverable")
+    entries = [_checked_issue(item) for item in listed if "pull_request" not in item]
     own = board._own([item for item in entries if board._by_a_writer(item)], "body", "deliverable")
-    return tuple(sorted((Issue(_number(item), ident) for ident, item in own.items()), key=lambda issue: issue.number))
+    found = (Issue(_number(item), ident, _cycle(item)) for ident, item in own.items())
+    return tuple(sorted(found, key=lambda issue: issue.number))
 
 
 def read_merged(root: Path, since: date) -> tuple[tuple[PullRequest, ...] | None, Unread | None]:

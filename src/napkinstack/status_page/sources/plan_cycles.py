@@ -1,4 +1,4 @@
-"""The `cycles` list of `nstack plan --json` (schema 1, nstack 0.53.0 or later). Pure."""
+"""The `cycles` list of `nstack plan --json` (schema 1). Pure."""
 
 from __future__ import annotations
 
@@ -10,14 +10,14 @@ from ..model import Lot, Unread
 from .checks import ReadError, Source, fail, mapping, optional_string, required, string, strings
 
 SOURCE = "nstack plan --json"
-NO_CYCLES = "this nstack gives no cycles, 0.53.0 or later is needed"
+NO_CYCLES = "this nstack gives no cycles: a newer one is needed"
 
 
 @dataclass(frozen=True)
 class Delivery:
     """Who recorded a delivery, and when, while it stands."""
 
-    at: datetime
+    at: datetime | None  # None when nstack could not read it
     person: str | None
 
 
@@ -90,14 +90,17 @@ def _delivery(value: Any, source: Source) -> Delivery | None:
     if value is None:
         return None
     obj = mapping(value, "deliverable delivered", source)
-    at = string(required(obj, "at", source, owner="deliverable delivered"), "delivered at", source)
+    person = optional_string(obj.get("person"), "delivered person", source)
+    at = optional_string(required(obj, "at", source, owner="deliverable delivered"), "delivered at", source)
+    if at is None:
+        return Delivery(at=None, person=person)
     try:
         moment = datetime.fromisoformat(at)
     except ValueError:
         moment = None
     if moment is None or moment.tzinfo is None:
         raise fail(source, "field delivered at is not a time with its zone")
-    return Delivery(at=moment, person=optional_string(obj.get("person"), "delivered person", source))
+    return Delivery(at=moment, person=person)
 
 
 def _deliverable(entry: Any, source: Source) -> Planned:

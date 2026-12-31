@@ -1,4 +1,4 @@
-"""Read the default branch's latest commit and turn the origin address into a web URL."""
+"""Read the default branch's latest commit, as the engine last fetched it, and its remote's web URL."""
 
 from __future__ import annotations
 
@@ -7,6 +7,8 @@ import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import urlsplit
+
+from napkinstack import hold
 
 from ..model import Unread
 
@@ -76,7 +78,10 @@ def _run(root: Path, *args: str) -> subprocess.CompletedProcess[str]:
 
 
 def _remote_url(root: Path) -> str | None:
-    result = _run(root, "remote", "get-url", "origin")
+    name = hold.remote(root)
+    if name is None:
+        return None
+    result = _run(root, "remote", "get-url", name)
     if result.returncode != 0:
         return None
     raw = result.stdout.strip()
@@ -84,7 +89,10 @@ def _remote_url(root: Path) -> str | None:
 
 
 def _resolve_branch(root: Path) -> str | None:
-    for candidate in ("refs/remotes/origin/HEAD", "HEAD"):
+    """The commit the holds and the merges are read on; before any fetch, the clone's own."""
+    name = hold.remote(root)
+    known = (f"{hold.MIRROR}/base", f"refs/remotes/{name}/HEAD") if name else ("refs/heads/main",)
+    for candidate in (*known, "HEAD"):
         result = _run(root, "rev-parse", "--verify", "--quiet", f"{candidate}^{{commit}}")
         if result.returncode == 0 and result.stdout.strip():
             return result.stdout.strip()[:40]

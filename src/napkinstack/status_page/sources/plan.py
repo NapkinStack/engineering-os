@@ -38,11 +38,16 @@ class Plan:
 
 
 _USER_INFO = re.compile(r"//\S*@")
+# An absolute path of this machine, or a file:// address: to the closing quote or bracket when it
+# follows an opening one, else to the next space. Never a part of a web address or a relative path.
+_START = r"(?:file://|~(?=/)|[A-Za-z]:(?=[/\\]))?[/\\]"
+_LOCAL_PATH = re.compile(rf"""(?<=['"(]){_START}[^'"()\n]+(?=['")])|(?<![\w/\\:.~@-]){_START}[^\s'"()]*[^\s'"().,:;]""")
 
 
-def without_credentials(text: str) -> str:
-    """Drop any user info (`user:password@`) from addresses, well formed or broken."""
-    return _USER_INFO.sub("//", text)
+def shareable(text: str) -> str:
+    """nstack's own sentence without what a shared page must not carry: the user info
+    (`user:password@`) of an address, well formed or broken, and this machine's paths."""
+    return _LOCAL_PATH.sub("a local path", _USER_INFO.sub("//", text))
 
 
 _STAGE_VALUES = ("framed", "unframed", "unreadable")
@@ -57,7 +62,7 @@ def _stage(data: dict[str, Any]) -> str | None:
 def _needs(data: dict[str, Any]) -> tuple[tuple[Need, ...] | None, Unread | None]:
     unknown = data.get("needs_you_unknown")
     if isinstance(unknown, str):
-        return None, Unread(what="needs", reason=without_credentials(unknown))
+        return None, Unread(what="needs", reason=shareable(unknown))
     if unknown is not None:
         raise fail(_SOURCE, "field needs_you_unknown is not a string or null")
     raw = data["needs_you"]
@@ -137,7 +142,7 @@ def _holds(data: dict[str, Any]) -> tuple[tuple[Hold, ...] | None, tuple[Unread,
     obj = mapping(raw, "holds", _SOURCE)
     unknown = obj.get("unread")
     if isinstance(unknown, str):
-        return None, (Unread(what="holds", reason=without_credentials(unknown)),)
+        return None, (Unread(what="holds", reason=shareable(unknown)),)
     if unknown is not None:
         raise fail(_SOURCE, "field holds.unread is not a string or null")
     differs = obj.get("differs")
@@ -149,7 +154,7 @@ def _holds(data: dict[str, Any]) -> tuple[tuple[Hold, ...] | None, tuple[Unread,
     holds = tuple(_hold(entry) for entry in deliverables)
     # A differing checkout is a warning: the lines are read on the default branch,
     # they stay true. Only `unread` means nothing was read.
-    unread = [Unread(what="holds", reason=without_credentials(differs))] if differs else []
+    unread = [Unread(what="holds", reason=shareable(differs))] if differs else []
     if any(hold.merges is None for hold in holds):
         unread.append(Unread(what="merges", reason="nstack could not read them"))
     return holds, tuple(unread)
