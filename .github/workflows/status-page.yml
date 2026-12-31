@@ -3,9 +3,10 @@ name: Status page
 # The page `nstack status-page` writes, read in real browsers (PDR-0034, D456). The suite that
 # governance.yml requires checks its text and skips these tests: it has no browser.
 #
-# A job of its own, on the pull requests that touch the page, every night and on demand: browsers
-# move without a commit here, and the engine's pull requests never wait for them. It is not a
-# required check: one that does not start on every pull request would hold the others for good.
+# A job of its own, on the pull requests that touch the page, every night and on demand: the
+# runner's image and its fonts move without a commit here, and the engine's pull requests never
+# wait for it. It is not a required check: one that does not start on every pull request would
+# hold the others for good.
 #
 # Security, verified by zizmor: a read-only token, actions pinned by SHA, no token left in
 # .git/config.

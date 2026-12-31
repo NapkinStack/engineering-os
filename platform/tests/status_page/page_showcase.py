@@ -1,4 +1,4 @@
-"""Three pages that show every part of the page: what `test_page_look.py` and `test_page_sheet.py` read."""
+"""Three pages that show every part of the page: what `test_browser_look.py` and `test_page_sheet.py` read."""
 
 from dataclasses import replace
 from datetime import date, datetime

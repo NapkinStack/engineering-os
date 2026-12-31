@@ -27,7 +27,7 @@ def _item(
 
 def _page() -> Page:
     items = (
-        _item("D1", "Créer the inbox", State.DONE, "acme-zoé[bot]", 41),
+        _item("D1", "Résumé the inbox", State.DONE, "acme-zoé[bot]", 41),
         _item("D2", "Send the mail", State.FREE),
         _item("D3", "Read the mail", State.REVIEW, "Ann Lee", 57),
         _item("D4", "Old idea", State.DROPPED, "Ann Lee"),
@@ -59,7 +59,7 @@ def test_at_rest_every_row_and_the_total(opened: Any) -> None:
 @pytest.mark.parametrize(
     "words,ids",
     [
-        ("CREER inbox", ["D1"]),
+        ("RESUME inbox", ["D1"]),
         ("zoe", ["D1"]),
         ("acme-zoé", ["D1"]),
         ("#57", ["D3"]),

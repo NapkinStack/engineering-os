@@ -143,7 +143,7 @@ def test_the_board_writes_no_inline_style() -> None:
 
 def test_a_summary_of_the_state_board_lands_inside_its_column():
     """The board writes `<details>` next to `ul.items`, inside `li.col`: the
-    markup is read here, its look in `test_page_look.py`."""
+    markup is read here, its look in `test_browser_look.py`."""
     markup = state_board(page([deliverable(f"D{i}", "free") for i in range(1, 10)]))
     column = markup.split('<li class="col free">')[1]
     assert "<details><summary>" in column

@@ -1,4 +1,4 @@
-"""What a reader sees of the page, as a table: `test_page_look.py` measures it in a real browser.
+"""What a reader sees of the page, as a table: `test_browser_look.py` measures it in a real browser.
 
 A row is `selector | fact: value; fact: value`. It holds for every element the selector draws, in both themes.
 The facts are those of `page_look.js`: lengths in px, a colour by the name of its token, `review/13` for
@@ -47,7 +47,7 @@ def says(fact: str, expected: str, seen: str) -> bool:
     return len(words) == len(answer) and all(_same(*both, near) for both in zip(words, answer, strict=True))
 
 
-# (page, widths, moment): what it looks like. The pages and the moments are in `test_page_look.py`.
+# (page, widths, moment): what it looks like. The pages and the moments are in `test_browser_look.py`.
 LOOKS = {
     ("full", "390 800 1280", ""): """
 // the page and its head
@@ -175,13 +175,6 @@ ul.days > li:not(.past, .today) | on: dot
 .weave .today | pen: ink 1.5 rgb(0,0,0)
 .weave .done rect, .weave .accepted rect | pen: done 1 done/13
 .weave .check | pen: done 2 none
-.coverage | below: 17
-.coverage .found | pen: none 1 ink
-.coverage .missing | pen: edge 1 dashed none
-.ledgers :is(th, td) | align: left
-.ledgers td | pad: 0 - 12 5
-.ledgers .figure | text: 15/21.8 650 ink
-.ledger-bar | pen: none 1 soft
 // history
 .shelf-legend | in #history: 0 - 0 -; text: 13/18.9 400 soft; below: 13; pad: 0 0 - 0
 .shelf-legend li + li | after: 16

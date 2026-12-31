@@ -165,6 +165,22 @@ def test_a_ctrl_click_on_a_card_keeps_the_meaning_of_a_link(opened: Any) -> None
     assert not tab.is_visible("#panel")
 
 
+def test_a_ctrl_click_on_a_tab_keeps_the_meaning_of_a_link(opened: Any) -> None:
+    tab = opened()
+    with tab.context.expect_page() as other:
+        tab.click("#tab-plan", modifiers=["Control"])
+    assert other.value.url.endswith("#plan")
+    assert tab.evaluate(SHOWN) == "overview"
+
+
+def test_paper_leaves_the_open_panel_out(opened: Any) -> None:
+    tab = opened()
+    tab.click(".lot >> nth=0")
+    assert tab.is_visible("#panel")
+    tab.emulate_media(media="print")
+    assert not tab.is_visible("#panel")
+
+
 def test_reduced_motion_leaves_the_panel_an_opacity_and_nothing_else(opened: Any) -> None:
     tab = opened(reduced_motion="reduce")
     tab.click("#tab-plan")
