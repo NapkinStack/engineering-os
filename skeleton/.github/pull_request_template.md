@@ -102,10 +102,10 @@ other: <specify>
 > criticality or its user-visible surface. The
 > scenarios come from the acceptance
 > criteria and are written before the code; the results are filled in by a verifier who is
-> not the author, in a comment of their own — not here, where your edits would meet theirs — and
-> posting it starts the check again on GitHub, the `verified` label where it does not
-> (`.nstack/playbooks/verification.md`). Leave the
-> `Verifier:` line below as it is: the verifier writes theirs in their comment. Kind: automated · explored · human only —
+> not the author: on GitHub in a comment of their own — not here, where your edits would meet theirs — and
+> posting it starts the check again, the `verified` label where it does not; off GitHub, here
+> (`.nstack/playbooks/verification.md`). As the author, leave the
+> `Verifier:` line below as it is: the verifier writes theirs. Kind: automated · explored · human only —
 > reason. Result: passed · failed — what was observed · not verified. In a lot, each row opens
 > with its deliverable's id — `D<n> — Given …` — and each deliverable has its rows (T2).
 >
