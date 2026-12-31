@@ -105,7 +105,8 @@ being taken over first. A delivered deliverable is not held, never goes stale, c
 closes; its recorder or the decider withdraws a record found wrong with `nstack unclaim`, and once a merge it names or every merge is seen reverted it reads as back in work; a revert that names nothing it undoes is not seen.
 The rule sees that a merge exists, never that a criterion is really met: the closure's reading is what
 catches a false record. Below the holds, `nstack plan` names what is merged and not recorded, read from commit
-titles, no approval checked. At the closure, `nstack deliver --write-states` writes each recorded deliverable as `accepted` in the cycle file,
+titles, no approval checked, and each deliverable still open past ten merges: every pull request may be within the
+budget while one deliverable takes the whole cycle. That is said, never refused; the decider splits it, or drops something else. At the closure, `nstack deliver --write-states` writes each recorded deliverable as `accepted` in the cycle file,
 for the closure's one pull request: its approval is the acceptance (`.nstack/playbooks/framing.md` §5).
 
 *Accepted* counts what the decider accepted; a `dropped` deliverable counts in nothing. From its

@@ -59,6 +59,7 @@ MIRROR = "refs/nstack-remote"  # what the remote holds, as last fetched: holds, 
 LIMIT = 7  # days without work before a hold is stale, unless the project's answer hold_days says otherwise
 DAY = 86400
 TAKEABLE = {"ready", "in-progress"}
+GROWN = 10  # merges past which a deliverable still open is said to have grown (#839): most take one, a split one a few
 ISSUES = "issues"  # the hold's namespace for issues, in place of a cycle's name
 _NOREPLY = re.compile(r"(?:\d+\+)?(?P<login>[^@<>\s]+)@users\.noreply\.github\.com", re.I)  # as pull_request.NOREPLY
 ISSUE = re.compile(r"(?:#|issue-)?([1-9][0-9]{0,8})", re.I)  # #12, 12 or issue-12: # starts a shell comment
@@ -988,6 +989,13 @@ def show(root: Path) -> int:
         print("\nMerged, not recorded as delivered — read from commit titles, no approval checked; once every "
               "criterion holds: nstack deliver D<n> --held '#<pull request>':")
         print("\n".join(f"  {one}" for one in found["merged"]))
+    grown = [one for one in found["deliverables"]
+             if one["state"] not in ("delivered", "ended") and len(one["merges"] or []) > GROWN]
+    if grown:
+        print(f"\nGrown past {GROWN} merges, still open — information, never a failure:")
+        print("\n".join(f"  {one['id']}  {len(one['merges'])} merges" for one in grown))
+        print("      Action: tell the decider now, not at the cycle's end: make what is left a deliverable of its own, or "
+              "agree what the cycle drops (.nstack/playbooks/framing.md §4).")
     if found["shallow"]:
         print("\nA shallow clone: merges not read, so what is merged is not said here.\n      Action: git fetch --unshallow.")
     _show_left(left(root, just_read, found))
