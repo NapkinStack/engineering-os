@@ -1739,6 +1739,16 @@ def test_plan_says_no_merge_of_an_accepted_deliverable_a_mention_or_another_cycl
     assert merged_said(alice, capsys) == ""
 
 
+def test_an_update_s_text_is_never_offered_as_a_delivery(shared):
+    """D461: its commit quotes the framework's CHANGELOG, with examples such as `after: [D1]`."""
+    alice = clone(shared, "alice")
+    cycle = {"start": "2020-01-01"}
+    landed(alice, "NapkinStack v0.50.0 -> v0.53.0 (#7)\n\nMigration:\nwrite `after: [D1]`")
+    assert hold._unread(alice, "main", "D1", cycle) == ""
+    landed(alice, "Some work for D1")
+    assert "Some work for D1" in hold._unread(alice, "main", "D1", cycle)
+
+
 def merged_lines(root: Path, capsys) -> list[str]:
     return [line.strip() for line in merged_said(root, capsys).splitlines()[1:]]
 
