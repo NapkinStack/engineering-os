@@ -1,0 +1,63 @@
+name: Status page
+
+# The page `nstack status-page` writes, read in real browsers (PDR-0034, D456). The suite that
+# governance.yml requires checks its text and skips these tests: it has no browser.
+#
+# A job of its own, on the pull requests that touch the page, every night and on demand: browsers
+# move without a commit here, and the engine's pull requests never wait for them. It is not a
+# required check: one that does not start on every pull request would hold the others for good.
+#
+# Security, verified by zizmor: a read-only token, actions pinned by SHA, no token left in
+# .git/config.
+
+on:
+  schedule:
+    - cron: "47 3 * * *"
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "src/napkinstack/status_page/**"
+      - "platform/tests/status_page/**"
+      - "platform/tests/conftest.py"
+      - ".github/workflows/status-page.yml"
+      - "uv.lock"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: status-page-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  browsers:
+    name: Status page (${{ matrix.browser }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - browser: chromium
+            install: --only-shell chromium
+          - browser: firefox
+            install: firefox
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+
+      - name: Dependencies
+        run: uv sync --locked --group browser
+
+      - name: Browser
+        env:
+          INSTALL: ${{ matrix.install }}
+        run: uv run --group browser playwright install --with-deps $INSTALL # two words, on purpose
+
+      - name: The page, in the browser
+        env:
+          PAGE_BROWSER: ${{ matrix.browser }}
+        run: uv run --group browser pytest platform/tests/status_page/test_browser*.py -q -rs
