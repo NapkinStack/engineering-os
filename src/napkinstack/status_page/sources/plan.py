@@ -13,6 +13,8 @@ from .checks import fail, mapping, optional_string, required, string, strings
 from .plan_cycles import Cycle, read_cycles
 
 _SOURCE = "nstack plan --json"
+_ELSEWHERE = " is open on the default branch, not in this checkout"
+_REFUSED = ("is unreadable", "has a status nstack does not know")  # what `plan_cycles` says of a cycle's file
 
 
 @dataclass(frozen=True)
@@ -154,7 +156,7 @@ def _holds(data: dict[str, Any], named: str | None) -> tuple[tuple[Hold, ...] | 
     held = optional_string(obj.get("cycle"), "holds.cycle", _SOURCE)
     if held is not None and held != named:
         if named is None:
-            return None, (Unread(what="cycle", reason=f"cycle {held} is open on the default branch, not in this checkout"),)
+            return None, (Unread(what="cycle", reason=f"cycle {held}{_ELSEWHERE}"),)
         return None, (Unread(what="holds", reason=f"they follow cycle {held} of the default branch, this checkout has {named}"),)
     deliverables = required(obj, "deliverables", _SOURCE, owner="holds")
     if not isinstance(deliverables, list):
@@ -185,8 +187,11 @@ def read_plan(text: str) -> Plan:
     holds, holds_unread = _holds(data, named)
     cycles, cycles_unread = read_cycles(data.get("cycles"), named)
     # The cycle open on the default branch has its file here, said unreadable: once is enough.
-    refused = {item.reason.split(" ")[1] for item in cycles_unread if item.what == "cycle" and item.reason.startswith("cycle ")}
-    holds_unread = tuple(u for u in holds_unread if u.what != "cycle" or u.reason.split(" ")[1] not in refused)
+    refused = {item.reason for item in cycles_unread if item.what == "cycle"}
+    holds_unread = tuple(
+        item for item in holds_unread
+        if item.what != "cycle" or refused.isdisjoint(f"{item.reason.removesuffix(_ELSEWHERE)} {why}" for why in _REFUSED)
+    )
     # The plan names a cycle the list does not carry, and nothing said it yet.
     said = any(item.what == "cycle" for item in cycles_unread)
     if named is not None and not said and not any(item.name == named for item in cycles):

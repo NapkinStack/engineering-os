@@ -407,9 +407,26 @@ def test_a_broken_cycle_file_is_said_once_when_the_default_branch_has_it_whole(a
     assert acme.unread("cycle") == ["cycle 21-b is open on the default branch, not in this checkout", "cycle 20-a is unreadable"]
 
 
-@pytest.mark.parametrize(("since", "state"), [("2026-01-02T09:00:00Z", State.REVIEW), ("2026-01-03T09:00:00Z", State.PROGRESS)])
+@pytest.mark.parametrize(("since", "state"), [("2026-01-02T09:00:00Z", State.REVIEW), ("2026-01-02T18:00:00Z", State.PROGRESS)])
 def test_a_pull_request_opened_under_the_hold_is_the_cycle_s_even_before_its_start(acme, since, state) -> None:
     acme.hold("D2", "held", "zoe")
     acme.plan["holds"]["deliverables"][-1]["since"] = since
+    acme.since = date(2026, 1, 2)
     acme.open = [PullRequest(9, "zoe", False, ("D2",), datetime(2026, 1, 2, 12, tzinfo=UTC), None)]
     assert acme.read(READ_AT.replace(tzinfo=UTC)).deliverables[1].state == state
+
+
+def test_the_forge_is_asked_from_the_first_hold_so_an_early_merge_is_kept(acme: Acme) -> None:
+    acme.hold("D2", "held", "zoe")
+    acme.plan["holds"]["deliverables"][-1]["since"] = "2026-01-02T09:00:00Z"
+    acme.since = date(2026, 1, 2)
+    opened, merged = datetime(2026, 1, 2, 12, tzinfo=UTC), datetime(2026, 1, 3, 12, tzinfo=UTC)
+    acme.merged = [PullRequest(9, "zoe", False, ("D2",), opened, merged)]
+    threads = {thread.deliverable: thread for thread in acme.read(READ_AT.replace(tzinfo=UTC)).work.threads}
+    assert (threads["D2"].pull_requests, threads["D2"].days_to_merge) == ((9,), 1)
+
+
+def test_two_cycle_names_that_begin_with_the_same_word_are_two(acme: Acme) -> None:
+    acme.plan["cycle"], acme.plan["cycles"] = None, [_cycle("20-a x", status=None, start=None)]
+    acme.plan["holds"]["cycle"] = "20-a y"
+    assert acme.unread("cycle") == ["cycle 20-a y is open on the default branch, not in this checkout", "cycle 20-a x is unreadable"]

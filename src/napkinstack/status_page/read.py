@@ -149,11 +149,11 @@ def _of_the_cycle(
     if prs is None:
         return None
     merges = {number for hold in holds or () for number in hold.merges or ()}
-    since = {hold.id: hold.since.astimezone(zone).date() for hold in holds or () if hold.since}
+    since = {hold.id: hold.since for hold in holds or () if hold.since}
 
     def ours(item: PullRequest) -> bool:
-        opened = item.opened_at.astimezone(zone).date()
-        return item.number in merges or opened >= min([first, *(since[i] for i in item.deliverables if i in since)])
+        under_a_hold = any(item.opened_at >= since[ident] for ident in item.deliverables if ident in since)
+        return item.number in merges or under_a_hold or item.opened_at.astimezone(zone).date() >= first
 
     return tuple(item for item in prs if ours(item))
 
@@ -261,7 +261,8 @@ def ask_forge(root: Path, plan: Plan | None) -> ForgeAnswer:
         return ForgeAnswer()
     cycle = _current(plan.cycles, plan.cycle)
     if cycle is not None:
-        forge = read_forge(root, _first_day(cycle, plan.cycles))
+        held = (hold.since.astimezone().date() for hold in plan.holds or () if hold.since)
+        forge = read_forge(root, min([_first_day(cycle, plan.cycles), *held]))
         return ForgeAnswer(forge, forge.merged, tuple(item for item in forge.unread if item.what == MERGED))
     past = _past(plan.cycles)
     if not past:
