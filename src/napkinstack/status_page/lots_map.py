@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Sequence
+from collections.abc import Collection, Iterable, Sequence
 from dataclasses import dataclass, replace
 from html import escape
 
@@ -181,27 +181,35 @@ def unlocks_of(page: Page, ident: str) -> list[str]:
     return [other.id for other in page.lots if ident in other.after]
 
 
-def _names_of_work(page: Page, lot: Lot) -> list[str]:
-    """Who has the lot in hand: those of its deliverables still to be delivered,
-    without a duplicate, in alphabetical order."""
-    by_id = {d.id: d for d in page.deliverables}
-    names: set[str] = set()
-    for ident in lot.deliverables:
-        deliverable = by_id.get(ident)
-        if deliverable is None or deliverable.state in DELIVERED:
-            continue
-        names.update(deliverable.holders)
-    return sorted(names)
+def _who_works(page: Page, lot: Lot) -> tuple[str, str]:
+    """Who has the lot in hand, as `who_label` says it: those of its deliverables still
+    to be delivered, without a duplicate, in alphabetical order."""
+    left = [d for d in page.deliverables if d.id in lot.deliverables and d.state not in DELIVERED]
+    names = sorted({name for item in left for name in item.holders})
+    return who_label(names, page.project.name, stale_names(left))
 
 
-def who_label(names: Sequence[str], project: str) -> tuple[str, str]:
+def who_label(names: Sequence[str], project: str, stale: Collection[str] = ()) -> tuple[str, str]:
     """The first holder by short name, the rest counted: every full name for the
-    `title`, one comma and a space apart, `Milo +1` beyond the first."""
+    `title`, one comma and a space apart, `Milo +1` beyond the first. `stale` names
+    those whose hold was not renewed in time: said of each, once when it is all of them."""
     if not names:
         return "", ""
     extra = len(names) - 1
     shown = short_name(names[0], project)
-    return ", ".join(names), f"{shown} +{extra}" if extra else shown
+    shown = f"{shown} +{extra}" if extra else shown
+    if not any(name in stale for name in names):
+        return ", ".join(names), shown
+    if all(name in stale for name in names):
+        return f"{', '.join(names)}, hold gone stale", f"{shown} (stale)"
+    late = sum(name in stale for name in names)
+    every = ", ".join(f"{name} (hold gone stale)" if name in stale else name for name in names)
+    return every, f"{shown} ({late} stale)"
+
+
+def stale_names(deliverables: Iterable[Deliverable]) -> set[str]:
+    """Who has a stale hold on one of these."""
+    return {name for item in deliverables if item.stale for name in item.holders}
 
 
 def short_name(holder: str, project: str) -> str:
@@ -321,7 +329,7 @@ def card(page: Page, lot: Lot, found: LotState, anchor: str = "", follow: Follow
         described = f' aria-describedby="{ident}"'
         said = f'<span class="sr chain" id="{ident}">{escape(follow.sentence)}</span>'
     name = _name_slot(lot, anchor, described)
-    full, shown = who_label(_names_of_work(page, lot), page.project.name)
+    full, shown = _who_works(page, lot)
     worker = f'<span class="who" title="{escape(full)}">{escape(shown)}</span>' if full else ""
     deliverables = deliverables_of(page, lot)
     counts = count(deliverables)

@@ -77,6 +77,8 @@ Before you stop, or when you are told the session will end:
    it: the pushed branch shows it, and on GitHub the claim's draft pull request too when the work
    is on its first branch. A commit or a push a hook refuses: fix its cause; what you cannot fix
    before stopping stays as it is, and the note names it with the refusal — never `--no-verify`.
+   With no remote, the commit is all there is: say in the note, and to your person, that the work is
+   on this machine alone.
 2. **Nothing running.** No background job, watcher or server left for the next session to find.
 3. **Nothing left over.** Scratch clones, worktrees and local branches of your own that hold no
    work are removed; a worktree that holds work is pushed first. Never the start branch your

@@ -42,7 +42,7 @@ def without(entry: dict, key: str) -> dict:
 
 
 def read(entry: dict) -> Cycle:
-    (found,), unread = read_cycles([entry])
+    (found,), unread = read_cycles([entry], NAME)
     assert unread == ()
     return found
 
@@ -196,8 +196,8 @@ NO_CYCLES = "this nstack gives no cycles: a newer one is needed"
         pytest.param(
             [cycle(), cycle("24-next", status=None)],
             [23],
-            (Unread("past cycles", "cycle 24-next is unreadable"),),
-            id="one broken",
+            (Unread("cycle", "cycle 24-next is unreadable"),),
+            id="one broken, of no status: it may be the running one",
         ),
     ],
 )
