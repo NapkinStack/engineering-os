@@ -201,6 +201,48 @@ def test_plan_not_applicable(tmp_path, capsys):
     assert "not applicable" in capsys.readouterr().out
 
 
+def module(root, name: str, *files: str) -> None:
+    for file in ("MANIFEST.yaml", "README.md", *files):
+        path = root / "modules" / name / file
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("x\n", encoding="utf-8")
+
+
+def test_c14_code_before_any_framing_is_said_and_refuses_nothing(tmp_path, capsys):
+    (tmp_path / "docs/project").mkdir(parents=True)
+    module(tmp_path, "described")
+    assert plan.run(tmp_path) == 0
+    assert "C14" not in capsys.readouterr().out, "a module's description is not code"
+    module(tmp_path, "shop", "src/app.py")
+    module(tmp_path, "mail", "src/mail.py")
+    assert plan.run(tmp_path) == 0
+    said = capsys.readouterr().out
+    assert "WARNING [C14] modules/: mail, shop hold code, and the project has no discovery, no charter and no cycle" in said
+    module(tmp_path, "alpha", "a.py")
+    module(tmp_path, "beta", "b.py")
+    plan.run(tmp_path)
+    assert "alpha, beta, mail and 1 more hold code" in capsys.readouterr().out
+    assert "Action:" in said and "nstack discover" in said and "stage and not a fault" in said, said
+
+
+@pytest.mark.parametrize("started", ["discovery.md", "charter.md", "cycles/01-first.md", "adoption.md"])
+def test_c14_is_silent_once_the_framing_has_started(tmp_path, capsys, started):
+    module(tmp_path, "shop", "src/app.py")
+    write(tmp_path, started, {})
+    plan.run(tmp_path)
+    assert "C14" not in capsys.readouterr().out
+
+
+def test_c14_is_said_beside_a_failure(tmp_path, capsys):
+    """A new project's first code meets C8, the module map still its form: the warning is not lost there."""
+    (tmp_path / "docs/project").mkdir(parents=True)
+    module(tmp_path, "shop", "src/app.py")
+    (tmp_path / "modules/README.md").write_text(plan.MODULE_MAP_FORM + "\n", encoding="utf-8")
+    assert plan.run(tmp_path) == 1
+    said = capsys.readouterr().out
+    assert "[C8]" in said and "[C14]" in said, said
+
+
 @pytest.mark.parametrize("decider", ["@alice", "alice", "@a-l-i-c-e", "a" * 39])
 def test_plan_accepts_a_person(tmp_path, capsys, decider):
     """A decision has one owner, named the way GitHub names people (PDR-0004, rule 3)."""

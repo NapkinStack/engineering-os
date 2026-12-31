@@ -89,6 +89,7 @@ Run by `nstack plan` and `nstack fitness`; `C1`, `C9`, `C11` and `C13` on a pull
 | `C11` | *(warning)* In a framed project, a pull request that changes a cycle and leaves it `proposed` with no `accepted_on`: its approval does not accept it | `.nstack/playbooks/framing.md` §3 |
 | `C12` | A cycle closed after the `until` of a quarantine still in a manifest: the closure waits until the entry is renewed or removed | `.nstack/playbooks/tests.md` §5 |
 | `C13` | A pull request that gives a cycle the decider's word — `status: accepted`, or `accepted_on` — with `lots:` absent or not conformant: a deliverable with a module in no lot or in two, a lot across modules or over `lot_size` (read at the base), a lot of one with no `alone`, a loop across the lots' order and the deliverables'; then, a pull request that changes the cycle and breaks them. A cycle accepted before without them, or closed, is not judged; the `out-of-cycle` label does not lift it. *(warning)* `nstack plan`, on a proposed cycle | `.nstack/playbooks/framing.md` §2 |
+| `C14` | *(warning)* A module holds code while the project has no discovery, no charter, no cycle and no adoption: nothing says who the code is for, nor what would show that it works. Unframed stays a stage: nothing is refused | `.nstack/playbooks/discovery.md`; `.nstack/handbook/project.md`, *Framed, or unframed* |
 
 ## H — hygiene
 

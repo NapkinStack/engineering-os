@@ -25,6 +25,7 @@ Rules:
       never a delivery
   C13 (a warning here, a refusal in `nstack pr-check`) a proposed cycle's lots: which deliverables go
       together in one pull request, read by fitness/lots.py (PDR-0033)
+  C14 (a warning) a module holds code while the project has no discovery, no charter and no cycle
   C10 (a warning) a closure reads the decisions whose criterion is due: an accepted record of
       docs/pdr/ or docs/adr/ whose success criterion names a closed or stopped cycle, or a date
       in bold its end has reached, says so in a reading line (PDR-0020, PDR-0023); one with neither,
@@ -909,9 +910,12 @@ def run(root: Path) -> int:
         _check_adoption(root / ADOPTION, fail)
     accepted_charter = _check_charter(charter, fail) if charter.is_file() else False
     _check_seats(root, decision, accepted_charter, fail)
+    early = _code_before_framing(root, cycles)
     if not charter.is_file() and not cycles and not discovery.is_file() and not failures:
         print(f"Plan: no charter and no cycle in {PROJECT}/ — the project is unframed, which is a "
               "stage and not a fault (.nstack/playbooks/framing.md).")
+        for warning in early:
+            print(f"  WARNING {warning}")
         return 0
     if accepted_charter and discovery.is_file() and decision != "go":
         fail("C7", charter, f"the charter is accepted, but the discovery's decision is '{decision}': "
@@ -930,6 +934,8 @@ def run(root: Path) -> int:
     print(f"Plan: charter {'present' if charter.is_file() else 'absent'}, {len(cycles)} cycle(s).")
     if len(accepted) == 1 and accepted_charter:
         print(progress(root))
+    for warning in early:
+        print(f"  WARNING {warning}")
     for warning in _due(root, [(path, read_front_matter(path)[0]) for path in cycles]):
         print(f"  WARNING {warning}")
     for warning in _lots_unread(root, cycles):
@@ -941,6 +947,23 @@ def run(root: Path) -> int:
         return 1
     print("Plan: compliant.")
     return 0
+
+
+def _code_before_framing(root: Path, cycles: list[Path]) -> list[str]:
+    """C14: code written before anyone framed what it is for. Never a refusal: unframed is a stage, and a
+    person may choose to stay there. Silent once a discovery, a charter, a cycle or an adoption exists."""
+    if cycles or any((root / path).is_file() for path in (DISCOVERY, CHARTER, ADOPTION)):
+        return []
+    named = [path.parent.name for path in sorted((root / "modules").glob("*/MANIFEST.yaml"))
+             if module_content(path.parent)]
+    if not named:
+        return []
+    listed = ", ".join(named[:3]) + (f" and {len(named) - 3} more" if len(named) > 3 else "")
+    return [f"[C14] modules/: {listed} {'holds' if len(named) == 1 else 'hold'} code, and the project has "
+            "no discovery, no charter and no cycle\n"
+            "      Nothing says who it is for, nor what would show that it works.\n"
+            "      Action: propose a discovery to your person: the idea in idea.md, then nstack discover idea.md "
+            "(.nstack/playbooks/discovery.md). If they would rather not, nothing is refused."]
 
 
 def _lots_unread(root: Path, cycles: list[Path]) -> list[str]:
