@@ -86,8 +86,8 @@ test needed (a typo, a local rename): do it, run the local checks, summarise. No
 ```
 
 Steps 1 to 5 go in the pull request's description — its module, oracle and review budget —
-where its approver reads them. **You wait for no one before writing**: the cycle approved the
-scope, the merge approves the change, and §3 says when you stop and ask.
+where its approver reads them. **You wait for no one before writing** under an accepted cycle: the cycle approved the scope, the merge approves the change, and §3 says when you stop and ask.
+**With no accepted cycle, propose to frame before you write code** — an idea by a discovery, framed work by a cycle (§4) —, to a person alone too: in two sentences, what it settles and what it costs. A no stands, and is not asked again. **Commit unasked**, on a branch of the task, each time the work holds: what is in no commit can be lost.
 
 ---
 

@@ -342,6 +342,16 @@ def test_a_new_module_s_agents_file_is_written_from_the_decider_s_words(tmp_path
     assert "decider" in step and "cites its source" in step and "04-ai-context.md" in step, step
 
 
+def test_with_no_accepted_cycle_the_kernel_has_the_agent_propose_framing_and_commit_unasked():
+    """D447: small agents wrote a whole tool with no discovery, no cycle and, twice, no commit."""
+    loop = KERNEL[KERNEL.index("## 2. Working loop"): KERNEL.index("## 3. Stopping rules")]
+    assert "With no accepted cycle, propose to frame before you write code" in loop, loop
+    assert "A no stands" in loop and "Commit unasked" in loop, loop
+    assert "**You wait for no one before writing** under an accepted cycle" in loop, "without one, no scope is approved"
+    handbook = " ".join((SKELETON / "handbook/project.md").read_text(encoding="utf-8").split())
+    assert "An agent proposes it before the first code" in handbook
+
+
 # --- An unframed project: what the loading order names before it exists (#702) ---
 # A fresh agent on a project just made by `nstack init` followed the kernel's loading order and
 # guessed whether to skip the charter, the cycle and always.md, none of which existed yet.
