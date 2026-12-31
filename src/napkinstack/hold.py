@@ -1360,6 +1360,28 @@ def _stands(root: Path, name: str | None, cycle: str, ident: str, found: Hold, m
     return bool(live) and not any(cited(merge) for merge in gone)
 
 
+def deliveries(root: Path) -> dict[tuple[str, str], dict]:
+    """(cycle, deliverable) to who recorded its delivery and when, closed cycles included (#831): the hold's
+    latest event, as last fetched, read in one command however many holds there are. Whether a delivery
+    still stands is `delivered`'s to say; who held it before is in the branch's own log."""
+    prefix = f"{MIRROR}/hold" if remote(root) else f"refs/heads/{PREFIX}"
+    # NUL between the fields: the one character no commit message holds, so nobody's text passes for a field
+    listed = _git(root, "for-each-ref", "--format=%(refname)%00%(committerdate:unix)%00" + "".join(
+        f"%(trailers:key={key},valueonly,separator=%20)%00" for key in ("Hold-Event", "Hold-Criterion", "Hold-Person")),
+        f"{prefix}/")
+    fields = [field.strip() for field in listed.stdout.split("\0")] if listed.returncode == 0 else []
+    found = {}
+    for ref, at, event, criteria, person in zip(*(fields[place::5] for place in range(5))):
+        cycle, _, ident = ref.removeprefix(f"{prefix}/").partition("/")
+        if cycle == ISSUES or "/" in ident or not Hold(event=event, criteria=[criteria] if criteria else []).recorded:
+            continue
+        try:
+            found[cycle, ident] = {"at": _iso(int(at)), "person": person or None}
+        except (ValueError, OverflowError, OSError):
+            continue  # a date no calendar holds, pushed by hand: this record is not read, the others are
+    return found
+
+
 def delivered(root: Path, path: Path, data: dict) -> set[str]:
     """The cycle's deliverables a record says are delivered, the one answer everything reads
     (PDR-0022): as last fetched, with no network. An unreadable hold is none."""

@@ -613,6 +613,21 @@ def _modules(path: Path, root: Path, commit: str) -> list[dict]:
             if name and passed in ("0", "1") and re.fullmatch(r"[0-9]{1,9}", seconds)]
 
 
+BUDGET_STEP = "nstack pr-scope"  # by its signature: the one step that writes NSTACK_BUDGET
+
+
+def _budget(path: Path) -> dict | None:
+    """The review budget as `nstack pr-scope` wrote it (#831): four whole numbers, or nothing."""
+    try:
+        said = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None  # another step, no file changed, or an engine of the project's own that says nothing
+    names = ("lines", "max_lines", "files", "max_files")
+    if not isinstance(said, dict) or any(type(said.get(name)) is not int or said[name] < 0 for name in names):
+        return None
+    return {name: said[name] for name in names}
+
+
 def _say_modules(check: dict) -> None:
     """Under a passed check, what each module took and whose end-to-end run did not run (D424, D425); on a kept
     one, which spent nothing, the second alone. A record is read from notes anyone may push: `modules` may be anything."""
@@ -1176,10 +1191,15 @@ def run(root: Path, base: str, body_file: Path | None, labels: str | None, accep
                         steps.append(held[step.label])
                         outputs.append("")
                         continue
+                    env.pop("NSTACK_BUDGET", None)  # that step's alone, and never one inherited
+                    if step.signature == BUDGET_STEP:
+                        env["NSTACK_BUDGET"] = str(Path(tmp, "budget.json").resolve())
                     returncode, output = running.step(check.name, step, root, env)
+                    budget = _budget(Path(env["NSTACK_BUDGET"])) if step.signature == BUDGET_STEP else None
                     steps.append({"label": step.label, "command": step.command, "exit": returncode,
                                   "output": capped(output),
-                                  "sha256": hashlib.sha256(output.encode("utf-8", "replace")).hexdigest()})
+                                  "sha256": hashlib.sha256(output.encode("utf-8", "replace")).hexdigest(),
+                                  **({"budget": budget} if budget else {})})
                     outputs.append(output)
                 passed = all(step["exit"] == 0 for step in steps)
                 # #761: pr-check's third outcome — the sheet waits for its verifier's signature — is no fault;

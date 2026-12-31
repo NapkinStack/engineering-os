@@ -23,6 +23,7 @@ In CI :  PR_LABELS comes from the pull_request event.
 
 from __future__ import annotations
 
+import json
 import os
 import re
 import subprocess
@@ -124,6 +125,9 @@ def run(root: Path, base: str) -> int:
         lines += (int(added) if added.isdigit() else 0) + (int(removed) if removed.isdigit() else 0)
     max_lines, max_files = budget["MAX_LINES"], budget["MAX_FILES"]
     print(f"\nReview budget : {lines}/{max_lines} lines, {changed}/{max_files} files ({'; '.join(sources)})")
+    if said := os.environ.get("NSTACK_BUDGET"):  # under `nstack attest`: the same figures, for its record (#831)
+        Path(said).write_text(json.dumps({"lines": lines, "max_lines": max_lines, "files": changed, "max_files": max_files}),
+                              encoding="utf-8")
     if (lines > max_lines or changed > max_files) and "over-budget" in labels:
         print("WARNING [P2] Over budget, justified by label.")
     elif lines > max_lines or changed > max_files:

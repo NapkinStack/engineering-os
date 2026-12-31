@@ -407,21 +407,28 @@ def cycles(root: Path) -> list[dict]:
         found = as_date(value)
         return found.isoformat() if found else None
 
+    from napkinstack import hold
     from napkinstack.fitness import lots
 
-    said = []
+    said, recorded = [], hold.deliveries(root)
     for path in cycle_files(root):
         data = read_front_matter(path)[0] or {}
         planned, problems = lots.of_cycle(root, data)
         title, number = re.search(r"^#[ \t]+(.+?)[ \t]*$", _prose(path), re.M), re.match(r"\d+", path.stem)
         delivered, items = delivered_in(root, path, data), data.get("deliverables")
+
+        def state(item: dict) -> str | None:
+            return "delivered" if item.get("id") is not None and str(item["id"]) in delivered else text(item.get("state"))
+
         said.append({
             "number": int(number[0]) if number else None, "name": path.stem, "title": title[1] if title else None,
             **{key: text(data.get(key)) for key in ("goal", "status")},
             **{key: day(data.get(key)) for key in ("accepted_on", "start", "end", "ended_on")}, "outcome": text(data.get("outcome")),
             "deliverables": [{
                 "id": text(item.get("id")), "title": text(item.get("title")), "module": text(item.get("module")),
-                "state": "delivered" if item.get("id") is not None and str(item["id"]) in delivered else text(item.get("state")),
+                "state": state(item),
+                # who recorded the delivery and when (#831), while it stands: null on work taken up again
+                "delivered": recorded.get((path.stem, str(item.get("id")))) if state(item) in ("accepted", "delivered") else None,
                 # one entry per criterion written: its place is the number a delivery answers with
                 "acceptance": [text(line) for line in listed]
                 if isinstance(listed := item.get("acceptance"), list) else [listed] if isinstance(listed, str) else [],
