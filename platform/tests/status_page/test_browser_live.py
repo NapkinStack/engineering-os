@@ -416,12 +416,17 @@ def test_a_command_that_runs_and_breaks_is_not_said_stopped(served: Any) -> None
     assert one.tab.inner_text(".needs-card + .unread-line") == one.tab.inner_text(SAID) == said
 
 
-def test_a_selection_in_a_block_that_moves_stays(served: Any) -> None:
+def test_a_selection_in_a_row_that_moves_in_its_lot_stays(served: Any) -> None:
     one = served("#plan")
+    lots = one.page.lots
+    ident = lots[0].deliverables[2]
+    row = one.tab.locator("#plan .row-item", has=one.tab.get_by_text(ident, exact=True))
+    row.locator(".title").evaluate("(title) => getSelection().selectAllChildren(title)")
     text = "getSelection().toString()"
-    one.tab.evaluate("getSelection().selectAllChildren(document.querySelector('#plan .title'))")
     before = one.tab.evaluate(text)
-    one.read(replace(one.page, lots=(*one.page.lots[1:], one.page.lots[0]), deliverables=one.page.deliverables[::-1]))
+    first = (ident, *(other for other in lots[0].deliverables if other != ident))
+    one.read(replace(one.page, lots=(replace(lots[0], deliverables=first), *lots[1:])))
+    assert _ids(one.tab)[_ids(one.tab).index(ident) + 1] == first[1], "the row went first"
     assert before and one.tab.evaluate(text) == before
 
 
@@ -434,6 +439,7 @@ def test_the_title_of_the_tab_follows_the_page(served: Any) -> None:
 
 def test_an_answer_that_comes_once_paused_changes_nothing(served: Any) -> None:
     one, kept = served("#plan"), []
+    one.tab.wait_for_function(serving.STILL)  # an answer waits for what moves: nothing else holds this one
     one.tab.unroute("**/*")
     one.tab.route("**/*", kept.append)
     one.wait()
