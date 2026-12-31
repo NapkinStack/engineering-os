@@ -873,8 +873,26 @@ def test_init_ends_on_where_the_work_starts(tmp_path, capsys, forge):
     assert cli.main(["init", str(tmp_path / "demo"), "--project-name", "Demo", "--forge", forge, *named,
                      "--owner-team", "alice", "--agents", "", "--source", str(ROOT), "--ref", "HEAD"]) == 0
     last = capsys.readouterr().out.rstrip().split("\n\n")[-1]
-    assert last.startswith("Then, before any code:")
-    assert "AGENTS.md" in last and "nstack discover" in last
+    assert last.startswith("Then, before any code")
+    assert str(tmp_path / "demo/AGENTS.md") in last and "nstack discover idea.md" in last
+
+
+def test_an_init_refused_does_not_say_where_the_work_starts(tmp_path, capsys):
+    from napkinstack import cli
+
+    (tmp_path / "occupied").write_text("", encoding="utf-8")
+    assert cli.main(["init", str(tmp_path), "--project-name", "Demo", "--forge", "none", "--owner-team", "alice",
+                     "--agents", "", "--source", str(ROOT), "--ref", "HEAD"]) != 0
+    assert "before any code" not in capsys.readouterr().out
+
+
+def test_the_owner_question_says_what_a_person_alone_answers():
+    import jinja2
+    import yaml
+
+    asked = yaml.safe_load((ROOT / "copier.yml").read_text(encoding="utf-8"))["owner_team"]["help"]
+    said = {forge: jinja2.Template(asked).render(forge=forge) for forge in ("none", "github")}
+    assert "for example alice" in said["none"] and "alice" not in said["github"]
 
 
 def test_an_adoption_does_not_send_its_agent_to_a_discovery(tmp_path, capsys):

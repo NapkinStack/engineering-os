@@ -1197,7 +1197,8 @@ options:
   --owner-team OWNER_TEAM
                         owner of the foundation: organisation/team, or a user when the project has
                         no organisation — on GitHub, never an organisation's name alone; with no
-                        forge, a short name for the person (asked when absent)
+                        forge, a name for the person, in letters, digits and hyphens (asked when
+                        absent)
   --agents AGENTS       the agent tools the team uses, comma-separated — claude-code, codex,
                         gemini-cli, aider… (asked when absent; empty if not decided yet)
   --source SOURCE       template: URL or path (default: the NapkinStack repository)
