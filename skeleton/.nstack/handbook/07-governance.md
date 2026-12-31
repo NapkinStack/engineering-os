@@ -333,7 +333,7 @@ digest of what they read is unchanged, for 7 days and 20 default-branch commits 
 under *Module checks*, each module's result and its seconds (`modules`: `name`, `passed`, `seconds`, the last absent
 when the check is kept, and `e2e: "not run"` where the module's end-to-end run said it cannot run here);
 and under *PR scope and review budget*, in its step, the size the change was judged at (`budget`: `lines`,
-`max_lines`, `files`, `max_files`; absent when no file changed, and from a record made before the field).
+`max_lines`, `files`, `max_files`; absent when no file changed, when the check stopped before measuring, and from a record made before the field).
 `nstack attest` shows the modules under their check's line when it passes, so that what a slow module costs is
 never timed by hand; the notes keep it (`git notes --ref=nstack/checks show <commit>`). A record
 known to be unsound — two runs that shared what a run must not share, a tool found lying — is

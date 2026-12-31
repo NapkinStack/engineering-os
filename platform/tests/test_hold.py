@@ -3287,12 +3287,23 @@ def test_what_others_push_as_a_hold_neither_ends_the_reading_nor_forges_another_
     _recorded(marc, "02-before", "D5", ("deliver", "@b\x1fob"))
     _recorded(marc, "02-before", "D6", ("deliver", forged.replace("\n", "")))
     _recorded(marc, "deeper/02-before", "D8", ("deliver", "@bob"))
+    _recorded(marc, "issues", "7", ("deliver", "@bob"))  # an issue's hold is no deliverable's
+    unproved = hold._event(marc, None, "D9", "deliver", "@bob", "a-session")  # no criterion: not a record
+    git(marc, "push", "-q", "origin", f"{unproved}:refs/heads/nstack/hold/02-before/D9")
     monkeypatch.setenv("GIT_COMMITTER_DATE", "@253402300800 +0000")  # the year 10000: no date Python holds
     _recorded(marc, "zz-old", "D1", ("deliver", "@bob"))
     hold.fetch(marc)
     found = hold.deliveries(marc)
     assert set(found) == {("02-before", "D5"), ("02-before", "D6")}, found
     assert found["02-before", "D5"]["person"] == "@b\x1fob"
+
+
+def test_the_deliveries_of_a_repository_with_no_remote_are_read_from_its_own_branches(shared):
+    marc = clone(shared, "marc")
+    git(marc, "remote", "remove", "origin")
+    tip = hold._event(marc, None, "D5", "deliver", "@bob", "a-session", criteria=["1 — held"])
+    git(marc, "update-ref", "refs/heads/nstack/hold/02-before/D5", tip)
+    assert hold.deliveries(marc)["02-before", "D5"]["person"] == "@bob"
 
 
 def test_the_deliveries_of_every_cycle_are_read_with_one_command(shared, monkeypatch):

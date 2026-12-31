@@ -253,7 +253,7 @@ they cannot be said, or null); `checks` (`passed`, and `said`, the findings' tex
 `{id, title, module, state, acceptance, takes, after, delivered}` — the state `nstack plan` counts, `delivered` read
 from the records; `acceptance` one entry per criterion, in its order; null where the file says
 nothing readable, such as a criterion holding `: ` and written without quotes; `delivered`, `{at, person}`: when the delivery
-was recorded and by whom, as they declared it, read from the hold's branch even once the cycle is closed; null when
+was recorded and by whom, as they declared it, each null where the record does not say it, read from the hold's branch even once the cycle is closed; null when
 the deliverable is neither `accepted` nor `delivered`, or no such record was read; `lots`, each `{id, deliverables, after,
 alone}`, `after` holding what the deliverables' own order adds and `alone` null on a lot of several; null
 where none is written, and where they do not hold together: `lots_problem` then says why, in one sentence, and is null otherwise); `project` (its
