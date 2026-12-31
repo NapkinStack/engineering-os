@@ -1310,8 +1310,8 @@ def before_push(current: str) -> str:
 
 
 CROSSED = "What this update changes in the project, and what it leaves to do, the oldest version first:"
-RESTART = ("each agent session already open stops at its next work boundary and a new one takes over: it keeps the rules "
-           "it read when it opened (.nstack/playbooks/pause-and-resume.md)")
+RESTART = ("each agent session already open keeps the rules it read when it opened: it stops at its next work boundary, "
+           "and a new session takes over (.nstack/playbooks/pause-and-resume.md)")
 
 
 def after_merge(root: Path, current: str) -> str:
