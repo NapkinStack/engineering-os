@@ -1,7 +1,7 @@
 """Room and reading: what Overview no longer draws, the board's columns, the loom's width."""
 
 import re
-from datetime import date, timedelta, datetime
+from datetime import date, datetime, timedelta
 
 import page_builders as build
 from page_css import CSS
@@ -67,8 +67,9 @@ def test_the_board_key_takes_the_state_s_tint():
 
 
 def widest(days):
+    first = date(2026, 1, 1)
     cycle = build.cycle(
-        number=1, name="c", file="c.md", start=date(2026, 1, 1), end=date(2026, 1, 1) + timedelta(days=days), day=1, length=days
+        number=1, name="c", file="c.md", start=first, end=first + timedelta(days=days), day=1, length=days
     )
     work = build.work(
         (),

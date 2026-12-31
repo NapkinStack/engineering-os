@@ -234,7 +234,7 @@ class Flow:
 
     name: str
     first: date
-    last: date  # the planned end when the cycle is open
+    last: date  # the last day planned when the cycle is open
     live: bool
     verdicts: tuple[Verdict, ...]
 

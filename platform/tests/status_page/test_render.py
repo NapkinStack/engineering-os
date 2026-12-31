@@ -126,7 +126,8 @@ def test_the_guide_lists_what_was_not_read_in_order_escaped():
             'https://forge.example/x" onload="y/commit/abcdef0',
         ),
     ],
-    ids=["long", "seven", "sixty-four", "six", "sixty-five", "no hex", "none", "no url", "http", "a script", "hostile"],
+    ids=["long", "seven", "sixty-four", "six", "sixty-five", "no hex", "none", "no url", "http"]
+    + ["a script", "hostile"],
 )
 def test_the_footer_shows_the_commit_and_links_it_only_when_safe(url, commit, shown, href):
     (footer,) = read(render(url=url, commit=commit)).find("footer")

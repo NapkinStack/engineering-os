@@ -91,7 +91,7 @@ def full() -> Page:
     flow = Flow(
         "Now",
         CYCLE.start,
-        CYCLE.end,
+        CYCLE.last,
         True,
         (
             Verdict(
