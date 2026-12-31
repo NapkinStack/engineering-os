@@ -6,6 +6,7 @@ platform/tests/run.sh.
 from __future__ import annotations
 
 import base64
+import dataclasses
 import json
 import re
 import os
@@ -657,6 +658,48 @@ def test_the_record_says_each_module_s_result_and_seconds_absent_when_kept(tmp_p
     attest.run(root, "HEAD", None, "")  # kept on the commit: a time that was not spent again is not said again
     kept = records(root, head)[-1]["checks"][1]
     assert kept["kept_from"] and kept["modules"] == [{"name": "shell", "passed": True}, {"name": "calendar", "passed": False}], kept
+
+
+def _scoped(root: Path) -> str:
+    """Two commits, the second of three lines in one file; the head."""
+    project(root)
+    (root / "a.txt").write_text("1\n2\n3\n", encoding="utf-8")
+    git(root, "add", "-A")
+    git(root, "commit", "-q", "-m", "three lines")
+    return git(root, "rev-parse", "HEAD")
+
+
+def test_the_record_says_the_review_budget_as_figures_kept_with_its_step(tmp_path, monkeypatch):
+    """D443 (#831): the size a change was judged at was only in the sentence pr-scope prints, which may be cut."""
+    head = _scoped(tmp_path)
+    [scope] = [one for one in attest.CHECKS if one.name == "PR scope and review budget"]
+    command = f"{sys.executable} -m napkinstack pr-scope --root . --base \"$NSTACK_BASE\""
+    monkeypatch.setattr(attest, "CHECKS", (
+        attest.Check(scope.name, (dataclasses.replace(scope.steps[0], command=command),)),
+        attest.Check("Passes", (attest.Step("echo", "say it", 'test -z "${NSTACK_BUDGET+set}"'),))))
+    monkeypatch.setattr(attest.provenance, "engine", lambda: ("0.17.0", None))
+    monkeypatch.setenv("NSTACK_BUDGET", str(tmp_path / "inherited"))
+    for _ in range(2):  # the second keeps the step, and what it said
+        assert attest.run(tmp_path, "HEAD~1", None, "") == 0
+        judged, passes = records(tmp_path, head)[-1]["checks"]
+        assert judged["steps"][0]["budget"] == {"lines": 3, "max_lines": 400, "files": 1, "max_files": 15}, judged
+        assert "budget" not in passes["steps"][0]
+    assert judged["steps"][0]["kept_from"] and not (tmp_path / "inherited").exists()
+
+
+@pytest.mark.parametrize("said", ["", "not json", "[1, 2]", '{"lines": 1, "max_lines": 2, "files": 3}',
+                                  '{"lines": "1", "max_lines": 2, "files": 3, "max_files": 4}',
+                                  '{"lines": true, "max_lines": 2, "files": 3, "max_files": 4}',
+                                  '{"lines": -1, "max_lines": 2, "files": 3, "max_files": 4}'])
+def test_a_budget_in_another_form_is_left_out_of_the_record(tmp_path, monkeypatch, said):
+    root = tmp_path / "p"
+    root.mkdir()
+    head = project(root)
+    (tmp_path / "said").write_text(said, encoding="utf-8")
+    monkeypatch.setattr(attest, "CHECKS", (attest.Check("Scope", (
+        attest.Step("nstack pr-scope", "s", f'cp {tmp_path}/said "$NSTACK_BUDGET"'),)),))
+    assert attest.run(root, "HEAD", None, "") == 0
+    assert "budget" not in records(root, head)[0]["checks"][0]["steps"][0]
 
 
 def test_a_check_kept_by_its_inputs_says_no_seconds(counting, monkeypatch):

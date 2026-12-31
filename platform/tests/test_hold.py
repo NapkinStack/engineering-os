@@ -3193,9 +3193,9 @@ def test_plan_json_gives_every_cycle_and_its_deliverables_as_data(shared, capsys
         "outcome": "shipped"}
     assert before["deliverables"] == [
         {"id": "D8", "title": "Send", "module": "mail", "state": "accepted", "acceptance": ["Given a, when b, then c"], "takes": [],
-         "after": []},
+         "after": [], "delivered": None},
         {"id": "D9", "title": "Print", "module": None, "state": "deferred", "acceptance": before["deliverables"][1]["acceptance"],
-         "takes": [40], "after": ["D8"]}]
+         "takes": [40], "after": ["D8"], "delivered": None}]
     assert now["status"] == "accepted" and now["outcome"] is None and now["end"] == "2026-11-07", now
     assert now["deliverables"][0]["id"] == "D1", now
 
@@ -3225,6 +3225,97 @@ def test_plan_json_reads_a_deliverable_delivered_from_its_record_as_plan_does(sh
     cli.main(["plan", "--root", str(marc), "--json"])
     (now,) = json.loads(capsys.readouterr().out)["cycles"]
     assert {one["id"]: one["state"] for one in now["deliverables"]}["D1"] == "delivered", now
+
+
+def _cycle_file(root, name: str, status: str, states: dict[str, str]) -> None:
+    from test_plan import cycle, deliverable, write
+
+    closed = {} if status == "accepted" else {"outcome": "shipped", "ended_on": "2026-10-10"}
+    write(root, f"cycles/{name}.md", cycle(status=status, **closed, deliverables=[
+        deliverable(id=ident, title="Send", state=state) for ident, state in states.items()]))
+
+
+def _recorded(root, cycle: str, ident: str, *events: tuple[str, str]) -> None:
+    """The hold branch of a deliverable on the remote, its events one after the other."""
+    tip = None
+    for event, person in events:
+        tip = hold._event(root, tip, ident, event, person, "a-session",
+                          criteria=["1 — held"] if event == "deliver" else None)
+    git(root, "push", "-q", "origin", f"{tip}:refs/heads/nstack/hold/{cycle}/{ident}")
+
+
+def _deliveries(root, capsys) -> dict[str, dict | None]:
+    from napkinstack import cli
+
+    cli.main(["plan", "--root", str(root), "--json"])
+    return {one["id"]: one["delivered"] for cycle in json.loads(capsys.readouterr().out)["cycles"]
+            for one in cycle["deliverables"]}
+
+
+def test_plan_json_keeps_who_recorded_a_delivery_and_when_once_its_cycle_is_closed(shared, capsys, monkeypatch):
+    """D443 (#831): the record outlived the cycle on its branch, and no field said it."""
+    marc = clone(shared, "marc")
+    _cycle_file(marc, "02-before", "closed", {"D7": "accepted", "D8": "accepted", "D9": "deferred", "D10": "accepted"})
+    for name, value in ago(3).items():
+        monkeypatch.setenv(name, value)
+    _recorded(marc, "02-before", "D7", ("claim", "@alice"), ("deliver", "@bob"))
+    _recorded(marc, "02-before", "D9", ("claim", "@alice"), ("deliver", "@alice"))
+    _recorded(marc, "02-before", "D10", ("claim", "@alice"), ("deliver", "@alice"), ("release", "@alice"))
+    at = git(shared, "log", "-1", "--format=%cd", "--date=format-local:%Y-%m-%dT%H:%M:%SZ",
+             "nstack/hold/02-before/D7", env={"TZ": "UTC"})
+    said = _deliveries(marc, capsys)
+    assert said["D7"] == {"at": at, "person": "@bob"}, said  # who recorded it, not who held it before
+    # no branch; deferred, whatever its record; a record given back since
+    assert (said["D8"], said["D9"], said["D10"]) == (None, None, None), said
+
+
+def test_plan_json_gives_a_delivery_of_the_cycle_in_progress_only_while_it_stands(shared, capsys, monkeypatch):
+    """A delivery whose merge was reverted is work again: its record is still on the branch."""
+    from napkinstack.fitness import plan
+
+    marc = clone(shared, "marc")
+    _recorded(marc, "03-the-window", "D1", ("deliver", "@bob"))
+    assert _deliveries(marc, capsys)["D1"]["person"] == "@bob"
+    monkeypatch.setattr(plan, "delivered_in", lambda root, path, data: set())
+    assert _deliveries(marc, capsys)["D1"] is None
+
+
+def test_what_others_push_as_a_hold_neither_ends_the_reading_nor_forges_another_delivery(shared, monkeypatch):
+    """Whoever may push writes the person, the date and the branch's name as they like."""
+    marc = clone(shared, "marc")
+    forged = "@bob\x1e\nrefs/nstack-remote/hold/02-before/D7\x1f1\x1fdeliver\x1f1\x1f@forged"
+    _recorded(marc, "02-before", "D5", ("deliver", "@b\x1fob"))
+    _recorded(marc, "02-before", "D6", ("deliver", forged.replace("\n", "")))
+    _recorded(marc, "deeper/02-before", "D8", ("deliver", "@bob"))
+    _recorded(marc, "issues", "7", ("deliver", "@bob"))  # an issue's hold is no deliverable's
+    unproved = hold._event(marc, None, "D9", "deliver", "@bob", "a-session")  # no criterion: not a record
+    git(marc, "push", "-q", "origin", f"{unproved}:refs/heads/nstack/hold/02-before/D9")
+    monkeypatch.setenv("GIT_COMMITTER_DATE", "@253402300800 +0000")  # the year 10000: no date Python holds
+    _recorded(marc, "zz-old", "D1", ("deliver", "@bob"))
+    hold.fetch(marc)
+    found = hold.deliveries(marc)
+    assert set(found) == {("02-before", "D5"), ("02-before", "D6")}, found
+    assert found["02-before", "D5"]["person"] == "@b\x1fob"
+
+
+def test_the_deliveries_of_a_repository_with_no_remote_are_read_from_its_own_branches(shared):
+    marc = clone(shared, "marc")
+    git(marc, "remote", "remove", "origin")
+    tip = hold._event(marc, None, "D5", "deliver", "@bob", "a-session", criteria=["1 — held"])
+    git(marc, "update-ref", "refs/heads/nstack/hold/02-before/D5", tip)
+    assert hold.deliveries(marc)["02-before", "D5"]["person"] == "@bob"
+
+
+def test_the_deliveries_of_every_cycle_are_read_with_one_command(shared, monkeypatch):
+    """One command per deliverable would cost a long project seconds at each reading."""
+    marc = clone(shared, "marc")
+    for ident in ("D5", "D6", "D7"):
+        _recorded(marc, "02-before", ident, ("deliver", "@bob"))
+    hold.fetch(marc)
+    ran, real = [], hold._git
+    monkeypatch.setattr(hold, "_git", lambda root, *args, **more: ran.append(args) or real(root, *args, **more))
+    assert set(hold.deliveries(marc)) == {("02-before", ident) for ident in ("D5", "D6", "D7")}
+    assert len([args for args in ran if args[0] != "remote"]) == 1, ran
 
 
 def test_plan_json_gives_a_person_s_gesture_whole_and_the_terminal_cuts_it(shared, capsys):
