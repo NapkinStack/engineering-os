@@ -23,7 +23,9 @@ playbook replaces the kernel's working loop (§2); its closing summary (§8) sti
 
 `nstack discover <idea file>` creates `docs/project/discovery.md` — run it first if the file is not
 there: one section per stage, each ending with its open questions. When the decider cannot answer now, write the question
-there — most decision-changing first — and go on; never answer it in their place.
+there — most decision-changing first — and go on; never answer it in their place. An idea said in
+the conversation has no file yet: write it in a `.md` file, in the person's words, and run the command
+on it.
 
 ---
 

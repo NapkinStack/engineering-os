@@ -63,7 +63,8 @@ during implementation is the symptom of a failed framing, not of a useful discov
 3. the project's own rules              always        always.md, then <x>.md with playbook <x>
 4. the target module's MANIFEST         always        short
 5. the module's local AGENTS.md         always        ~50-100 lines
-6. triggered playbook(s)                conditional   1 to 2 at most
+6. triggered playbook(s)                conditional   1 to 2 for the work; documentation and pause-and-resume
+                                                   come with its pull request
 7. relevant local code and tests        targeted      not the whole module
 8. contracts consumed                   targeted      the contract, not the implementation
 9. ADR/PDR tied to the area changed     when they exist

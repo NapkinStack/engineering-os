@@ -21,8 +21,12 @@
 | SEC4 | **Deny by default** in authorisation: whatever is not explicitly allowed is forbidden. |
 | SEC5 | **Never design your own** cryptographic, password-hashing or authentication mechanism. The established convention, always (Prior Art Gate). |
 
-If one of these rules has to be broken, this is no longer a development task: it is a
-decision, and it goes through an ADR and human approval.
+SEC1 has no exception (kernel §5). If another of these rules has to be broken, this is no longer a
+development task: it is a decision, and it goes through an ADR and human approval.
+
+**Does the change make the module `critical`?** One that holds a key, places an order, moves money or
+touches someone's personal data is (`.nstack/handbook/05-workflow.md` §7). When its manifest says
+less, put the criticality to the decider, with what it costs, before the code (kernel §3).
 
 ---
 
