@@ -347,7 +347,9 @@ def init(destination: Path, answers: dict[str, str | None], source: str, ref: st
         if missing:
             print(f"FAIL [init] No terminal to ask the questions, and {', '.join(missing)} not given.\n"
                   f"      Action: run again with {' '.join(f'{flag} <answer>' for flag in missing)} "
-                  "(nstack init --help says each).")
+                  "(nstack init --help says each)"
+                  + ("; with no repository at a forge yet, --forge none in place of --github-repo."
+                     if "--github-repo" in missing else "."))
             return 1
     existed = destination.exists()
     try:
