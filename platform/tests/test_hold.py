@@ -1727,6 +1727,28 @@ def test_plan_tells_a_deliverable_merged_from_one_waiting_and_counts_its_pull_re
     assert "state: ready" in path.read_text(encoding="utf-8")
 
 
+def test_plan_says_an_open_deliverable_that_grew_and_never_refuses_it(shared, capsys):
+    """#839: 57 merges, each pull request within the budget, and "Plan: compliant" to the last."""
+    alice = clone(shared, "alice")
+    git(alice, "switch", "-q", "main")
+    for number in range(hold.GROWN):
+        git(alice, "commit", "-q", "--allow-empty", "-m", f"part {number} (D1)")
+    git(alice, "push", "-q", "origin", "main")
+    capsys.readouterr()
+    assert hold.show(alice) == 0 and "Grown past" not in capsys.readouterr().out, "at the figure, nothing is said"
+    landed(alice, "one more (D1)")
+    capsys.readouterr()
+    assert hold.show(alice) == 0
+    said = capsys.readouterr().out.split("Grown past 10 merges, still open — information")[1].split("\n\n")[0]
+    assert "  D1  11 merges" in said and "Action: tell the decider" in said and "D2" not in said, said
+    landed(alice, "the last one (D1) (#7)")
+    hold.claim(alice, "D1", session="s", person="@alice")
+    assert hold.deliver(alice, "D1", ["#7"], session="s", person="@alice") == 0, capsys.readouterr().out
+    capsys.readouterr()
+    hold.show(alice)
+    assert "Grown past" not in capsys.readouterr().out, "delivered: nothing left to split"
+
+
 def test_plan_says_no_merge_of_an_accepted_deliverable_a_mention_or_another_cycle(shared, capsys):
     alice = clone(shared, "alice")
     landed(alice, "A note that speaks of D1 and of D12")
