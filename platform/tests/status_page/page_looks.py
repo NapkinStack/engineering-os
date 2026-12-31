@@ -12,7 +12,7 @@ import re
 type Rows = list[tuple[str, dict[str, str]]]
 
 # Two lengths are the same within this many px: a text is not as wide in every font.
-NEAR = {"pen": 0.1, "line": 0.1, "under": 0.1, "ring": 0.1, "off": 1.0}
+NEAR = {"pen": 0.1, "line": 0.1, "under": 0.1, "ring": 0.1, "off": 1.0, "even": 1.0}
 
 
 def read(table: str) -> Rows:
@@ -148,7 +148,7 @@ ul.days > li:not(.past, .today) | on: dot
 .plan-lot.done > h3 > .key | on: done/13; line: 1 solid done
 .plan-lot > .unlocks | below: 4; text: 13/18.9 400 soft
 .plan-lot > .early | text: 13/18.9 400 soft; below: 4
-.plan-lot > p a | text: 13/18.9 - link underline-solid; pad: 8 4 8 4
+.plan-lot > p a | text: 13/18.9 - link underline-solid; pad: 8 5 8 5
 .row | size: - 44+; in .plan-lot: 0 - 0 -
 .row > .id | text: 13/18.9 400 ink mono
 .row > .title > .order | text: 13/18.9 400 soft

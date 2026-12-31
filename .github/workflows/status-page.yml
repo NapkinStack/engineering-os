@@ -1,6 +1,6 @@
 name: Status page
 
-# The page `nstack status-page` writes, read in real browsers (PDR-0034, D456). The suite that
+# The page `nstack dashboard` writes, read in real browsers (PDR-0034, D456). The suite that
 # governance.yml requires checks its text and skips these tests: it has no browser.
 #
 # A job of its own, on the pull requests that touch the page, every night and on demand: the
@@ -21,6 +21,7 @@ on:
       - "platform/tests/status_page/**"
       - "platform/tests/conftest.py"
       - ".github/workflows/status-page.yml"
+      - "pyproject.toml"
       - "uv.lock"
 
 permissions:
@@ -58,7 +59,15 @@ jobs:
           INSTALL: ${{ matrix.install }}
         run: uv run --group browser playwright install --with-deps $INSTALL # two words, on purpose
 
+      - name: One font, whatever the image holds
+        run: |
+          sudo apt-get install --yes --no-install-recommends fontconfig fonts-liberation
+          fc-match system-ui | grep "Liberation Sans"
+        env:
+          FONTCONFIG_FILE: ${{ github.workspace }}/platform/tests/status_page/one_font.conf
+
       - name: The page, in the browser
         env:
           PAGE_BROWSER: ${{ matrix.browser }}
+          FONTCONFIG_FILE: ${{ github.workspace }}/platform/tests/status_page/one_font.conf
         run: uv run --group browser pytest platform/tests/status_page/test_browser*.py -q -rs
