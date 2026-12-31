@@ -71,6 +71,19 @@ def root(tmp_path):
     ("billing module", ("billing",), False, False),
     ("`billing`,\n`orders`", ("billing", "orders"), False, False),
     ("\n  - billing\n  - orders", ("billing", "orders"), False, False),
+    ("\n  - `billing` — invoices\n  - `orders` — carts", ("billing", "orders"), False, False),
+    ("\n  - billing — invoices, credits\n  - orders - carts", ("billing", "orders"), False, False),
+    ("`billing` — invoices, `orders` — carts", ("billing", "orders"), False, False),
+    ("billing — invoices, orders — carts", ("billing", "orders"), False, False),
+    ("`billing` — invoices, `ledger` — books", ("billing", "ledger"), False, True),
+    ("`billing` - `orders`", ("billing", "orders"), False, False),
+    ("`billing` — invoices, credits and refunds", ("billing",), False, False),
+    ("every module without a UI", (), False, True),
+    ("every module that has a database", (), False, True),
+    ("all modules without a UI", (), False, True),
+    ("every module of the project", (), True, False),
+    ("project (except the legacy importer)", (), False, True),
+    ("project — not `legacy`", (), False, True),
 ])
 def test_a_scope_is_read_and_what_is_not_is_said(root, scope, names, project, unread):
     record(root, "adr/0001-keep.md", scope)
@@ -86,6 +99,13 @@ def test_only_accepted_records_govern(root):
     assert [one.path for one in decisions.accepted(root)] == ["docs/adr/0001-x.md"]
 
 
+@pytest.mark.parametrize("status", ["Superseded by ADR-0009 (accepted 2026-03-01)", "Proposed, still under discussion",
+                                    "Rejected, in part because of cost", "❌ Rejected"])
+def test_a_decision_plainly_not_in_force_is_no_doubt(root, status):
+    record(root, "adr/0001-x.md", "`billing`", status)
+    assert decisions.accepted(root) == []
+
+
 def test_a_replacing_decision_governs(root):
     record(root, "adr/0002-x.md", "module `billing`", "Accepted, supersedes ADR-0001")
     assert [one.unread for one in decisions.accepted(root)] == [""]
@@ -97,6 +117,8 @@ def test_a_replacing_decision_governs(root):
     "Accepted (reversed by ADR-0009)", "Accepted, cancelled 2026-02", "Accepted, on hold", "Accepted\n- **Replaced by**: ADR-0009",
     "Superseded in part by ADR-0009", "Deprecated in part; still accepted for billing",
     "Accepted\n- **Superseded by**: ADR-0002", "Proposed 2026-01-05, accepted 2026-01-09",
+    "~~Accepted~~", "~~Accepted~~ (see ADR-0009)", "[ ] Accepted", "❌ Accepted", "~~Proposed~~ Accepted",
+    "Accepted\n- **Superseded by**: none\n- **Replaced by**: ADR-0009", "Superseded (still accepted for billing)",
 ])
 def test_a_status_that_leaves_a_doubt_is_listed_and_never_said_to_govern(root, status):
     record(root, "adr/0001-x.md", "`billing`", status)
