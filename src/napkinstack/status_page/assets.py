@@ -1,4 +1,4 @@
-"""The style and the scripts written into the page, and the policy that allows them alone."""
+"""The style and the script written into the page, and the policy that allows them alone."""
 
 from __future__ import annotations
 
@@ -19,31 +19,22 @@ STYLE_FILES = (
     _HERE / "style" / "motion.css",
 )
 SCRIPT_FILE = _HERE / "script.js"
-# Only in the page of `--live`.
-LIVE_STYLE_FILE = _HERE / "live.css"
-LIVE_SCRIPT_FILE = _HERE / "live.js"
-MOTION_SCRIPT_FILE = _HERE / "motion.js"
 
 
-def sheet(live: bool) -> str:
+def sheet() -> str:
     """The style, without its comments: they are for who changes it, and weigh a quarter of it."""
-    files = (*STYLE_FILES, LIVE_STYLE_FILE) if live else STYLE_FILES
-    return re.sub(r"/\*.*?\*/", "", "".join(file.read_text(encoding="utf-8") for file in files), flags=re.S)
+    return re.sub(r"/\*.*?\*/", "", "".join(file.read_text(encoding="utf-8") for file in STYLE_FILES), flags=re.S)
 
 
-def scripts(live: bool) -> tuple[str, ...]:
-    """The scripts in order: the live ones first, they keep the page as it was written."""
-    files = (MOTION_SCRIPT_FILE, LIVE_SCRIPT_FILE, SCRIPT_FILE) if live else (SCRIPT_FILE,)
-    return tuple(file.read_text(encoding="utf-8") for file in files)
+def script() -> str:
+    return SCRIPT_FILE.read_text(encoding="utf-8")
 
 
-def policy(css: str, run: tuple[str, ...], live: bool) -> str:
-    """Nothing but the page's own style and scripts, each allowed by its digest; the live
-    page may also ask the address it comes from."""
-    asks = "connect-src 'self'; " if live else ""
+def policy(css: str, run: str) -> str:
+    """Nothing but the page's own style and script, each allowed by its digest."""
     return (
-        f"default-src 'none'; base-uri 'none'; form-action 'none'; {asks}"
-        f"style-src {_digest(css)}; script-src {' '.join(_digest(script) for script in run)}"
+        "default-src 'none'; base-uri 'none'; form-action 'none'; "
+        f"style-src {_digest(css)}; script-src {_digest(run)}"
     )
 
 

@@ -404,16 +404,6 @@ h2.ringed { outline-offset: 0; } /* the question stands right under the heading 
   .cycle-pile .stand { min-width: 44px; }
 }
 
-/* The token ledgers: coverage, then one table by model, a bar under each figure. */
-.coverage { display: block; max-width: 100%; height: auto; margin-top: var(--space-3); }
-.coverage .found { fill: var(--ink); }
-.coverage .missing { fill: none; stroke: var(--edge); stroke-width: 1px; stroke-dasharray: 3 2; }
-.ledgers > .scroll { overflow-x: auto; }
-.ledgers th, .ledgers td { text-align: left; padding: var(--space-1) var(--space-3) var(--space-1) 0; border-bottom: 1px solid var(--line); white-space: nowrap; }
-.ledgers td { min-width: 96px; }
-.ledgers .figure { font-weight: 650; }
-.ledger-bar { display: block; fill: var(--soft); }
-
 /* The question a tab answers, under its title, in every tab. */
 
 .question { margin: 0 0 var(--space-2); color: var(--soft); }

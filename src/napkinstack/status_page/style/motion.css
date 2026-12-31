@@ -1,4 +1,4 @@
-/* The motion of the gestures, spec section 5: transform, opacity and colours alone.
+/* The motion of the gestures: transform, opacity and colours alone.
    Last of the sheet. What the script plays stands in script.js. */
 
 .said > .pen { transform-origin: left; }

@@ -1,6 +1,6 @@
 """Where each lot stands on the map: columns by depth, rows centred, ports on the card edges.
 
-Numbers only, no HTML, no colour. The rules are the spec's "Order of the cards" and "Ports".
+Numbers only, no HTML, no colour.
 Pure and deterministic: the same lots give the same map.
 """
 

@@ -3,11 +3,10 @@
 import re
 
 import pytest
-from page_css import CSS, paths, pattern, plain, rules
+from page_css import CSS, SCRIPT, paths, pattern, plain, rules
 from page_html import elements_of
 from page_showcase import every_page
 
-from napkinstack.status_page.assets import scripts
 from napkinstack.status_page.model import State
 from napkinstack.status_page.render import render
 
@@ -58,7 +57,7 @@ def test_no_rule_reaches_nothing() -> None:
 
 def test_a_class_the_page_never_writes_is_set_by_a_script() -> None:
     named = {name for one in SELECTORS for name in re.findall(r"\.([a-z][\w-]*)", one)} - WRITTEN
-    source = "".join(scripts(live=True))
+    source = SCRIPT
     assert {name for name in named if not re.search(rf"""["'`. ]{name}\b""", source)} == set()
 
 
@@ -89,7 +88,7 @@ def test_no_colour_stands_outside_the_tokens() -> None:
 def test_every_token_named_exists_and_every_token_serves() -> None:
     known = {name for rule in RULES for name in rule.body if name.startswith("--")}
     named = set(re.findall(r"var\((--[\w-]+)", CSS))
-    read = set(re.findall(r"--[a-z][\w-]*", "".join(scripts(live=True))))
+    read = set(re.findall(r"--[a-z][\w-]*", SCRIPT))
     assert named - known - read == set()
     assert known - named - read == set()
 

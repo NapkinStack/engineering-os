@@ -7,34 +7,26 @@ import page_builders as build
 import pytest
 from page_html import read
 
-from napkinstack.status_page.assets import LIVE_SCRIPT_FILE, MOTION_SCRIPT_FILE, SCRIPT_FILE
+from napkinstack.status_page.assets import SCRIPT_FILE
 from napkinstack.status_page.render import render
 
 SCRIPT = SCRIPT_FILE.read_text(encoding="utf-8")
-LIVE = (MOTION_SCRIPT_FILE, LIVE_SCRIPT_FILE, SCRIPT_FILE)
 
 
-@pytest.mark.parametrize(("live", "files"), [(False, (SCRIPT_FILE,)), (True, LIVE)], ids=["a file", "live"])
-def test_each_page_ends_with_its_scripts_each_allowed_by_its_digest_alone(live, files):
-    markup = render(build.page(), live=live)
-    written = [file.read_text("utf-8") for file in files]
-    assert markup.endswith("".join(f"<script>{one}</script>\n" for one in written) + "</body>\n</html>\n")
-    assert markup.count("<script>") == len(files)
+def test_the_page_ends_with_its_script_allowed_by_its_digest_alone():
+    markup = render(build.page())
+    assert markup.endswith(f"<script>{SCRIPT}</script>\n</body>\n</html>\n")
+    assert markup.count("<script>") == 1
     policy = read(markup.split("<style>")[0]).find("meta")[2].attrs["content"].split("; ")
-    digests = [base64.b64encode(hashlib.sha256(one.encode()).digest()).decode() for one in written]
-    assert f"script-src {' '.join(f'{chr(39)}sha256-{one}{chr(39)}' for one in digests)}" in policy
-    assert ("connect-src 'self'" in policy) is live
-    assert "unsafe" not in "".join(policy)
-    if not live:
-        assert "fetch(" not in markup and "Pause updates" not in markup
+    digest = base64.b64encode(hashlib.sha256(SCRIPT.encode()).digest()).decode()
+    assert f"script-src 'sha256-{digest}'" in policy
+    assert "connect-src" not in "".join(policy) and "unsafe" not in "".join(policy)
 
 
-@pytest.mark.parametrize("file", LIVE, ids=[one.name for one in LIVE])
-def test_no_script_can_close_its_element_or_writes_markup(file):
-    text = file.read_text("utf-8")
-    assert "</script" not in text.lower()
+def test_the_script_cannot_close_its_element_and_writes_no_markup():
+    assert "</script" not in SCRIPT.lower()
     for banned in ("innerHTML", "outerHTML", "insertAdjacentHTML", "document.write", "eval("):
-        assert banned not in text, banned
+        assert banned not in SCRIPT, banned
 
 
 @pytest.mark.parametrize(

@@ -7,7 +7,6 @@ import sys
 
 import page_builders as build
 import pytest
-from page_command import SRC
 
 from napkinstack.status_page.layout import place
 
@@ -157,16 +156,15 @@ def test_a_graph_that_cannot_be_drawn_is_said(graph, said):
 
 def test_the_same_map_whatever_the_hash_seed():
     script = (
-        "import sys; sys.path.insert(0, sys.argv[1])\n"
-        "from status_page.layout import place\n"
-        "from status_page.model import Lot\n"
+        "from napkinstack.status_page.layout import place\n"
+        "from napkinstack.status_page.model import Lot\n"
         "graph = [('a', ''), ('b', 'a'), ('c', 'ab')]\n"
         "print(place(tuple(Lot(i, i, (), tuple(after)) for i, after in graph)))\n"
     )
     results = set()
     for seed in range(6):
         env = {**os.environ, "PYTHONHASHSEED": str(seed)}
-        done = subprocess.run([sys.executable, "-c", script, SRC], capture_output=True, text=True, env=env)
+        done = subprocess.run([sys.executable, "-c", script], capture_output=True, text=True, env=env)
         assert done.returncode == 0, done.stderr
         results.add(done.stdout)
     assert len(results) == 1

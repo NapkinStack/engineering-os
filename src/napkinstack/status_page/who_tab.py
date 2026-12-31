@@ -1,6 +1,6 @@
 """The "Who did what" tab: the loom, one lane per holder, and its table.
 
-The rules are the spec's "Who did what". Pure: a model in, HTML out. Every text read is escaped;
+Pure: a model in, HTML out. Every text read is escaped;
 positions are SVG attributes, never an inline style. No ranking: lanes go by the name shown.
 """
 
@@ -12,7 +12,6 @@ from html import escape
 
 from .dates import day_label
 from .hints import term
-from .ledgers import ledgers
 from .lots_map import WORDS, listing, short_name
 from .model import Cycle, Lane, Page, Thread, Work
 from .plan_tab import forge_link
@@ -48,7 +47,7 @@ def who_tab(page: Page) -> str:
     """The whole tab."""
     work = page.work
     if work is None or page.cycle is None or not (work.lanes or work.threads):
-        return _empty(page) + ledgers(page)
+        return _empty(page)
     grid = _grid(page.cycle, work, page.project.read_at.date())
     project = page.project.name
     lanes = sorted(work.lanes, key=lambda lane: (short_name(lane.holder, project).casefold(), lane.holder))
@@ -62,7 +61,6 @@ def who_tab(page: Page) -> str:
             '<div class="loom" role="region" aria-label="Threads of work" tabindex="0">'
             f"{_axis(grid)}{body}</div>",
             _no_holder(work),
-            ledgers(page),
             _table(page, work),
         ]
     )

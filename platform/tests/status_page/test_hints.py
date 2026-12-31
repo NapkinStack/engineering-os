@@ -69,8 +69,8 @@ def test_each_tab_explains_its_words_where_they_first_appear() -> None:
 
 
 def test_who_did_what_explains_its_words_where_they_are_written() -> None:
-    ledger_less = _section(render(_page(cycle=None, deliverables=(), lots=())), "who")
-    assert _words(ledger_less) == ["cycle"]
+    without_cycle = _section(render(_page(cycle=None, deliverables=(), lots=())), "who")
+    assert _words(without_cycle) == ["cycle"]
 
 
 def test_the_four_states_beside_the_pile_say_what_they_mean() -> None:

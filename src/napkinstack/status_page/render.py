@@ -1,6 +1,6 @@
 """The page: `render(page)` returns the whole HTML document, as a string.
 
-Pure: no disk (except the style and the scripts), no clock, no network. Every section has its
+Pure: no disk (except the style and the script), no clock, no network. Every section has its
 own function and a stable id.
 """
 
@@ -11,7 +11,7 @@ import re
 from collections.abc import Callable
 from datetime import date
 
-from .assets import policy, scripts, sheet
+from .assets import policy, script, sheet
 from .board import state_board
 from .dates import day_label
 from .guide_tab import guide_tab
@@ -23,13 +23,13 @@ from .model import Cycle, Deliverable, Page, Project, State
 from .needs import needs_card
 from .pen import underline
 from .plan_tab import plan_tab
-from .reads import unread_line
+from .reads import pulls_unread, unread_line
 from .stack import stack
 from .state import DELIVERED
 from .tour import TOUR_BUTTON, tour_card
 from .who_tab import who_tab
 
-# The sun and moon of the mockup; the script names the button.
+# A sun and a moon; the script names the button.
 _THEME_BUTTON = (
     '<button type="button" class="theme" aria-label="Use the dark theme" hidden>'
     '<svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" '
@@ -88,14 +88,14 @@ _SECTIONS: dict[str, tuple[str, str, Callable[[Page], str]]] = {
 _COMMIT_RE = re.compile(r"[0-9a-fA-F]{7,64}")
 
 
-def render(page: Page, live: bool = False) -> str:
-    """The full document; `live`, with what keeps it up to date from the address it is served at."""
+def render(page: Page) -> str:
+    """The full document."""
     project = page.project
-    css, run = sheet(live), scripts(live)
+    css, run = sheet(), script()
     head_lines = [
         '<meta charset="utf-8">',
         '<meta name="viewport" content="width=device-width, initial-scale=1">',
-        f'<meta http-equiv="Content-Security-Policy" content="{policy(css, run, live)}">',
+        f'<meta http-equiv="Content-Security-Policy" content="{policy(css, run)}">',
         f"<title>{_title(project, page.cycle)}</title>",
     ]
     body = "\n".join(
@@ -120,7 +120,7 @@ def render(page: Page, live: bool = False) -> str:
             "</head>",
             "<body>",
             f"{body}",
-            *(f"<script>{script}</script>" for script in run),
+            f"<script>{run}</script>",
             "</body>",
             "</html>",
             "",
@@ -248,6 +248,8 @@ def _cycle_block(page: Page) -> str:
     ]
     pile, states = stack(page.deliverables), _states(page.deliverables)
     lines.append(f'<div class="standing">\n{pile}\n{states}\n</div>' if pile else states)
+    if unread := pulls_unread(page):
+        lines.append(unread)
     days = _days(cycle)
     if days:
         lines.append(days)

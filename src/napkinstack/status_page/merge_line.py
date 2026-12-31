@@ -13,6 +13,7 @@ from .lots_map import WORDS, short_name
 from .marks import marks
 from .model import Deliverable, Lot, MergeStep, Page, State
 from .plan_tab import forge_link
+from .sources.forge import OPEN
 from .state import APART, DELIVERED, lot_states, merge_order
 
 # Rows under the card before the rest fold.
@@ -23,7 +24,7 @@ def merge_line(page: Page) -> str:
     """The whole block, or nothing when there is nothing true to say."""
     if page.cycle is None:
         return ""
-    unread = any(item.what == "open pull requests" for item in page.unread)
+    unread = any(item.what == OPEN for item in page.unread)
     notes = ["<p>Pull requests could not be read.</p>"] if unread else []
     try:
         steps = merge_order(page.deliverables, page.lots)

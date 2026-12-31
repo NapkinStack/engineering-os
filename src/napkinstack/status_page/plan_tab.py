@@ -1,6 +1,6 @@
 """The Plan tab: one block per lot, one row per deliverable.
 
-The rules are the spec's "Plan: the shoreline". Pure: a model in, HTML out.
+Pure: a model in, HTML out.
 Every text read is escaped, and no inline style is ever written: the sheet
 paints each state from the row's own state class.
 """
@@ -24,9 +24,10 @@ from .lots_map import (
 )
 from .marks import marks
 from .model import Deliverable, Lot, LotState, Page, Project, State
+from .reads import pulls_unread
 from .state import APART, DELIVERED, depths, lot_states
 
-# The four cells of a track, left to right, as the spec names them.
+# The four cells of a track, left to right.
 TRACK = (State.FREE, State.PROGRESS, State.REVIEW, State.DONE)
 
 # How many cells the track fills for each state; `accepted` stands on `done`.
@@ -42,7 +43,7 @@ CRITERION_NOT_READ = "This criterion could not be read."
 
 
 def plan_tab(page: Page) -> str:
-    """The whole tab: the four names once, then blocks of lots, or one list
+    """The whole tab: open pull requests not read, the four names once, then blocks of lots, or one list
     when there is no lot."""
     if not page.deliverables and not page.lots:
         return "<p>No deliverable is planned.</p>"
@@ -50,7 +51,7 @@ def plan_tab(page: Page) -> str:
         lots = _in_order(page.lots)
     except ValueError:
         lots = list(page.lots)
-    return form(page, lots) + _track_head() + _blocks(page)
+    return pulls_unread(page) + form(page, lots) + _track_head() + _blocks(page)
 
 
 def _in_order(lots: Sequence[Lot]) -> list[Lot]:
@@ -67,7 +68,7 @@ def _track_head() -> str:
     return f'<div class="track-head" aria-hidden="true"><div class="names">{names}</div></div>'
 
 
-# The four names of the track cells, as the spec names them.
+# The four names of the track cells.
 TRACK_WORDS = ("Free", "In progress", "In review", "Delivered")
 
 
@@ -208,7 +209,7 @@ def _holder_cell(item: Deliverable, project: str) -> str:
 
 
 def _more(item: Deliverable, page: Page) -> str:
-    """What orders and proves the deliverable, as the spec lists it, only what
+    """What orders and proves the deliverable, only what
     exists; nothing recorded says so, never a guess."""
     project = page.project
     facts = _order(item, page)

@@ -1,6 +1,6 @@
 """The History tab: the past cycles stand on one shelf, a pile of sheets per cycle.
 
-The rules are the spec's "History: the shelf". Pure: a model in, HTML out.
+Pure: a model in, HTML out.
 Every text read is escaped, and no inline style is written: the page's policy
 refuses one, so each pile is an SVG whose sheets are placed by attributes and
 painted by the sheet's classes.

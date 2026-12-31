@@ -183,7 +183,7 @@ details > .more > ul { margin: var(--space-1) 0 0; max-width: 75ch; }
    counts four steps and none of them is reached. */
 .row.unknown > .state > .track i { border: 1px dashed var(--edge); }
 
-/* The state icon, centred in the last filled cell, 14px as the spec says. */
+/* The state icon, centred in the last filled cell at 14px. */
 .row > .state > .track i.on { display: grid; place-items: center; background: color-mix(in srgb, var(--hue) var(--tint), var(--card)); }
 
 .row > .state > .track i.on > .i { width: 14px; height: 14px; stroke: var(--hue); fill: none; }
@@ -203,7 +203,7 @@ details > .more > ul { margin: var(--space-1) 0 0; max-width: 75ch; }
 
 /* The word of a state apart: no cell of its own, so it stands in the page. */
 .row > .state > .word { font-size: var(--text-label); color: var(--soft); order: -1; }
-/* Only a state that fills no cell writes a word: the spec says the rows touch,
+/* Only a state that fills no cell writes a word: the rows touch,
    so the other rows keep no room above and below their track. */
 .row.unknown > .state, .row.dropped > .state, .row.deferred > .state { padding-block: 8px; }
 

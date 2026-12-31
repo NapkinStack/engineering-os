@@ -1,7 +1,7 @@
 """A project without lots: its deliverables, one column per state present.
 
 The lot map has no card to draw here, so the overview names the deliverables
-itself, as the spec's "No lots" line asks.
+itself.
 """
 
 from __future__ import annotations

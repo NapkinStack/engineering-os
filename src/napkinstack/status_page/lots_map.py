@@ -27,7 +27,7 @@ WORDS = {
 
 # The drawing of each state, written inside its own card, without a shared
 # symbol and without an inline style: the sheet paints the colour from the
-# card's state class. The five first are the mockup's exact drawings.
+# card's state class.
 ICONS = {
     State.DONE: '<path d="M3.5 8.5l3 3 6-7"/>',
     State.REVIEW: (

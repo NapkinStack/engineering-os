@@ -1,6 +1,6 @@
 """The last section of the History tab: what the rules of `advice.py` say was paid for twice.
 
-The rules are the spec's "Flow". Pure: a model in, HTML out. Every text read is escaped.
+Pure: a model in, HTML out. Every text read is escaped.
 A fact, its rule, its links, one suggestion; no name, no score, and what was not read is said.
 """
 
