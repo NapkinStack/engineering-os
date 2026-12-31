@@ -70,6 +70,7 @@ person*. A row closes when its deliverables are accepted, deferred or dropped. A
 the row names nothing but ids and its gesture cites what the record cites; a row saying more (`D66, trial`) waits for
 the person: a delivery proves a merge, never a person's answer. *Nothing needs you* is said only when certain; a
 cycle with no such section, or checks that fail, gives `Needs you: cannot say`. It reads the repository: a pull request waiting for a human approver is not in it yet.
+When this clone holds a resume note, the next line says so, with its date (`.nstack/playbooks/pause-and-resume.md`).
 A decision whose criterion is due stays a warning below: an agent reads it, and only a missed one comes to a person.
 
 Read, never kept: `nstack plan` computes the progress from the accepted cycle's front matter and says it in
