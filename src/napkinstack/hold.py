@@ -1624,6 +1624,8 @@ def _unread(root: Path, base: str, ident: str, data: dict) -> str:
     log = _git(root, "log", "--first-parent", f"--since={start.isoformat()}T00:00:00Z", "--format=%H%x00%s",
                "--regexp-ignore-case", "--extended-regexp", f"--grep=(^|[^A-Za-z0-9]){ident}([^0-9]|$)", base).stdout
     found = [line.split("\0", 1) for line in log.splitlines() if "\0" in line]
+    # An update's commit quotes the framework's CHANGELOG, whose examples name a D1 of nobody's (D461).
+    found = [one for one in found if not re.match(r"NapkinStack \S+ -> ", one[1])]
     if not found:
         return ""
     return ("      Merged since the cycle started, mentioning it in words deliver does not read:\n"

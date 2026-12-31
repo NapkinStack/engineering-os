@@ -98,6 +98,7 @@ def test_an_update_stopped_on_a_conflict_names_the_same_steps(old, monkeypatch, 
     assert "conflicts with the project's adaptations" in out and "After the merge: on each other workstation" in out, out
     # D427: the new engine comes once the files are resolved, its script among them, and before the command that needs it
     laid = project._answers(old).get("_commit")
+    out = out[out.index("FAIL [update]"):]  # what the versions crossed changed is quoted before (D461)
     order = ["keep the right version between", f"bash .nstack/install-engine.sh — the engine at {laid}, which", "nstack skills", "git commit"]
     assert [out.index(step) for step in order] == sorted(out.index(step) for step in order), out
 

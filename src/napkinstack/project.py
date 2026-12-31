@@ -135,8 +135,53 @@ def release_notes(source: str, previous: str, current: str) -> str:
     return f"CHANGELOG.md, every section above {previous}, in {source}"
 
 
-def _git(root: Path, *args: str) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(["git", *args], cwd=root, capture_output=True, text=True)
+# The heads a version's section of the CHANGELOG is cut by, each opening its line.
+_PARTS = re.compile(r"^\*\*(In the engine|In your project|In this repository only|Migration|Legend)\b\.?\*\*\.?[ \t]*", re.M)
+# The framework's own records, (D437) or (D283, #522): a project's D437 is a deliverable, its #522 an issue.
+_RECORDS = re.compile(r"[ \t]*\((?:(?:D|#|ADR-|PDR-)\d+(?:,\s+|\s+and\s+)?)+\)")
+
+
+def changes(changelog: str, previous: str) -> str:
+    """What the versions above `previous` change in a project's files and leave it to do: each one's
+    *In your project* and *Migration*, the oldest first, as the steps are taken; "" where the file has no
+    section for `previous`, or none above it. Written for a commit message, where a forge reads what the
+    CHANGELOG only shows: the framework's own records are left out, and `@name` notifies nobody."""
+    crossed, found = [], re.match(r"(v[^-\s]+)(?:-\d+-g[0-9a-f]+)?$", previous)
+    for section in re.split(r"^## (?=v\d)", changelog, flags=re.M)[1:]:
+        title, _, body = section.partition("\n")
+        if found and title.split()[0] == found[1]:
+            break
+        cut = _PARTS.split(body)  # what comes before the first head, then each head and its text
+        parts = {head: text.strip().removesuffix("---").strip().lstrip("—: ") for head, text in zip(cut[1::2], cut[2::2])}
+        said = [f"{head}:\n{parts[head]}" for head in ("In your project", "Migration") if parts.get(head)]
+        crossed.append("\n\n".join([title.strip(), *(said or ["Nothing in your project."])]))
+    else:
+        return ""
+    return re.sub(r"(?<![\w/.])@(\w[\w-]*)(?![\w-]*\.md)", r"@<\1>", _RECORDS.sub("", "\n\n".join(reversed(crossed))))
+
+
+def _changelog(source: str, ref: str) -> str | None:
+    """The framework's CHANGELOG at `ref`, read as Copier has just read the skeleton — same source, a mirror
+    or a folder included, same access, same cache —, since the published package does not carry it (D63).
+    None when it cannot be read: an update already merged never fails for its notes."""
+    import warnings
+
+    try:
+        from copier._template import Template  # Copier is pinned: the update's own reader, not a second one
+
+        template = Template(url=source, ref=ref)
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")  # a shallow source: the merge has just said it
+            try:
+                return (template.local_abspath / "CHANGELOG.md").read_text(encoding="utf-8")
+            finally:
+                template._cleanup()
+    except Exception:  # whatever stops the reading, the address of the notes is said instead
+        return None
+
+
+def _git(root: Path, *args: str, stdin: str | None = None) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(["git", *args], cwd=root, capture_output=True, encoding="utf-8", input=stdin)
 
 
 def _answers(root: Path) -> dict:
@@ -780,6 +825,15 @@ def update(root: Path, ref: str, session: str | None = None) -> int:
         return 1
     conflicts = [path for path in _git(root, "diff", "--name-only", "-z", "--diff-filter=U").stdout.split("\0") if path]
     conflicts += [pair.split(" -> ")[1] for pair in moved_conflicts]
+    source = str(_answers(root).get("_src_path") or "")
+    crossed = changes(_changelog(source, ref) or "", previous)
+    notes = f"What {previous} -> {current} changes, engine and project apart: {release_notes(source, previous, current)}"
+    # An agent's update carries the kernel's trailer, as every commit it makes (D135).
+    message = "\n\n".join([f"NapkinStack {previous} -> {current}",
+                           *([f"{CROSSED}\n\n{RESTART[0].upper()}{RESTART[1:]}.", crossed] if crossed else []), notes,
+                           *([f"Agent-Session: {session}"] if session else [])])
+    if crossed:  # before the result, which stays the last thing said
+        print(f"{CROSSED}\n\n{crossed}\n")
     if conflicts:
         print(f"FAIL [update] NapkinStack {previous} -> {current}: conflicts with the project's "
               f"adaptations, marked on branch {branch} in:")
@@ -787,16 +841,16 @@ def update(root: Path, ref: str, session: str | None = None) -> int:
             print(f"  - {path}")
         print("      Action: in each file, keep the right version between <<<<<<< and >>>>>>>, "
               f"then bash .nstack/install-engine.sh — the engine at {current}, which the rest and the push need —, "
-              f"then nstack skills — the skills follow the playbooks —, then {_commit_steps(root)}.\n"
+              f"then nstack skills — the skills follow the playbooks —, then {_commit_steps(root, _by_file(root, message))}.\n"
               "      The check-merge-conflict hook and CI reject any remaining marker.")
+        print(notes)
         print(after_merge(root, current))  # the update is made once the conflicts are resolved: the same steps
         return 1
     refreshed = _refresh_skills(root)  # in the update's own commit (D252), beside the playbooks it follows
-    # An agent's update carries the kernel's trailer, as every commit it makes (D135).
-    message = f"NapkinStack {previous} -> {current}" + (f"\n\nAgent-Session: {session}" if session else "")
     if (failed := _commit_update(root, message)) is not None:
         print(f"FAIL [update] Update laid on {branch}, but {failed}\n"
-              f"      Action: fix it, then {_commit_steps(root)}.")
+              f"      Action: fix it, then {_commit_steps(root, _by_file(root, message))}.")
+        print(notes)
         print(before_push(current))
         print(after_merge(root, current))
         return 1
@@ -822,8 +876,7 @@ def update(root: Path, ref: str, session: str | None = None) -> int:
               "that module, in:")
         for name in left:
             print(f"  - {name}")
-    print(f"What {previous} -> {current} changes, engine and project apart: "
-          f"{release_notes(str(_answers(root).get('_src_path') or ''), previous, current)}")
+    print(notes)
     if note := _not_yet_published(current):
         print(note)
     if refreshed:
@@ -878,15 +931,26 @@ def _commit_steps(root: Path, commit: str = "") -> str:
     return f"git add --all && git commit{commit}"
 
 
+def _by_file(root: Path, message: str) -> str:
+    """The option a person's own commit takes to carry the update's message, kept in git's folder: written by
+    hand, it would lose what the update changes. "" when git's folder cannot be written."""
+    path = Path(_git(root, "rev-parse", "--path-format=absolute", "--git-path", "nstack-update-message").stdout.strip())
+    try:
+        path.write_text(message + "\n", encoding="utf-8")
+    except OSError:
+        return ""
+    return f" --file {shlex.quote(str(path))}"
+
+
 def _commit_update(root: Path, message: str) -> str | None:
     """The one commit of an update, a forge change or a setting; None once made, else what failed. In an
     agent's clone the skills are outside a sparse checkout (D261): `git add --all` skips what was
     regenerated there, so it is staged with --sparse, then left out of the working tree again by
     reapply, as the sandbox needs (#734)."""
     sparse = _sparse(root)
-    steps = [("add", "--all", "--sparse") if sparse else ("add", "--all"), ("commit", "--quiet", "--message", message)]
+    steps = [("add", "--all", "--sparse") if sparse else ("add", "--all"), ("commit", "--quiet", "--file", "-")]
     for args in steps:
-        result = _git(root, *args)
+        result = _git(root, *args, stdin=message)  # from a file: many versions crossed would pass an argument's limit
         if result.returncode:
             said = (result.stdout + result.stderr).strip()
             if "--sparse" in args and ("unknown option" in said or "usage:" in said):
@@ -1245,16 +1309,23 @@ def before_push(current: str) -> str:
             "refuses an older version.")
 
 
+CROSSED = "What this update changes in the project, and what it leaves to do, the oldest version first:"
+RESTART = ("each agent session already open stops at its next work boundary and a new one takes over: it keeps the rules "
+           "it read when it opened (.nstack/playbooks/pause-and-resume.md)")
+
+
 def after_merge(root: Path, current: str) -> str:
     """What an update leaves to people once it is merged (D307, #574): each other workstation's engine, which
     pre-push refuses behind the version the project records, and — on GitHub — the settings a version
-    may add (a label, a rule), which only the person's own credential makes (ADR-0004). Said by the
-    command that makes them due, every time, never done by it."""
+    may add (a label, a rule), which only the person's own credential makes (ADR-0004) — and to the sessions
+    already open, which hold the former rules (D461). Said by the command that makes them due, every time,
+    never done by it."""
     steps = [f"on each other workstation, bash .nstack/install-engine.sh — the engine at {current}, which the project "
              "now records: pre-push refuses one behind it"]
     if forge(root) == "github":
         steps.append(f"on the forge, nstack settings — it prints what the repository lacks for {current} (a "
                      "label, a rule); nstack settings --apply makes it, under your own credential")
+    steps.append(RESTART)
     return "After the merge: " + "; ".join(steps) + "."
 
 

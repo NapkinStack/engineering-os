@@ -161,7 +161,9 @@ blue: PyPI. Decision: [ADR-0002](docs/adr/0002-distribute-napkinstack-on-pypi.md
 1. Bump the version in a pull request: `uv version --bump patch` (or `minor`), and write its
    `## vX.Y.Z` section in `CHANGELOG.md` — engine and project apart, with a **Migration**
    paragraph when taking it costs more than reading it; `release.yml` refuses to publish a
-   version whose section is missing. In the same pull request, the front page's status line
+   version whose section is missing. `nstack update` prints *In your project* and *Migration* in
+   every project that crosses the version, and commits them there: about a hundred words, each line
+   something the project sees or does. In the same pull request, the front page's status line
    and its two install lines name the new version: `README.md` is the registry's page, frozen
    at the tag, and the oracle refuses another version there. The register's fragments are
    folded in the same pull request: `uv run python platform/register.py fold` moves each
