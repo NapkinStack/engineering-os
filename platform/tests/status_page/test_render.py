@@ -117,7 +117,8 @@ def test_the_guide_lists_what_was_not_read_in_order_escaped():
         (FORGE, "not-a-commit", None, None),
         (FORGE, None, None, None),
         (None, "abcdef0", "abcdef0", None),
-        ("http://forge.example/acme", "abcdef0", "abcdef0", None),
+        ("http://forge.example/acme", "abcdef0", "abcdef0", "http://forge.example/acme/commit/abcdef0"),
+        ("javascript:alert(1)//", "abcdef0", "abcdef0", None),
         (
             'https://forge.example/x" onload="y',
             "abcdef0",
@@ -125,7 +126,7 @@ def test_the_guide_lists_what_was_not_read_in_order_escaped():
             'https://forge.example/x" onload="y/commit/abcdef0',
         ),
     ],
-    ids=["long", "seven", "sixty-four", "six", "sixty-five", "no hex", "none", "no url", "http", "hostile"],
+    ids=["long", "seven", "sixty-four", "six", "sixty-five", "no hex", "none", "no url", "http", "a script", "hostile"],
 )
 def test_the_footer_shows_the_commit_and_links_it_only_when_safe(url, commit, shown, href):
     (footer,) = read(render(url=url, commit=commit)).find("footer")
