@@ -81,8 +81,9 @@ You verify on someone's machine, beside work that goes on. Leave it as you found
 - **What you start, you stop, by its process number** — never by a name or a pattern, which
   also matches what is not yours. When you leave, nothing of yours is left running.
 - **On GitHub, the description is yours to read, never to write**: the author edits it; what you
-  sign goes in a comment of your own (above). Elsewhere, write there only your `Verifier:` line, the
-  results and the evidence.
+  sign goes in a comment of your own (above). Elsewhere, write there only what the
+  procedure below has you record: your `Verifier:` line, each row's result, evidence, commit and
+  confirmation, and your remarks.
 
 ---
 
