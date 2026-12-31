@@ -1584,7 +1584,8 @@ def deliver(root: Path, ident: str, given: list[str], session: str | None = None
     if kept:
         print("WARNING [deliver] its empty start branch is not removed:\n" + "\n".join(kept))
     _, together = lots.mates(lots.of_cycle(root, data)[0], ident) or (None, [])
-    left = [mate for mate in together if not _stands(root, name, cycle, mate, read(root, cycle, mate), seen, (path, data))]
+    items = {str(item.get("id")): item.get("state") for item in data["deliverables"] if isinstance(item, dict)}
+    left = [mate for mate in together if plan.one_of(items.get(mate), TAKEABLE) and not _stands(root, name, cycle, mate, read(root, cycle, mate), seen, (path, data))]
     print(f"Its lot is not whole yet: {', '.join(left)} to deliver too." if left else
           f"This is a work boundary, where a new session costs least: {PAUSE} says when to restart and what to note. "
           f"What follows: {NEXT['deliver']}.")
@@ -1652,7 +1653,7 @@ def resume_note(root: Path) -> int:
     except OSError:
         at = None
     if at is not None:
-        print(f"The last session here left a note, {when(at)}: {RESUME.as_posix()} says where it stopped, {PAUSE} how to resume.")
+        print(f"A session here left a note, {when(at)}: when you start, {RESUME.as_posix()} says where it stopped, {PAUSE} how to resume.")
     return 0
 
 
