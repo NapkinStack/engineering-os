@@ -43,7 +43,14 @@ def root(tmp_path):
     ("project | module `<name>`, `<name>`", (), False, True),
     ("`project`", (), True, False),
     ("**project**", (), True, False),
-    ("project — the engine, its `billing` module aside", (), True, False),
+    ("project — the engine, its `billing` module aside", (), False, True),
+    ("project — the engine and the skeleton (`nstack claim`)", (), True, False),
+    ("project, except `billing`", (), False, True),
+    ("project (except billing)", (), False, True),
+    ("all modules that call `billing`", (), False, True),
+    ("every module", (), True, False),
+    ("`orders` — read by `billing`", ("orders",), False, True),
+    ("billing — the invoices", ("billing",), False, False),
     ("project-wide", (), True, False),
     ("all modules", (), True, False),
     ("`billing`, orders", ("billing", "orders"), False, False),
@@ -87,6 +94,8 @@ def test_a_replacing_decision_governs(root):
 @pytest.mark.parametrize("status", [
     "Accepted, superseded by ADR-0002", "Accepted, later rejected", "Accepted, then replaced with ADR-0002",
     "Accepted (replaces the deprecated ADR-0001)", "Accepted, obsolete since 2026", "Accepted, no longer applied",
+    "Accepted (reversed by ADR-0009)", "Accepted, cancelled 2026-02", "Accepted, on hold", "Accepted\n- **Replaced by**: ADR-0009",
+    "Superseded in part by ADR-0009", "Deprecated in part; still accepted for billing",
     "Accepted\n- **Superseded by**: ADR-0002", "Proposed 2026-01-05, accepted 2026-01-09",
 ])
 def test_a_status_that_leaves_a_doubt_is_listed_and_never_said_to_govern(root, status):
@@ -126,6 +135,7 @@ def test_a_module_named_project_and_a_record_naming_both(root):
 @pytest.mark.parametrize("text", [
     "\ufeff# Keep it\n\n- **Status:** Accepted\n- **Scope:** `billing`\n",
     "# Keep it\n\n* **Status**: Accepted\n* **Scope**: `billing`\n",
+    "# Keep it\n\n- **Status**: ✅ Accepted\n- **Scope**: `billing`\n",
     "# Keep it\n\nStatus: _Accepted_\nScope: billing\n",
     "# Keep it\n\n- **Status**: **Accepted**\n- **Scope**: `billing`\n",
     "# Keep it\n\n## Status\n\nAccepted\n\n## Scope\n\n- billing\n\n## Context\n\nStatus: Proposed\n",

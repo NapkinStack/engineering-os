@@ -16,16 +16,16 @@ from napkinstack.fitness.manifests import CODE_SPAN, MODULE_DIRS, find_manifests
 
 FOLDERS = ("docs/adr", "docs/pdr")
 RECORD = re.compile(r"(?:[ap]dr[-_ ]?)?\d{1,4}[-_. ].+\.md", re.I)
-NAMES = r"status|superseded by|scope|modules affected"
+NAMES = r"status|superseded by|replaced by|scope|modules affected"
 FIELD = re.compile(rf"\s*(?:[-*+]\s+)?[*_]*(?P<name>{NAMES})[*_]*\s*:[*_]*(?P<value>.*)", re.I)
 HEADING = re.compile(rf"#+\s+(?P<name>{NAMES})\s*#*", re.I)
 ENDS = re.compile(r"\s*$|\s?(?:[-*+]\s|#|>|---|[*_]*\w[\w ]*[*_]*\s*:)")  # a line that no longer continues a field's value
 BULLET = re.compile(r"^\s*[-*+]\s+", re.M)
 SPAN = re.compile(r"`([^`]+)`")
 COMMENT = re.compile(r"<!--.*?-->", re.S)
-PROJECT = re.compile(r"(?:the )?(?:whole |entire )?project(?:-wide)?(?=[\s.,;:(]|$)(?!\s+modules?\b)|all (?:the )?modules\b", re.I)
+PROJECT = re.compile(r"(?:the )?(?:whole |entire )?project(?:-wide)?(?=[\s.,;:(]|$)(?!\s+modules?\b)|(?:all (?:the )?modules|every module)\b", re.I)
 NOT_IN_FORCE = re.compile(r"(?:proposed|draft|superseded|superceded|replaced|abandoned|rejected|deprecated|withdrawn|revoked|obsolete)\b", re.I)
-OVER = re.compile(NOT_IN_FORCE.pattern.replace("proposed|draft|", r"\b(?:retired|no longer)\b|\b"), re.I)  # beside "Accepted": of it, or of another?
+OVER = re.compile(NOT_IN_FORCE.pattern.replace("proposed|draft|", r"\b(?:retired|reversed|reverted|cancell?ed|suspended|expired|on hold|no longer)\b|\b"), re.I)  # beside "Accepted": of it, or of another?
 EXCEPT = re.compile(r"\b(?:not|except|excluding|excluded|without|but|aside|outside)\b", re.I)
 SHOWN = 5  # the project-wide decisions a claim names one by one; beyond, the command that lists them
 
@@ -77,16 +77,25 @@ def _fields(text: str) -> dict[str, str]:
     return found
 
 
+def _named(text: str, known: list[str]) -> list[str]:
+    """The project's modules a comment names."""
+    words = re.findall(r"[\w/.-]*\w", text)
+    return list(dict.fromkeys(word for word in words if any(_same(word, folder) for folder in known)))
+
+
 def _scope(value: str, known: list[str]) -> tuple[tuple[str, ...], bool, str]:
     said = _one_line(BULLET.sub(", ", value)).strip(" ,")
     if not said or "|" in said or (unfilled(said) and not SPAN.search(said)):
         return (), False, "it names no scope"
     bare = re.sub(r"[*`]", "", said)
-    whole = PROJECT.match(bare) is not None and not any(_same("project", folder) for folder in known)
-    if whole and not re.match(r"\s*(?:,|and\b)", bare[PROJECT.match(bare).end():]):
-        return (), True, ""  # what follows is its team's comment
-    if not whole and EXCEPT.search(said):
+    found = PROJECT.match(bare)
+    whole = found is not None and not any(_same("project", folder) for folder in known)
+    if whole and not re.match(r"\s*(?:,|and\b)", rest := bare[found.end():]):
+        named = _named(rest, known)  # what follows is its team's comment, unless it bounds the project by a module
+        return (), not named, f"what follows names {', '.join(named)}: an exception, or a bound?" if named else ""
+    if EXCEPT.search(said):
         return (), False, "its scope may name an exception"
+    said, _, comment = re.sub(r"\s[—–-]\s", "\0", said, count=1).partition("\0")
     names, spans = [], bool(SPAN.search(said))
     plain = re.sub(r"\[([^\]]*)\](?:\([^)]*\))?|\([^()`]*\)", r"\1", said)  # a link's text; a comment in brackets
     for part in re.split(r"[,;&]|\band\b|\bor\b", plain):
@@ -100,6 +109,8 @@ def _scope(value: str, known: list[str]) -> tuple[tuple[str, ...], bool, str]:
     strange = [name for name in names if not any(_same(name, folder) for folder in known)]
     if whole:
         return tuple(names), True, ""
+    if beside := [name for name in _named(comment, known) if not any(_same(name, one) for one in names)]:
+        return tuple(names), False, f"its comment names {', '.join(beside)} too"
     if len(strange) == len(names):
         return tuple(names), False, "its scope names no module of the project"
     return tuple(names), False, f"no module of the project is named {', '.join(strange)}" if strange else ""
@@ -113,11 +124,11 @@ def _read(path: str, text: str | None, known: list[str]) -> Decision | None:
     title = re.search(r"^# +(.+)$", text, re.M)
     title = _one_line(title[1]) if title else Path(path).stem
     fields = _fields(text)
-    status = _one_line(fields.get("status", "")).strip(" *_`\"'")
+    status = re.sub(r"^\W+", "", _one_line(fields.get("status", "")).strip(" *_`\"'"))
     is_accepted = re.match(r"accepted\b", status, re.I)
-    if NOT_IN_FORCE.match(status) and ("|" in status or not re.match(r"(?:proposed|draft)\b.*\baccepted\b", status, re.I)):
+    if NOT_IN_FORCE.match(status) and ("|" in status or not re.search(r"\b(?:accepted|in part|partly|partially|still)\b", status, re.I)):
         return None  # the form's own line lists every status
-    by = _one_line(fields.get("superseded by", "")).strip(" *_`.-—").casefold()
+    by = _one_line(fields.get("superseded by") or fields.get("replaced by", "")).strip(" *_`.-—").casefold()
     if is_accepted and (OVER.search(status) or by not in ("", "none", "n/a") and not unfilled(by)):
         return Decision(path, title, unread="its status may say it is no longer in force")
     if not is_accepted or "|" in status:
