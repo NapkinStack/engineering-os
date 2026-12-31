@@ -183,3 +183,8 @@ def test_refused_lots_are_said_without_their_reason():
     assert "<p>This cycle has no lots: each column is a state.</p>" in plain(
         state_board(page(items, unread=[Unread("tokens", "no session")]))
     )
+
+
+def test_a_stale_hold_is_said_on_the_board():
+    markup = state_board(page([deliverable("D1", "progress", "ada", stale=True)]))
+    assert '<span class="who" title="ada, hold gone stale">ada (stale)</span>' in markup

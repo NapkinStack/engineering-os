@@ -9,7 +9,7 @@ from html import escape
 
 from .dates import plural
 from .filters import lot_name
-from .lots_map import WORDS, short_name
+from .lots_map import WORDS, short_name, stale_names, who_label
 from .marks import marks
 from .model import Deliverable, Lot, MergeStep, Page, State
 from .plan_tab import forge_link
@@ -84,10 +84,10 @@ def _card(page: Page, step: MergeStep, state: State, of: dict[str, Deliverable],
         lines.append(f"<p>{', '.join(said)}</p>")
     names = sorted({name for ident in step.deliverables for name in of[ident].holders})
     if names:
-        shown = ", ".join(short_name(name, page.project.name) for name in names)
-        lines.append(
-            f'<p class="holders"><span title="{escape(", ".join(names))}">{escape(shown)}</span></p>'
-        )
+        late = stale_names(of[ident] for ident in step.deliverables)
+        shown = ", ".join(short_name(name, page.project.name) + " (stale)" * (name in late) for name in names)
+        every = who_label(names, page.project.name, late)[0]
+        lines.append(f'<p class="holders"><span title="{escape(every)}">{escape(shown)}</span></p>')
     lines.append("</div>")
     return "".join(lines)
 
