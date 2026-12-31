@@ -208,6 +208,16 @@ def test_two_unnamed_answers_that_differ_on_one_commit_may_be_unstable():
     assert _verdicts([_run(1, "a", 1), runs[1]])["repeated-checks"].findings is None
 
 
+def test_two_unnamed_answers_on_two_bases_are_not_unstable():
+    runs = [_run(None, "a", 1, base="m1"), _run(None, "a", 2, base="m2", passed=False)]
+    assert _verdicts(runs)["repeated-checks"].findings == ()
+
+
+def test_a_commit_checked_before_and_after_its_pull_request_was_opened_counts_once():
+    runs = [_run(pull, f"c{n}", n, lines=500) for n in (1, 2, 3) for pull in (None, n)]
+    assert _verdicts(runs)["budget-out-of-step"].findings == ()
+
+
 def test_unnamed_checks_out_of_the_period_or_the_last_twenty_are_not_said():
     verdict = _verdicts([_run(None, "a", -5), _run(None, "a", 24 * 40)])["repeated-checks"]
     assert (verdict.findings, verdict.unread) == ((), ())

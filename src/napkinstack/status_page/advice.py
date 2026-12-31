@@ -121,7 +121,8 @@ def _unnamed(runs: Sequence[Run]) -> tuple[Unread, ...]:
 
 
 def _repeats_not_known(runs: Sequence[Run], unnamed: Sequence[Run], period: Period) -> bool:
-    """Whether the unnamed checks could be the ones that reach the rule's threshold."""
+    """Whether the unnamed checks could be the ones that reach the rule's threshold. Known limit: a pull
+    request checked across the period's edge, unnamed on one side of it, is judged without them."""
     if not unnamed:
         return False
     pulls = [checks for checks in _by_pull(runs).values() if period[0] <= checks[-1].at < period[1]]
@@ -129,7 +130,11 @@ def _repeats_not_known(runs: Sequence[Run], unnamed: Sequence[Run], period: Peri
     if max(map(len, named), default=0) + len(unnamed) >= _RUNS:
         return True
     others = [*unnamed, *(run for checks in named for run in checks)]
-    return any(one.commit == run.commit and one.passed != run.passed for one in unnamed for run in others)
+    return any(
+        (one.commit, one.base) == (run.commit, run.base) and one.passed != run.passed
+        for one in unnamed
+        for run in others
+    )
 
 
 def _exceeds(budget: Budget) -> bool:
@@ -161,8 +166,9 @@ def _over_budget(
         unread = (*unread, Unread("review budget", said))
     if len(over) >= _OVER:
         return (OverBudget(over, len(read)),), unread
-    # Each commit may be a pull request of its own.
-    may_exceed = {run.commit for run in unnamed if run.budget is None or _exceeds(run.budget)}
+    # Each commit may be a pull request of its own, but one a named check has too.
+    named = {run.commit for _, checks in checked for run in checks}
+    may_exceed = {run.commit for run in unnamed if run.budget is None or _exceeds(run.budget)} - named
     return (None if len(over) + not_read + len(may_exceed) >= _OVER else ()), unread
 
 
