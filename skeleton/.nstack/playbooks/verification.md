@@ -37,7 +37,10 @@ commented on the pull request, under their own account.
 
 ### Where you sign
 
-**In a comment of your own** — or a review's body — never in the description, which the author
+**Off GitHub, in the description** — with no forge, in the file that carries the sheet: that sheet is the one judged there (`05-workflow.md` §7). The rest
+of this section is GitHub's.
+
+**On GitHub, in a comment of your own** — or a review's body — never in the description, which the author
 edits too: nothing serialises the two writes, and an edit made from an older copy erases the
 other's. Copy the author's sheet from the description into a new comment, under a
 `## Test sheet` heading (it may go on: `## Test sheet — D12, at 82571cc`; one table under it, a lot's rows
@@ -77,8 +80,10 @@ You verify on someone's machine, beside work that goes on. Leave it as you found
   never touched.
 - **What you start, you stop, by its process number** — never by a name or a pattern, which
   also matches what is not yours. When you leave, nothing of yours is left running.
-- **The description is yours to read, never to write**: the author edits it; what you sign goes in
-  a comment of your own (above).
+- **On GitHub, the description is yours to read, never to write**: the author edits it; what you
+  sign goes in a comment of your own (above). Elsewhere, write there only what the
+  procedure below has you record: your `Verifier:` line, each row's result, evidence, commit and
+  confirmation, and your remarks.
 
 ---
 

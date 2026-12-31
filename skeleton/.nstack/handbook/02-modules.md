@@ -140,7 +140,6 @@ modules/<name>/
 ├── AGENTS.md            ← local AI instructions: only what is specific
 ├── README.md            ← for humans: what it is for, how to start
 ├── docs/
-│   ├── adr/             ← local technical decisions
 │   └── runbook.md       ← criticality high or critical (05-workflow.md §7)
 ├── src/
 └── tests/
@@ -148,7 +147,8 @@ modules/<name>/
 
 M9 refuses a module without `AGENTS.md`, `README.md` or, unless it is a prototype, `tests/`;
 M8 asks for the runbook at criticality high or critical. The rest is where things go when
-the module has them.
+the module has them. Its decisions are not here: they are in the project's `docs/adr/` and
+`docs/pdr/`, marked `Scope: module <name>` (`06-decisions.md` §4).
 
 The contracts a module provides live in the project's `contracts/` module, one folder per
 contract and version (`03-contracts.md` §2), and its manifest points at them

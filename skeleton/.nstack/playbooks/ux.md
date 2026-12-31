@@ -76,7 +76,7 @@ Not negotiable as soon as there is an interface. Minimum checks:
 |---|---|
 | Full keyboard navigation | Go through the whole feature without a mouse |
 | Focus visible at all times | Tab from end to end |
-| Sufficient contrast | Automated check |
+| Sufficient contrast | A contrast checker |
 | Images and icons that carry meaning | Text alternative |
 | Forms | Associated labels, errors tied to the field |
 | Information never carried by colour alone | Visual check |
@@ -84,7 +84,8 @@ Not negotiable as soon as there is an interface. Minimum checks:
 | Large enough touch targets | Test on a real mobile device |
 | Dynamic region | Change announced to screen readers |
 
-Whatever can be automated is automated in CI. **The rest is tested with the keyboard**,
+nstack delivers no accessibility check: what can be automated goes into the module's own tests.
+**The rest is tested with the keyboard**,
 in a few minutes — the best effort-to-detection ratio in the field.
 
 ---
