@@ -102,8 +102,13 @@ def _init(args: argparse.Namespace) -> int:
     answers = {"project_name": args.project_name, "forge": args.forge, "github_repo": args.github_repo,
                "repository": args.repository,
                "owner_team": args.owner_team, "agents": args.agents}
-    return project.init(args.destination, answers, args.source or project.SOURCE,
+    code = project.init(args.destination, answers, args.source or project.SOURCE,
                         args.ref or project.default_ref())
+    if code == 0:  # here, not in project.init: nstack adopt start calls it too, and says its own next step
+        print("\nThen, before any code: your agent reads AGENTS.md in that folder — a session opened elsewhere has "
+              "not loaded it. An idea not framed yet is written in a file, then framed with its person: "
+              "nstack discover idea.md")
+    return code
 
 
 def _accepted(values: list[str]) -> dict[str, str]:
@@ -366,7 +371,8 @@ def build_parser() -> argparse.ArgumentParser:
                                           "group/subgroup/name (asked when absent)")
     ini.add_argument("--owner-team", help="owner of the foundation: organisation/team, or a user "
                                           "when the project has no organisation — on GitHub, never an "
-                                          "organisation's name alone (asked when absent)")
+                                          "organisation's name alone; with no forge, a short name for "
+                                          "the person (asked when absent)")
     ini.add_argument("--agents", help="the agent tools the team uses, comma-separated — claude-code, codex, "
                                       "gemini-cli, aider… (asked when absent; empty if not decided yet)")
     ini.add_argument("--source", help="template: URL or path (default: the NapkinStack repository)")

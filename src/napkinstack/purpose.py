@@ -17,7 +17,8 @@ import textwrap
 # key: the command's path ("" for nstack itself); value: (description, ((comment, command line), ...))
 PURPOSE: dict[str, tuple[str, tuple[tuple[str, str], ...]]] = {
     "": ("The NapkinStack engine: it creates or adopts a project, judges it against the framework's rules, "
-         "and carries its plan, its holds and its agents. Use nstack <command> --help to learn what a "
+         "and carries its plan, its holds and its agents — for a team or a person alone, on a forge or none. "
+         "Use nstack <command> --help to learn what a "
          "command is for and when; a rule's code is explained in .nstack/handbook/RULES.md.",
          (("what needs a person, and where the project stands", "nstack plan"),
           ("is this workstation ready", "nstack doctor"))),
@@ -206,10 +207,10 @@ PURPOSE: dict[str, tuple[str, tuple[tuple[str, str], ...]]] = {
                          "not a person or an agent.",
                          (("as git calls it", "nstack agent credential scout get"),)),
     "init": ("Creates a new project from the skeleton: files, git repository, initial commit, and the next "
-             "steps for its forge; each answer given as an option or asked. Use it to start from nothing. "
-             "Not for a project that already exists (use nstack adopt start).",
+             "steps for its forge; each answer given as an option or asked. Use it to start from nothing, "
+             "as a team or a person alone, on a forge or none. Not for a project that already exists (use nstack adopt start).",
              (("a GitHub project", "nstack init shop --project-name Shop --github-repo acme/shop --owner-team acme/core"),
-              ("no forge yet", "nstack init shop --forge none"))),
+              ("a person alone, no forge", "nstack init shop --project-name Shop --forge none --owner-team alice"))),
     "adopt": ("Takes over an existing project, read and never written: start creates the project, import "
               "brings each module of the decided cut unchanged with its history, check proves them equal. "
               "Use it to bring a project that exists under the framework, following .nstack/playbooks/adoption.md. "
@@ -242,7 +243,7 @@ PURPOSE: dict[str, tuple[str, tuple[tuple[str, str], ...]]] = {
 NEXT: dict[str, str] = {
     "feedback draft": "nstack feedback send",
     "feedback list": "nstack feedback send",
-    "init": "nstack doctor",
+    "init": "nstack doctor, then nstack discover for an idea not framed yet",
     "doctor": "nstack settings",
     "new-module": "nstack bootstrap <module>",
     "new-contract": "nstack compat",
