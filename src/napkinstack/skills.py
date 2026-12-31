@@ -104,7 +104,7 @@ def run(root: Path, check_only: bool = False) -> int:
     try:
         raw = yaml.safe_load(map_file.read_text(encoding="utf-8")) or {}
     except yaml.YAMLError as exc:
-        print(f"  FAIL [S2] {MAPPING} unreadable: {exc}")
+        print(f"  FAIL [S2] {MAPPING} unreadable: {exc}\n      Action: correct the YAML at the text quoted above.")
         return 1
     mapping = raw.get("skills") if isinstance(raw, dict) else None
     if not isinstance(mapping, dict):
@@ -128,9 +128,11 @@ def run(root: Path, check_only: bool = False) -> int:
     # S2 - every entry must point at an existing playbook
     for name, entry in mapping.items():
         if not (root / entry.get("source", "")).is_file():
-            failures.append(f"[S2] skill '{name}': source not found ({entry.get('source')})")
+            failures.append(f"[S2] skill '{name}': source not found ({entry.get('source')})\n      Action: "
+                            "correct its source, or remove the entry when its playbook is gone.")
         if not normalise(entry.get("description", "")):
-            failures.append(f"[S2] skill '{name}': empty description")
+            failures.append(f"[S2] skill '{name}': empty description\n      Action: say in it when to open the "
+                            "playbook: an agent chooses it by that line alone.")
 
     # S4 - Agent Skills specification (https://agentskills.io/specification)
     for name, entry in mapping.items():
@@ -140,7 +142,8 @@ def run(root: Path, check_only: bool = False) -> int:
                 "single hyphens, with no leading or trailing hyphen."
             )
         if len(normalise(entry.get("description", ""))) > 1024:
-            failures.append(f"[S4] skill '{name}': description longer than 1024 characters")
+            failures.append(f"[S4] skill '{name}': description longer than 1024 characters\n      Action: "
+                            "shorten it: keep when to open the playbook, leave the rest to its text.")
 
     if failures:
         for failure in failures:

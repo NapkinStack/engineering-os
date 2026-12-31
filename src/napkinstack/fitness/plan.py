@@ -113,7 +113,8 @@ def front_matter(text: str) -> tuple[dict | None, str]:
     try:
         data = yaml.safe_load(match[1])
     except yaml.YAMLError as exc:
-        return None, f"front matter unreadable: {exc}"
+        return None, (f"front matter unreadable: {exc}\n      Action: correct the YAML at the text quoted above; a value that "
+                      "opens with @, or holds a colon and a space, goes between quotes, as \"@alice\".")
     except ValueError as exc:
         return None, f"front matter unreadable: a date that does not exist ({exc}); dates are YYYY-MM-DD"
     if not isinstance(data, dict):
@@ -618,10 +619,12 @@ def _check_deliverables(path: Path, deliverables, fail) -> None:
         if not DELIVERABLE_ID.fullmatch(ident):
             fail("C4", path, f"deliverable {where}: id expected as D1, D2…")
         elif ident in seen:
-            fail("C4", path, f"deliverable {ident}: id used twice")
+            fail("C4", path, f"deliverable {ident}: id used twice\n      Action: give the one nobody has claimed the next free id; "
+                             "holds, branches and records carry the other's.")
         seen.add(ident)
         if unfilled(item.get("title")):
-            fail("C4", path, f"deliverable {where}: title missing, or still the template's")
+            fail("C4", path, f"deliverable {where}: title missing, or still the template's\n      Action: write in title what it "
+                             "delivers, in a few words.")
         taken = item.get("issues")
         if "issues" in item and not (isinstance(taken, list) and all(
                 isinstance(ref, str) and ISSUE_REF.fullmatch(ref.strip()) for ref in taken)):

@@ -1761,7 +1761,8 @@ def test_t2_an_empty_scenario_is_said_once(tmp_path):
     pull_request.check_sheet(sheet(lot_row("S1", "D1 — Given x"), lot_row("S2", "D2 — Given y"),
                                    ("S3", "", "automated", "passed", "https://ci.example/run/1", "a" * 7)),
                              "a" * 40, ["a reason"], lambda rule, message: messages.append(message), deliverables=["D1", "D2"])
-    assert [one for one in messages if "S3" in one] == ["scenario S3: given · when · then missing"], messages
+    said = [one for one in messages if "S3" in one]
+    assert len(said) == 1 and said[0].startswith("scenario S3: given · when · then missing\n      Action: "), messages
 
 
 def test_t2_a_lot_s_sheet_signed_in_a_comment_is_judged_by_the_description_s_deliverables(tmp_path, monkeypatch, capsys):

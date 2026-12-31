@@ -819,7 +819,8 @@ def check_sheet(body: str, head: str, reasons: list[str], fail: Fail,
         reason = HUMAN_ONLY.fullmatch(kind)
         result = _result(row["result"])
         if row["given · when · then"] in EMPTY or PLACEHOLDER.fullmatch(row["given · when · then"]):
-            fail("T2", f"scenario {ident}: given · when · then missing")
+            fail("T2", f"scenario {ident}: given · when · then missing\n      Action: write it from the acceptance criterion it "
+                       "proves: the starting state, the gesture, the result to observe.")
         if kind.lower() not in KINDS and not reason:
             fail("T2", f"scenario {ident}: kind '{kind}', expected automated, explored, "
                        "or human only — <reason>")

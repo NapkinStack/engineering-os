@@ -205,7 +205,8 @@ def _explain(exc: Exception, command: str, where: Path, source: str, ref: str) -
         remote = "check --source and --ref (a vX.Y.Z tag), and network access."
         return (f"FAIL [{command}] Template {source} at version {ref} unreachable: {detail}\n"
                 + action + (local if detail.startswith("error:") else remote))
-    return f"FAIL [{command}] Copier: {text}"
+    return (f"FAIL [{command}] Copier: {text}\n{action}fix what it names, then run again; when it names nothing of "
+            "yours, report it: nstack feedback draft.")
 
 
 FORGES = ("github", "gitlab", "forgejo", "gitea", "other", "none")
