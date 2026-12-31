@@ -29,7 +29,8 @@ keeps; the dark box is the human.*
 With several agents on one project, one of them — the **coordinator** — assigns the work, names
 who verifies each change, orders the merges and is the only one who addresses the decider. It is
 a posture, not a tool: any agent, in any client, on any forge or none, can hold it. A project
-with one agent has no coordinator; the author does all of this for its own work.
+with one agent has no coordinator; the author does all of this for its own work, and groups its
+lots by the same rules (*Group a lot*).
 
 The coordinator adds no rule: every author still holds each deliverable it works on, every change still has a
 verifier who is not its author, every merge still lands up to date (G22). The coordinator makes

@@ -76,7 +76,7 @@ write it into a playbook or the kernel: those are every project's, and the next 
 would conflict on it.
 
 Write `docs/project/charter.md` from `.nstack/forms/charter.md`, with
-`status: proposed` and the open questions at the end, then run the fitness functions.
+`status: proposed` and the open questions at the end, then run `nstack fitness`.
 "Finished" means the charter's goal is reached: framing stops; running what was built may go
 on.
 
@@ -144,7 +144,7 @@ on.
    the candidates for the next framing.
 
 Write `docs/project/cycles/NN-<slug>.md` from `.nstack/forms/cycle.md`, with
-`status: proposed` and `end` = `start` + the appetite, then run the fitness functions.
+`status: proposed` and `end` = `start` + the appetite, then run `nstack fitness`.
 
 ## 3. Hand over to the decider
 
@@ -163,8 +163,8 @@ cycle — in a pull request the decider approves, and that approval is their ges
 move in the same pull request. **The next cycle, accepted while one runs**, stays `proposed` — one
 accepted cycle at a time (C5) — and gains `accepted_on: <the day of the word>`: `nstack plan` stops asking
 for it while that cycle runs, and the running cycle's closure starts it (§5). An approval alone accepts
-nothing: where a pull request leaves a cycle `proposed` with neither, pr-check says so (C11). The modules accepted there are created with the engine's
-module scaffolding, declared user-facing when a user sees them.
+nothing: where a pull request leaves a cycle `proposed` with neither, pr-check says so (C11). The modules accepted there are created with `nstack new-module`, `--user-facing` when a user
+sees them.
 
 **Where the project's own rules waive approval** — an agent merging alone on an attested,
 verified head, `doctor`'s G2 taken knowingly — nobody approves that pull request, and the
