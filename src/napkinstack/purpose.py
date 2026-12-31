@@ -99,8 +99,10 @@ PURPOSE: dict[str, tuple[str, tuple[tuple[str, str], ...]]] = {
             (("start web on a port", "nstack run web --port 3000"),)),
     "modules": ("Lists the project's modules, or only those with a file changed since a base, optionally "
                 "with both sides of a contract the change touches. Use it to choose which modules to "
-                "check; --json is for CI.",
-                (("what this branch changed", "nstack modules --changed-since origin/main"),
+                "check; --json is for CI. With --docs, before changing a module: the accepted decisions that "
+                "govern it, read from each record's scope.",
+                (("the decisions about a module", "nstack modules --docs billing"),
+                 ("what this branch changed", "nstack modules --changed-since origin/main"),
                  ("as CI reads it", "nstack modules --changed-since origin/main --with-contract-sides --json"))),
     "pr-scope": ("Checks that a change stays within one module and the review budget. Use it "
                  "before opening a pull request. Not for the description's sheet and approvals (use "

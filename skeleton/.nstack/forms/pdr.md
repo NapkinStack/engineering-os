@@ -5,7 +5,7 @@
 - **Status**: Proposed | Accepted | Superseded by PDR-YYYY | Abandoned
 - **Date**: YYYY-MM-DD
 - **Decision makers**:
-- **Modules affected**:
+- **Modules affected**: project | `<name>`, `<name>`
 
 > The PDR describes **what the product must do and why**, never its implementation.
 > The how belongs to an ADR.

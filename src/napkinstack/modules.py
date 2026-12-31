@@ -19,7 +19,7 @@ from pathlib import Path
 
 import yaml
 
-from napkinstack import assurance
+from napkinstack import assurance, decisions
 from napkinstack.project import answer, forge, organisation_owner, ownership
 from napkinstack.fitness.manifests import (changed_files, contract_entries, find_manifests,
                                            module_content)
@@ -137,6 +137,8 @@ def create(root: Path, name: str, owner: str, criticality: str, user_facing: boo
         print(f"  {line}")
     for number, step in enumerate(next_steps(root, name, criticality, user_facing), 1):
         print(("\nNext steps:\n" if number == 1 else "") + f"  {number}. {step}")
+    if governing := decisions.governing(root, name):
+        print("\n" + "\n".join(governing))
     return 0
 
 

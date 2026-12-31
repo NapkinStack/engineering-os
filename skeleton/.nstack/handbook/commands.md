@@ -549,10 +549,12 @@ Examples:
 
 ```text
 usage: nstack modules [-h] [--root ROOT] [--changed-since BASE] [--with-contract-sides] [--json]
+                      [--docs [MODULE]]
 
 Lists the project's modules, or only those with a file changed since a base,
 optionally with both sides of a contract the change touches. Use it to choose
-which modules to check; --json is for CI.
+which modules to check; --json is for CI. With --docs, before changing a
+module: the accepted decisions that govern it, read from each record's scope.
 
 options:
   -h, --help            show this help message and exit
@@ -563,8 +565,12 @@ options:
                         also the producer and the declared consumers of a contract version this
                         change touches (with --changed-since)
   --json                a JSON list, for CI
+  --docs [MODULE]       each module, or this one, with its AGENTS.md and the accepted decisions
+                        that govern it
 
 Examples:
+  # the decisions about a module
+  nstack modules --docs billing
   # what this branch changed
   nstack modules --changed-since origin/main
   # as CI reads it

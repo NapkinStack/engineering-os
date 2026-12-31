@@ -8,7 +8,7 @@ import os
 import sys
 from pathlib import Path
 
-from napkinstack import adopt, agent, assurance, attest, board, hold, purpose
+from napkinstack import adopt, agent, assurance, attest, board, decisions, hold, purpose
 from napkinstack import (compat, discovery, doctor, landed, modules, provenance, settings,
                          pull_request, skills)
 from napkinstack.fitness import boundaries, hygiene, manifests, plan, pr_scope
@@ -31,6 +31,12 @@ def _root(value: str) -> Path:
 
 
 def _modules(args: argparse.Namespace) -> int:
+    if args.docs is not None:
+        if args.json or args.changed_since or args.with_contract_sides:
+            print("FAIL [modules] --docs is read by whoever changes a module, the other options by CI.\n"
+                  "      Action: give --docs alone, with a module's name or none.")
+            return 1
+        return decisions.show(args.root, args.docs or None)
     found = modules.listing(args.root, args.changed_since, args.with_contract_sides)
     if found is None:
         print(f"FAIL [modules] base '{args.changed_since}' not found in {args.root}.\n"
@@ -241,6 +247,8 @@ def build_parser() -> argparse.ArgumentParser:
                     help="also the producer and the declared consumers of a contract version "
                          "this change touches (with --changed-since)")
     md.add_argument("--json", action="store_true", help="a JSON list, for CI")
+    md.add_argument("--docs", nargs="?", const="", metavar="MODULE",
+                    help="each module, or this one, with its AGENTS.md and the accepted decisions that govern it")
     ps = _add(sub, "pr-scope", "checks a change stays within one module and the review budget",
               lambda a: pr_scope.run(a.root, a.base))
     ps.add_argument("--base", help="the branch the change is measured against (default: origin/main; in a repository with no remote, its own main)")

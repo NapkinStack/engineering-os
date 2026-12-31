@@ -5,7 +5,7 @@
 - **Status**: Proposed | Accepted | Superseded by ADR-YYYY | Abandoned
 - **Date**: YYYY-MM-DD
 - **Decision makers**: <team or people>
-- **Scope**: project | module `<name>`
+- **Scope**: project | module `<name>`, `<name>`
 - **Reversibility**: easy | costly | irreversible
 
 ---

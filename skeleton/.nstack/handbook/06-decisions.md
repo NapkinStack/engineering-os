@@ -137,8 +137,10 @@ the apparently obvious does not work.
 
 A record is a file of `docs/adr/`, named `NNNN-verb-phrase-title.md` — `0001-adopt-postgres.md`
 — and listed in that folder's index, which the project keeps. There is one such folder, at the
-project's root: a decision about one module says so in its `Scope` field, and no module keeps a
-register of its own.
+project's root: a decision about one module, or several, names them in its `Scope` field
+(`project` otherwise), and no module keeps a register of its own. `nstack claim` and `nstack new-module` show the
+accepted decisions about the module, and the project's; `nstack modules --docs <module>` lists them at any time,
+with those whose scope names no module it knows.
 
 ### PDR — Product Decision Record
 
@@ -151,7 +153,7 @@ Minimum content: the user problem · **prior art** · options · decision · a *
 success criterion** · a **removal condition** · impacts.
 
 A record is a file of `docs/pdr/`, named `NNNN-user-oriented-title.md`, and listed in that
-folder's index.
+folder's index. Its `Modules affected` field is read as an ADR's `Scope`: modules by name, or `project`.
 
 ### Why only two formats
 

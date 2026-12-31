@@ -4,7 +4,7 @@
 > Never duplicate a kernel rule (`/AGENTS.md`): that is wasted context and a source of
 > divergence.
 >
-> Indicative budget: 100 lines.
+> Indicative budget: 100 lines. The decisions about this module: `nstack modules --docs {{MODULE_NAME}}`.
 
 ## Responsibility
 

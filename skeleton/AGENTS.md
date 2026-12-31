@@ -121,7 +121,7 @@ Load, in this order, what exists — a file not written yet is skipped — and n
 kernel (this file)
   → the charter; of the current cycle, its front matter and the section of each deliverable you work on
   → the project's own rules (docs/project/rules/): always.md, then <x>.md with playbook <x>
-  → MANIFEST.yaml and AGENTS.md of the module concerned
+  → MANIFEST.yaml and AGENTS.md of the module concerned, and the accepted decisions about it (`nstack modules --docs <module>`)
   → triggered playbook(s), from the table below — the only list of triggers
   → code, tests and docs LOCAL to the module
   → contracts consumed (the contract alone, never someone else's implementation)
