@@ -23,15 +23,17 @@ ENDS = re.compile(r"\s*$|\s?(?:[-*+]\s|#|>|---|[*_]*\w[\w ]*[*_]*\s*:)")  # a li
 BULLET = re.compile(r"^\s*[-*+]\s+", re.M)
 SPAN = re.compile(r"`([^`]+)`")
 COMMENT = re.compile(r"<!--.*?-->", re.S)
-PROJECT = re.compile(r"(?:the )?(?:whole |entire )?project(?:-wide)?(?=[\s.,;:(]|$)(?!\s+modules?\b)|(?:all (?:the )?modules|every module)\b(?: (?:of|in) the project\b)?(?!\s+\w)", re.I)  # "every module that…" bounds it
+PROJECT = re.compile(r"(?:the )?(?:whole |entire )?project(?:-wide)?(?=[\s.,;:(]|$)(?!\s+modules?\b)|(?:all (?:the )?modules|every module)\b(?: (?:of|in) (?:the|this|our) (?:project|repository|repo|codebase)\b)?(?!\s+\w)", re.I)  # "every module that…" bounds it
 NOT_IN_FORCE = re.compile(r"(?:proposed|draft|superseded|superceded|replaced|abandoned|rejected|deprecated|withdrawn|revoked|obsolete)\b", re.I)
 OVER = re.compile(NOT_IN_FORCE.pattern.replace("proposed|draft|", r"\b(?:retired|reversed|reverted|cancell?ed|suspended|expired|on hold|no longer)\b|\b"), re.I)  # beside "Accepted": of it, or of another?
-EXCEPT = re.compile(r"\b(?:not|except|excluding|excluded|without|but|aside|outside)\b", re.I)
-IN_PART = re.compile(r"\baccepted\b|\b(?:in part|partly|partially)\b(?! because)|\bstill\b(?! (?:under|being|open|in (?:review|discussion)))", re.I)
+EXCEPT = re.compile(r"\b(?:not(?! (?:just|only)\b)|except|excluding|excluded|without|but|aside|outside)\b", re.I)
+BOUND = re.compile(EXCEPT.pattern + r"|(?<!not )\bonly\b|\b(?:if|when|unless)\b", re.I)  # after "project" or "every module": less than all of it
+IN_PART = re.compile(r"\baccepted\b|\b(?:in part|partly|partially)\b(?! because)", re.I)
 DATED = re.compile(r"\(accepted (?:on )?[\d/.-]+\)", re.I)  # when an ended decision was taken: no doubt in it
-MARKS = re.compile(r"(?:[\s*_`\"'✅✔☑🟢\ufe0f]|\[x\])+", re.I)  # before a status, and changing nothing in it: ~~, ❌ or [ ] do
+MARKS = re.compile(r"(?:\[x\]|[\s*_`\"'>+•\[✅✔✓☑🟢\ufe0f–—-])+", re.I)  # before a status, and changing nothing in it: ~~, ❌ or [ ] do
 DASH = re.compile(r"\s[—–-]\s")
-LISTED = re.compile(r"(?:^|[,;&]|\b(?:and|or)\b)\s*(`[^`]+`|[\w/.-]*\w)\s*(?=\0)|^\s*(`[^`]+`)\s*$")  # in a comment, the next module and its own comment
+LISTED = re.compile(r"[,;]\s*(`[^`]+`)\s*(?=\0)")  # in a comment, the next module and its own comment
+ALONE = re.compile(r"\s*(`[^`]+`)\s*(?:\0|$)")  # the whole of a comment
 SHOWN = 5  # the project-wide decisions a claim names one by one; beyond, the command that lists them
 
 
@@ -95,7 +97,7 @@ def _scope(value: str, known: list[str]) -> tuple[tuple[str, ...], bool, str]:
     bare = re.sub(r"[*`]", "", said)
     found = PROJECT.match(bare)
     whole = found is not None and not any(_same("project", folder) for folder in known)
-    if whole and EXCEPT.search(bare[found.end():]):
+    if whole and BOUND.search(bare[found.end():]):
         return (), False, "its scope may name an exception or a bound"
     if whole and not re.match(r"\s*(?:,|and\b)", rest := bare[found.end():]):
         named = _named(rest, known)  # what follows is its team's comment, unless it bounds the project by a module
@@ -105,8 +107,8 @@ def _scope(value: str, known: list[str]) -> tuple[tuple[str, ...], bool, str]:
     heads, comment = [], ""
     for line in BULLET.split(value):  # a comment runs to the end of its line of the list, or to the next module that has its own
         head, _, rest = DASH.sub("\0", _one_line(line)).partition("\0")
-        more = [code or alone for code, alone in LISTED.findall(rest)]
-        heads += [head, *(name for name in more if name.startswith("`") or any(_same(name, folder) for folder in known))]
+        alone = ALONE.match(rest)
+        heads += [head, *([alone[1]] if alone and _named(alone[1], known) else []), *LISTED.findall(rest)]
         comment += f" {rest}"
     said = ", ".join(heads)
     names, spans = [], bool(SPAN.search(said))
@@ -129,6 +131,13 @@ def _scope(value: str, known: list[str]) -> tuple[tuple[str, ...], bool, str]:
     return tuple(names), False, f"no module of the project is named {', '.join(strange)}" if strange else ""
 
 
+def _still(ended: str) -> bool:
+    """Whether a status that starts as not in force says that some of it is, or was accepted since."""
+    if re.match(r"proposed|draft", ended, re.I):
+        return IN_PART.search(ended) is not None
+    return re.search(r"\bstill\b", ended, re.I) is not None or IN_PART.search(DATED.sub("", ended)) is not None
+
+
 def _read(path: str, text: str | None, known: list[str]) -> Decision | None:
     """The record when it is accepted, or when its words leave a doubt; None when it is not in force."""
     if text is None:
@@ -140,7 +149,7 @@ def _read(path: str, text: str | None, known: list[str]) -> Decision | None:
     written = _one_line(fields.get("status", "")).strip(" *_`\"'")
     status, ended = MARKS.sub("", written, count=1) if MARKS.match(written) else written, re.sub(r"^\W+", "", written)
     is_accepted = re.match(r"accepted\b", status, re.I)
-    if NOT_IN_FORCE.match(ended) and ("|" in ended or "~~" not in written and not IN_PART.search(DATED.sub("", ended))):
+    if NOT_IN_FORCE.match(ended) and ("|" in ended or "~~" not in written and not _still(ended)):
         return None  # the form's own line lists every status
     by = [_one_line(fields.get(name, "")).strip(" *_`.-—").casefold() for name in ("superseded by", "replaced by")]
     if is_accepted and (OVER.search(status) or any(one not in ("", "none", "n/a") and not unfilled(one) for one in by)):
