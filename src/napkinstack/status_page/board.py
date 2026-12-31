@@ -9,7 +9,7 @@ from __future__ import annotations
 from html import escape
 
 from .hints import term
-from .lots_map import WORDS, icon, open_map, who_label
+from .lots_map import WORDS, icon, open_map, stale_names, who_label
 from .marks import marks
 from .model import Deliverable, Page, State
 from .state import DELIVERED
@@ -89,5 +89,5 @@ def _holder_of(deliverable: Deliverable, project: str) -> str:
     has landed."""
     if not deliverable.holders or deliverable.state in DELIVERED:
         return ""
-    every, shown = who_label(deliverable.holders, project)
+    every, shown = who_label(deliverable.holders, project, stale_names([deliverable]))
     return f'<span class="who" title="{escape(every)}">{escape(shown)}</span>'

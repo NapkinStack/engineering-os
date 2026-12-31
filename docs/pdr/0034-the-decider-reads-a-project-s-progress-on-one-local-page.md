@@ -1,9 +1,9 @@
 # PDR-0034 — The decider reads a project's progress on one local page
 
-- **Status**: Accepted (2026-12-31, D442), from #830
+- **Status**: Accepted (2026-12-31, D442), from #830; clarified the same day
 - **Date**: 2026-12-31
 - **Decision makers**: NapkinStack maintainers (`@NapkinStack/maintainers`)
-- **Modules affected**: a new command `nstack status-page` and its package, `PRODUCT.md` §6, the
+- **Modules affected**: a new command `nstack dashboard` and its package, `PRODUCT.md` §6, the
   handbook, this repository's CI
 - **Comes back on**: D397 (#767) and D412 (#794), which gave a page's data and left the page to each
   project. **Beside** PDR-0016, which shows the cycles on the forge
@@ -73,7 +73,7 @@ opens a local page.
 flowchart LR
     R["The repository<br/>cycles, holds, check records"]:::src --> P["nstack plan --json<br/>and the engine's readers"]:::eng
     F["The forge<br/>optional"]:::opt -.-> P
-    P --> S["nstack status-page"]:::eng
+    P --> S["nstack dashboard"]:::eng
     S --> H["One HTML file<br/>read-only"]:::out
     S -->|"--live"| L["The same page, served<br/>while the command runs"]:::out
 
@@ -86,7 +86,7 @@ flowchart LR
 Legend: blue, what is read; grey, read when it is there; green, the engine; brown, what the person
 opens. Nothing goes back from the page.
 
-1. **A file.** `nstack status-page` writes one HTML file, outside the repository unless the
+1. **A file.** `nstack dashboard` writes one HTML file, outside the repository unless the
    person names a place: it holds people's names. Opening it needs no network; writing it reads the
    remote, as `nstack plan` does, and the forge when there is one.
 2. **One truth.** The page takes the plan from `nstack plan --json` and the rest from the engine's
@@ -134,3 +134,10 @@ and `PRODUCT.md` §6 loses its exception. The data stays, as does any field adde
   content policy that runs the page's own script alone.
 - **Upkeep**: an area new here, browsers and accessibility. The removal condition is its answer, and
   the page's tests never hide the engine's.
+
+## Clarification of 2026-12-31: the command's name
+
+Added in D455, before any version held the command. It was accepted as `nstack status-page`; it is
+`nstack dashboard`. "Status page" commonly names the page that says whether a service is up, while
+this one shows lots, people and history, and is called a dashboard by the two tools of the prior art
+that have one. The rest of the decision is unchanged: one local, read-only page, never a service.

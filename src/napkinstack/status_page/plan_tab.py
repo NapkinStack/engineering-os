@@ -19,6 +19,7 @@ from .lots_map import (
     icon,
     listing,
     sentence,
+    stale_names,
     unlocks_of,
     who_label,
 )
@@ -202,7 +203,7 @@ def _order(item: Deliverable, page: Page) -> list[str]:
 
 def _holder_cell(item: Deliverable, project: str) -> str:
     """The holder cell: the name as it reads, the full one in `title`."""
-    every, shown = who_label(item.holders, project)
+    every, shown = who_label(item.holders, project, stale_names([item]))
     if not every:
         return '<span class="holder"></span>'
     return f'<span class="holder" title="{escape(every)}">{escape(shown)}</span>'

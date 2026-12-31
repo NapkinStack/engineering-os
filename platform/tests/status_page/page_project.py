@@ -1,4 +1,18 @@
-"""What `nstack plan --json` says of an invented project."""
+"""What `nstack plan --json` says of an invented project, and its repository on disk."""
+
+import subprocess
+from pathlib import Path
+
+
+def git_project(folder: Path) -> Path:
+    """One commit on `main`, and a remote nobody asks."""
+    root = folder / "acme"
+    root.mkdir()
+    for args in (("init", "-q", "-b", "main"), ("remote", "add", "origin", "https://github.example/acme.git"),
+                 ("-c", "user.name=Invented Tester", "-c", "user.email=invented@example.invalid", "-c", "commit.gpgsign=false",
+                  "commit", "-q", "--allow-empty", "-m", "Initial")):
+        subprocess.run(["git", "-C", str(root), *args], check=True, capture_output=True)
+    return root
 
 
 def _planned(ident: str, state: str | None = "ready", **more: object) -> dict:

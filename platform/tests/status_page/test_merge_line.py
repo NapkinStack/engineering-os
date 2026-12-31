@@ -137,3 +137,8 @@ def test_what_was_not_read_is_not_said_to_be_still_to_come() -> None:
     assert "<p>Map</p>" in markup and "<p>Guide, not read</p>" in markup
     mixed = merge_line(_page(items[2:4], (build.lot("B", ("D3", "D4"), name="Map"),)))
     assert "<p>1 deliverable to come, 1 not read</p>" in mixed
+
+
+def test_a_stale_hold_is_said_in_what_is_expected_next() -> None:
+    items = tuple(build.deliverable(f"D{n}", State.REVIEW, name, pull_request=15, stale=n == 2) for n, name in ((1, "ada"), (2, "bo")))
+    assert '<span title="ada, bo (hold gone stale)">ada, bo (stale)</span>' in merge_line(_page(items))
