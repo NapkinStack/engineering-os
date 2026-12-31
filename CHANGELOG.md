@@ -22,6 +22,33 @@ a patch.
 
 ---
 
+## v0.54.0 — 2026-12-31
+
+D442, D443, D445, D446, D449, D455 to D457: `nstack dashboard` writes a read-only page of a project's progress (PDR-0034). D461: `nstack update` says what it changes in the project. D440, D441: an issue's empty start branches are named and removed, and the hold branches of closed cycles are counted. D444, D452: where the work starts, and a text to give your agent. D451: refusals say what to do next. D462, D463: `nstack plan` names a deliverable that grew, `nstack doctor` a start command nobody wrote. D450, D458 to D460: playbooks corrected. D464 concerns the framework's repository alone.
+
+A minor: nothing green turns red, but for one case: a void whose reason held U+2028 or U+0085 was not read, and now counts.
+
+**In the engine**
+
+- **`nstack dashboard`** reads the plan, git, the check records and, where there is one, the forge, and writes one page that loads nothing from the network; `--out` names its folder, `--no-open` leaves the browser shut. `--live` serves it on this machine and keeps it up to date until Ctrl-C; `--host` names another address, and says who can read it (D455, D457).
+- **`nstack update`** prints *In your project* and *Migration* of every version crossed, puts them in its commit, and reminds that sessions already open must be ended. A text that cannot be read leaves the address and stops nothing (D461).
+- **`nstack plan`** names an open deliverable past ten merges, as information (D462); names the empty start branches of issues, with or without a cycle, which `--prune` now removes too, and counts the holds of closed cycles (D440, D441). `--json`, still schema 1, gains `empty_starts`, `finished_holds`, and `delivered` on each deliverable (D440, D441, D443).
+- **`nstack unclaim '#<n>'`** removes an issue's empty start branch once its hold is given back (D440).
+- **`nstack doctor`** says, as information, that no start command is named for a verifier's session, where several agents work or `approval` is `agent` (D463).
+- **`nstack init`** ends on `AGENTS.md` and `nstack discover`; without a terminal, its refusal names `--forge none` (D444, D452).
+- **Some thirty refusals** that only stated a fact now say what to do next (D451).
+- **The check record** of `nstack pr-scope` gains `budget`; one whose output, or a void whose reason, held U+2028 or U+0085 is now read (D443, D446).
+
+**In your project**
+
+- **`nstack dashboard`** shows the project's progress on one read-only page; `project.md` describes it (D455, D457).
+- **`pause-and-resume.md`**: once an update is merged, a session already open stops; a new one reads the new rules (D461).
+- **`verification.md`**: off GitHub, the verifier signs in the description; with no sheet owed, the verifier reviews (D450, D459).
+- **`AGENTS.md`** sends a flaky test to `tests.md` §5 (D450).
+- **Other playbooks**, corrected: `adoption`, `coordination`, `data-migration`, `discovery`, `framing`, `operations`, `security`, `tests`, `ux` (D450, D458 to D460, D463).
+
+**Migration.** Nothing to do beyond `nstack update`. If `nstack doctor` says that no start command is named, write in `docs/project/rules/coordination.md` the line the coordination playbook describes, or *no start command: a person opens them*.
+
 ## v0.53.0 — 2026-12-27
 
 D437: a cycle's lots — which deliverables go together in one pull request — are written in its front matter, and read when the decider accepts it (rule C13). D435: the pages say the lot where it is decided. D436: pages refer to a rule's owner instead of restating it. D438: `nstack board` reads every deliverable of a lot, and C3 refuses a goal still the form's. D439: Ctrl-C stops the script that calls the tests playbook's machine lock.
