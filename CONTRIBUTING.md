@@ -32,7 +32,7 @@ The oracle skips the status page's browser tests. After a change to the page, ru
 
 ```bash
 uv run --group browser playwright install --only-shell chromium   # once
-FONTCONFIG_FILE=platform/tests/status_page/one_font.conf PAGE_BROWSER=chromium \
+FONTCONFIG_FILE="$PWD/platform/tests/status_page/one_font.conf" PAGE_BROWSER=chromium \
   uv run --group browser pytest platform/tests/status_page -k browser
 ```
 
