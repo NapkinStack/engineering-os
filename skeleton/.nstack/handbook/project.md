@@ -179,12 +179,28 @@ flowchart LR
 Legend: blue, what is read; grey, read when there is one; green, the command; brown, what opens.
 
 - **It changes nothing** in the project or on the forge, and shows the moment it was written: run it
-  again for a newer one. Opening it needs no network.
+  again for a newer one, or keep it open with `--live`. Opening it needs no network.
 - **What was not read is said so**, never shown as zero or free. With no forge the page is written all the
   same, and says that pull requests were not read: a deliverable in review may then show as in progress.
 - **It holds people's names**, and titles. It goes to a new folder outside the project, whose path is
   printed; `--out DIR` names another, where it replaces the page already there. Share it as you
   would those names.
+
+**`nstack dashboard --live`** keeps the page up to date while agents work: it writes no file, serves
+the page to this machine and opens it, until Ctrl-C.
+
+- **It reads only while someone looks**: with every tab hidden or closed, nothing is asked. What is on
+  this machine is read every five seconds at most, the plan about once a minute (as `nstack plan`, it
+  fetches the remote), the forge about every ninety seconds. All are spaced out when reading takes
+  long, as on a large project, and the forge when it refuses.
+- **A source that stops answering is said**: the page keeps what it last knew, with the time it was
+  read. The button beside that time pauses the updates.
+- **Its address holds a random key**, new at each run: another account of this machine cannot find the
+  page without it.
+- **`--host ADDRESS` opens it to other devices**, to read it from a phone for instance: `--host 0.0.0.0`
+  serves it at every address of this machine, and the command prints the one to type. The page then
+  travels unencrypted, with no password: whoever has the whole address, or sees the traffic, reads
+  names and titles. It takes an IPv4 address, or a name. Use it on a network you trust; stop it with Ctrl-C.
 
 ## The project across its cycles
 

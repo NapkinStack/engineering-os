@@ -848,7 +848,7 @@ Examples:
 ## `nstack dashboard`
 
 ```text
-usage: nstack dashboard [-h] [--root ROOT] [--out DIR] [--no-open]
+usage: nstack dashboard [-h] [--root ROOT] [--out DIR] [--no-open] [--live] [--host ADDRESS]
 
 Writes one HTML page that says where the project stands — what waits for a
 person, the lots, the past cycles, who did what — and opens it; it changes
@@ -857,18 +857,25 @@ project without asking an agent. Not for choosing the next work (use nstack
 plan). The page holds people's names.
 
 options:
-  -h, --help   show this help message and exit
-  --root ROOT  project root (default: the nearest folder holding .copier-answers.yml, this one or
-               above; else the current folder)
-  --out DIR    the folder index.html is written to, replacing one there (default: a new folder
-               outside the project, since the page holds people's names)
-  --no-open    write the page and print its path, without opening a browser
+  -h, --help      show this help message and exit
+  --root ROOT     project root (default: the nearest folder holding .copier-answers.yml, this one
+                  or above; else the current folder)
+  --out DIR       the folder index.html is written to, replacing one there (default: a new folder
+                  outside the project, since the page holds people's names)
+  --no-open       print where the page is, without opening a browser
+  --live          write no file: serve the page to this machine, kept up to date while it is
+                  looked at, until Ctrl-C
+  --host ADDRESS  with --live, the IPv4 address of this machine to serve at, to read the page from
+                  another device; 0.0.0.0 for every one (default: 127.0.0.1, this machine alone).
+                  It travels unencrypted, and whoever has the printed address reads it
 
 Examples:
   # write the page and open it
   nstack dashboard
   # write it to a folder, for a script or an agent
   nstack dashboard --out ../dashboard --no-open
+  # keep it open and up to date while agents work, until Ctrl-C
+  nstack dashboard --live
 ```
 
 ## `nstack discover`

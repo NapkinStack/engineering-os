@@ -5,6 +5,7 @@ import os
 import subprocess
 import tracemalloc
 from datetime import UTC, datetime
+from pathlib import Path
 
 import pytest
 
@@ -239,3 +240,25 @@ def test_the_notes_are_never_all_in_memory(tmp_path, monkeypatch):
         tracemalloc.stop()
     assert [run.at.minute for run in records.runs] == list(range(12))
     assert peak < 12 * size
+
+
+def test_a_partial_clone_says_a_record_is_not_here_and_does_not_fetch_it(tmp_path: Path) -> None:
+    def run(where: Path, *args: str) -> str:
+        who = ("-c", "user.name=Invented", "-c", "user.email=invented@example.invalid")
+        done = subprocess.run(["git", "-C", str(where), *who, *args], check=True, capture_output=True)
+        return done.stdout.decode().strip()
+
+    origin, clone = tmp_path / "origin", tmp_path / "clone"
+    subprocess.run(["git", "init", "-q", str(origin)], check=True)
+    run(origin, "config", "uploadpack.allowFilter", "true")
+    run(origin, "commit", "-q", "--allow-empty", "-m", "one")
+    record = json.dumps({"record": "attested-checks/v1"})
+    run(origin, "notes", "--ref=nstack/checks", "add", "-m", record, "HEAD")
+    run(tmp_path, "clone", "-q", "--filter=blob:none", origin.as_uri(), str(clone))
+    run(clone, "fetch", "-q", "--filter=blob:none", "origin", "refs/notes/*:refs/notes/*")
+    missing = ("rev-list", "--objects", "--all", "--missing=print")
+    before = run(clone, *missing)
+    assert "?" in before, "the note itself was left behind"
+    found = read_records(clone)
+    assert [item.reason for item in found.unread] == ["1 record not wholly read"]
+    assert run(clone, *missing) == before

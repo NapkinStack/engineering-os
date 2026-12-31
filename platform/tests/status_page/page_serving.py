@@ -1,13 +1,16 @@
-"""A page of forty deliverables, and what a test changes in it."""
+"""A page of `--live` for the tests: the command is the test, and the clock is moved by hand."""
 
 from dataclasses import replace
 from datetime import date, datetime
+from typing import Any
 
 import page_builders as build
 
 from napkinstack.status_page.model import Deliverable, Need, Page, State
 from napkinstack.status_page.render import render
 
+ADDRESS = "http://status.test/key/"
+STILL = "() => !document.getAnimations().length"
 READ = datetime(2026, 12, 20, 9, 0)
 
 
@@ -39,3 +42,39 @@ def page(count: int = 40) -> Page:
 def having(page: Page, **states: State) -> Page:
     items = tuple(replace(one, state=states.get(one.id, one.state)) for one in page.deliverables)
     return replace(page, deliverables=items)
+
+
+def later(page: Page, minute: int = 1) -> Page:
+    return replace(page, project=replace(page.project, read_at=READ.replace(minute=minute)))
+
+
+class Served:
+    """A page of `--live` whose command is this test, and whose clock is moved by hand."""
+
+    def __init__(self, tab: Any, page: Page) -> None:
+        self.tab, self.page, self.asked, self.gone, self.held = tab, page, 0, False, False
+
+    def answer(self, route: Any) -> None:
+        self.asked += 1
+        if self.gone:
+            route.abort()
+        else:
+            route.fulfill(body=render(self.page, live=True), content_type="text/html; charset=utf-8")
+
+    def wait(self, seconds: float = 5) -> None:
+        """That time passes, and the answer it brings, if any, is in the page."""
+        before = self.asked
+        self.tab.clock.run_for(int(seconds * 1000))
+        self.tab.wait_for_timeout(120)
+        if self.asked > before:
+            self.tab.wait_for_load_state()
+            if not self.held:  # an answer waits for what moves, and moves in its turn
+                self.tab.wait_for_function(STILL)
+
+    def read(self, page: Page, minute: int = 1) -> None:
+        self.page = later(page, minute)
+        self.wait()
+        self.tab.wait_for_function(
+            "(time) => document.querySelector('.read-line button').title.includes(time)",
+            arg=f"09:{minute:02}",
+        )

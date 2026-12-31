@@ -1,6 +1,6 @@
 """The page: `render(page)` returns the whole HTML document, as a string.
 
-Pure: no disk (except the style and the script), no clock, no network. Every section has its
+Pure: no disk (except the style and the scripts), no clock, no network. Every section has its
 own function and a stable id.
 """
 
@@ -10,7 +10,7 @@ import html
 import re
 from collections.abc import Callable
 
-from .assets import policy, script, sheet
+from .assets import policy, scripts, sheet
 from .board import state_board
 from .dates import day_label
 from .guide_tab import guide_tab
@@ -87,14 +87,14 @@ _SECTIONS: dict[str, tuple[str, str, Callable[[Page], str]]] = {
 _COMMIT_RE = re.compile(r"[0-9a-fA-F]{7,64}")
 
 
-def render(page: Page) -> str:
-    """The full document."""
+def render(page: Page, live: bool = False) -> str:
+    """The full document; `live`, with what keeps it up to date from the address it is served at."""
     project = page.project
-    css, run = sheet(), script()
+    css, run = sheet(live), scripts(live)
     head_lines = [
         '<meta charset="utf-8">',
         '<meta name="viewport" content="width=device-width, initial-scale=1">',
-        f'<meta http-equiv="Content-Security-Policy" content="{policy(css, run)}">',
+        f'<meta http-equiv="Content-Security-Policy" content="{policy(css, run, live)}">',
         f"<title>{_title(project, page.cycle)}</title>",
     ]
     body = "\n".join(
@@ -119,7 +119,7 @@ def render(page: Page) -> str:
             "</head>",
             "<body>",
             f"{body}",
-            f"<script>{run}</script>",
+            *(f"<script>{script}</script>" for script in run),
             "</body>",
             "</html>",
             "",
