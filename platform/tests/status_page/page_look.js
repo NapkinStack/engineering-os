@@ -152,8 +152,12 @@
   // What each element the selector names and draws says of a fact, once each.
   const say = ([selector, facts]) => {
     const [, name, pseudo] = selector.match(/^(.*?)(::[a-z-]+)?$/);
-    // A pseudo-element with no content is not drawn, and its style would still answer.
-    const there = (e) => !/^::(before|after)$/.test(pseudo ?? "") || getComputedStyle(e, pseudo).content !== "none";
+    // A pseudo-element with no content, or not displayed, is not drawn, and its style would still answer.
+    const there = (e) => {
+      if (!/^::(before|after)$/.test(pseudo ?? "")) return true;
+      const { content, display } = getComputedStyle(e, pseudo);
+      return content !== "none" && display !== "none";
+    };
     const found = [...document.querySelectorAll(name)].filter((e) => drawn(e) && there(e));
     const one = (e, fact) => {
       const s = getComputedStyle(e, pseudo), [key, ...rest] = fact.split(" ");

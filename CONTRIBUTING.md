@@ -32,8 +32,11 @@ The oracle skips the status page's browser tests. After a change to the page, ru
 
 ```bash
 uv run --group browser playwright install --only-shell chromium   # once
-PAGE_BROWSER=chromium uv run --group browser pytest platform/tests/status_page -k browser
+FONTCONFIG_FILE=platform/tests/status_page/one_font.conf PAGE_BROWSER=chromium \
+  uv run --group browser pytest platform/tests/status_page -k browser
 ```
+
+Some lengths follow the font: `FONTCONFIG_FILE` gives the tests the one CI uses, Liberation Sans, on Linux.
 
 - **One defect, one pull request**, from a fork if you cannot push here. Its description
   follows the template; the output obtained on your project is its best evidence.
