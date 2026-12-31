@@ -184,8 +184,9 @@ def read_plan(text: str) -> Plan:
     named = _cycle(data)
     holds, holds_unread = _holds(data, named)
     cycles, cycles_unread = read_cycles(data.get("cycles"), named)
-    if any(item.what == "cycle" for item in cycles_unread):  # its file is here, and said unreadable
-        holds_unread = tuple(item for item in holds_unread if item.what != "cycle")
+    # The cycle open on the default branch has its file here, said unreadable: once is enough.
+    refused = {item.reason.split(" ")[1] for item in cycles_unread if item.what == "cycle" and item.reason.startswith("cycle ")}
+    holds_unread = tuple(u for u in holds_unread if u.what != "cycle" or u.reason.split(" ")[1] not in refused)
     # The plan names a cycle the list does not carry, and nothing said it yet.
     said = any(item.what == "cycle" for item in cycles_unread)
     if named is not None and not said and not any(item.name == named for item in cycles):

@@ -33,6 +33,7 @@ class Acme:
         self.open: list | None = []  # None: that question fails
         self.issues: list | None = []
         self.merged: list | None = []
+        self.since = date(2026, 1, 5)  # the forge is asked from the day the cycle's work could begin
         monkeypatch.setattr(read, "subprocess", SimpleNamespace(
             run=self._plan, DEVNULL=subprocess.DEVNULL, TimeoutExpired=subprocess.TimeoutExpired))
         monkeypatch.setattr(read, "read_forge", self._forge)
@@ -44,7 +45,7 @@ class Acme:
         return subprocess.CompletedProcess(args, code, said, b"secret")
 
     def _forge(self, root: Path, since: date) -> Forge:
-        assert (root, since) == (self.root, date(2026, 1, 5))
+        assert (root, since) == (self.root, self.since)
         unread = [Unread(what, "no answer") for what, said in (("open pull requests", self.open), ("issues", self.issues))
                   if said is None]
         return Forge(None if self.open is None else tuple(self.open), None if self.merged is None else tuple(self.merged),
@@ -206,12 +207,13 @@ NOT_READ, NONE_OPEN = "The cycle could not be read.", "No cycle is open."
         ("20-a", {"start": None}, ("cycle", "cycle 20-a is unreadable"), NOT_READ),
         (None, {"start": None, "end": None, "status": None}, ("cycle", "cycle 20-a is unreadable"), NOT_READ),
         (None, {"start": None, "status": "proposed"}, None, NONE_OPEN),
+        (None, {"status": "acepted", "start": None}, ("cycle", "cycle 20-a is unreadable"), NOT_READ),
         (None, {"status": "acepted"}, ("cycle", "cycle 20-a has a status nstack does not know"), NOT_READ),
         (None, {"end": "no", "status": "closed"}, ("past cycles", "cycle 20-a is unreadable"), NONE_OPEN),
         ("21-c", {}, ("cycle", "cycle 21-c is not in the plan"), NOT_READ),
         ("../x", {}, ("cycle", "cycle ../x is not in the plan"), NOT_READ),
     ],
-    ids=["none open", "broken", "no date", "front matter unreadable", "proposed with no date", "a status misspelt", "broken past", "not listed", "a path"],
+    ids=["none open", "broken", "no date", "front matter unreadable", "proposed with no date", "a status misspelt and no date", "a status misspelt", "broken past", "not listed", "a path"],
 )
 def test_a_cycle_that_cannot_be_shown_is_said_for_what_it_is(acme: Acme, current, cycle, said, words) -> None:
     acme.plan["cycle"] = current and {"name": current}
@@ -384,6 +386,8 @@ def test_no_file_of_the_project_is_run_to_read_its_plan(tmp_path: Path) -> None:
 )
 def test_the_work_of_a_cycle_begins_once_it_is_accepted_and_the_one_before_ended(acme, accepted, ended, state) -> None:
     acme.plan["cycles"] = [_cycle(accepted_on=accepted), _cycle("19-old", status="closed", ended_on=ended)]
+    if accepted:
+        acme.since = max(date.fromisoformat(day) for day in (accepted, ended or accepted))
     acme.open = [PullRequest(9, "zoe", False, ("D2",), datetime(2026, 1, 2, 12, tzinfo=UTC), None)]
     assert acme.read(READ_AT.replace(tzinfo=UTC)).deliverables[1].state == state
 
@@ -399,3 +403,13 @@ def test_a_broken_cycle_file_is_said_once_when_the_default_branch_has_it_whole(a
     acme.plan["cycle"], acme.plan["cycles"] = None, [_cycle("20-a", status=None, start=None)]
     acme.plan["holds"]["cycle"] = "20-a"
     assert acme.unread("cycle") == ["cycle 20-a is unreadable"]
+    acme.plan["holds"]["cycle"] = "21-b"  # another file than the broken one: both are said
+    assert acme.unread("cycle") == ["cycle 21-b is open on the default branch, not in this checkout", "cycle 20-a is unreadable"]
+
+
+@pytest.mark.parametrize(("since", "state"), [("2026-01-02T09:00:00Z", State.REVIEW), ("2026-01-03T09:00:00Z", State.PROGRESS)])
+def test_a_pull_request_opened_under_the_hold_is_the_cycle_s_even_before_its_start(acme, since, state) -> None:
+    acme.hold("D2", "held", "zoe")
+    acme.plan["holds"]["deliverables"][-1]["since"] = since
+    acme.open = [PullRequest(9, "zoe", False, ("D2",), datetime(2026, 1, 2, 12, tzinfo=UTC), None)]
+    assert acme.read(READ_AT.replace(tzinfo=UTC)).deliverables[1].state == state

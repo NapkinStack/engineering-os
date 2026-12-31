@@ -45,6 +45,7 @@ def _flow(monkeypatch, tmp_path, cycle=None, past=(), forge=None, merged=None):
         read_module, "read_records", lambda root: Records(None, {}, (Unread("check records", "none"),))
     )
     monkeypatch.setattr(read_module, "_current", lambda cycles, name: cycle)
+    monkeypatch.setattr(read_module, "_first_day", lambda cycle, cycles: cycle.start)
     monkeypatch.setattr(read_module, "_past", lambda cycles: past)
     monkeypatch.setattr(read_module, "read_forge", lambda root, since: forge)
     answer = ask_forge(tmp_path, Plan(None, (), None, None, True, ()))

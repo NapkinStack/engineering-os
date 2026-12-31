@@ -221,7 +221,7 @@ def _what_is_unread(entry: Any, current: str | None) -> str | None:
         return "cycle"
     if status == "proposed":
         return None
-    return "cycle" if current is None and name is not None and status is None else "past cycles"
+    return "cycle" if current is None and name is not None and status not in STATUSES else "past cycles"
 
 
 def _cycle_name(entry: Any) -> str | None:

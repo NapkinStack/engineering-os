@@ -145,11 +145,17 @@ def _of_the_cycle(
     prs: tuple[PullRequest, ...] | None, first: date, holds: tuple[Hold, ...] | None, zone: tzinfo | None
 ) -> tuple[PullRequest, ...] | None:
     """The pull requests of the cycle whose work could begin on `first`. An identifier may serve in several
-    cycles: one opened before that day names another's, unless a hold of this one names it as a merge."""
+    cycles: one opened before that day names another's, unless a hold of this one names it as a merge, or had begun when it was opened."""
     if prs is None:
         return None
     merges = {number for hold in holds or () for number in hold.merges or ()}
-    return tuple(item for item in prs if item.number in merges or item.opened_at.astimezone(zone).date() >= first)
+    since = {hold.id: hold.since.astimezone(zone).date() for hold in holds or () if hold.since}
+
+    def ours(item: PullRequest) -> bool:
+        opened = item.opened_at.astimezone(zone).date()
+        return item.number in merges or opened >= min([first, *(since[i] for i in item.deliverables if i in since)])
+
+    return tuple(item for item in prs if ours(item))
 
 
 def _hold_facts(hold: Hold | None) -> tuple[bool | None, bool | None]:
@@ -255,7 +261,7 @@ def ask_forge(root: Path, plan: Plan | None) -> ForgeAnswer:
         return ForgeAnswer()
     cycle = _current(plan.cycles, plan.cycle)
     if cycle is not None:
-        forge = read_forge(root, cycle.start)
+        forge = read_forge(root, _first_day(cycle, plan.cycles))
         return ForgeAnswer(forge, forge.merged, tuple(item for item in forge.unread if item.what == MERGED))
     past = _past(plan.cycles)
     if not past:
