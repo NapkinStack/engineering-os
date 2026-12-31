@@ -15,17 +15,18 @@ from pathlib import Path
 from napkinstack.fitness.manifests import CODE_SPAN, MODULE_DIRS, find_manifests, unfilled
 
 FOLDERS = ("docs/adr", "docs/pdr")
-RECORD = re.compile(r"\d{4}-.+\.md")
-NAMES = r"status|scope|modules affected"
+RECORD = re.compile(r"(?:[ap]dr[-_ ]?)?\d{1,4}[-_. ].+\.md", re.I)
+NAMES = r"status|superseded by|scope|modules affected"
 FIELD = re.compile(rf"\s*(?:[-*+]\s+)?[*_]*(?P<name>{NAMES})[*_]*\s*:[*_]*(?P<value>.*)", re.I)
 HEADING = re.compile(rf"#+\s+(?P<name>{NAMES})\s*#*", re.I)
 ENDS = re.compile(r"\s*$|\s?(?:[-*+]\s|#|>|---|[*_]*\w[\w ]*[*_]*\s*:)")  # a line that no longer continues a field's value
 BULLET = re.compile(r"^\s*[-*+]\s+", re.M)
 SPAN = re.compile(r"`([^`]+)`")
 COMMENT = re.compile(r"<!--.*?-->", re.S)
-PROJECT = re.compile(r"(?:the )?(?:whole |entire )?project(?=[\s.,;:(]|$)(?!\s+modules?\b)", re.I)
-OVER = re.compile(r"\b(?:superseded|replaced by|abandoned|deprecated|withdrawn|revoked)\b", re.I)
-NOT_IN_FORCE = re.compile(r"(?:proposed|draft|superseded|replaced|abandoned|rejected|deprecated|withdrawn|revoked)\b", re.I)
+PROJECT = re.compile(r"(?:the )?(?:whole |entire )?project(?:-wide)?(?=[\s.,;:(]|$)(?!\s+modules?\b)|all (?:the )?modules\b", re.I)
+NOT_IN_FORCE = re.compile(r"(?:proposed|draft|superseded|superceded|replaced|abandoned|rejected|deprecated|withdrawn|revoked|obsolete)\b", re.I)
+OVER = re.compile(NOT_IN_FORCE.pattern.replace("proposed|draft|", r"\b(?:retired|no longer)\b|\b"), re.I)  # beside "Accepted": of it, or of another?
+EXCEPT = re.compile(r"\b(?:not|except|excluding|excluded|without|but|aside|outside)\b", re.I)
 SHOWN = 5  # the project-wide decisions a claim names one by one; beyond, the command that lists them
 
 
@@ -46,7 +47,8 @@ class Decision:
 
 
 def _same(name: str, folder: str) -> bool:
-    return name == folder or ("/" not in name or "/" not in folder) and name.split("/")[-1] == folder.split("/")[-1]
+    name = name.casefold()
+    return name == folder.casefold() or ("/" not in name or "/" not in folder) and name.split("/")[-1] == folder.casefold().split("/")[-1]
 
 
 def _one_line(text: str) -> str:
@@ -65,8 +67,10 @@ def _fields(text: str) -> dict[str, str]:
                     break
                 value.append(more)
         elif field := HEADING.fullmatch(line.rstrip()):
-            rest = "\n".join(lines[at + 1:]).lstrip("\n")
-            value = [] if rest.startswith("#") else re.split(r"\n\s*\n|\n#", rest, maxsplit=1)[:1]
+            if field["name"].casefold() != "status" and {"scope", "modules affected"} & set(found):
+                continue  # the header said it: this section is the record's prose
+            end = next((n for n in range(at + 1, len(lines)) if lines[n].startswith("#")), len(lines))
+            value = lines[at + 1:end]
         else:
             continue
         found.setdefault(field["name"].casefold(), "\n".join(value))  # the first of a name is the record's
@@ -81,8 +85,17 @@ def _scope(value: str, known: list[str]) -> tuple[tuple[str, ...], bool, str]:
     whole = PROJECT.match(bare) is not None and not any(_same("project", folder) for folder in known)
     if whole and not re.match(r"\s*(?:,|and\b)", bare[PROJECT.match(bare).end():]):
         return (), True, ""  # what follows is its team's comment
-    names = SPAN.findall(said) or re.split(r"[,;&]|\band\b|\bor\b", bare)
-    names = [re.sub(r"^(?:the )?modules?\b:?\s*|\s+modules?$", "", name.strip(" ."), flags=re.I).strip("/ ") for name in names]
+    if not whole and EXCEPT.search(said):
+        return (), False, "its scope may name an exception"
+    names, spans = [], bool(SPAN.search(said))
+    plain = re.sub(r"\[([^\]]*)\](?:\([^)]*\))?|\([^()`]*\)", r"\1", said)  # a link's text; a comment in brackets
+    for part in re.split(r"[,;&]|\band\b|\bor\b", plain):
+        name = re.sub(r"^(?:the )?modules?\b:?\s*|\s+modules?$", "", part.strip(" .*\"'"), flags=re.I).split(":")[0].strip(" /")
+        if SPAN.search(part):
+            names += SPAN.findall(part)
+        elif not spans or " " not in name:
+            names.append(name)  # beside names written as code, a phrase is a comment
+    names = [name.strip("/ ") for name in names]
     names = [name for name in dict.fromkeys(names) if name and not (whole and PROJECT.fullmatch(name))]
     strange = [name for name in names if not any(_same(name, folder) for folder in known)]
     if whole:
@@ -93,7 +106,7 @@ def _scope(value: str, known: list[str]) -> tuple[tuple[str, ...], bool, str]:
 
 
 def _read(path: str, text: str | None, known: list[str]) -> Decision | None:
-    """The record when it is accepted, or when nobody can tell; None when it is not in force."""
+    """The record when it is accepted, or when its words leave a doubt; None when it is not in force."""
     if text is None:
         return Decision(path, Path(path).stem, unread="it cannot be read")
     text = COMMENT.sub("", text.removeprefix("\ufeff"))
@@ -101,10 +114,14 @@ def _read(path: str, text: str | None, known: list[str]) -> Decision | None:
     title = _one_line(title[1]) if title else Path(path).stem
     fields = _fields(text)
     status = _one_line(fields.get("status", "")).strip(" *_`\"'")
-    if NOT_IN_FORCE.match(status) or re.match(r"accepted\b", status, re.I) and OVER.search(status):
-        return None
-    if not re.match(r"accepted\b", status, re.I) or "|" in status:
-        return Decision(path, title, unread="its status is none of the form's" if status else "it says no status")
+    is_accepted = re.match(r"accepted\b", status, re.I)
+    if NOT_IN_FORCE.match(status) and ("|" in status or not re.match(r"(?:proposed|draft)\b.*\baccepted\b", status, re.I)):
+        return None  # the form's own line lists every status
+    by = _one_line(fields.get("superseded by", "")).strip(" *_`.-—").casefold()
+    if is_accepted and (OVER.search(status) or by not in ("", "none", "n/a") and not unfilled(by)):
+        return Decision(path, title, unread="its status may say it is no longer in force")
+    if not is_accepted or "|" in status:
+        return Decision(path, title, unread="its status is not plain" if status else "it says no status")
     return Decision(path, title, *_scope(fields.get("scope") or fields.get("modules affected", ""), known))
 
 
@@ -149,7 +166,7 @@ def governing(root: Path, module: str, ref: str | None = None) -> list[str]:
     if whole and len(whole) <= SHOWN:
         lines += ["Accepted decisions that cover the whole project:", *(one.line() for one in whole)]
     left = ([f"{len(whole)} accepted decisions cover the whole project"] if len(whole) > SHOWN else []) + (
-        [f"{len(unread)} decision{'s' if len(unread) > 1 else ''} cannot be tied to a module"] if unread else [])
+        [f"{len(unread)} decision{'s' if len(unread) > 1 else ''} {'have' if len(unread) > 1 else 'has'} an unclear status or scope"] if unread else [])
     if left:  # with no name: the module may not be created yet
         lines.append(f"{' and '.join(left)}: nstack modules --docs lists them.")
     return lines
@@ -183,7 +200,7 @@ def show(root: Path, module: str | None = None) -> int:
         own = [one for one in every if one.about(folder)]
         print("\n".join(one.line() for one in own) if own else "  no accepted decision about it alone")
     for heading, some in (("Whole project", [one.line() for one in every if one.project]),
-                          ("Not tied to a module, or in part only", [f"{one.line()}: {one.unread}" for one in every if one.unread])):
+                          ("Status or scope unclear, to read yourself", [f"{one.line()}: {one.unread}" for one in every if one.unread])):
         if some:
             print(f"\n{heading}:\n" + "\n".join(some))
     if any(one.unread for one in every):

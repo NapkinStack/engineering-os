@@ -36,7 +36,7 @@ def root(tmp_path):
     ("modules `billing`, `orders`", ("billing", "orders"), False, False),
     ("modules billing and orders", ("billing", "orders"), False, False),
     ("module `billing`,\n  `orders`", ("billing", "orders"), False, False),
-    ("`modules/billing/`", ("billing",), False, False),
+    ("`modules/billing/`", ("modules/billing",), False, False),
     ("module `billing`, `biling`", ("billing", "biling"), False, True),
     ("how invoices are numbered", ("how invoices are numbered",), False, True),
     ("", (), False, True),
@@ -44,6 +44,16 @@ def root(tmp_path):
     ("`project`", (), True, False),
     ("**project**", (), True, False),
     ("project — the engine, its `billing` module aside", (), True, False),
+    ("project-wide", (), True, False),
+    ("all modules", (), True, False),
+    ("`billing`, orders", ("billing", "orders"), False, False),
+    ("`billing`,\n  orders: carts only", ("billing", "orders"), False, False),
+    ("`billing`, the invoices of a month", ("billing",), False, False),
+    ("billing (invoices, credits)", ("billing",), False, False),
+    ("[billing, orders]", ("billing", "orders"), False, False),
+    ("[billing](../../modules/billing)", ("billing",), False, False),
+    ("`orders`, not `billing`", (), False, True),
+    ("Billing", ("Billing",), False, False),
     ("project-x, billing", ("project-x", "billing"), False, True),
     ("project module `billing`", ("billing",), False, False),
     ("a project of the billing team", ("a project of the billing team",), False, True),
@@ -63,7 +73,6 @@ def test_a_scope_is_read_and_what_is_not_is_said(root, scope, names, project, un
 
 def test_only_accepted_records_govern(root):
     for number, status in enumerate(("Accepted (2026-01-05)", "Proposed", "Superseded by ADR-0009", "Abandoned",
-                                     "Accepted, superseded by ADR-0002", "Accepted then superseded by ADR-0002",
                                      "Proposed | Accepted | Superseded by ADR-YYYY | Abandoned"), 1):
         record(root, f"adr/000{number}-x.md", "module `billing`", status)
     record(root, "adr/README.md", "project")
@@ -73,6 +82,45 @@ def test_only_accepted_records_govern(root):
 def test_a_replacing_decision_governs(root):
     record(root, "adr/0002-x.md", "module `billing`", "Accepted, supersedes ADR-0001")
     assert [one.unread for one in decisions.accepted(root)] == [""]
+
+
+@pytest.mark.parametrize("status", [
+    "Accepted, superseded by ADR-0002", "Accepted, later rejected", "Accepted, then replaced with ADR-0002",
+    "Accepted (replaces the deprecated ADR-0001)", "Accepted, obsolete since 2026", "Accepted, no longer applied",
+    "Accepted\n- **Superseded by**: ADR-0002", "Proposed 2026-01-05, accepted 2026-01-09",
+])
+def test_a_status_that_leaves_a_doubt_is_listed_and_never_said_to_govern(root, status):
+    record(root, "adr/0001-x.md", "`billing`", status)
+    (said,) = decisions.governing(root, "billing")
+    assert "1 decision has an unclear status or scope: nstack modules --docs lists them" in said
+
+
+def test_a_status_section_is_read_to_its_end_and_the_header_s_scope_wins(root):
+    (root / "docs/adr").mkdir(parents=True)
+    for number, text in enumerate(("## Status\n\nAccepted\n\nSuperseded by [2](0002.md)\n\n## Scope\n\n`billing`\n",
+                                   "- **Status**: Accepted\n- **Superseded by**: none\n- **Modules affected**: `billing`\n\n## Scope\n\nProject invoices only\n",
+                                   "## Status\n\nAccepted\n\n## Scope\n\n* billing\n\n* orders\n",
+                                   "- **Status**: Accepted\n- **Scope**: `billing`\n- **Scope**: `orders`\n"), 1):
+        (root / f"docs/adr/000{number}-x.md").write_text(f"# T\n\n{text}", encoding="utf-8")
+    first, second, third, fourth = decisions.accepted(root)
+    assert first.unread and not first.names
+    assert (second.names, second.project, second.unread) == (("billing",), False, "")
+    assert (third.names, third.unread) == (("billing", "orders"), "")
+    assert fourth.names == ("billing",)
+
+
+@pytest.mark.parametrize("name", ["ADR-0002-x.md", "002-x.md", "0003_x.md"])
+def test_a_record_named_another_usual_way_is_read(root, name):
+    record(root, f"adr/{name}", "`billing`")
+    assert decisions.governing(root, "billing")
+
+
+def test_a_module_named_project_and_a_record_naming_both(root):
+    record(root, "adr/0001-x.md", "project, `billing`")
+    assert "\n".join(decisions.governing(root, "billing")).count("0001-x") == 1
+    module(root, "project")
+    record(root, "adr/0002-x.md", "`project`")
+    assert (decisions.accepted(root)[1].names, decisions.accepted(root)[1].project) == (("project",), False)
 
 
 @pytest.mark.parametrize("text", [
@@ -106,10 +154,10 @@ def test_a_record_nobody_can_read_is_listed_never_dropped_and_never_a_failure(ro
     monkeypatch.setattr(type(root), "read_text", refused)
     assert decisions.show(root) == 0
     out = capsys.readouterr().out
-    for number, why in ((1, "its status is none"), (2, "it says no status"), (3, "it says no status"), (4, "it cannot be read"),
-                        (5, "its status is none")):
+    for number, why in ((1, "its status is not plain"), (2, "it says no status"), (3, "it says no status"), (4, "it cannot be read"),
+                        (5, "its status is not plain")):
         assert any(f"000{number}-x.md" in line and why in line for line in out.splitlines()), out
-    assert "5 decisions cannot be tied" in "\n".join(decisions.governing(root, "billing"))
+    assert "5 decisions have an unclear" in "\n".join(decisions.governing(root, "billing"))
 
 
 def test_two_modules_of_one_name_are_both_shown_and_a_folder_names_one(root, capsys):
@@ -140,7 +188,7 @@ def test_beyond_a_few_project_wide_decisions_the_command_lists_them(root):
     record(root, f"adr/000{decisions.SHOWN + 1}-x.md", "project")
     record(root, "adr/0009-odd.md", "elsewhere")
     said = "\n".join(decisions.governing(root, "billing"))
-    assert "6 accepted decisions cover the whole project and 1 decision cannot be tied" in said, said
+    assert "6 accepted decisions cover the whole project and 1 decision has an unclear" in said, said
     assert "nstack modules --docs lists them" in said and "0001-x" not in said, said
 
 
@@ -168,7 +216,7 @@ def test_a_new_module_is_told_the_project_s_decisions(root, capsys):
 
 
 def publish(folder) -> None:
-    git(folder, "add", "docs")
+    git(folder, "add", "docs", "modules")
     git(folder, "commit", "-q", "-m", "a decision")
     git(folder, "push", "-q", "origin", "HEAD:main")
 
@@ -179,13 +227,15 @@ def test_a_first_claim_shows_the_decisions_of_the_branch_it_starts_from(shared, 
     name = next(item["module"] for item in data["deliverables"] if item["id"] == "D1")
     record(bob, "adr/0001-cents.md", f"module `{name}`")
     record(bob, "adr/0002-odd.md", "elsewhere")
+    module(bob, "ledger")
+    record(bob, "adr/0004-ledger.md", "`ledger`")  # a module the checkout behind does not have
     publish(bob)
     record(alice, "adr/0003-mine.md", "project")  # in no commit: nobody accepted it
     for _ in ("first", "renewed: a session restarted reads them again"):
         assert hold.claim(alice, "D1", session="s", person="@alice") == 0
         out = capsys.readouterr().out
         assert f"Accepted decisions about {name}, which govern a change to it:\n  docs/adr/0001-cents.md — Keep it" in out, out
-        assert "0003-mine" not in out and "1 decision cannot be tied to a module: nstack modules --docs lists" in out, out
+        assert "0003-mine" not in out and "1 decision has an unclear status or scope: nstack modules --docs lists" in out, out
     assert not (alice / "modules" / name).exists()
     assert hold.claim(alice, "#7", session="s", person="@alice") == 0
     assert "nstack modules --docs <module>" in capsys.readouterr().out
