@@ -420,8 +420,8 @@ version pushed keeps its paths: notes are history, and rewriting them rewrites t
 FAIL line, `nstack attest` shows the last lines a module's own command wrote before it exited — a
 test runner's summary names the test that failed — and the path of the check's whole output, in
 the clone's git folder (`.git/nstack/attest/<commit>-<check>.log`, a worktree's own git folder in a
-worktree), never in the tree and never pushed. A test that fails once and passes again is named there: quarantine it by that name
-(`.nstack/playbooks/tests.md`).
+worktree), never in the tree and never pushed. A test that fails once and passes again is named there; what a first and a second flake ask is in
+`.nstack/playbooks/tests.md` §5.
 
 ### Agents and approval
 

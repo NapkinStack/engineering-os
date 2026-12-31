@@ -11,7 +11,7 @@ round: 1
 
 > The framework's words: `.nstack/handbook/glossary.md`.
 
-> Started by the engine's `discover` command, run by your agent (`.nstack/playbooks/discovery.md`).
+> Started by `nstack discover`, run by your agent (`.nstack/playbooks/discovery.md`).
 > One document, a decision at the end of each round.
 
 ## 1. Intake

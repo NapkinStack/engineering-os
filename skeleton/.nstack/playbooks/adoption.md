@@ -164,7 +164,8 @@ Each module of the cut, on the local `main`, **before its first push**: a pull r
 would flatten the history the import brings, so `nstack adopt import` refuses once the project
 has a remote branch.
 
-`nstack adopt import <name> --from <folder> --owner <team> --criticality <value>` brings the
+`nstack adopt import <name> --from <folder> --owner <team> --criticality <value>` — with
+`--user-facing` when a user sees the module: its test sheets depend on it — brings the
 module's code into `modules/<name>/`, **unchanged**, with its **history** — rewritten by
 `git filter-repo` from a clone, so every file keeps its log (`git log --follow`) — or, with no
 history, as one commit naming the source and `read_at`; a module the cut keeps in another of

@@ -212,7 +212,7 @@ value of the whole suite.
 
 ```mermaid
 flowchart TD
-    A["Flaky test detected"] --> B["Isolate it: quarantine,<br/>do not delete"]
+    A["Flaky test detected"] --> B["First flake: name it.<br/>Second within 30 days, not fixed at once:<br/>quarantine it, do not delete it"]
     B --> C{"Cause?"}
     C -->|"Real time"| D1["Inject the clock"]
     C -->|"Execution order"| D2["Isolate state between tests"]
@@ -221,7 +221,7 @@ flowchart TD
     C -->|"Shared state"| D5["Reset for every test"]
     C -->|"Undetermined"| E["The test proves nothing:<br/>rewrite it or delete it"]
 
-    D1 --> F["Out of quarantine"]
+    D1 --> F["Fixed, and out of quarantine<br/>if it was in it"]
     D2 --> F
     D3 --> F
     D4 --> F
