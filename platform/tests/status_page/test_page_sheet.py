@@ -1,4 +1,4 @@
-"""What is true of the whole sheet however it is written; how the page looks: `test_page_look.py`."""
+"""What is true of the whole sheet however it is written; how the page looks: `test_browser_look.py`."""
 
 import re
 

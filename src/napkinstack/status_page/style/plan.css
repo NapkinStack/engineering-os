@@ -225,7 +225,7 @@ details > .more > ul { margin: var(--space-1) 0 0; max-width: 75ch; }
 /* The lots a block of Plan names are links in a sentence, which wraps: the
    padding makes the target, the margin gives its width back to the sentence. */
 .plan-lot > .is { white-space: normal; }
-.plan-lot > p a { display: inline; min-height: 0; padding: var(--space-1) var(--space-2); margin-inline: calc(-1 * var(--space-2)); }
+.plan-lot > p a { display: inline; min-height: 0; padding: calc(var(--space-1) + 1px) var(--space-2); margin-inline: calc(-1 * var(--space-2)); } /* 24 px high once the font gives 14 */
 
 /* The side panel: the whole screen, then 540px at the right from 760px. Its two
    boxes cover it, so a click that reaches the dialog itself is on the veil. */

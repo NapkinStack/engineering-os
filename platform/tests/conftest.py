@@ -15,6 +15,7 @@ import pytest
 # from it); the engine reads the clock at each call. A run crossing midnight had them a day apart:
 # seven tests of test_plan.py failed for a date, never for a rule.
 RUN_DAY = datetime.date.today()
+BROWSER = os.environ.get("PAGE_BROWSER")
 
 
 class _RunDay(datetime.date):
@@ -72,3 +73,48 @@ def _outside_agent_session(monkeypatch):
         monkeypatch.delenv(key)
     if "PATH" in outside:
         monkeypatch.setenv("PATH", outside["PATH"])
+
+
+@pytest.fixture(scope="session")
+def browser():
+    """The real browser of the page's tests, `status_page/test_browser*.py`, skipped unless PAGE_BROWSER names one:
+
+        uv run --group browser playwright install --only-shell chromium
+        PAGE_BROWSER=chromium uv run --group browser pytest platform/tests/status_page -k browser
+
+    or `firefox`, without `--only-shell`. Once named, a browser that does not start fails them: the job that
+    runs them (.github/workflows/status-page.yml) is never green for having run none (D456)."""
+    if not BROWSER:
+        pytest.skip("PAGE_BROWSER names no browser")
+    from playwright.sync_api import sync_playwright
+
+    with sync_playwright() as playwright:
+        yield getattr(playwright, BROWSER).launch()
+
+
+@pytest.fixture
+def opened(browser, address):
+    """Opens the page in a context of its own; no test may leave a script error."""
+    contexts, errors = [], []
+
+    def said(message):
+        # Playwright's own Firefox script warns about itself on a slow start.
+        if "chrome://juggler" not in message.text:
+            errors.append(message.text)
+
+    def opened(anchor="", page=address, init="", **options):
+        context = browser.new_context(**{"color_scheme": "light", **options})
+        context.set_default_timeout(5000)  # a broken page fails in seconds, not in 30 each
+        contexts.append(context)
+        if init:
+            context.add_init_script(init)
+        tab = context.new_page()
+        tab.on("pageerror", lambda error: errors.append(str(error)))
+        tab.on("console", said)
+        tab.goto(page + anchor)
+        return tab
+
+    yield opened
+    for context in contexts:
+        context.close()
+    assert not errors

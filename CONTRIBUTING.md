@@ -28,6 +28,16 @@ uv run bash platform/tests/run.sh             # the oracle, on a committed tree
 uv run --project . nstack fitness --root <your-project>   # your project, judged by your fix
 ```
 
+The oracle skips the status page's browser tests. After a change to the page, run them too:
+
+```bash
+uv run --group browser playwright install --only-shell chromium   # once
+FONTCONFIG_FILE="$PWD/platform/tests/status_page/one_font.conf" PAGE_BROWSER=chromium \
+  uv run --group browser pytest platform/tests/status_page -k browser
+```
+
+Some lengths follow the font: `FONTCONFIG_FILE` gives the tests the one CI uses, Liberation Sans, on Linux.
+
 - **One defect, one pull request**, from a fork if you cannot push here. Its description
   follows the template; the output obtained on your project is its best evidence.
 - **No link into your assistant's session**, in a file, a commit message or a description: it names
