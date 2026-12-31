@@ -543,6 +543,9 @@ def _call(forge: tuple[str, str, str], method: str, path: str, body: dict | None
     if body is not None:
         headers["Content-Type"] = "application/json"
     data = json.dumps(body).encode() if body is not None else None
+    malformed = "the token or GITHUB_API_URL is malformed"
+    if not re.match(r"https?://", api, re.I):  # a token pasted there would be named as the scheme
+        raise Refused(malformed)
     try:
         request = urllib.request.Request(f"{api}/repos/{repo}{path}", method=method, headers=headers, data=data)
         with urllib.request.urlopen(request, timeout=10) as answer:
@@ -550,11 +553,11 @@ def _call(forge: tuple[str, str, str], method: str, path: str, body: dict | None
     except urllib.error.HTTPError as error:
         try:
             reason = json.loads(error.read() or b"{}").get("message")
-        except (ValueError, AttributeError, OSError):
+        except Exception:  # a cut body, or one that is not JSON: the status alone is said
             reason = None
         raise Refused(f"HTTP {error.code}" + (f": {reason}" if reason else f": {error.reason}")) from None
     except (ValueError, http.client.InvalidURL):
-        raise Refused("the token or GITHUB_API_URL is malformed") from None
+        raise Refused(malformed) from None
     except Exception as error:  # the network, a cut answer: never past the hold
         raise Refused(str(error) or type(error).__name__) from None
     try:

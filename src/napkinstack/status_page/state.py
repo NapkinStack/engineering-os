@@ -1,8 +1,8 @@
 """The state of each deliverable and lot, the counts and the order: from plain facts, reading nothing.
 
 A fact that could not be read is `None`, and a state that depends on it is `unknown`, never free.
-Pull requests are the exception: a forge is optional, so without one the hold decides between
-progress and free, and the page says beside it that pull requests were not read.
+Pull requests are the exception: a forge is optional, so without one, or when it could not be
+read, the hold decides between progress and free, and the page says beside it that pull requests were not read.
 """
 
 from __future__ import annotations

@@ -106,7 +106,9 @@ def test_an_issue_the_board_did_not_make_is_never_a_deliverable_s(forge, root):
 
 
 @pytest.mark.parametrize(("milestone", "cycle"), [
-    ({"description": "Goal\n<!-- nstack:cycle 03 -->"}, 3), ({"description": "A person's own"}, None), ({"description": None}, None), (None, None)])
+    ({"description": "Goal\n<!-- nstack:cycle 03 -->"}, 3), ({"description": "A person's own"}, None),
+    ({"description": "<!-- nstack:deliverable 3 -->"}, None), ({"description": "<!-- nstack:cycle x -->"}, None),
+    pytest.param({"description": f"<!-- nstack:cycle {'9' * 5000} -->"}, None, id="too long"), ({"description": None}, None), (None, None)])
 def test_an_issue_says_the_cycle_its_milestone_names(forge, root, milestone, cycle):
     """Many projects restart their identifiers at D1 each cycle: D1 alone does not say whose issue it is."""
     forge.said = {"issues": [_issue(3, "<!-- nstack:deliverable D1 -->", milestone=milestone)]}
@@ -165,7 +167,7 @@ def test_a_refusal_costs_its_own_part_alone(forge, root, kind, what):
 
 @pytest.mark.parametrize(("name", "value"), [
     ("GH_TOKEN", "t0ken\r"), ("GH_TOKEN", "t0ken\u2026"), ("GITHUB_API_URL", "https://ada:p4ss@forge.invalid:p4ss"),
-    ("GITHUB_API_URL", "p4ss"), ("GITHUB_API_URL", "https://ada:p4ss@forge.invalid/a b")])
+    ("GITHUB_API_URL", "p4ss"), ("GITHUB_API_URL", "p4ss://forge.invalid"), ("GITHUB_API_URL", "https://ada:p4ss@forge.invalid/a b")])
 def test_a_malformed_token_or_address_is_said_without_its_text(forge, root, monkeypatch, name, value):
     monkeypatch.setenv(name, value)
     result = read_forge(root, SINCE)
@@ -173,7 +175,7 @@ def test_a_malformed_token_or_address_is_said_without_its_text(forge, root, monk
     assert len(result.unread) == 3
 
 
-@pytest.mark.parametrize("bad", [b"{not json", b"{}", b"42", b"null", b"[null, 1]", b"\xff"])
+@pytest.mark.parametrize("bad", [b"{not json", b"{}", b"42", b"null", b"[null, 1]", b"\xff", pytest.param(b"[" * 200_000, id="nested")])
 def test_an_answer_that_is_no_list_is_not_read_as_nothing(forge, root, bad):
     forge.said = {"issues": bad}
     result = read_forge(root, SINCE)
@@ -204,6 +206,22 @@ def test_an_issue_of_another_shape_refuses_the_issues_alone(forge, root, fields)
     forge.said = {"issues": [{**_issue(3, "<!-- nstack:deliverable D1 -->"), **fields}]}
     result = read_forge(root, SINCE)
     assert result.issues is None and result.open == () and [item.what for item in result.unread] == [ISSUES]
+
+
+@pytest.mark.parametrize("body", [b"cut", pytest.param(b"[" * 200_000, id="nested")])
+def test_a_refusal_with_a_broken_body_costs_its_own_part_alone(forge, root, monkeypatch, body):
+    """The body a refusal announces and does not send whole, or one nested past reading."""
+    send = _Forge.end_headers
+
+    def longer(self):
+        if self.path.split("?")[0].endswith("/issues"):
+            self.send_header("Content-Length", str(len(body) + (10 if body == b"cut" else 0)))
+        send(self)
+
+    monkeypatch.setattr(_Forge, "end_headers", longer)
+    forge.said, forge.status = {"issues": body}, {"issues": 403}
+    result = read_forge(root, SINCE)
+    assert result.issues is None and result.open == () and result.unread[0].reason.startswith("HTTP 403")
 
 
 def test_an_issue_with_no_body_field_refuses_the_issues(forge, root):

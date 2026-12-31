@@ -40,8 +40,9 @@ class Plan:
 _USER_INFO = re.compile(r"//\S*@")
 # An absolute path of this machine, or a file:// address: to the closing quote or bracket when it
 # follows an opening one, else to the next space. Never a part of a web address or a relative path.
-_START = r"(?:file://|~(?=/)|[A-Za-z]:(?=[/\\]))?[/\\]"
-_LOCAL_PATH = re.compile(rf"""(?<=['"(]){_START}[^'"()\n]+(?=['")])|(?<![\w/\\:.~@-]){_START}[^\s'"()]*[^\s'"().,:;]""")
+# Known limit: a path with a space, neither quoted nor in brackets, is cut at the space.
+_START = r"(?:file:(?://[^/\s]*)?(?=/)|~(?=/)|[A-Za-z]:(?=[/\\]))?[/\\]"
+_LOCAL_PATH = re.compile(rf"""(?<=['"(]){_START}[^'"()\n]+(?=['")])|(?<![\w/\\:.~@*}}>\])-]){_START}[^\s'"()]*[^\s'"().,:;]""")
 
 
 def shareable(text: str) -> str:

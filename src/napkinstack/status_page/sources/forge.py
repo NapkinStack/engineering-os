@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import re
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date, datetime, time
@@ -106,7 +107,7 @@ def _cycle(entry: dict[str, Any]) -> int | None:
     if not isinstance(milestone, dict) or not (text is None or isinstance(text, str)):
         raise _Bad("field milestone is not an object with a description")
     found = board.MARKER.search(text or "")
-    return int(found[2]) if found and found[1] == "cycle" and found[2].isdecimal() else None
+    return int(found[2]) if found and found[1] == "cycle" and re.fullmatch("[0-9]{1,9}", found[2]) else None
 
 
 def _checked_issue(entry: dict[str, Any]) -> dict[str, Any]:
