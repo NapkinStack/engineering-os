@@ -1310,12 +1310,8 @@ def recorded_rows(root: Path, fork: str, head: str, this: dict | None = None) ->
     found = []
     for commit in commits:
         shown = _git(root, "notes", f"--ref={attest.NOTES}", "show", commit)
-        for line in shown.stdout.splitlines() if shown.returncode == 0 else []:
-            try:
-                run = json.loads(line)
-            except json.JSONDecodeError:
-                continue
-            sheet = (run.get("sheet") if isinstance(run, dict) and run.get("record") == attest.RECORD
+        for run in attest.objects(shown.stdout if shown.returncode == 0 else ""):
+            sheet = (run.get("sheet") if run is not None and run.get("record") == attest.RECORD
                      and run.get("commit") == commit and same_pull(run.get("pull"), this or {}) else None)
             for ident, row in (sheet.items() if isinstance(sheet, dict) else []):
                 if isinstance(row, dict):

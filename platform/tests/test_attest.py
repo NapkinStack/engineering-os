@@ -20,7 +20,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-from napkinstack import attest, base_ref
+from napkinstack import attest, base_ref, pull_request
 
 ROOT = Path(__file__).resolve().parents[2]
 WORKFLOWS = sorted((ROOT / "skeleton/.github/workflows").glob("*.yml"))
@@ -1544,6 +1544,35 @@ def test_a_voided_record_is_never_kept_from_on_its_commit(tmp_path, monkeypatch,
     last = records(root, head)[-1]
     assert last["void"] == "two attests shared one build folder" and last["checks"] == []
     assert attest.run(root, "HEAD", None, "") == 0 and runs(root) == 2, "kept from a voided record"
+
+
+def test_a_line_separator_in_a_note_never_hides_a_run_or_its_void(tmp_path):
+    """JSON writes U+2028 and U+0085 as they are: only a newline ends a line of a note."""
+    root = tmp_path / "p"
+    root.mkdir()
+    first = project(root)
+    git(root, "commit", "-q", "--allow-empty", "-m", "work")
+    head = git(root, "rev-parse", "HEAD")
+    at = "2026-01-05T10:00:00+00:00"
+    run = {"record": attest.RECORD, "commit": head, "at": at, "sheet": {"S1": {"Verdict": "PASS"}},
+           "checks": [{"name": "Module checks", "steps": [{"output": "one\u2028two\x85three"}]}],
+           "evidence": [{"module": "alpha", "audit": {"flaky": ["test_x"]}}]}
+    void = {"record": attest.RECORD, "commit": head, "at": "2026-01-05T11:00:00+00:00", "checks": [],
+            "void": "a shared\u2028build folder", "voids": [at]}
+    since = attest.datetime.datetime(2026, 1, 1, tzinfo=attest.datetime.timezone.utc)
+
+    def note(*lines):
+        subprocess.run(["git", "notes", f"--ref={attest.NOTES}", "add", "-f", "-F", "-", head], cwd=root, check=True,
+                       input="".join(json.dumps(line, ensure_ascii=False) + "\n" for line in lines).encode(),
+                       env={**os.environ, **IDENTITY}, capture_output=True)
+
+    note(run)
+    assert attest.latest(root, head) == run
+    assert attest.flaky_by_commit(root, since) == {("alpha", "test_x"): {head}}
+    assert [row["#"] for _, _, row in pull_request.recorded_rows(root, first, head)] == ["S1"]
+    note(run, void)
+    assert attest.voided_runs(root, head) == {at}, "the void is not read: its run counts again"
+    assert attest.flaky_by_commit(root, since) == {}
 
 
 def test_a_check_kept_by_its_inputs_from_a_voided_commit_runs_again(counting):

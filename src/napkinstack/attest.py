@@ -37,12 +37,14 @@ import sys
 import tempfile
 import threading
 import urllib.request
+from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
 from napkinstack import provenance
 
 NOTES = "nstack/checks"
+FETCHED = "refs/notes/nstack-remote/checks"  # a remote's records, as last fetched, before they are merged
 RECORD = "attested-checks/v1"
 CONTEXT = "nstack / local checks"
 SHEET_CHECK = "Test sheet and cycle"
@@ -148,18 +150,24 @@ def unplaced(value, root: Path):
     return value
 
 
+def objects(note: str) -> Iterator[dict | None]:
+    """Each line of a note as the object it holds, None when it holds none: the one splitting of a note.
+    A line ends at a newline alone: an output or a void's reason may hold U+2028 or U+0085, written as they are."""
+    for line in note.split("\n"):
+        if not line.strip():
+            continue
+        try:
+            run = json.loads(line)
+        except (ValueError, RecursionError):
+            run = None
+        yield run if isinstance(run, dict) else None
+
+
 def _lines(root: Path, commit: str) -> list[dict]:
     """The runs and voids a commit's note holds, in no order: notes merge line by line, sorted."""
     shown = _git(root, "notes", f"--ref={NOTES}", "show", commit, check=False)
-    found = []
-    for line in shown.stdout.splitlines() if shown.returncode == 0 else []:
-        try:
-            run = json.loads(line)
-        except json.JSONDecodeError:
-            continue
-        if isinstance(run, dict) and run.get("record") == RECORD and run.get("commit") == commit:
-            found.append(run)
-    return found
+    return [run for run in objects(shown.stdout if shown.returncode == 0 else "")
+            if run is not None and run.get("record") == RECORD and run.get("commit") == commit]
 
 
 def voided_runs(root: Path, commit: str) -> set[str]:
@@ -199,14 +207,8 @@ def flaky_by_commit(root: Path, since: datetime.datetime) -> dict[tuple[str, str
             continue  # "<object> missing": no content follows
         size = int(parts[2])
         body, blobs = blobs[:size].decode("utf-8", errors="replace"), blobs[size + 1:]
-        runs = []
-        for line in body.splitlines():
-            try:
-                run = json.loads(line)
-            except json.JSONDecodeError:
-                continue
-            if isinstance(run, dict) and run.get("record") == RECORD and run.get("commit") == commit:
-                runs.append(run)
+        runs = [run for run in objects(body)
+                if run is not None and run.get("record") == RECORD and run.get("commit") == commit]
         gone = {str(at) for run in runs if run.get("void") and isinstance(run.get("voids"), list) for at in run["voids"]}
         for run in runs:
             try:
@@ -356,11 +358,10 @@ def read_remote(root: Path) -> tuple[str | None, str | None]:
         return remote, f"{remote} did not answer: {_why(listed.stderr)}"
     if not listed.stdout.strip():
         return remote, None  # read: the remote holds no record at all
-    theirs = f"refs/notes/nstack-remote/{NOTES.split('/')[-1]}"
-    got = git("fetch", "--quiet", remote, f"+refs/notes/{NOTES}:{theirs}")
+    got = git("fetch", "--quiet", remote, f"+refs/notes/{NOTES}:{FETCHED}")
     if got.returncode != 0:
         return remote, f"{remote}'s notes not fetched: {_why(got.stderr)}"
-    _git(root, "notes", f"--ref={NOTES}", "merge", "--quiet", "--strategy=cat_sort_uniq", theirs, check=False)
+    _git(root, "notes", f"--ref={NOTES}", "merge", "--quiet", "--strategy=cat_sort_uniq", FETCHED, check=False)
     return remote, None
 
 
@@ -619,9 +620,13 @@ BUDGET_STEP = "nstack pr-scope"  # by its signature: the one step that writes NS
 def _budget(path: Path) -> dict | None:
     """The review budget as `nstack pr-scope` wrote it (#831): four whole numbers, or nothing."""
     try:
-        said = json.loads(path.read_text(encoding="utf-8"))
+        return budget_of(json.loads(path.read_text(encoding="utf-8")))
     except (OSError, ValueError):
         return None  # another step, no file changed, or an engine of the project's own that says nothing
+
+
+def budget_of(said: object) -> dict | None:
+    """The four whole numbers of a review budget, from the step's file or a record's field; None for any other shape."""
     names = ("lines", "max_lines", "files", "max_files")
     if not isinstance(said, dict) or any(type(said.get(name)) is not int or said[name] < 0 for name in names):
         return None
