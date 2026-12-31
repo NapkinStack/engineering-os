@@ -23,6 +23,11 @@ def _pr(number: int, deliverable: str, draft: bool = False) -> PullRequest:
     return PullRequest(number, "ada", draft, (deliverable,), datetime(2026, 1, 6, 12, tzinfo=UTC), None)
 
 
+def _local_day(moment: str) -> date:
+    """The forge is asked by days that begin at midnight where the page is read."""
+    return datetime.fromisoformat(moment).astimezone().date()
+
+
 class Acme:
     """The invented project of `page_project`; each test changes what it is about."""
 
@@ -411,15 +416,15 @@ def test_a_broken_cycle_file_is_said_once_when_the_default_branch_has_it_whole(a
 def test_a_pull_request_opened_under_the_hold_is_the_cycle_s_even_before_its_start(acme, since, state) -> None:
     acme.hold("D2", "held", "zoe")
     acme.plan["holds"]["deliverables"][-1]["since"] = since
-    acme.since = date(2026, 1, 2)
+    acme.since = min(acme.since, _local_day(since))
     acme.open = [PullRequest(9, "zoe", False, ("D2",), datetime(2026, 1, 2, 12, tzinfo=UTC), None)]
     assert acme.read(READ_AT.replace(tzinfo=UTC)).deliverables[1].state == state
 
 
 def test_the_forge_is_asked_from_the_first_hold_so_an_early_merge_is_kept(acme: Acme) -> None:
     acme.hold("D2", "held", "zoe")
-    acme.plan["holds"]["deliverables"][-1]["since"] = "2026-01-02T09:00:00Z"
-    acme.since = date(2026, 1, 2)
+    acme.plan["holds"]["deliverables"][-1]["since"] = since = "2026-01-02T09:00:00Z"
+    acme.since = _local_day(since)
     opened, merged = datetime(2026, 1, 2, 12, tzinfo=UTC), datetime(2026, 1, 3, 12, tzinfo=UTC)
     acme.merged = [PullRequest(9, "zoe", False, ("D2",), opened, merged)]
     threads = {thread.deliverable: thread for thread in acme.read(READ_AT.replace(tzinfo=UTC)).work.threads}
