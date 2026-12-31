@@ -118,3 +118,28 @@ def opened(browser, address):
     for context in contexts:
         context.close()
     assert not errors
+
+
+@pytest.fixture
+def served(browser):
+    """Opens the page of `--live`, whose command is the test and whose clock is moved by hand."""
+    import page_serving
+
+    contexts, errors = [], []
+
+    def served(anchor="", page=None, **options):
+        context = browser.new_context(**{"color_scheme": "light", **options})
+        context.set_default_timeout(5000)
+        contexts.append(context)
+        tab = context.new_page()
+        tab.on("pageerror", lambda error: errors.append(str(error)))
+        tab.clock.install(time=page_serving.READ)
+        one = page_serving.Served(tab, page or page_serving.page())
+        tab.route("**/*", one.answer)
+        tab.goto(page_serving.ADDRESS + anchor)
+        return one
+
+    yield served
+    for context in contexts:
+        context.close()
+    assert not errors

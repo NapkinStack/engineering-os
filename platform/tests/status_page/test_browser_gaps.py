@@ -4,7 +4,9 @@ from typing import Any
 
 import page_serving as serving
 import pytest
+from page_moving import AT_ONCE
 
+from napkinstack.status_page.model import State
 from napkinstack.status_page.render import render
 
 
@@ -50,3 +52,30 @@ def test_a_dark_page_prints_light(opened: Any) -> None:
     assert tab.evaluate(colours) == light
     tab.evaluate("dispatchEvent(new Event('afterprint'))")
     assert tab.evaluate(colours) == dark
+
+
+@pytest.mark.parametrize(("motion", "still"), [("reduce", True), ("no-preference", False)])
+def test_with_reduced_motion_the_ring_of_a_change_does_not_fade(
+    served: Any, motion: str, still: bool
+) -> None:
+    one = served("#plan", reduced_motion=motion)
+    one.tab.wait_for_function(serving.STILL)
+    one.tab.evaluate(AT_ONCE)
+    one.held = True
+    one.page = serving.later(serving.having(one.page, D1=State.DONE))
+    one.wait()
+    ring = (
+        "document.getAnimations().find(a => a.effect.getKeyframes().some(k => k.outlineColor || k.outline))"
+    )
+    one.tab.wait_for_function(f"() => {ring}")
+    at = f"""(time) => {{ const a = {ring}; a.currentTime = time;
+        return getComputedStyle(a.effect.target).outlineColor; }}"""
+    assert (one.tab.evaluate(at, 0) == one.tab.evaluate(at, 800)) is still
+
+
+def test_a_page_already_hidden_asks_nothing(served: Any) -> None:
+    """Opened in a background tab: no change of visibility is ever said."""
+    one = served()
+    one.tab.evaluate("Object.defineProperty(document, 'hidden', { value: true })")
+    one.wait(60)
+    assert one.asked == 1  # the page itself
