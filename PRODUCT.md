@@ -148,7 +148,7 @@ green.
 ## 5. How to work on this repository
 
 The kernel `skeleton/AGENTS.md` stays your reference for **method** — oracle first,
-minimal change, five-block summary, stop on a high-risk action. Six adaptations, and
+minimal change, five-block summary, stop on a high-risk action. Seven adaptations, and
 what does not judge here:
 
 **"A module" reads "a workstream".** There is no `modules/` here. The unit of batch is the
@@ -166,6 +166,10 @@ check, a file it receives — is stated in a delivered document (`skeleton/`: th
 playbook, a form, the kernel) in the same pull request as its code, and every sentence that change
 touches stays true. `docs/governance/workstreams.md` is this repository's register, never a
 project's documentation; the `CHANGELOG` is written at the version (D333).
+
+**What guides an agent is changed on evidence.** A change of the kernel, a playbook, the handbook
+or a command's output meant to alter what an agent does follows
+[*Changing what guides an agent*](CONTRIBUTING.md#changing-what-guides-an-agent).
 
 **The oracle, here, is `platform/tests/run.sh`** (`uv run bash platform/tests/run.sh`),
 which also runs every pytest case of `platform/tests/` — the rules' failure cases among them
