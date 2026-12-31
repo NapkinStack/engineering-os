@@ -480,6 +480,10 @@ nstack doctor
 `nstack doctor` exits 0 when everything is read and in place, 1 when a setting is missing,
 and 2 when nothing read is missing but something could not be read.
 
+Where several agents commit here, or `approval` is `agent`, it says when
+`docs/project/rules/coordination.md` names no start command for a verifier's session, as information
+(`.nstack/playbooks/coordination.md`, *Name the verifier of each change*).
+
 `nstack doctor` is also where a project learns that a newer version of NapkinStack is
 published: one line, with its notes and the way to take it — information, never a gap. The
 registry is asked one other question: `nstack update` says when the version it lays is not
