@@ -60,7 +60,7 @@ Three side effects to check every time:
 | Rule | Why |
 |---|---|
 | Every external call has an explicit timeout | A call without one blocks a thread indefinitely |
-| The timeout is shorter upstream than downstream | Otherwise the caller gives up before the callee, and the work is lost |
+| A call's timeout is shorter than its caller's | Otherwise the caller gives up before the callee, and the work is lost |
 | A total budget exists for the request | Prevents cascading timeouts from accumulating |
 | The timeout is a configured value, not a buried constant | It will need adjusting in production |
 
@@ -102,6 +102,11 @@ ten seconds. Always look at the distribution.
 | Every alert is **actionable** | An alert with nothing to do will be ignored |
 | Every alert points to a **runbook** | Otherwise the knowledge sits in one person's head |
 | An alert that fires with no action taken is **removed or fixed** | Noise destroys the value of every alert |
+
+**The runbook** — the module's `docs/runbook.md`, which `nstack new-module` lays, to fill in, at
+criticality `high` or `critical`; M8 checks that it exists, not what it says — holds each alert with
+its meaning and first action, the tested rollback, what is watched after a deployment and for how
+long, and what happens when each dependency is unavailable.
 
 ---
 

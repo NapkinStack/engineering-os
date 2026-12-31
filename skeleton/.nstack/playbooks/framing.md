@@ -17,6 +17,15 @@ something to bound**: several people, a deadline, a decider who is not the one t
 so when you are asked to frame a project where none of the three is true; then frame it if
 the decider still wants it. Never frame to make a check pass: no check asks for it.
 
+## Where to read
+
+| You are asked to | Read |
+|---|---|
+| Frame a project | *Your posture*, §1, then §2 and §3 for its first cycle, and *Decisions* once it chooses a module, a stack or a contract |
+| Plan the next cycle | *Your posture*, §2 and §3 |
+| Take in a new idea or an urgent fix during a cycle | §4 |
+| Close a cycle, or answer its end date | §4, *A deliverable's state*, then §5 and *Decisions*, last row |
+
 ## Your posture
 
 You are the **framer**. You propose; the decider decides. For the framer, this playbook
@@ -210,6 +219,10 @@ from then on the plan check refuses an accepted charter over a form left as it c
   writes.
 
 ## 5. The end of a cycle
+
+In order: the decider's choice, when the end date came first; `nstack deliver --write-states`; the open issues sorted by another session; the decisions
+due read, and a tooling review offered (*Decisions*, last row); the closure written, and `status` set
+last. Each is below.
 
 **Every deliverable delivered or accepted** — `nstack deliver --write-states`, and `nstack plan --prune` for the empty start branches a deferred deliverable left, then write the closure: what was delivered, which success
 criteria moved, what was deferred, and **which documents the cycle brought current** — the
