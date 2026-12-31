@@ -10,6 +10,7 @@ from ..model import Lot, Unread
 from .checks import ReadError, Source, fail, mapping, optional_string, required, string, strings
 
 SOURCE = "nstack plan --json"
+STATUSES = ("proposed", "accepted", "closed", "stopped")
 NO_CYCLES = "this nstack gives no cycles: a newer one is needed"
 
 
@@ -50,6 +51,7 @@ class Cycle:
     deliverables: tuple[Planned, ...]
     lots: tuple[Lot, ...]
     lots_problem: str | None  # why the lots were refused, when nstack refused them
+    accepted_on: date | None = None
 
 
 def _day(value: Any, field: str, source: Source) -> date:
@@ -182,6 +184,7 @@ def _one_cycle(entry: Any) -> Cycle:
         lots=_lots(obj, planned),
         # Lots refused: the cycle stays, with no lots and nstack's own reason.
         lots_problem=None if obj.get("lots") is not None else problem,
+        accepted_on=_optional_day(obj.get("accepted_on"), "accepted_on", SOURCE),
     )
 
 
@@ -189,8 +192,10 @@ def read_cycles(cycles: Any, current: str | None = None) -> tuple[tuple[Cycle, .
     """Read the `cycles` list. One cycle of another shape is refused on its own, with its name,
     and the other cycles stay; the shape of the list itself is an error. `cycles` is a list,
     or `None` when the plan gave none. `current` is the file name of the cycle the plan
-    names as open: a refused cycle carrying that name is said as `cycle`, any other as
-    `past cycles`, so a broken past cycle never claims the current one is unread."""
+    names as open: a refused cycle carrying that name is said as `cycle`. With none named, a
+    file that does not say its status may be the running one: said as `cycle` too. A proposed
+    one is not said, the page never shows it; any other is said as `past cycles`. A status
+    nstack does not know, a slip of the pen on `accepted`, is said the same way."""
     if cycles is None:
         return (), (Unread(what="cycle", reason=NO_CYCLES),)
     if not isinstance(cycles, list):
@@ -199,11 +204,24 @@ def read_cycles(cycles: Any, current: str | None = None) -> tuple[tuple[Cycle, .
     unread: list[Unread] = []
     for entry in cycles:
         try:
-            read.append(_one_cycle(entry))
+            read.append(cycle := _one_cycle(entry))
+            if current is None and cycle.status not in STATUSES:
+                unread.append(Unread(what="cycle", reason=f"cycle {cycle.name} has a status nstack does not know"))
         except ReadError:
-            what = "cycle" if current is not None and _cycle_name(entry) == current else "past cycles"
-            unread.append(Unread(what=what, reason=_cycle_label(entry)))
+            what = _what_is_unread(entry, current)
+            if what is not None:
+                unread.append(Unread(what=what, reason=_cycle_label(entry)))
     return tuple(read), tuple(unread)
+
+
+def _what_is_unread(entry: Any, current: str | None) -> str | None:
+    """What the page misses with this refused cycle; None when it shows nothing of it."""
+    name, status = _cycle_name(entry), entry.get("status") if isinstance(entry, dict) else None
+    if name is not None and name == current:
+        return "cycle"
+    if status == "proposed":
+        return None
+    return "cycle" if current is None and name is not None and status not in STATUSES else "past cycles"
 
 
 def _cycle_name(entry: Any) -> str | None:

@@ -12,7 +12,7 @@ from html import escape
 
 from .dates import day_label
 from .hints import term
-from .lots_map import WORDS, listing, short_name
+from .lots_map import WORDS, listing, short_name, stale_names
 from .model import Cycle, Lane, Page, Thread, Work
 from .plan_tab import forge_link
 from .state import DELIVERED
@@ -214,7 +214,8 @@ def _table(page: Page, work: Work) -> str:
 
 def _row(page: Page, thread: Thread) -> str:
     project = page.project
-    holders = ", ".join(escape(short_name(name, project.name)) for name in thread.holders)
+    late = stale_names(item for item in page.deliverables if item.id == thread.deliverable)
+    holders = ", ".join(escape(short_name(name, project.name) + " (stale)" * (name in late)) for name in thread.holders)
     requests = ", ".join(forge_link(project, f"pull/{n}", f"#{n}") for n in thread.pull_requests)
     days = "Not known" if thread.days_to_merge is None else str(thread.days_to_merge)
     cells = (

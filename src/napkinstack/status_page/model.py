@@ -59,6 +59,7 @@ class Deliverable:
     criteria: tuple[str | None, ...]  # None where one could not be read
     other_holders: tuple[str, ...] = ()  # the other agents on the same hold
     after: tuple[str, ...] = ()  # the deliverables it comes after
+    stale: bool = False  # its hold was not renewed in time
 
     @property
     def holders(self) -> tuple[str, ...]:

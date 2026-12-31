@@ -35,6 +35,12 @@ Sign the sheet with your session's identifier —
 change's authors and refuses a match; each person named must have signed the sheet, or reviewed or
 commented on the pull request, under their own account.
 
+**No sheet is owed** — a `prototype`, or a `standard` module no user sees: you are the reviewer.
+Write the scenarios yourself from the need, run them, and only then read the diff, its oracle and its
+checks. Report as step 7 says; there is no sheet to sign. An agent that
+approves names its session and what it is expert in (`.nstack/handbook/07-governance.md`, *Agents and
+approval*, which also says when an approval counts).
+
 ### Where you sign
 
 **Off GitHub, in the description** — with no forge, in the file that carries the sheet: that sheet is the one judged there (`05-workflow.md` §7). The rest
@@ -90,7 +96,7 @@ You verify on someone's machine, beside work that goes on. Leave it as you found
 ## The procedure
 
 1. **Read the need** — the deliverable, its acceptance criteria, the author's test sheet in
-   the pull request's description. Nothing else yet.
+   the pull request's description, or, with no forge, in the file that carries it. Nothing else yet.
 2. **Start the change** — the module's `run` verb, or the environment named in
    `.nstack/tooling-profile.md`. A module with no `run` verb — a library, a contract — has
    nothing to start: its scenarios run through its tests, and you say so in your report.

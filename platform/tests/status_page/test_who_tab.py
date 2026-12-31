@@ -217,3 +217,9 @@ def test_the_first_day_after_the_cycle_is_not_drawn():
     """`end` is the first day the cycle is over: seven days, the last one the 11th."""
     html = who_tab(page([lane("ada", "D1")], [thread("D1")], today=12))
     assert ">Today" not in html and "11 Jan" in html and "12 Jan" not in html
+
+
+def test_a_stale_hold_is_said_in_the_table_of_work():
+    held = build.page([build.deliverable("D1", State.PROGRESS, "ada", stale=True)], cycle=CYCLE,
+                      work=build.work([lane("ada", "D1", "D2")], [thread("D1"), thread("D2")]))
+    assert re.findall(r"<td>(ada[^<]*)</td>", who_tab(held)) == ["ada (stale)", "ada"]

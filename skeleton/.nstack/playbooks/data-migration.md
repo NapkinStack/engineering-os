@@ -56,6 +56,7 @@ issue: no check reads a schema's dates, so the contraction is the project's to t
 
 | Question | If the answer is missing |
 |---|---|
+| What is copied first? | Copy the data before the run, and try the migration on a copy; with personal data in it, mask them or keep the copy under the original's access (`security.md`) |
 | How many rows are affected? | Measure before writing the migration |
 | Does it lock a table? For how long? | Test on a representative volume |
 | Does the old code still work afterwards? | It must, during the deployment |
@@ -114,7 +115,7 @@ in the code.
 
 ## 6. Closing checklist
 
-- [ ] Migration tested on a representative volume
+- [ ] Data copied before the run, and the migration tried on a copy of a representative volume
 - [ ] Old and new code both work during the transition
 - [ ] Backfill in batches, idempotent, resumable
 - [ ] Rollback plan written, or its absence justified
