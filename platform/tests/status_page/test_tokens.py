@@ -4,17 +4,19 @@ import json
 import os
 import re
 import subprocess
-from datetime import UTC, date, datetime, timedelta
+from dataclasses import replace
+from datetime import UTC, date, datetime, timedelta, timezone
 from pathlib import Path
 
 import page_builders as build
 import pytest
 from page_html import plain
 
-from napkinstack import hold
+from napkinstack.status_page import command
 from napkinstack.status_page import read as read_module
 from napkinstack.status_page.model import Ledger, Tokens, Unread
 from napkinstack.status_page.read import ForgeAnswer, _read_ledger
+from napkinstack.status_page.sources import git as git_module
 from napkinstack.status_page.sources import sessions as sessions_module
 from napkinstack.status_page.sources.git import read_trailers
 from napkinstack.status_page.sources.plan import Hold, Plan
@@ -91,12 +93,24 @@ def test_lines_that_count_nothing_are_passed_over(logs):
     line("m2", cache_read_input_tokens=None),
     line(""),
     line("m2", model=""),
+    line("m2", model="\ud800"),
 ])
 def test_a_session_whose_shape_is_not_known_is_unreadable_never_counted_in_part(logs, bad):
     transcript(logs / "s-1.jsonl", line("m1"), bad)
     transcript(logs / "s-2.jsonl", line("m3"))
     read = read_sessions({"s-1", "s-2"})
     assert (read.found, read.unreadable, read.tokens) == (2, 1, (MODEL,))
+
+
+def test_a_transcript_that_cannot_be_opened_is_unreadable(logs, monkeypatch):
+    transcript(logs / "s-1.jsonl", line("m1"))
+
+    def refuse(path):
+        raise PermissionError(13, "no")
+
+    monkeypatch.setattr(sessions_module, "_read_file", refuse)
+    read = read_sessions({"s-1"})
+    assert (read.found, read.unreadable) == (1, 1)
 
 
 def test_a_name_that_is_no_file_name_is_never_looked_for(logs):
@@ -159,10 +173,62 @@ def test_the_commits_of_the_cycle_name_its_sessions(root):
         commit(root, name, day=day)
     commit(root, "a", "b")
     commit(root)
-    git(root, "commit", "-q", "--allow-empty", "-m", "x\n\nAgent-Session: in-the-text\n\nThe end.")
+    squash = "* One\n\nAgent-Session: s-1\n\n* Two\n\nagent-session: s-2\n\nCo-authored-by: Ada <ada@example.invalid>"
+    git(root, "commit", "-q", "--allow-empty", "-m", squash)
+    git(root, "commit", "-q", "--allow-empty", "-m", "It names `Agent-Session: no-one` in a sentence")
     first = date(2026, 1, 5)
-    assert read_trailers(root, first, date(2026, 1, 9), UTC) == ({"first", "last", "a", "b"}, None)
-    assert read_trailers(root, first, None, UTC)[0] == {"first", "last", "a", "b", "after"}
+    assert read_trailers(root, first, date(2026, 1, 9), UTC) == ({"first", "last", "a", "b", "s-1", "s-2"}, None)
+    assert read_trailers(root, first, None, UTC)[0] == {"first", "last", "a", "b", "s-1", "s-2", "after"}
+
+
+def test_a_day_is_the_reader_s_and_the_commit_s_not_its_author_s(root):
+    env = {**os.environ, "GIT_AUTHOR_DATE": "2026-01-01T12:00:00+00:00", "GIT_COMMITTER_DATE": "2026-01-05T23:30:00+00:00"}
+    subprocess.run(["git", "-C", str(root), "-c", "user.name=T", "-c", "user.email=t@example.invalid", "-c",
+                    "commit.gpgsign=false", "commit", "-q", "--allow-empty", "-m", "x\n\nAgent-Session: a"],
+                   check=True, env=env)
+    fifth, sixth = date(2026, 1, 5), date(2026, 1, 6)
+    east = timezone(timedelta(hours=2))
+    assert read_trailers(root, fifth, fifth, UTC)[0] == {"a"}
+    assert read_trailers(root, fifth, fifth, east)[0] == set()
+    assert read_trailers(root, sixth, sixth, east)[0] == {"a"}
+
+
+def test_the_default_branch_is_read_not_the_one_checked_out(root):
+    commit(root, "merged")
+    git(root, "switch", "-q", "-c", "work")
+    commit(root, "not-merged")
+    assert read_trailers(root, date(2026, 1, 5), None, UTC)[0] == {"merged"}
+
+
+def test_what_git_cannot_say_is_said_and_never_raised(root, monkeypatch):
+    commit(root, "a")
+    real = git_module._run
+
+    def answers(log):
+        def run(where, *args):
+            if args[0] != "log":
+                return real(where, *args)
+            if isinstance(log, Exception):
+                raise log
+            return subprocess.CompletedProcess(args, *log)
+        return run
+
+    for log in (subprocess.TimeoutExpired("git", 30), (1, "", ""), (0, "gpg: Signature made", ""),
+                (0, f"{10 ** 15}\nx\n\nAgent-Session: a\0", "")):
+        monkeypatch.setattr(git_module, "_run", answers(log))
+        named, unread = read_trailers(root, date(2026, 1, 5), None, UTC)
+        assert named == set() and unread is not None and unread.reason == "commit trailers not read"
+
+
+def test_signatures_shown_by_the_person_s_own_git_change_nothing(root):
+    commit(root, "a")
+    git(root, "config", "log.showSignature", "true")
+    seen = []
+    real = git_module._run
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(git_module, "_run", lambda where, *args: seen.append(args) or real(where, *args))
+        assert read_trailers(root, date(2026, 1, 5), None, UTC) == ({"a"}, None)
+    assert any("--no-show-signature" in args for args in seen)
 
 
 def test_a_repository_without_a_commit_names_none(root):
@@ -192,21 +258,13 @@ def ledger(root, said, kept=None):
     return _read_ledger(root, said, NOW, {} if kept is None else kept)
 
 
-def test_the_open_cycle_counts_its_commits_and_the_holds_in_progress(root, logs, monkeypatch):
+def test_the_open_cycle_counts_its_commits_and_the_holds_in_progress(root, logs):
     commit(root, "done", day="2026-01-03")  # accepted before its start: its work could begin
-    asked = []
-
-    def held(where, cycle, ident):
-        asked.append((cycle, ident))
-        return hold.Hold(sessions=["held", "gone"])
-
-    monkeypatch.setattr(read_module.hold, "read", held)
     for name in ("done", "held"):
         transcript(logs / f"{name}.jsonl", line(name))
-    holds = tuple(Hold(ident, state, None, (), None) for ident, state in
-                  (("D1", "held"), ("D2", "stale"), ("D3", "free"), ("D4", "delivered")))
+    holds = tuple(Hold(ident, state, None, (), None, sessions=(name,)) for ident, state, name in
+                  (("D1", "held", "held"), ("D2", "stale", "gone"), ("D3", "free", "no"), ("D4", "delivered", "nor")))
     found = ledger(root, plan(planned(2, "accepted", date(2026, 1, 5), accepted_on=date(2026, 1, 2)), holds=holds))
-    assert asked == [("2-name", "D1"), ("2-name", "D2")]
     assert (found.name, found.first, found.live) == ("Name 2", date(2026, 1, 2), True)
     assert (found.wanted, found.found, found.tokens) == (3, 2, (Tokens("acme-1", 10, 2, 0, 0),))
 
@@ -219,6 +277,13 @@ def test_with_none_open_the_last_ended_cycle_counts_to_its_last_day(root, logs):
                               planned(2, "closed", date(2026, 1, 1), ended_on=date(2026, 1, 3))))
     assert (found.name, found.last, found.live) == ("Name 2", date(2026, 1, 3), False)
     assert (found.wanted, found.found) == (1, 1)
+
+
+def test_a_cycle_that_ends_keeps_the_sessions_it_showed(root, logs):
+    commit(root, "early", day="2026-01-03")
+    for status, more in (("accepted", {}), ("closed", {"ended_on": date(2026, 1, 9)})):
+        found = ledger(root, plan(planned(2, status, date(2026, 1, 5), accepted_on=date(2026, 1, 2), **more)))
+        assert (found.first, found.wanted) == (date(2026, 1, 2), 1)
 
 
 @pytest.mark.parametrize("said", [None, plan(), plan(planned(1, "proposed", date(2026, 1, 5)))])
@@ -237,6 +302,30 @@ def test_the_page_carries_the_tokens_and_nothing_else_of_a_session(root, logs):
     assert "<h3>Tokens</h3>" in html and "acme-1" in html
     for secret in ("s-1", "s-2", "SECRET", str(logs)):
         assert secret not in html
+
+
+def test_what_git_could_not_say_reaches_the_ledger(root, logs, monkeypatch):
+    lost = Unread("git", "invented")
+    monkeypatch.setattr(read_module, "read_trailers", lambda *args: (set(), lost))
+    assert ledger(root, plan(planned(2, "accepted", date(2026, 1, 5)))).unread == (lost,)
+
+
+def test_the_live_page_keeps_what_it_read_of_the_transcripts(monkeypatch, tmp_path):
+    given = []
+
+    class Once:
+        def __init__(self, ask_plan, ask_forge, draw, now):
+            for _ in range(2):
+                draw((None, None), ForgeAnswer(), ())
+
+    monkeypatch.setattr(command, "Live", Once)
+    monkeypatch.setattr(command, "serve", lambda *args: None)
+    monkeypatch.setattr(command, "render", lambda page, live: "")
+    real = read_module._read_ledger
+    monkeypatch.setattr(read_module, "_read_ledger", lambda *args: given.append(args[-1]) or real(*args))
+    monkeypatch.setattr(command.signal, "signal", lambda *args: None)
+    assert command.run(tmp_path, None, False, live=True) == 0
+    assert len(given) == 2 and given[0] is not None and given[0] is given[1]
 
 
 # What is shown.
@@ -268,10 +357,16 @@ def test_the_cycle_and_how_many_sessions_were_found_are_said():
 
 
 def test_what_could_not_be_read_is_said_beside_the_counts_alone():
-    said = plain(who_tab(page(counted(unreadable=2, unread=(Unread("git", "shallow clone"),)))))
+    said = plain(who_tab(page(counted(unreadable=2, unread=(Unread("git", "shallow clone"), Unread("x", "<i>"))))))
+    assert "&lt;i&gt;" in said and "<i>" not in said
     assert "2 of them could not be read" in said
     assert "Not read: git, shallow clone." in said
     assert "<table" not in said
+
+
+def test_a_cycle_s_name_is_escaped():
+    html = who_tab(page(replace(counted(MODEL), name="<i>")))
+    assert "&lt;i&gt;, 5 Jan" in html and "<i>" not in html
 
 
 def test_one_row_for_each_model_each_column_on_its_own_scale_and_no_total():

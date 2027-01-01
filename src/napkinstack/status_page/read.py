@@ -10,8 +10,6 @@ from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta, tzinfo
 from pathlib import Path
 
-from napkinstack import hold
-
 from .advice import judge
 from .model import Cycle, Deliverable, Flow, Ledger, Page, PastCycle, Project, State, Unread
 from .sources.checks import ReadError
@@ -272,21 +270,23 @@ def _read_ledger(root: Path, plan: Plan | None, read_at: datetime, kept: Kept | 
     if plan is None:
         return None
     cycle = _current(plan.cycles, plan.cycle)
-    past = _past(plan.cycles)
+    ended = [one for one in plan.cycles if one.status in _PAST_STATUSES]
     held: set[str] = set()
     if cycle is not None:
-        shown, first, until = _make_cycle(cycle, read_at), _first_day(cycle, plan.cycles), None
+        last, until = _make_cycle(cycle, read_at).last, None
         for item in plan.holds or ():
             if _hold_facts(item)[1]:
-                held.update(hold.read(root, cycle.name, item.id).sessions)
-    elif past:
-        shown, first, until = past[-1], past[-1].start, past[-1].last
+                held.update(item.sessions)
+    elif ended:
+        cycle = max(ended, key=lambda one: one.number)
+        last = until = _past((cycle,))[0].last
     else:
         return None
+    first = _first_day(cycle, plan.cycles)
     named, problem = read_trailers(root, first, until, read_at.tzinfo)
     wanted = named | held
     found = read_sessions(wanted, kept)
-    return Ledger(shown.name, first, shown.last, cycle is not None, len(wanted), found.found, found.unreadable,
+    return Ledger(_title(cycle.title, cycle.name), first, last, until is None, len(wanted), found.found, found.unreadable,
                   found.tokens, (problem,) if problem is not None else ())
 
 

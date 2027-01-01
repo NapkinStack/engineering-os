@@ -15,6 +15,8 @@ from ..model import Unread
 
 _HOST = re.compile(r"[A-Za-z0-9.-]+")
 _PATH = re.compile(r"(/[A-Za-z0-9._~+-]+)+")
+# In the whole message, where git reads the last paragraph alone: a squash keeps it above its co-authors.
+_SESSION = re.compile(r"^Agent-Session:[ \t]*(\S.*)$", re.M | re.I)
 _SCP_LIKE = re.compile(r"(?P<user>[^@/:]+)@(?P<host>[^@/:]+):(?P<path>.+)")
 
 
@@ -129,23 +131,22 @@ def read_git(root: Path) -> Git:
 
 
 def read_trailers(root: Path, first: date, last: date | None, zone: tzinfo | None) -> tuple[set[str], Unread | None]:
-    """The sessions the default branch's commits name from `first` to `last`, both included, as git
-    reads their trailers; and why some may be missing."""
-    failed = Unread(what="git", reason="commit trailers not read")
+    """The sessions the default branch's commits name from `first` to `last`, both included;
+    and why some may be missing."""
+    named: set[str] = set()
     try:
         commit = _resolve_branch(root)
         if commit is None:
-            return set(), None
+            return named, None
         shallow = _run(root, "rev-parse", "--is-shallow-repository").stdout.strip() == "true"
-        log = _run(root, "log", "--format=%ct%x1f%(trailers:key=Agent-Session,valueonly,separator=%x1f)%x1e", commit, "--")
-    except (subprocess.TimeoutExpired, OSError, ValueError):
-        return set(), failed
-    if log.returncode != 0:
-        return set(), failed
-    named: set[str] = set()
-    for entry in filter(str.strip, log.stdout.split("\x1e")):
-        when, *sessions = entry.strip().split("\x1f")
-        day = datetime.fromtimestamp(int(when), zone).date()
-        if first <= day and (last is None or day <= last):
-            named.update(one.strip() for one in sessions)
-    return named - {""}, Unread(what="git", reason="a shallow clone, without its older commits") if shallow else None
+        log = _run(root, "log", "-z", "--no-show-signature", "--format=%ct%n%B", commit, "--")
+        if log.returncode != 0:
+            raise ValueError("git log failed")
+        for entry in filter(None, log.stdout.split("\0")):
+            when, _, message = entry.partition("\n")
+            day = datetime.fromtimestamp(int(when), zone).date()
+            if first <= day and (last is None or day <= last):
+                named.update(one.strip() for one in _SESSION.findall(message))
+    except (subprocess.TimeoutExpired, OSError, ValueError, OverflowError):
+        return set(), Unread(what="git", reason="commit trailers not read")
+    return named, Unread(what="git", reason="a shallow clone, without its older commits") if shallow else None

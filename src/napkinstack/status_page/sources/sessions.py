@@ -100,7 +100,7 @@ def _message(said: Any) -> Messages:
     model, ident, usage = said.get("model"), said.get("id"), said.get("usage")
     if model == _SYNTHETIC:
         return {}
-    if not (isinstance(model, str) and model and isinstance(ident, str) and ident and isinstance(usage, dict)):
+    if not (isinstance(model, str) and model and model.isprintable() and isinstance(ident, str) and ident and isinstance(usage, dict)):
         raise _Bad
     counts = [usage.get(field, 0 if field.startswith("cache") else None) for field in _FIELDS]
     if any(type(count) is not int or count < 0 for count in counts):
