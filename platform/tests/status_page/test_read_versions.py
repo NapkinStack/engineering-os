@@ -66,7 +66,7 @@ def test_a_changelog_that_is_not_read_is_said(changelog: Path, held: bytes | Non
 
 
 def test_the_engine_ships_its_changelog_and_the_newest_read_without_a_mark_left() -> None:
-    """Written for the repository's readers, shown to a project's: no record of ours, no Markdown unread."""
+    """Written for the repository's readers, shown to a project's: no Markdown unread, no record of ours in brackets or at the head."""
     found, unread = versions.read_versions(Path(__file__).parent)
     assert unread == () and found.releases[0].name == found.engine and len(found.releases) > 100
     html = versions_tab(build.page(versions=found))

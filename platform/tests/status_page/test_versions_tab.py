@@ -56,6 +56,12 @@ def test_each_version_says_whether_the_project_has_it() -> None:
     assert ["open" in one.find("details")[0].attrs for one in rows] == [True, False, False, False]
 
 
+@pytest.mark.parametrize("project", [None, "v1.1.0-3-gabcdef1"])
+def test_no_version_is_drawn_as_taken_when_nothing_compares(project) -> None:
+    rows = _here(project, "v1.3.0").find("ol", "versions")[0].find("li")
+    assert {one.classes for one in rows} == {("unsaid",)}
+
+
 def test_the_newest_are_written_and_the_rest_is_one_link_away() -> None:
     tab = _here("v1.9.0", "v1.9.0", releases=tuple(build.release(no) for no in range(9, -1, -1)))
     assert [one.text for one in tab.find(cls="no")] == [f"v1.{no}.0" for no in range(9, 9 - SHOWN, -1)]

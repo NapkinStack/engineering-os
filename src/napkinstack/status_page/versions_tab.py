@@ -101,7 +101,7 @@ def _release(one: Release, here: Versions, first: bool) -> str:
     day = f'<span class="on">{day_label(one.day)}</span>' if one.day else ""
     lead = f'<span class="lead">{_marked(one.lead)}</span>' if one.lead else ""
     return (
-        f'<li class="{"new" if new else "taken"}"><details{" open" if first else ""}><summary>'
+        f'<li class="{"new" if new else "taken" if ours and key else "unsaid"}"><details{" open" if first else ""}><summary>'
         f'<span class="no">{escape(one.name)}</span>{day}<span class="where">{where}'
         f'{' <span class="sr">not taken by this project yet</span>' if new else ""}</span>{lead}</summary>'
         f'<div class="changed">{parts or "<p>Nothing more is written.</p>"}</div></details></li>'

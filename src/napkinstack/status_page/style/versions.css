@@ -1,5 +1,5 @@
 /* The Versions tab, as `versions_tab.py` writes it: the two versions side by side, then one stop a
-   version on a line, filled once the project has taken it. */
+   version on a line, filled once the project has taken it, grey when that cannot be said. */
 .pair { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4) var(--space-5); margin: var(--space-5) 0 var(--space-8); }
 .pair > p { margin: 0; }
 .pair > p > span { display: block; font-size: var(--text-label); color: var(--soft); }
@@ -13,6 +13,7 @@
 .versions > li::before { content: ""; position: absolute; left: 7px; top: 22px; bottom: -14px; width: 2px; background: var(--line); }
 .versions > li:last-child::before { display: none; }
 .versions > li::after { content: ""; box-sizing: border-box; position: absolute; left: 0; top: 14px; width: 16px; height: 16px; border-radius: var(--radius-pill); background: var(--done); border: 3px solid var(--page); outline: 2px solid var(--done); }
+.versions > li.unsaid::after { background: var(--page); outline-color: var(--soft); }
 .versions > li.new::after { background: var(--page); outline: 2px dashed var(--waiting); }
 .versions summary { display: grid; grid-template-columns: auto auto 1fr; align-items: center; gap: 2px var(--space-3); min-height: 44px; padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); }
 .versions summary::before { display: none; }  /* the stop on the line and the words say it opens */

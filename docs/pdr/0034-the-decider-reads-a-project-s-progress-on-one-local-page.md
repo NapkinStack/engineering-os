@@ -196,8 +196,9 @@ local, read-only page.
 
 - **The CHANGELOG ships with the engine**: the page reads the one installed beside it, so it asks no
   network and gives the same answer each time. Nothing newer than the engine can be shown, and the page
-  says so; `nstack doctor` stays the one that asks what is published.
-- **Two versions, compared only when both are published ones**: a project on a commit between two
-  versions is *not compared*, since nothing says how far it is.
+  says so when the project is ahead; `nstack doctor` stays the one that asks what is published.
+- **Two versions, compared only when both are published numbers**: a project on a commit between two
+  versions is *not compared*, since nothing says how far it is. An engine run from its sources is compared
+  by its number, and the page says where it runs from.
 - **The command is said, never run**: taking a version stays a branch, a review and a merge.
 - **Six versions, the rest linked**: the whole file would double the page.

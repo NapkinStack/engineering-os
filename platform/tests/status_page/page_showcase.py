@@ -191,5 +191,6 @@ def one(state: State) -> Page:
 
 def every_page() -> list[Page]:
     alone = [one(state) for state in (State.PROGRESS, State.FREE, State.UNKNOWN)]
-    here = build.page(project=build.project(), decisions=(build.decision(),))  # no web address
+    here = build.page(project=build.project(), decisions=(build.decision(),),
+                      versions=build.versions(None))  # no web address
     return [full(), board(), finished(), sizes(), *alone, here]

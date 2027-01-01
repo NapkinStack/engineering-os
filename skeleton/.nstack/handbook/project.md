@@ -165,7 +165,7 @@ already closed, as a duplicate of the deliverable.
 ### The dashboard: on one page
 
 `nstack dashboard` writes one HTML file and opens it, for the person who decides: what waits for
-them, the lots and what each unlocks, the past cycles, who did what, the decisions, the nstack used. An agent choosing its work reads
+them, the lots and what each unlocks, the past cycles, who did what, the decisions, the versions. An agent choosing its work reads
 `nstack plan` instead.
 
 ```mermaid
