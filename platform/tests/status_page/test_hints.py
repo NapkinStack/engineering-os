@@ -55,7 +55,7 @@ def test_each_tab_explains_its_words_where_they_first_appear() -> None:
     assert _words(_section(html, "history")) == ["cycles"]
     assert _words(_section(html, "guide")) == ["lot", "Deliverables", "cycle"]
     html = render(_page(needs=None))  # a need is the project's own text
-    for name in ("overview", "plan", "history", "decisions", "guide"):
+    for name in ("overview", "plan", "history", "decisions", "versions", "guide"):
         before = _section(html, name).split('class="term"')
         for shown in _words(_section(html, name)):
             first = next(part for part in before[1:] if f">{shown}</span>" in part)

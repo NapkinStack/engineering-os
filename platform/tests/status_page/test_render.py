@@ -56,12 +56,13 @@ def test_the_header_names_the_project_and_links_the_sections_and_nstack():
     assert [one.text for one in header.find("h1")] == ["Acme"]
     assert header.find("nav")[0].attrs["aria-label"] == "Sections"
     assert [(one.attrs["href"], one.text) for one in header.find("a")] == [
-        ("https://pypi.org/project/napkinstack/", "Powered by nstack"),
+        ("#versions", "Powered by nstack"),
         ("#overview", "Overview"),
         ("#plan", "Plan"),
         ("#who", "Who did what"),
         ("#history", "History"),
         ("#decisions", "Decisions"),
+        ("#versions", "Versions"),
         ("#guide", "Guide"),
     ]
 
@@ -82,7 +83,7 @@ def test_when_it_was_read_stands_in_the_header_and_first_in_the_content(moment, 
         assert (line.text, when.attrs["datetime"]) == (f"Read {label}", moment.isoformat())
 
 
-def test_the_six_sections_in_order_each_named_by_its_heading_and_asking_its_question():
+def test_the_seven_sections_in_order_each_named_by_its_heading_and_asking_its_question():
     sections = [one for one in read(render()).find("main")[0].children if one.tag == "section"]
     assert [(one.attrs["id"], one.find(cls="question")[0].text) for one in sections] == [
         ("overview", "What needs you? Where is the cycle? What is moving?"),
@@ -90,6 +91,7 @@ def test_the_six_sections_in_order_each_named_by_its_heading_and_asking_its_ques
         ("who", "Who works on what, and what was delivered?"),
         ("history", "How did the past cycles go?"),
         ("decisions", "What was decided, and does it still hold?"),
+        ("versions", "Which nstack is used here, and what did it change?"),
         ("guide", "What do these words and figures mean?"),
     ]
     for one in sections:

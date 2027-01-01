@@ -10,7 +10,7 @@ import pytest
 from napkinstack.status_page.model import Page, State
 from napkinstack.status_page.render import render
 
-TABS = ["overview", "plan", "who", "history", "decisions", "guide"]
+TABS = ["overview", "plan", "who", "history", "decisions", "versions", "guide"]
 SHOWN = "[...document.querySelectorAll('main > section')].filter(s => s.offsetHeight).map(s => s.id).join()"
 TITLE = "document.getElementById(document.querySelector('.tour').getAttribute('aria-labelledby')).textContent"
 RINGED = (
@@ -66,6 +66,7 @@ def _full() -> Page:
         needs=(),
         past=(past,),
         decisions=(build.decision(),),
+        versions=build.versions(),
         work=work,
     )
 
@@ -107,6 +108,7 @@ RINGS = {
         "who DIV.lane-who",
         "history DIV.shelf-frame",
         "decisions DIV.weeks-frame",
+        "versions DIV.pair",
         "guide H3.ringed",
     ],
     "empty": [
@@ -115,6 +117,7 @@ RINGS = {
         "who H2.ringed",
         "history H2.ringed",
         "decisions H2.ringed",
+        "versions H2.ringed",
         "guide H3.ringed",
     ],
 }
@@ -122,7 +125,7 @@ RINGS = {
 
 @pytest.mark.parametrize(("width", "height"), [(1440, 900), (390, 844)])
 @pytest.mark.parametrize("name", ["full", "empty"])
-def test_six_steps_switch_the_tab_ring_one_element_and_never_cover_it(
+def test_seven_steps_switch_the_tab_ring_one_element_and_never_cover_it(
     opened: Any, folder: Path, address: str, empty: str, name: str, width: int, height: int
 ) -> None:
     page = address if name == "full" else empty
@@ -132,11 +135,11 @@ def test_six_steps_switch_the_tab_ring_one_element_and_never_cover_it(
         assert tab.evaluate(SHOWN) == ident
         assert tab.evaluate("location.hash") == f"#{ident}"
         assert tab.evaluate(ACTIVE) == "tour"
-        assert tab.inner_text(".tour .tour-count:visible") == f"{at + 1} of 6"
+        assert tab.inner_text(".tour .tour-count:visible") == f"{at + 1} of 7"
         assert tab.evaluate(RINGED) == [RINGS[name][at]]
         tab.wait_for_function(CLEAR)
         assert tab.is_visible(".tour-back") == (at > 0)
-        assert tab.inner_text(".tour-next") == ("Done" if at == 5 else "Next")
+        assert tab.inner_text(".tour-next") == ("Done" if at == 6 else "Next")
         box = tab.locator(".tour").bounding_box()
         assert box["x"] >= 0 and box["x"] + box["width"] <= width
         assert box["width"] == 320
@@ -226,7 +229,7 @@ def test_a_tab_chosen_by_hand_takes_the_card_to_its_step(opened: Any) -> None:
     _start(tab)
     tab.click("#tab-history")
     assert tab.evaluate(TITLE) == "History"
-    assert tab.inner_text(".tour .tour-count:visible") == "4 of 6"
+    assert tab.inner_text(".tour .tour-count:visible") == "4 of 7"
     assert tab.evaluate(RINGED) == ["history DIV.shelf-frame"]
     assert tab.evaluate("document.activeElement.id") == "tab-history"
     tab.keyboard.press("ArrowRight")
