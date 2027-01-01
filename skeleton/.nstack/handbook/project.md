@@ -218,7 +218,8 @@ Legend: blue, what is read; grey, read when it is there; green, the command; bro
   printed; `--out DIR` names another, where it replaces the page already there. Share it as you
   would those names.
 - **It shows the tokens used, model by model, when Claude Code's files are on this machine**, at the end of
-  *Who did what*; when none is found, it says nothing of them. They are those of the sessions named by the
+  *Who did what*, and one line under the cycle on *Overview* leads to them; when none is found, it says
+  nothing of them. They are those of the sessions named by the
   commits (`Agent-Session`) of the open cycle and by its holds in progress, or by the commits of the last
   cycle that ended. Only a session named by its Claude Code identifier can be found, and the page says how
   many were. Each is counted whole, whatever else it did. They are looked for in `~/.claude`, or in the

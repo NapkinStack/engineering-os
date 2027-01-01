@@ -21,7 +21,7 @@ nav li:first-child a | in header: - - - 13
 // overview
 .needs-card | in #overview: 0 - - -
 .unread-line | below: 16
-.standing | in .cycle: 0 - 0 66.8
+.standing | in .cycle: 0 - 0 98.8
 .headline | in #overview: 0 0 412 -
 .cycle | in #overview: - 0 0 -; size: 372 -
 // map

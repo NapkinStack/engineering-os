@@ -28,7 +28,7 @@ from .plan_tab import forge_link, plan_tab
 from .reads import pulls_unread, unread_line
 from .stack import stack
 from .state import DELIVERED
-from .tokens import tokens
+from .tokens import tokens, tokens_line
 from .tour import TOUR_BUTTON, tour_card
 from .versions_tab import versions_tab
 from .who_tab import who_tab
@@ -242,7 +242,7 @@ def _needs_unread(page: Page) -> bool:
 
 def _cycle_block(page: Page) -> str:
     if page.cycle is None:
-        return _cycle_missing(page)
+        return _cycle_missing(page) + tokens_line(page)
     cycle = page.cycle
     delivered = sum(1 for item in page.deliverables if item.state in DELIVERED)
     total = sum(1 for item in page.deliverables if item.state not in (State.DEFERRED, State.DROPPED))
@@ -268,6 +268,8 @@ def _cycle_block(page: Page) -> str:
     if days:
         lines.append(days)
     lines.append(f'<p class="dates">{day_label(cycle.start)} to {day_label(cycle.last)}</p>')
+    if line := tokens_line(page):
+        lines.append(line)
     lines.append("</div>")
     return "\n".join(lines)
 
