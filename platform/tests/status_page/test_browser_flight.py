@@ -89,7 +89,8 @@ def test_the_letter_goes_back_to_its_card(opened: Any, leave: str) -> None:
     tab.evaluate(ENDED)
     tab.wait_for_function(f"() => !{LEFT}")
     card = tab.locator(".field .lot .key >> nth=1").bounding_box()
-    assert _near([end[0], end[1], end[3]], [card["x"], card["y"], card["height"]])
+    # The card may still be coming down from under the pointer.
+    assert [end[0], end[1], end[3]] == pytest.approx([card["x"], card["y"], card["height"]], abs=3)
 
 
 def test_no_letter_goes_back_once_the_panel_shows_another_lot(opened: Any) -> None:
