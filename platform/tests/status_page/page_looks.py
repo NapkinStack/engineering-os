@@ -205,6 +205,8 @@ ul.days > li:not(.past, .today) | on: dot
 .shelf-label | below: 16; size: - 150
 .shelf-label h3 + p | below: 4
 .flow | below: 8
+.flow .copy | size: 44+ 44+; text: 15/21.8 650 card; on: ink; round: 8
+.flow .ask summary | size: - 44+
 .flow h4 | in article: 17 17 17 -
 .flow ul | below: 12
 // guide

@@ -41,3 +41,33 @@ def test_many_runs_stay_inside_their_card(opened: Any, tmp_path: Any) -> None:
     file.write_text(render(_page(runs)), encoding="utf-8")
     tab = opened("#history", page=file.as_uri(), viewport={"width": 390, "height": 800})
     assert tab.evaluate("document.documentElement.scrollWidth") <= 390
+
+
+def test_the_button_copies_the_text_and_says_so(opened: Any) -> None:
+    tab = opened("#history")
+    # Each browser asks for the clipboard its own way: what the page hands over is what counts.
+    tab.evaluate(
+        "Object.defineProperty(navigator, 'clipboard',"
+        " { value: { writeText: async (text) => { window.copied = text; } } })"
+    )
+    tab.get_by_role("button", name="Copy for my agent").click()
+    tab.get_by_text("Copied. Paste it to your agent.").wait_for()
+    assert tab.evaluate("window.copied") == tab.locator(".ask pre").text_content()
+
+
+def test_where_the_clipboard_is_refused_the_text_is_shown_and_selected(opened: Any) -> None:
+    tab = opened("#history")
+    # As on a page served to another device, which has no clipboard.
+    tab.evaluate("Object.defineProperty(navigator, 'clipboard', { value: undefined })")
+    tab.get_by_role("button", name="Copy for my agent").click()
+    tab.get_by_text("Not copied: the text is selected, copy it from here.").wait_for()
+    assert tab.locator(".ask pre").is_visible()
+    selected = tab.evaluate("getSelection().toString()")
+    assert selected.split() == tab.locator(".ask pre").text_content().split()
+
+
+def test_the_text_opens_without_widening_a_narrow_page(opened: Any) -> None:
+    tab = opened("#history", viewport={"width": 390, "height": 800})
+    tab.get_by_text("See the text").click()
+    assert tab.locator(".ask pre").is_visible()
+    assert tab.evaluate("document.documentElement.scrollWidth") <= 390
