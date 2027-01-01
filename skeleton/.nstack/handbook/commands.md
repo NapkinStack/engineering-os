@@ -326,7 +326,8 @@ options:
   --root ROOT           project root (default: the nearest folder holding .copier-answers.yml,
                         this one or above; else the current folder)
   --user-facing         a user sees this module: from standard up, its pull requests carry a test
-                        sheet (.nstack/handbook/05-workflow.md §7)
+                        sheet (.nstack/handbook/05-workflow.md §7), and its next steps name
+                        .nstack/playbooks/ux.md
 
 Examples:
   # a standard module a user sees

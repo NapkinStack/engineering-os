@@ -70,6 +70,7 @@ person*. A row closes when its deliverables are accepted, deferred or dropped. A
 the row names nothing but ids and its gesture cites what the record cites; a row saying more (`D66, trial`) waits for
 the person: a delivery proves a merge, never a person's answer. *Nothing needs you* is said only when certain; a
 cycle with no such section, or checks that fail, gives `Needs you: cannot say`. It reads the repository: a pull request waiting for a human approver is not in it yet.
+When this clone holds a resume note, the next line says so, with its date (`.nstack/playbooks/pause-and-resume.md`).
 A decision whose criterion is due stays a warning below: an agent reads it, and only a missed one comes to a person.
 
 Read, never kept: `nstack plan` computes the progress from the accepted cycle's front matter and says it in
@@ -89,6 +90,9 @@ nstack deliver D30 --held '1=#412' --held '2=#415' --session alice-d30   # crite
 nstack deliver D30 --held '1=#412' --held '1=#413' --held '2=#415' --session alice-d30   # a criterion held by two: each kept
 nstack deliver D30 --merged 9c66ca9e --held '#412' --session alice-d30   # a merge whose message names D30 in no way deliver reads
 ```
+
+Once recorded, its last line says the work boundary and the playbook that says when to restart (`.nstack/playbooks/pause-and-resume.md`), then
+`nstack plan`; while the deliverable's lot is not whole, it names what is left to deliver instead.
 
 A merge counts when its message names the deliverable as `deliver` reads it: its subject opening `D<n> —`, `D<n>:`, `D<n> (1/2) —`
 or `D<n> export:`, ending `(D<n>)`, or a `Deliverable: D<n>` line in its body. A squash keeps the pull request's title, not always

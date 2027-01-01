@@ -271,6 +271,9 @@ def next_steps(root: Path, name: str, criticality: str, user_facing: bool) -> li
              "any code of its own",
              "Before its first file of code: commands.check and commands.test for its stack — "
              "fitness (M7) requires them once the module holds more than its description"]
+    if user_facing:
+        steps.append("Before its first screen or command a person uses: .nstack/playbooks/ux.md, the conventions and "
+                     "the states it covers")
     if assurance.requires(criticality, "sheet", user_facing):
         why = "user-facing" if user_facing else f"criticality {criticality}"
         steps.append(f"Every pull request that changes its behaviour carries a test sheet ({why}), "
@@ -288,7 +291,7 @@ def next_steps(root: Path, name: str, criticality: str, user_facing: bool) -> li
     else:
         steps.append(f"Delivery work names a ready deliverable of {cycle[0].name} (K3), "
                      "or carries the out-of-cycle label with its justification (K4)")
-    steps.append(f"nstack fitness, then nstack check {name} and nstack test {name}")
+    steps.append(f"Once its commands are declared: nstack bootstrap {name}, nstack check {name}, nstack test {name}, then nstack fitness")
     return steps
 
 
