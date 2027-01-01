@@ -185,6 +185,7 @@ decided by `hold._forge`, which the hold, the attested record and the plan all c
 |---|---|---|
 | A hold shown where people look | `hold._show`: a draft pull request, or a comment on the open pull requests | `hold.unshown` says it is not shown; `nstack plan` shows the hold |
 | An attested record's status | `attest._show` | Said *not shown* |
+| The pull requests and issues on the status page | `status_page/sources/forge.py` | Said *not read* |
 | The plan as milestones and issues | `board.desired` computes what to show, without the forge; `board._apply` makes it | `board.run` says *not shown* |
 | The checks the forge's CI runs | The workflows in `skeleton/.github/`, made of the jobs in `attest.CHECKS` | `checks: attested`: the record is the only judge |
 | The protections, read and applied | `doctor.run` (the G lines), `settings.plan` then `settings._apply` | Said *not read*, and the project *unguarded* |
