@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from html import escape
 
-from .dates import day_label
+from .dates import day_label, plural
 from .hints import term
 from .model import Ledger, Page, Tokens
 
@@ -47,14 +47,12 @@ def tokens_line(page: Page) -> str:
     said = "not read"
     if ledger.tokens:
         read = ledger.found - ledger.unreadable
-        part = "" if read == ledger.wanted else f"{read} of "
-        said = f"{_many(len(ledger.tokens), 'model')}, {part}{_many(ledger.wanted, 'session')}"
+        whole = plural(ledger.wanted, "session")
+        said = f"{plural(len(ledger.tokens), 'model')}, {whole if read == ledger.wanted else f'{read} of {whole} read'}"
+    if ledger.unread:
+        said += ", some commits not read"
     of = "" if ledger.live else f" of the last cycle, {escape(ledger.name)}"
     return f'<p class="tokens-line"><a href="#tokens">Tokens{of}: {said}</a></p>'
-
-
-def _many(count: int, word: str) -> str:
-    return f"{count} {word}{'' if count == 1 else 's'}"
 
 
 def _coverage(ledger: Ledger) -> str:

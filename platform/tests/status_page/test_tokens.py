@@ -381,7 +381,9 @@ OTHER = Tokens("acme-2", 1, 1, 0, 0)
 @pytest.mark.parametrize(("ledger", "said"), [
     (counted(MODEL, OTHER, wanted=3, found=3), "Tokens: 2 models, 3 sessions"),
     (counted(MODEL, wanted=1, found=1), "Tokens: 1 model, 1 session"),
-    (counted(MODEL, wanted=9, found=7, unreadable=1), "Tokens: 1 model, 6 of 9 sessions"),
+    (counted(MODEL, wanted=9, found=7, unreadable=1), "Tokens: 1 model, 6 of 9 sessions read"),
+    (counted(MODEL, wanted=3, found=3, unreadable=1), "Tokens: 1 model, 2 of 3 sessions read"),
+    (counted(MODEL, wanted=1, found=1, unread=(Unread("git", "shallow"),)), "Tokens: 1 model, 1 session, some commits not read"),
     (counted(unreadable=2), "Tokens: not read"),
     (None, None),
     (counted(found=0), None),
