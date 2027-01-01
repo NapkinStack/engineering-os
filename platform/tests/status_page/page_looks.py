@@ -98,6 +98,7 @@ ul.days > li.past | on: soft
 ul.days > li.today | on: ink
 ul.days > li:not(.past, .today) | on: dot
 .dates | text: 13/18.9 400 soft; below: 12
+.tokens-line | text: 13/18.9 400 soft; below: 8
 .needs > li.of | pad: 48 0 - -
 .stack path | nib: round none
 .pen path | nib: round non-scaling-stroke
