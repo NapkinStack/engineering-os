@@ -60,6 +60,8 @@ def test_the_letter_leaves_its_card_and_lands_as_the_title(opened: Any, width: i
     assert (letter, long) == ("L0", 320)
     assert [*start[:2], start[3]] == pytest.approx([*card[:2], card[3]], abs=3)  # the pressed card moves a little
     assert tab.evaluate(AWAITED) == ["panel"]
+    hidden = "(e => [getComputedStyle(e).opacity, getComputedStyle(e).visibility])(document.querySelector('.awaited'))"
+    assert tab.evaluate(hidden) == ["0", "visible"], "unseen, and still part of the panel's name"
     assert tab.evaluate("document.querySelector('.ghost').matches(':popover-open')")
     assert tab.get_attribute(".ghost", "aria-hidden") == "true"
     tab.evaluate(ENDED)

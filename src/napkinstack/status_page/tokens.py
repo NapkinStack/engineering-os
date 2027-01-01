@@ -7,7 +7,8 @@ from __future__ import annotations
 
 from html import escape
 
-from .dates import day_label, plural
+from .dates import day_label
+from .hints import term
 from .model import Ledger, Page, Tokens
 
 _KINDS = (
@@ -18,11 +19,17 @@ _KINDS = (
 )
 
 
-def tokens(page: Page) -> str:
-    """The whole block, or nothing: the counts come from one tool's files, which a project
+def shown(page: Page) -> Ledger | None:
+    """What the block shows, or nothing: the counts come from one tool's files, which a project
     need not have, and what nobody can find is not a gap to show."""
     ledger = page.ledger
-    if ledger is None or not (ledger.tokens or ledger.unreadable):
+    return ledger if ledger and (ledger.tokens or ledger.unreadable) else None
+
+
+def tokens(page: Page) -> str:
+    """The whole block, or nothing."""
+    ledger = shown(page)
+    if ledger is None:
         return ""
     unread = "".join(
         f'<p class="unread">Not read: {escape(item.what)}, {escape(item.reason)}.</p>' for item in ledger.unread
@@ -35,8 +42,9 @@ def _coverage(ledger: Ledger) -> str:
     dates = f"{day_label(ledger.first, year=False)} to {day_label(ledger.last, year=False)}"
     when, sources = (", in progress", "commits and holds") if ledger.live else ("", "commits")
     lost = f" {ledger.unreadable} of them could not be read." if ledger.unreadable else ""
+    sessions = f"{ledger.wanted} {term('session', 'session' if ledger.wanted == 1 else 'sessions')}"
     return (
-        f"{escape(ledger.name)}, {dates}{when}. Its {sources} name {plural(ledger.wanted, 'session')}; "
+        f"{escape(ledger.name)}, {dates}{when}. Its {sources} name {sessions}; "
         f"Claude Code's files on this machine hold {ledger.found} of them.{lost}"
     )
 
@@ -50,6 +58,7 @@ def _table(rows: tuple[Tokens, ...]) -> str:
         body += f'<tr><th scope="row">{escape(row.model)}</th>{cells}</tr>'
     return (
         '<p class="note">Each session is counted whole, any other work it did included. '
+        "The cache holds what a model keeps of a session, to read it again. "
         "Bars compare models within one column, never two columns.</p>"
         '<div class="scroll" role="region" aria-label="Tokens by model" tabindex="0">'
         f"<table><thead><tr>{heads}</tr></thead><tbody>{body}</tbody></table></div>"

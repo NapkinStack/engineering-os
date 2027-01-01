@@ -26,6 +26,7 @@ from .plan_tab import forge_link, plan_tab
 from .reads import pulls_unread, unread_line
 from .stack import stack
 from .state import DELIVERED
+from .tokens import tokens
 from .tour import TOUR_BUTTON, tour_card
 from .who_tab import who_tab
 
@@ -72,7 +73,10 @@ _SECTIONS: dict[str, tuple[str, str, Callable[[Page], str]]] = {
     "who": (
         "Who did what",
         "Who works on what, and what was delivered?",
-        lambda page: _cycle_missing(page, term("cycle", "cycle")) if page.cycle is None else who_tab(page),
+        lambda page: (
+            # With no cycle open, the tokens are those of the last one that ended.
+            _cycle_missing(page, term("cycle", "cycle")) + tokens(page) if page.cycle is None else who_tab(page)
+        ),
     ),
     "history": (
         "History",

@@ -573,6 +573,12 @@ document.documentElement.classList.add("js");
     };
     form.addEventListener("submit", (event) => event.preventDefault());
     search.addEventListener("input", apply);
+    search.addEventListener("keydown", (event) => {
+      if (event.key !== "Escape" || !search.value) return;
+      event.preventDefault();
+      search.value = "";
+      apply();
+    });
     form.addEventListener("click", (event) => {
       const pill = event.target.closest(".pill");
       if (pill) pill.setAttribute("aria-pressed", pill.getAttribute("aria-pressed") !== "true");

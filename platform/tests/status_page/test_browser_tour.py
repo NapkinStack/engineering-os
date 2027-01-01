@@ -189,6 +189,17 @@ def test_the_keyboard_walks_it_and_escape_closes(opened: Any) -> None:
     assert tab.evaluate(ACTIVE) == "tour-button"
 
 
+def test_escape_empties_the_search_of_the_decisions_before_it_closes(opened: Any) -> None:
+    tab = opened()
+    _start(tab)
+    tab.click("#tab-decisions")
+    tab.fill("#decision-search", "4")
+    tab.keyboard.press("Escape")
+    assert tab.input_value("#decision-search") == "" and tab.is_visible(".tour")
+    tab.keyboard.press("Escape")
+    assert tab.is_hidden(".tour")
+
+
 def test_escape_closes_an_open_tooltip_first(opened: Any) -> None:
     tab = opened()
     _start(tab)
