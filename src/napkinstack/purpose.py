@@ -148,7 +148,7 @@ PURPOSE: dict[str, tuple[str, tuple[tuple[str, str], ...]]] = {
               "would create or close. Not for what to do next (use nstack plan).",
               (("preview, changing nothing", "nstack board --dry-run"),)),
     "dashboard": ("Writes one HTML page that says where the project stands — what waits for a person, the lots, "
-                  "the past cycles, who did what, the decisions — and opens it; it changes nothing in the project. Use it "
+                  "the past cycles, who did what, the decisions, the nstack used — and opens it; it changes nothing in the project. Use it "
                   "when the person who decides wants to see the project without asking an agent. Not for "
                   "choosing the next work (use nstack plan). The page holds people's names, and the tokens "
                   "used when Claude Code's files are on this machine.",

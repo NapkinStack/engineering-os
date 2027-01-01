@@ -63,7 +63,7 @@ header > .theme | line: 0 none ink; round: 8; on: none
 .question:not(.sr) | text: 15/21.8 400 soft; below: 0
 .term | rule: underline dotted 1 3; on: none
 .unread:not(.run-cell) | round: 8; pad: 17 - - -; line: 1 dashed edge
-:is(ul, ol):not(.life ~ ul, .more ul, #guide section ul) | bullet: none
+:is(ul, ol):not(.life ~ ul, .more ul, .changed ul, #guide section ul) | bullet: none
 button:not(.term), summary, .cycle-pile | cursor: pointer
 nav a | off li: 0
 nav ul | scrolls: auto auto
@@ -238,6 +238,17 @@ summary:not(.row, .more-needs > summary)::before | turn: -45; size: 6 6; under: 
 .record h3 | text: 20/27 650 ink -0.4
 .elapsed > svg | size: - 8
 .record-row | size: - 44+
+// versions
+.pair > p:not(.verdict) > strong | text: - 680 ink -
+.pair > svg | pen: waiting 2.5 dashed none
+.verdict > strong | text: 17/24.7 700 ink
+.versions > li | in .versions: 0 - - -
+.versions > li.taken::after | size: 16 16; on: done
+.versions > li.new::after | size: 16 16; on: page
+.versions summary | size: - 44+
+.versions .here.ours | on: done
+.versions .here.machine | on: ink
+.versions .changed | on: card; round: 8; shadow: lift
 // guide
 .napkin | on: sunk drawn
 .marks .num | round: 9; text: 13/13 600 card mono; on: ink

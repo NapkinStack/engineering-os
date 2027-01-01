@@ -187,3 +187,17 @@ choice was made on, what is new to the eye. The decision is unchanged.
   screen reader reads at once.
 - **Never imposed**: for who uses the keyboard, only the side panel slides; nothing moves for who asks
   their system for less motion, prints, or reads the page without its script.
+
+## Clarification of 2027-01-01: the nstack used, and what each version changed
+
+Added in D475. The page also says which nstack the project records and which one runs on the machine that
+wrote it, in a tab of their own, with what the newest versions changed. The decision is unchanged: one
+local, read-only page.
+
+- **The CHANGELOG ships with the engine**: the page reads the one installed beside it, so it asks no
+  network and gives the same answer each time. Nothing newer than the engine can be shown, and the page
+  says so; `nstack doctor` stays the one that asks what is published.
+- **Two versions, compared only when both are published ones**: a project on a commit between two
+  versions is *not compared*, since nothing says how far it is.
+- **The command is said, never run**: taking a version stays a branch, a review and a merge.
+- **Six versions, the rest linked**: the whole file would double the page.

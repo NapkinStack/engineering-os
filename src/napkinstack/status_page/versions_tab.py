@@ -84,7 +84,7 @@ def _notes(here: Versions) -> str:
 def _release(one: Release, here: Versions, first: bool) -> str:
     ours, key = _key(here.project), _key(one.name)
     new = bool(ours and key and key > ours)
-    where = "".join(
+    where = " ".join(
         f'<span class="here {kind}">{said}</span>'
         for kind, said, name in (("ours", "This project", here.project), ("machine", "This machine", here.engine))
         if name == one.name
@@ -103,8 +103,8 @@ def _release(one: Release, here: Versions, first: bool) -> str:
     return (
         f'<li class="{"new" if new else "taken"}"><details{" open" if first else ""}><summary>'
         f'<span class="no">{escape(one.name)}</span>{day}<span class="where">{where}'
-        f'{'<span class="sr">not taken by this project yet</span>' if new else ""}</span>{lead}</summary>'
-        f'<div class="notes">{parts or "<p>Nothing more is written.</p>"}</div></details></li>'
+        f'{' <span class="sr">not taken by this project yet</span>' if new else ""}</span>{lead}</summary>'
+        f'<div class="changed">{parts or "<p>Nothing more is written.</p>"}</div></details></li>'
     )
 
 
