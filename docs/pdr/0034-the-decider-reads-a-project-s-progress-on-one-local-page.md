@@ -195,14 +195,14 @@ is read against; they add to the decision and replace nothing in it. A change th
 so in its pull request.
 
 1. **Deterministic.** The same repository, the same answers from outside it, the same nstack and the
-   same day give the same page. No model is called and nothing is guessed: what is not read is said
+   same moment give the same page. No model is called and nothing is guessed: what is not read is said
    *not read*, with the one exception above, tokens that are not found.
 2. **Cheap.** Writing or reading the page costs no token. A new reading is local; one that needs the
    network is justified, kept and spaced out. What a change adds to the page's weight and to the time it
    takes to draw is measured.
 3. **One source of truth.** States and figures come from nstack's own commands and readers, texts from
-   where nstack already writes them. Data that is missing is added to the engine, never computed in the
-   page.
+   where nstack already writes them. The page may count what it was given; it never
+   decides a state again, and data that is missing is added to the engine.
 4. **One question per tab.** What answers no question of the people on the project stays out; what is
    already said elsewhere is linked, not repeated.
 5. **It explains itself.** Each word, figure and state says what it means and where it comes from, in
@@ -211,7 +211,7 @@ so in its pull request.
    limits of *what moves*, above.
 7. **For everyone.** Keyboard, screen reader, phone, dark theme, paper, and a page that reads whole
    without its script.
-8. **Read-only and private.** It writes nothing in the project, and sends nothing the page holds
-   anywhere; only `--host`, which the person asks for, lets another device read it.
+8. **Read-only and private.** It changes no file of the project, unless `--out` names a place there,
+   and sends nothing the page holds anywhere; only `--host`, which the person asks for, lets another device read it.
 9. **Lean code.** The existing parts first, no new dependency, no duplicate, no option without a need;
    tested in Chromium and Firefox.
