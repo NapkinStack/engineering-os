@@ -160,8 +160,9 @@ const motion = (() => {
   };
 
   return {
-    // What moves now ends before the next answer is put in the page.
-    rest: () => Promise.allSettled(document.getAnimations().map((one) => one.finished)),
+    // What moves now ends before the next answer is put in the page; the clock of the Guide's "Play" has no end.
+    rest: () => Promise.allSettled(document.getAnimations()
+      .filter((one) => one.effect.getComputedTiming().endTime !== Infinity).map((one) => one.finished)),
     // `old` is what the command said before; `idents` changed state, `needs` are the new ones.
     show: (old, { idents, needs }) => {
       const section = main.querySelector(":scope > .shown");

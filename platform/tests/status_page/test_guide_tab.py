@@ -68,6 +68,7 @@ def test_the_road_has_eight_steps_that_each_say_who_what_and_what_you_do():
         "You and an agent", "You decide", "You decide", "An agent or a person",
         "Its holder", "Someone else", "Its holder", "You decide",
     ]
+    assert "by your CI or by the command below" in steps[5].find("p", "what")[0].text, "where a CI runs them"
     assert part("the-road").find("ol", "steps")[0].attrs["aria-live"] == "polite", "a step shown is read out"
     drawn = [one.find("dd", "example") for one in steps]
     assert [one[0].classes[1] if one else None for one in drawn] == [
@@ -76,6 +77,11 @@ def test_the_road_has_eight_steps_that_each_say_who_what_and_what_you_do():
     assert all(one[0].find("svg") for one in drawn if one)
     tabs = {one.attrs["href"] for one in part("the-road").find("a")}
     assert tabs == {"#overview", "#plan", "#who", "#history"}
+
+
+def test_the_decider_has_three_choices_at_the_end_date_of_a_cycle():
+    (you, *_) = part("who-decides").find("article")
+    assert "Choose to ship, reframe or stop when a cycle reaches its end date" in [one.text for one in you.find("li")]
 
 
 def test_each_command_the_guide_names_exists_and_says_its_purpose():

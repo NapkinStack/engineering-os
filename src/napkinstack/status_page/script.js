@@ -1117,7 +1117,7 @@ document.documentElement.classList.add("js");
     play.addEventListener("animationcancel", halt);
     // So does a press or a key anywhere else, and the road scrolled out of sight.
     ["pointerdown", "keydown"].forEach((kind) => document.addEventListener(kind, (event) => {
-      if (!way.contains(event.target)) halt();
+      if (!play.contains(event.target)) halt();
     }));
     new IntersectionObserver((entries) => { if (!entries.at(-1).isIntersecting) halt(); }).observe(way);
     const moves = made("div", "moves", "");

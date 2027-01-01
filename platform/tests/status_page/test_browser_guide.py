@@ -125,7 +125,7 @@ def test_play_leaves_the_time_to_read_a_step(opened: Any) -> None:
     assert tab.evaluate(bar) == 6000
 
 
-@pytest.mark.parametrize("how", ["Pause", "Next", "Plan", "another tab", "a press", "a key", "a scroll"])
+@pytest.mark.parametrize("how", ["Pause", "Next", "Plan", "another tab", "a press", "the card", "a key", "a scroll"])
 def test_play_stops_when_the_reader_acts_or_leaves(opened: Any, how: str) -> None:
     tab = opened("#guide", reduced_motion="no-preference")
     _press(tab, "Play")
@@ -136,6 +136,8 @@ def test_play_stops_when_the_reader_acts_or_leaves(opened: Any, how: str) -> Non
         tab.click("#tab-guide")
     elif how == "a press":
         tab.click("#who-decides-title")
+    elif how == "the card":
+        tab.click(".step.now .what")
     elif how == "a key":
         tab.evaluate("document.querySelector('#guide-search').focus({ preventScroll: true })")
         assert tab.locator(".playing").count() == 1
@@ -146,6 +148,7 @@ def test_play_stops_when_the_reader_acts_or_leaves(opened: Any, how: str) -> Non
         _press(tab, how) if how != "Plan" else tab.click(".dot:nth-of-type(3)")
     tab.wait_for_function(HALTED)
     assert tab.inner_text(".play") == "Play"
+    assert tab.evaluate(SHOWN) == ["Plan" if how in ("Next", "Plan") else "Frame"], "where it was stopped"
     assert tab.evaluate("document.querySelector('.play').getAnimations({ subtree: true }).length") == 0
 
 
@@ -213,3 +216,12 @@ def test_a_renewal_of_the_page_leaves_the_road_and_the_search_as_they_are(browse
     _press(tab, "Next")
     _stands(tab, 5)
     tab.close()
+
+
+def test_a_new_answer_does_not_wait_for_play_to_end(served: Any) -> None:
+    one = served("#guide", reduced_motion="no-preference")
+    _press(one.tab, "Play")
+    one.tab.wait_for_function(PLAYING)
+    one.held = True  # the bar has no end to wait for
+    one.read(one.page)
+    assert one.tab.evaluate(PLAYING) and one.tab.evaluate(SHOWN) == ["Frame"]
