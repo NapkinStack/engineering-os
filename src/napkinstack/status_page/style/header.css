@@ -375,6 +375,16 @@ h2.ringed { outline-offset: 0; } /* the question stands right under the heading 
 .flow .why { display: block; font-size: var(--text-label); color: var(--soft); }
 .flow .rule { margin: 0; font-size: var(--text-label); color: var(--soft); }
 .flow summary { min-height: 44px; cursor: pointer; }
+/* The text for one's agent: the button needs the script, the text does not. */
+.ask { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-3); margin: 0 0 var(--space-3); }
+.copy { min-height: 44px; padding: 0 var(--space-4); border: var(--stroke) solid var(--ink); border-radius: var(--radius-md); font: inherit; font-weight: 650; color: var(--card); background: var(--ink); cursor: pointer; }
+.copy:active { transform: scale(.98); }
+html:not(.js) .copy { display: none; }
+@media print { .ask { display: none; } }  /* it says the card again */
+.copied { font-size: var(--text-label); color: var(--soft); }
+.ask > details { flex-basis: 100%; min-width: 0; }
+.ask summary { font-size: var(--text-label); line-height: 44px; }
+.ask pre { margin: 0; padding: var(--space-3); border-radius: var(--radius-sm); font: var(--text-label)/1.5 var(--font-mono); white-space: pre-wrap; background: var(--sunk); }
 /* Request links wrap on close lines, each still a target. */
 .flow li a { justify-content: center; min-width: 24px; min-height: 24px; }
 @media (pointer: coarse), (max-width: 759px) {

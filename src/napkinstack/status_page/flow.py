@@ -1,7 +1,8 @@
 """The last section of the History tab: what the rules of `advice.py` say was paid for twice.
 
 Pure: a model in, HTML out. Every text read is escaped.
-A fact, its rule, its links, one suggestion; no name, no score, and what was not read is said.
+A fact, its rule, its links, one suggestion, and a text to copy to one's agent.
+No name, no score, and what was not read is said.
 """
 
 from __future__ import annotations
@@ -10,8 +11,9 @@ from collections import Counter
 from collections.abc import Sequence
 from html import escape
 
+from .ask import address, ask
 from .dates import day_label, plural
-from .model import Cause, Over, OverBudget, Page, Project, Repeated, Scattered, Verdict
+from .model import Budget, Cause, Flow, Over, OverBudget, Page, Project, Repeated, Scattered, Verdict
 from .plan_tab import forge_link
 
 _SHOWN = 5  # the rest is folded
@@ -57,7 +59,7 @@ def flow(page: Page) -> str:
         return ""
     dates = f"{day_label(seen.first, year=False)} to {day_label(seen.last, year=False)}"
     live = ", in progress" if seen.live else ""
-    cards = "".join(_CARDS[verdict.rule](page.project, verdict) for verdict in seen.verdicts)
+    cards = "".join(_CARDS[verdict.rule](page.project, seen, verdict) for verdict in seen.verdicts)
     return (
         '<section id="flow" aria-labelledby="flow-title">'
         '<h3 id="flow-title">What may have been done twice</h3>'
@@ -68,8 +70,8 @@ def flow(page: Page) -> str:
     )
 
 
-def _card(title: str, rule: str, verdict: Verdict, found: str, consider: str | None) -> str:
-    """One rule: its title, what it found, one suggestion, then the rule itself."""
+def _card(title: str, rule: str, verdict: Verdict, found: str, consider: str | None, asked: str) -> str:
+    """One rule: its title, what it found, one suggestion, the text to copy, then the rule itself."""
     if not verdict.findings:
         said = "Nothing found in what was read." if verdict.unread else "Nothing found."
         found = "" if verdict.findings is None else f"<p>{said}</p>"
@@ -79,7 +81,7 @@ def _card(title: str, rule: str, verdict: Verdict, found: str, consider: str | N
         for item in verdict.unread
     )
     return (
-        f"<article><h4>{title}</h4>{found}{advice}{unread}"
+        f"<article><h4>{title}</h4>{found}{advice}{unread}{asked}"
         f"<p class=\"rule\">Rule: {rule}. The number is this page's, not the project's.</p></article>"
     )
 
@@ -99,39 +101,55 @@ def _pull(project: Project, number: int) -> str:
     return forge_link(project, f"pull/{number}", f"#{number}")
 
 
-def _checks(project: Project, verdict: Verdict) -> str:
+def _checks(project: Project, seen: Flow, verdict: Verdict) -> str:
     found = [item for item in verdict.findings or () if isinstance(item, Repeated)]
     found.sort(key=lambda item: (-len(item.answers), item.pull))
     causes = Counter(repeat.cause for item in found for repeat in item.repeats)
     most = max(_CONSIDER, key=lambda cause: causes[cause])  # the first of the equal ones
+    rule = f"{verdict.threshold} runs or more for one pull request, or two answers on the same commit"
+    fact = plural(len(found), "pull request")
+    lines = []
+    for item in found:
+        said, why = _in_words(item)
+        lines.append(f"{address(project, item.pull)}: {said}.{f' {why}.' if why else ''}")
     return _card(
         "Checks run again",
-        f"{verdict.threshold} runs or more for one pull request, or two answers on the same commit",
+        rule,
         verdict,
-        _found(plural(len(found), "pull request"), [_runs(project, item) for item in found]),
+        _found(fact, [_runs(project, item) for item in found]),
         _CONSIDER[most] if causes[most] else None,
+        ask(seen, verdict, rule, fact, lines, "were these runs needed, or was the same check paid for twice?")
+        if found
+        else "",
     )
+
+
+def _in_words(item: Repeated) -> tuple[str, str]:
+    """Each run's answer, then the cause of each repeat."""
+    answers = [_ANSWERS[answer] for answer in item.answers]
+    said = ", ".join(_WORDS.get(answer, answer) for answer in answers)
+    counted = Counter(repeat.cause for repeat in item.repeats)
+    causes = "; ".join(_SAID[cause] + (f" ({n})" if n > 1 else "") for cause, n in counted.items())
+    return f"{plural(len(answers), 'run')}: {said}", f"{causes[:1].upper()}{causes[1:]}"
 
 
 def _runs(project: Project, item: Repeated) -> str:
     """The link, one drawn cell per run, then the same in words with the cause of each repeat."""
     answers = [_ANSWERS[answer] for answer in item.answers]
-    said = ", ".join(_WORDS.get(answer, answer) for answer in answers)
+    said, causes = _in_words(item)
     step = _CELL + 3
     width = len(answers) * step - 3
     cells = "".join(f'<use href="#run-{answer}" x="{at * step}"/>' for at, answer in enumerate(answers))
-    counted = Counter(repeat.cause for repeat in item.repeats)
-    causes = "; ".join(_SAID[cause] + (f" ({n})" if n > 1 else "") for cause, n in counted.items())
     return (
         f"{_pull(project, item.pull)} "
         f'<svg class="runs" width="{width}" height="{_CELL}" viewBox="0 0 {width} {_CELL}" '
         f'aria-hidden="true">{cells}</svg>'
-        f'<span class="sr">{plural(len(answers), "run")}: {said}</span>'
-        f'<span class="why">{causes[:1].upper()}{causes[1:]}</span>'
+        f'<span class="sr">{said}</span>'
+        f'<span class="why">{causes}</span>'
     )
 
 
-def _scattered(project: Project, verdict: Verdict) -> str:
+def _scattered(project: Project, seen: Flow, verdict: Verdict) -> str:
     found = [item for item in verdict.findings or () if isinstance(item, Scattered)]
     found.sort(key=lambda item: -len(item.pulls))  # already by id
     rows = [
@@ -139,41 +157,59 @@ def _scattered(project: Project, verdict: Verdict) -> str:
         f'<span class="why">{" ".join(_pull(project, number) for number in item.pulls)}</span>'
         for item in found
     ]
+    rule = f"one deliverable in {verdict.threshold} merged pull requests or more"
+    fact = plural(len(found), "deliverable")
+    lines = [
+        f"{item.deliverable} in {len(item.pulls)} pull requests: "
+        + " ".join(address(project, number) for number in item.pulls)
+        for item in found
+    ]
+    question = "did these pieces have to be apart, or was it one piece of work sent several times?"
     return _card(
         "Deliverables in many pieces",
-        f"one deliverable in {verdict.threshold} merged pull requests or more",
+        rule,
         verdict,
-        _found(plural(len(found), "deliverable"), rows),
+        _found(fact, rows),
         "smaller deliverables in the next plan, or sending the pieces together." if found else None,
+        ask(seen, verdict, rule, fact, lines, question) if found else "",
     )
 
 
-def _budget(project: Project, verdict: Verdict) -> str:
-    said, consider = "", None
+def _budget(project: Project, seen: Flow, verdict: Verdict) -> str:
+    rule = (
+        f"{verdict.threshold} or more of the last 20 checked pull requests over the budget of their day"
+    )
+    said, consider, asked = "", None, ""
     for item in verdict.findings or ():
         if isinstance(item, OverBudget):
-            said = _found(
-                f"{len(item.over)} of the last {item.checked} checked pull requests",
-                [_over(project, over) for over in item.over],
-            )
+            fact = f"{len(item.over)} of the last {item.checked} checked pull requests"
+            said = _found(fact, [_over(project, over) for over in item.over])
+            lines = [f"{address(project, over.pull)}: {_excess(over.budget)}" for over in item.over]
+            question = "were these changes too large, or does the budget no longer fit the work?"
+            asked = ask(seen, verdict, rule, f"{fact} over their budget", lines, question, older=True)
             consider = "smaller changes, or a budget that fits the work."
     return _card(
         "Changes over the review budget",
-        f"{verdict.threshold} or more of the last 20 checked pull requests over the budget of their day",
+        rule,
         verdict,
         said,
         consider,
+        asked,
     )
 
 
 def _over(project: Project, item: Over) -> str:
-    budget = item.budget
+    return f'{_pull(project, item.pull)}<span class="why">{_excess(item.budget)}</span>'
+
+
+def _excess(budget: Budget) -> str:
+    """What is over, and what was allowed."""
     said = []
     if budget.lines > budget.max_lines:
         said.append(f"{budget.lines} lines ({budget.max_lines} allowed)")
     if budget.files > budget.max_files:
         said.append(f"{budget.files} files ({budget.max_files} allowed)")
-    return f'{_pull(project, item.pull)}<span class="why">{", ".join(said)}</span>'
+    return ", ".join(said)
 
 
 _CARDS = {

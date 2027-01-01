@@ -774,4 +774,26 @@ document.documentElement.classList.add("js");
     const now = owner?.getBoundingClientRect();
     if (now && (now.top !== at.top || now.left !== at.left)) dismiss();
   }, { capture: true, passive: true });
+
+  // A signal's text goes to the clipboard; where the browser gives none, it is shown and selected.
+  const given = new WeakMap();  // what was copied, by the line that says so
+  renewed(() => document.querySelectorAll(".copied").forEach((said) => {
+    if (given.has(said) && given.get(said) !== said.parentElement.querySelector("pre").textContent) said.textContent = "";
+  }));
+  document.addEventListener("click", async (event) => {
+    const button = event.target.closest(".copy");
+    if (!button) return;
+    const text = button.parentElement.querySelector("pre");
+    const said = button.parentElement.querySelector(".copied");
+    given.set(said, text.textContent);
+    try {
+      await navigator.clipboard.writeText(given.get(said));
+      said.textContent = "Copied. Paste it to your agent.";
+    } catch {
+      button.parentElement.querySelector("details").open = true;
+      text.focus();
+      getSelection().selectAllChildren(text);
+      said.textContent = "Not copied: the text is selected, copy it from here.";
+    }
+  });
 }

@@ -2,6 +2,7 @@
 
 import re
 from datetime import date
+from html import unescape
 
 import page_builders as build
 
@@ -45,7 +46,16 @@ def _text(markup):
 
 
 def _cards(markup):
-    return re.findall(r"<article>.*?</article>", markup, re.S)
+    """Each card without the text it offers, which says the same things again."""
+    return [_ASK.sub("", card) for card in re.findall(r"<article>.*?</article>", markup, re.S)]
+
+
+_ASK = re.compile(r'<div class="ask">.*?</div>', re.S)
+
+
+def _asked(markup):
+    """The text each card offers, as it is copied."""
+    return [unescape(text) for text in re.findall(r"<pre[^>]*>(.*?)</pre>", markup, re.S)]
 
 
 def test_no_cycle_to_look_at_shows_no_section():
@@ -142,6 +152,64 @@ def test_the_budget_says_what_is_over_and_out_of_how_many():
     assert "10 lines" not in text
 
 
+def test_only_a_rule_that_found_something_offers_a_text_for_the_agent():
+    assert "Copy for my agent" not in flow(_page())
+    assert "Copy for my agent" not in flow(_page(checks=None, unread=(Unread("records", "none"),)))
+    markup = flow(_page(checks=[_repeated(7, (True,) * 3)]))
+    assert markup.count("Copy for my agent") == len(_asked(markup)) == 1
+
+
+def test_the_text_says_the_fact_its_links_the_rule_and_one_question():
+    found = _repeated(7, (False, True, None), Cause.UNSTABLE, Cause.UPDATE_ONLY)
+    why = (Unread("check records", "2 records not wholly read"),)
+    [text] = _asked(flow(_page(checks=[found], unread=why)))
+    assert "First sale, 1 Dec 2026 to 14 Dec 2026" in text
+    assert "1 pull request" in text
+    assert (
+        "- https://github.com/example/acme/pull/7: 3 runs: failed, passed, not read. "
+        "Two answers on the same commit; brought up to date after a pass." in text
+    )
+    assert "Not read: check records, 2 records not wholly read." in text
+    assert "3 runs or more for one pull request" in text
+    assert "not the project's" in text and "can be wrong" in text
+    assert text.count("?") == 1
+
+
+def test_the_text_asks_for_an_answer_and_orders_no_change():
+    checks, over = [_repeated(7, (True,) * 3)], (Over(11, "c", Budget(612, 400, 3, 15)),)
+    page = _page(checks=checks, scattered=[Scattered("D1", (3, 4, 5))], budget=[OverBudget(over, 20)])
+    texts = _asked(flow(page))
+    assert len(texts) == 3
+    for text in texts:
+        assert "Change nothing" in text
+        assert "Consider" not in text  # the page's suggestion would bias the answer
+        assert text.count("?") == 1
+
+
+def test_the_text_holds_what_the_card_folds():
+    checks = [_repeated(n, (True,) * 3) for n in range(1, 8)]
+    [text] = _asked(flow(_page(checks=checks)))
+    assert re.findall(r"pull/(\d)", text) == list("1234567")
+
+
+def test_the_text_of_the_other_two_rules_names_what_was_found():
+    over = (Over(11, "c", Budget(612, 400, 3, 15)),)
+    pieces, budget = _asked(flow(_page(scattered=[Scattered("D1", (3, 4))], budget=[OverBudget(over, 20)])))
+    acme = "https://github.com/example/acme/pull"
+    assert f"- D1 in 2 pull requests: {acme}/3 {acme}/4" in pieces
+    assert f"- {acme}/11: 612 lines (400 allowed)" in budget
+    assert "1 of the last 20 checked pull requests" in budget
+    # That rule looks back past the first day of the cycle.
+    assert "Cycle looked at" in pieces and "Cycle looked at" not in budget
+    assert "may be older than the cycle First sale, 1 Dec 2026 to 14 Dec 2026" in budget
+
+
+def test_without_a_forge_the_text_names_the_pull_request_by_its_number():
+    project = build.project(read_at=ACME.read_at)
+    [text] = _asked(flow(_page(checks=[_repeated(7, (True,) * 3)], project=project)))
+    assert "- #7: 3 runs" in text
+
+
 def test_without_a_forge_there_is_no_link():
     project = build.project(read_at=ACME.read_at)
     assert "<a " not in flow(_page(checks=[_repeated(7, (True,) * 3)], project=project))
@@ -151,6 +219,8 @@ def test_what_is_read_is_escaped():
     markup = flow(_page(checks=None, unread=(Unread("<b>", "<i>"),)))
     assert "<b>" not in markup and "<i>" not in markup
     assert "&lt;b&gt;" in markup
+    markup = flow(_page(checks=[_repeated(7, (True,) * 3)], unread=(Unread("</pre><b>", "<i>"),)))
+    assert "<b>" not in markup and markup.count("</pre>") == 1
 
 
 def test_each_cell_is_drawn_once_and_every_run_uses_one():
