@@ -54,6 +54,10 @@ FIGURE_SOURCES = {
         "Delivered counts the deliverables the cycle's file marks accepted and those nstack records "
         "as delivered. The total leaves out the deferred and dropped ones."
     ),
+    "versions": (
+        "The project's version is the one its .copier-answers.yml records; this machine's is the nstack "
+        "that wrote this page. What each one changed comes from nstack's own CHANGELOG."
+    ),
     "needs": "The number waiting on you counts each thing nstack's plan lists as waiting for a person.",
 }
 

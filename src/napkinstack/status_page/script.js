@@ -156,7 +156,10 @@ document.documentElement.classList.add("js");
       { opacity: 0, transform: "translateY(-14px)" }, 260, turn(at) + 20 * Math.min(up, 5)))),
       ...[...panel.querySelectorAll(".record:not([hidden])")].flatMap(spend)];
   };
-  const arrivals = { overview: arrive, history: pileUp, decisions: land };
+  // Versions arrives: the line that joins the two versions is drawn.
+  const join = (panel) => [...panel.querySelectorAll(".pair.same > svg")].map((line) => line.animate(
+    { clipPath: ["inset(0 100% 0 0)", "inset(0)"] }, { duration: 420, easing: style.getPropertyValue("--ease-out"), fill: "backwards" }));
+  const arrivals = { overview: arrive, history: pileUp, decisions: land, versions: join };
   const display = (panel, moving) => {
     // Unseen while the page is in the background: its first view is still to come.
     if (document.hidden || seen.has(panel)) return;

@@ -5,6 +5,7 @@ from typing import Any
 import pytest
 from page_samples import overview_page
 from page_serving import STILL
+from page_showcase import full
 
 from napkinstack.status_page.render import render
 
@@ -102,3 +103,20 @@ def test_a_number_stands_level_with_its_request(opened: Any, width: int) -> None
     link = row.locator("a").evaluate("e => { const r = e.getClientRects()[0]; return r.top + r.height / 2 }")
     top = row.evaluate("e => e.getBoundingClientRect().top + parseFloat(getComputedStyle(e, '::before').top)")
     assert abs(top + 13 - link) <= 3
+
+
+@pytest.mark.parametrize("width", [1440, 390])
+def test_the_tokens_line_opens_who_did_what_at_its_table(browser: Any, tmp_path: Any, width: int) -> None:
+    file = tmp_path / "page.html"
+    file.write_text(render(full()), encoding="utf-8")
+    context = browser.new_context(viewport={"width": width, "height": 900}, reduced_motion="reduce")
+    tab = context.new_page()
+    tab.goto(file.as_uri())
+    link = tab.locator("#overview .tokens-line a")
+    assert link.bounding_box()["height"] >= (44 if width < 760 else 24)
+    link.focus()
+    tab.keyboard.press("Enter")
+    tab.wait_for_selector("#who.shown #tokens")
+    top = tab.locator("#tokens").bounding_box()["y"]
+    context.close()
+    assert 0 <= top < 900

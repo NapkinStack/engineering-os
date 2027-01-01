@@ -657,8 +657,7 @@ def _agent_tools(root: Path, answers: dict) -> tuple[str, str]:
 def _workstation(root: Path, answers: dict) -> list[tuple[str, str, str, str]]:
     commit = str(answers.get("_commit") or "")
     project = commit.removeprefix("v")
-    install = (f'uv tool install "napkinstack=={project}" --refresh-package napkinstack --with-executables-from pre-commit'
-               if PUBLISHED.fullmatch(commit) else "bash .nstack/install-engine.sh")
+    install = (provenance.install(project) if PUBLISHED.fullmatch(commit) else "bash .nstack/install-engine.sh")
     results = []
 
     _, origin = provenance.engine()
@@ -829,8 +828,7 @@ def _newer(answers: dict) -> None:
 
     print(f"  NEWER VERSION  v{latest} is published; the project is on {commit} — information, not a gap\n"
           f"                 What it changes: {release_notes(str(answers.get('_src_path') or ''), commit, f'v{latest}')}\n"
-          f"                 To take it, at a cycle's boundary: uv tool install \"napkinstack=={latest}\" "
-          "--refresh-package napkinstack --with-executables-from pre-commit, then nstack update")
+          f"                 To take it, at a cycle's boundary: {provenance.install(latest)}, then nstack update")
 
 
 RED_STREAK = 3  # failures in a row on the default branch before a workflow is said red: one is a flake

@@ -41,7 +41,7 @@ runbook, tests and configuration.
 | `src/napkinstack/owners.py` | Who must approve a change, read from the code owners file as the forge reads it (PDR-0021) |
 | `src/napkinstack/evidence.py` | What a module's end-to-end run said: its folder, its output, its level (PDR-0017) |
 | `src/napkinstack/board.py` | `nstack board`: the cycles shown as milestones and issues; a dry run previews a proposed cycle |
-| `src/napkinstack/status_page/` | `nstack dashboard`: a project's progress on one read-only page (PDR-0034) |
+| `src/napkinstack/status_page/` | `nstack dashboard`: a project's progress on one read-only page (PDR-0034, whose clarification *the rules a change to the page answers to* gives them) |
 | `register.py` | `fold`: the register's fragments (`docs/governance/workstreams.d/D<n>.md`) into `workstreams.md`, in the version pull request (D403) |
 | `audit_lock.py` | The verdict on `pip-audit`'s report of this repository's lock, in CI |
 | `tests/run.sh` | The oracle: every guardrail proves it can fail |

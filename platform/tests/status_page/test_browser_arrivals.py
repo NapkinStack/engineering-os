@@ -34,6 +34,13 @@ def merging(tmp_path_factory: pytest.TempPathFactory) -> str:
     return Path(file).as_uri()
 
 
+@pytest.fixture(scope="module")
+def agreeing(tmp_path_factory: pytest.TempPathFactory) -> str:
+    file = tmp_path_factory.mktemp("agreeing") / "index.html"
+    file.write_text(render(show.finished()), encoding="utf-8")
+    return Path(file).as_uri()
+
+
 @pytest.fixture
 def opened(opened: Any) -> Any:
     return partial(opened, viewport=WIDE)
@@ -104,16 +111,28 @@ def test_decisions_lands_its_tiles_and_grows_its_bar(opened: Any) -> None:
     assert _of(tab, "tile") == [], "once"
 
 
-@pytest.mark.parametrize("name", ["history", "decisions"])
+def test_versions_joins_the_two_that_agree_once_and_leaves_apart_the_others(opened: Any, agreeing: str) -> None:
+    tab = opened("#versions", page=agreeing, init=AT_ONCE)
+    assert [(how, end) for *_, how, end in tab.evaluate(MOVING)] == [("clipPath", 420)]
+    tab.evaluate(ENDED)
+    tab.click("#tab-plan")
+    tab.evaluate(ENDED)
+    tab.click("#tab-versions")
+    assert "clipPath" not in [how for *_, how, _ in tab.evaluate(MOVING)], "once"
+    assert opened("#versions", init=AT_ONCE).evaluate(MOVING) == []
+
+
+@pytest.mark.parametrize("name", ["history", "decisions", "versions"])
 @pytest.mark.parametrize("how", ["keyboard", "reduced"])
-def test_a_tab_plays_nothing_by_the_keyboard_or_reduced(opened: Any, name: str, how: str) -> None:
-    tab = opened("#plan", init=HOLD, **({"reduced_motion": "reduce"} if how == "reduced" else {}))
+def test_a_tab_plays_nothing_by_the_keyboard_or_reduced(opened: Any, agreeing: str, name: str, how: str) -> None:
+    page = {"page": agreeing} if name == "versions" else {}
+    tab = opened("#plan", **page, init=HOLD, **({"reduced_motion": "reduce"} if how == "reduced" else {}))
     tab.evaluate(ENDED)
     if how == "reduced":
         tab.click(f"#tab-{name}")
     else:
         tab.focus("#tab-plan")
-        for _ in range({"history": 2, "decisions": 3}[name]):
+        for _ in range({"history": 2, "decisions": 3, "versions": 4}[name]):
             tab.keyboard.press("ArrowRight")
     assert tab.locator(f"#{name}").is_visible()
     tab.evaluate(FRAMES)

@@ -158,6 +158,8 @@ model, read from Claude Code's files on the person's machine.
   model alone.
 - **Personal data**: of a session's file, only model names and counts reach the page, never its words,
   its identifier or its path. They are shown to whoever reads the page, with `--host` too.
+- **One line on Overview leads to them** (D474, the same day): how many models and sessions, nothing when
+  nothing is found. Read at the end of another tab alone, they were not seen to exist.
 
 Still open, to be studied apart: a record of the model and the tokens at delivery, for any tool.
 
@@ -187,6 +189,49 @@ choice was made on, what is new to the eye. The decision is unchanged.
   screen reader reads at once.
 - **Never imposed**: for who uses the keyboard, only the side panel slides; nothing moves for who asks
   their system for less motion, prints, or reads the page without its script.
+
+## Clarification of 2027-01-01: the rules a change to the page answers to
+
+Added in D473. The page grew by four additions in one version. These nine rules are what each next one
+is read against; they add to the decision and replace nothing in it. A change that cannot hold one says
+so in its pull request.
+
+1. **Deterministic.** The same repository, the same answers from outside it, the same nstack and the
+   same moment give the same page. No model is called and nothing is guessed: what is not read is said
+   *not read*, with the one exception above, tokens that are not found.
+2. **Cheap.** Writing or reading the page costs no token. A new reading is local; one that needs the
+   network is justified, kept and spaced out. What a change adds to the page's weight and to the time it
+   takes to draw is measured.
+3. **One source of truth.** States and figures come from nstack's own commands and readers, texts from
+   where nstack already writes them. The page may count what it was given; it never
+   decides a state again, and data that is missing is added to the engine.
+4. **One question per tab.** What answers no question of the people on the project stays out; what is
+   already said elsewhere is linked, not repeated.
+5. **It explains itself.** Each word, figure and state says what it means and where it comes from, in
+   the place where it stands. The handbook follows in the same pull request.
+6. **Playful with a purpose.** A movement shows where a thing comes from or what changed, within the
+   limits of *what moves*, above.
+7. **For everyone.** Keyboard, screen reader, phone, dark theme, paper, and a page that reads whole
+   without its script.
+8. **Read-only and private.** It changes no file of the project, unless `--out` names a place there,
+   and sends nothing the page holds anywhere; only `--host`, which the person asks for, lets another device read it.
+9. **Lean code.** The existing parts first, no new dependency, no duplicate, no option without a need;
+   tested in Chromium and Firefox.
+
+## Clarification of 2027-01-01: the nstack used, and what each version changed
+
+Added in D475. The page also says which nstack the project records and which one runs on the machine that
+wrote it, in a tab of their own, with what the newest versions changed. The decision is unchanged: one
+local, read-only page.
+
+- **The CHANGELOG ships with the engine**: the page reads the one installed beside it, so it asks no
+  network and gives the same answer each time. Nothing newer than the engine can be shown, and the page
+  says so when the project is ahead; `nstack doctor` stays the one that asks what is published.
+- **Two versions, compared only when both are published numbers**: a project on a commit between two
+  versions is *not compared*, since nothing says how far it is. An engine run from its sources is compared
+  by its number, and the page says where it runs from.
+- **The command is said, never run**: taking a version stays a branch, a review and a merge.
+- **Six versions, the rest linked**: the whole file would double the page.
 
 ## Clarification of 2027-01-01: the Guide shows how a team works
 

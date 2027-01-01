@@ -165,7 +165,7 @@ already closed, as a duplicate of the deliverable.
 ### The dashboard: on one page
 
 `nstack dashboard` writes one HTML file and opens it, for the person who decides: what waits for
-them, the lots and what each unlocks, the past cycles, who did what, the decisions. An agent choosing its work reads
+them, the lots and what each unlocks, the past cycles, who did what, the decisions, the versions. An agent choosing its work reads
 `nstack plan` instead.
 
 ```mermaid
@@ -208,6 +208,12 @@ Legend: blue, what is read; grey, read when it is there; green, the command; bro
   closure has passed: `nstack plan` does. A record with neither says *No check date read*. *Worth a look*
   lists the dates passed with no reading found, the criteria read as missed or superseded, and the
   decisions still marked as proposed: it is what the files say, and a file may be behind. To change what the page says, change the record.
+- **The nstack used has a tab**: the version the project records in `.copier-answers.yml`, and the one on
+  this machine, which wrote the page. When they differ, it says which is behind and what to do: between two
+  cycles, `nstack update` for the project, or the command that installs the project's version on this
+  machine. It then shows what each of the six newest versions changed, in the words of the CHANGELOG that
+  comes with nstack: no network, and nothing newer than this machine's version. `nstack doctor` is what
+  says that a newer one is published.
 - **The Guide says how a team works with nstack**, for whoever joins the project: one piece of work
   followed in eight steps, from the idea to the end of its cycle, with who acts, what the decider does and
   the command; then who does what, and one search over the main commands and the words of the page. Each
@@ -218,7 +224,8 @@ Legend: blue, what is read; grey, read when it is there; green, the command; bro
   printed; `--out DIR` names another, where it replaces the page already there. Share it as you
   would those names.
 - **It shows the tokens used, model by model, when Claude Code's files are on this machine**, at the end of
-  *Who did what*; when none is found, it says nothing of them. They are those of the sessions named by the
+  *Who did what*, and one line under the cycle on *Overview* leads to them; when none is found, it says
+  nothing of them. They are those of the sessions named by the
   commits (`Agent-Session`) of the open cycle and by its holds in progress, or by the commits of the last
   cycle that ended. Only a session named by its Claude Code identifier can be found, and the page says how
   many were. Each is counted whole, whatever else it did. They are looked for in `~/.claude`, or in the

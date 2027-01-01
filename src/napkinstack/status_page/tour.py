@@ -34,6 +34,11 @@ _STEPS = {
         "This tab shows what was decided and whether it still holds. "
         "When decisions stand on the shelf, choose one to read it.",
     ),
+    "versions": (
+        ".pair",
+        "This tab shows which nstack this project and this machine use, and what each version changed. "
+        "When the two differ, it says what to do.",
+    ),
     "guide": (
         "#the-road > h3",
         "This tab shows how a team works with nstack, step by step, then its commands and its words. "

@@ -50,7 +50,7 @@ echo third
 
 **In your project**
 
-- **The first.**
+- **The first.** (D1 to D3)
 
 **In this repository only**
 

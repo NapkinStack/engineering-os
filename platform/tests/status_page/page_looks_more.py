@@ -22,7 +22,7 @@ header nav li:first-child a | in header: - - - 13
 // overview
 .needs-card | in #overview: 0 - - -
 .unread-line | below: 16
-.standing | in .cycle: 0 - 0 66.8
+.standing | in .cycle: 0 - 0 98.8
 .headline | in #overview: 0 0 412 -
 .cycle | in #overview: - 0 0 -; size: 372 -
 // map
@@ -129,6 +129,7 @@ details.need[open] > summary::before | turn: 45
 details[open] > .row::before | turn: 45
 """,
     ("board", "390 1280", ""): """
+.versions > li.unsaid::after | size: 16 16; on: page
 .said.calm > .pen | pen: done 1.5 none
 .needs-card.none | line: 1 solid none
 .needs-card.none p | in .needs-card: 17 17 17 17
