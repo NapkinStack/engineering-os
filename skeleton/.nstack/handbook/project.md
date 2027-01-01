@@ -199,9 +199,10 @@ Legend: blue, what is read; grey, read when it is there; green, the command; bro
   force, replaced, abandoned or still proposed, and which check date has passed. A check date is the one
   rule C10 reads, written in bold in the success criterion; it counts as read once a line *Read at …'s
   closure, <date>: met* answers it, as at a closure. The page calls a date passed from the next day on,
-  where C10 waits for a closure. A record with no such date says *No check date read*. *Worth a look*
-  lists the dates passed with nothing written and the decisions still marked as proposed: it is what the
-  files say, and a file may be behind. To change what the page says, change the record.
+  where C10 waits for a closure. A criterion that names a cycle instead says which one, not whether that
+  closure has passed: `nstack plan` does. A record with neither says *No check date read*. *Worth a look*
+  lists the dates passed with no reading found, the criteria read as missed or superseded, and the
+  decisions still marked as proposed: it is what the files say, and a file may be behind. To change what the page says, change the record.
 - **It holds people's names**, and titles. It goes to a new folder outside the project, whose path is
   printed; `--out DIR` names another, where it replaces the page already there. Share it as you
   would those names.

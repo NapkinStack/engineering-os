@@ -64,10 +64,37 @@ def test_the_line_between_two_dates_is_filled_up_to_today() -> None:
 
 
 def test_what_was_not_read_is_said_and_proposed_never_waits_for_you() -> None:
-    tab = _tab(build.decision(1), build.decision(2, checked=date(2026, 12, 5)),
+    tab = _tab(build.decision(1), build.decision(2, checked=date(2026, 12, 5), outcome="met"),
                build.decision(3, standing=Standing.PROPOSED))
-    assert "No check date read" in tab.text and "Checked 5 Dec 2026" in tab.text
+    assert "No check date read" in tab.text and "Checked 5 Dec 2026: met" in tab.text
     assert "Proposed for 19 days" in tab.text and "wait" not in tab.text
+
+
+def test_a_criterion_read_as_missed_is_said_and_worth_a_look() -> None:
+    read_on = date(2026, 12, 5)
+    for due in (None, date(2027, 1, 31)):
+        tab = _tab(build.decision(checked=read_on, outcome="missed", due=due), build.decision(2))
+        (worth,) = tab.find(cls="worth")
+        assert _texts(worth.find(cls="rid")) == ["ADR-0001"] and "Checked 5 Dec 2026: missed" in worth.text
+        assert "Checked 5 Dec 2026: missed." in tab.find("article")[0].text
+
+
+def test_a_cycle_named_in_place_of_a_date_is_said() -> None:
+    assert "To check at the closure of 03-the-window" in _tab(build.decision(cycle="03-the-window")).text
+
+
+def test_a_state_not_read_is_not_called_decided() -> None:
+    (sheet,) = _tab(build.decision(standing=Standing.UNKNOWN)).find("article")
+    assert "Dated 1 Dec 2026." in sheet.text and "Decided" not in sheet.text
+
+
+def test_every_text_of_a_record_is_escaped() -> None:
+    bad = "<img src=x>"
+    one = build.decision(title=bad, file=f"docs/adr/{bad}.md", id=f"ADR-1{bad}"[:5], criterion=(bad, bad), by=bad,
+                         due=date(2026, 12, 30), standing=Standing.HOLDS)
+    for decision in (one, build.decision(standing=Standing.REPLACED, by=bad), build.decision(cycle=bad)):
+        for project in (build.project(), show.ACME):
+            assert _tab(decision, project=project, decisions_unread=(Unread(bad, bad),)).find("img") == []
 
 
 def test_worth_a_look_holds_the_late_then_the_proposed_else_nothing() -> None:
@@ -86,10 +113,18 @@ def test_a_week_has_its_column_and_a_long_silence_one_for_all() -> None:
     assert _texts(shelf.find(cls="week")) == ["Dec", "Jan 2027"]
 
 
+def test_a_column_is_named_by_its_decision_and_another_year_is_said() -> None:
+    def names(*days: date) -> list[str]:
+        return _texts(_tab(*(build.decision(no, on=day) for no, day in enumerate(days))).find(cls="week"))
+
+    assert names(date(2026, 9, 4)) == ["Sep"]  # its Monday is the 31st of August
+    assert names(date(2025, 9, 4), date(2025, 9, 9)) == ["Sep 2025", ""]
+
+
 def test_a_busy_week_takes_more_columns_and_is_named_once() -> None:
     (shelf,) = _tab(*(build.decision(no) for no in range(1, 18))).find("ol")
     assert [len(one.find(cls="tile")) for one in shelf.find("li")] == [8, 8, 1]
-    assert _texts(shelf.find(cls="week")) == ["Nov", "", ""]
+    assert _texts(shelf.find(cls="week")) == ["Dec", "", ""]
 
 
 def test_without_a_web_address_the_path_is_said_and_nothing_is_a_link() -> None:

@@ -168,8 +168,10 @@ root, and shows them in a tab of their own: what was decided, and whether it sti
 is unchanged: one local, read-only page.
 
 - **One reading**: the records are read by the same code as rule C10. A check date is the one it reads,
-  in bold, and a reading is the line it accepts; nothing else is taken for one.
+  in bold, and a reading is the line it accepts, shown with its outcome; nothing else is taken for one.
+  The page counts days where C10 waits for a closure, and names the cycle a criterion waits for
+  without saying that it has passed.
 - **The file's word, never a guess**: *Proposed* is what the file says, never *waits for you*, since a
   file may be behind. A state or a date that is not read is said, and so is a record without a check date.
-- **No verdict**: a date that passed with nothing written is worth a look; the page does not say that
+- **No verdict**: a date that passed with no reading found, or a criterion read as missed, is worth a look; the page does not say that
   the decision failed.

@@ -289,7 +289,9 @@ class Decision:
     by: str | None = None  # the decision that replaced it
     due: date | None = None  # the first check date with no reading after it
     checked: date | None = None  # its last reading
-    criterion: tuple[str, ...] = ()  # the paragraph that holds `due`, then the list it announces
+    outcome: str | None = None  # of that reading: met, missed or superseded
+    cycle: str | None = None  # the cycle whose closure it is to be read at, when it holds no date
+    criterion: tuple[str, ...] = ()  # the paragraph that holds `due`, else the last date read, then the list it announces
 
 
 @dataclass(frozen=True)

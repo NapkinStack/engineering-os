@@ -4,8 +4,9 @@ document.documentElement.classList.add("js");
 
   // The WAI-ARIA tabs pattern, for the page's tabs and the shelf's piles: each tab
   // controls its panel, a click or the arrows choose. Returns what marks the chosen one,
-  // and what dresses the tabs again once the two arrays have changed.
-  const tabbed = (list, label, tabs, panels, choose) => {
+  // and what dresses the tabs again once the two arrays have changed. `stacked` tabs stand
+  // on one another, the first at the bottom: up and down choose too.
+  const tabbed = (list, label, tabs, panels, choose, stacked) => {
     let loaded = document.readyState === "complete";
     list.setAttribute("role", "tablist");
     list.setAttribute("aria-label", label);
@@ -34,7 +35,8 @@ document.documentElement.classList.add("js");
 
     list.addEventListener("keydown", (event) => {
       const at = tabs.indexOf(event.target);
-      const to = { ArrowLeft: at - 1, ArrowRight: at + 1, Home: 0, End: tabs.length - 1, " ": at }[event.key];
+      const to = { ArrowLeft: at - 1, ArrowRight: at + 1, Home: 0, End: tabs.length - 1, " ": at,
+        ...(stacked && { ArrowUp: at + 1, ArrowDown: at - 1 }) }[event.key];
       // Alt and an arrow is the browser's Back.
       if (at < 0 || to === undefined || event.ctrlKey || event.metaKey || event.altKey) return;
       event.preventDefault();
@@ -404,7 +406,8 @@ document.documentElement.classList.add("js");
   arriving = false;
 
   // What stands on a shelf, a cycle's pile or a decision's tile, shows its card when chosen; the
-  // cards are written in the page, and the address stays. `name`, for cards that bring no id.
+  // cards are written in the page, and the address stays. `name`, for the
+  // piles, whose cards bring no id; tiles stand on one another.
   const standing = (frame, one, card, name) => {
     let shelf;
     const forShelf = lasting();
@@ -436,7 +439,7 @@ document.documentElement.classList.add("js");
       read();
       // The frame's name and its keyboard stop go to the piles: one stop, not two.
       // -1 and not nothing: Firefox stops on whatever scrolls.
-      const { mark, dress } = tabbed(own.firstElementChild, own.getAttribute("aria-label"), piles, cards, pick);
+      const { mark, dress } = tabbed(own.firstElementChild, own.getAttribute("aria-label"), piles, cards, pick, !name);
       ["role", "aria-label"].forEach((name) => own.removeAttribute(name));
       own.tabIndex = -1;
       first();
@@ -477,12 +480,13 @@ document.documentElement.classList.add("js");
       const on = asked.length + states.length > 0;
       const rows = [...section.querySelectorAll(".record-row")];
       // "ADR 7", as the shelf writes it, is that one alone.
-      const named = rows.some((row) => fold(row.dataset.short) === asked.join(" "));
+      const short = asked.join(" ").replace("-", " ");
+      const named = /\d/.test(short) && rows.some((row) => fold(row.dataset.short) === short);
       const found = new Set();
       rows.forEach((row) => {
         const text = fold([".rid", ".record-title"].map((cell) => row.querySelector(cell).textContent).join("\n"));
         const match = (!states.length || states.includes(row.dataset.standing))
-          && (named ? fold(row.dataset.short) === asked.join(" ") : asked.every((word) => text.includes(word)));
+          && (named ? fold(row.dataset.short) === short : asked.every((word) => text.includes(word)));
         row.hidden = !match;
         if (match) found.add(row.dataset.record);
       });

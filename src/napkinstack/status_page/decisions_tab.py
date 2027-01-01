@@ -55,7 +55,7 @@ def decisions_tab(page: Page) -> str:
             _count(found),
             _legend(),
             _form(found),
-            _shelf(dated) if dated else "",
+            _shelf(dated, page.project.read_at.year) if dated else "",
             _note(len(undated)),
             *(_sheet(one, page, hidden=one is not dated[-1]) for one in dated),
             _look(found, page),
@@ -109,25 +109,26 @@ def _icon(standing: Standing) -> str:
     return f'<svg class="i" viewBox="0 0 16 16" aria-hidden="true">{_ICONS[standing]}</svg>'
 
 
-def _shelf(dated: list[Decision]) -> str:
+def _shelf(dated: list[Decision], year: int) -> str:
     """Oldest left, in a named frame that scrolls itself, never the page."""
     weeks: dict[date, list[Decision]] = {}
     for one in dated:
         assert one.on is not None
         weeks.setdefault(one.on - timedelta(days=one.on.weekday()), []).append(one)
-    columns, before, named = "", None, None
+    columns, before, month = "", None, 0
     for monday, held in weeks.items():
         between = (monday - before).days // 7 - 1 if before else 0
         empty = [] if between > _EMPTY else [monday - timedelta(days=7 * no) for no in range(between, 0, -1)]
         if between > _EMPTY:
-            columns += f'<li class="empty-weeks"><p class="week">{between} empty weeks</p></li>'
-        for day in [*empty, monday]:
-            label = "" if named and (named.year, named.month) == (day.year, day.month) else MONTHS[day.month - 1]
-            if label and named and named.year != day.year:
+            columns += f'<li class="empty-weeks"><p class="week" aria-hidden="true">{between} empty weeks</p></li>'
+        # A week is named by its first decision: its Monday may be of the month before.
+        for day in [*empty, held[0].on]:
+            label = "" if (day.year, day.month) == (year, month) else MONTHS[day.month - 1]
+            if day.year != year:
                 label += f" {day.year}"
-            named = day
-            for tiles in batched(held, _FULL) if day == monday else [()]:
-                columns += f'<li><div class="tiles">{"".join(map(_tile, tiles))}</div><p class="week">{label}</p></li>'
+            year, month = day.year, day.month
+            for tiles in batched(held, _FULL) if day is held[0].on else [()]:
+                columns += f'<li><div class="tiles">{"".join(map(_tile, tiles))}</div><p class="week" aria-hidden="true">{label}</p></li>'
                 label = ""
         before = monday
     return (
@@ -174,7 +175,7 @@ def _note(undated: int) -> str:
 def _sheet(one: Decision, page: Page, hidden: bool) -> str:
     """One decision: its state, its dates, what will show that it was right, and its file."""
     assert one.on is not None
-    decided = "Proposed" if one.standing is Standing.PROPOSED else "Decided"
+    decided = {Standing.PROPOSED: "Proposed", Standing.UNKNOWN: "Dated"}.get(one.standing, "Decided")
     if one.standing in _IN_FORCE and one.due:
         late = one.standing is Standing.LATE
         run = (page.project.read_at.date() - one.on).days / max((one.due - one.on).days, 1)
@@ -188,6 +189,8 @@ def _sheet(one: Decision, page: Page, hidden: bool) -> str:
     else:
         said = _when(one, page) if one.standing in _IN_FORCE else ""
         when = f'<p class="soft">{decided} {day_label(one.on)}.{f" {said}." if said else ""}</p>'
+    if one.due and one.checked:
+        when += f'<p class="soft">{_checked(one)}.</p>'
     items = "".join(f"<li>{marks(escape(item))}</li>" for item in one.criterion[1:])
     criterion = (
         f"<h4>How we will know it was right</h4><p>{marks(escape(one.criterion[0]))}</p>"
@@ -217,21 +220,37 @@ def _when(one: Decision, page: Page) -> str:
         return f"Proposed for {plural(days, 'day')}" if days > 0 else ""
     if one.standing not in _IN_FORCE:
         return ""
+    if _unmet(one):
+        return _checked(one)
     if one.due:
         late = one.standing is Standing.LATE
-        return f"{day_label(one.due)}, no reading written" if late else f"To check by {day_label(one.due)}"
-    return f"Checked {day_label(one.checked)}" if one.checked else "No check date read"
+        return f"{day_label(one.due)}, no reading found" if late else f"To check by {day_label(one.due)}"
+    if one.cycle:
+        return f"To check at the closure of {escape(one.cycle)}"
+    return _checked(one) if one.checked else "No check date read"
+
+
+def _checked(one: Decision) -> str:
+    """Its last reading, in the file's word."""
+    assert one.checked is not None
+    return f"Checked {day_label(one.checked)}: {one.outcome}"
+
+
+def _unmet(one: Decision) -> bool:
+    return one.standing in _IN_FORCE and one.outcome in ("missed", "superseded")
 
 
 def _look(found: tuple[Decision, ...], page: Page) -> str:
     late = sorted((one for one in found if one.standing is Standing.LATE), key=lambda one: (one.due, one.file))
     proposed = sorted((one for one in found if one.standing is Standing.PROPOSED), key=_age)
-    if not late and not proposed:
+    unmet = sorted((one for one in found if _unmet(one) and one not in late), key=_age)
+    if not late and not proposed and not unmet:
         return ""
     return (
         '<div class="worth"><h3>Worth a look</h3>'
-        '<p class="soft">A check date that passed with nothing written, or a decision still marked as proposed. '
-        f"The file may simply be behind.</p>{_list([*late, *proposed], page)}</div>"
+        '<p class="soft">A check date that passed with no reading found, a criterion read as missed or superseded, '
+        "or a decision still marked as proposed. "
+        f"The file may simply be behind.</p>{_list([*late, *unmet, *proposed], page)}</div>"
     )
 
 

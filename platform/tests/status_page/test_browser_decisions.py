@@ -35,6 +35,10 @@ def test_a_tile_shows_its_sheet_by_the_pointer_and_by_the_arrows(opened: Any) ->
     assert tab.evaluate(SHEETS) == ["PDR-0002"]
     tab.keyboard.press("ArrowRight")
     assert tab.evaluate(SHEETS) == ["PDR-0003"]
+    tab.keyboard.press("ArrowDown")
+    assert tab.evaluate(SHEETS) == ["PDR-0002"]
+    tab.keyboard.press("ArrowUp")
+    assert tab.evaluate(SHEETS) == ["PDR-0003"]
     tab.keyboard.press("Home")
     assert tab.evaluate(SHEETS) == ["ADR-0001"]
     assert tab.evaluate("location.hash") == "#decisions"
@@ -58,11 +62,17 @@ def test_the_search_keeps_what_matches_and_clear_brings_all_back(opened: Any) ->
 
 def test_the_short_name_of_a_tile_finds_it_alone(opened: Any, tmp_path: Any) -> None:
     file = tmp_path / "many.html"
-    page = build.page(decisions=tuple(build.decision(no) for no in (7, 17, 70)))
+    nameless = build.decision(id="ADR", file="docs/adr/our-way.md", title="\u00c9crire")
+    page = build.page(decisions=(*(build.decision(no) for no in (7, 17, 70)), nameless))
     file.write_text(render(page), encoding="utf-8")
     tab = opened("#decisions", page=file.as_uri())
-    tab.fill("#decision-search", "adr 7")
-    assert tab.evaluate(ROWS) == ["ADR-0007"]
+    for said in ("adr 7", "ADR-7"):
+        tab.fill("#decision-search", said)
+        assert tab.evaluate(ROWS) == ["ADR-0007"]
+    tab.fill("#decision-search", "adr")
+    assert len(tab.evaluate(ROWS)) == 4
+    tab.fill("#decision-search", "ecrire")
+    assert tab.evaluate(ROWS) == ["ADR"]
 
 
 def test_in_force_includes_what_is_past_its_check_date(opened: Any) -> None:
