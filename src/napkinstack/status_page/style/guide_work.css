@@ -1,0 +1,87 @@
+/* The Guide's first parts, as `guide_work.py` writes them. Without the script, and on paper, the road
+   is its eight steps one under the other; the script shows one at a time, under a line. */
+.guide-nav ul { flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-4); }
+.guide-nav a { padding: 0 var(--space-4); border: var(--stroke) solid var(--line); border-radius: var(--radius-pill); color: var(--ink); background: var(--card); }
+.guide-nav a:hover { border-color: var(--ink); }
+
+.steps { display: grid; gap: var(--space-4); margin: var(--space-4) 0 var(--space-8); padding: 0; list-style: none; }
+.step, .roles > article, .group { padding: var(--space-5); background: var(--card); border-radius: var(--radius-lg); box-shadow: var(--shadow-lift); }
+.step h4, .roles h4, .group h4 { margin: 0; font-size: var(--text-lead); }
+.step h4 { font-size: var(--text-title); }
+.step p, .roles p { margin: 0; }
+.step .by { font-size: var(--text-label); color: var(--soft); }
+.step .what { margin: var(--space-3) 0; max-width: 58ch; font-size: var(--text-lead); }
+.step dl { display: flex; flex-wrap: wrap; gap: var(--space-3) var(--space-8); margin: 0 0 var(--space-3); }
+.step dt { font-size: var(--text-label); color: var(--soft); }
+.step dd { margin: 0; font-weight: 600; }
+.example > .i { width: 14px; height: 14px; margin-right: var(--space-1); vertical-align: -2px; fill: none; stroke: var(--hue); stroke-width: 1.9; }
+.example.free, .piece.free { --hue: var(--free); }
+.example.progress, .piece.progress { --hue: var(--progress); }
+.example.review, .piece.review { --hue: var(--review); }
+.example.done, .example.accepted, .piece.done, .piece.accepted { --hue: var(--done); }
+
+/* The road once it is walked. `--at` is the step shown, from 0 to 7. */
+.road-line, .moves { display: none; }
+@media screen {
+  .road { --at: 0; }
+  .road[data-at="1"] { --at: 1; }
+  .road[data-at="2"] { --at: 2; }
+  .road[data-at="3"] { --at: 3; }
+  .road[data-at="4"] { --at: 4; }
+  .road[data-at="5"] { --at: 5; }
+  .road[data-at="6"] { --at: 6; }
+  .road[data-at="7"] { --at: 7; }
+  .road.on { margin: var(--space-4) 0 var(--space-8); padding: var(--space-5); background: var(--sunk); border-radius: var(--radius-lg); }
+  .road.on .steps { margin: 0; }
+  .road.on .step { min-height: 232px; }
+  .road.on .step:not(.now) { display: none; }
+  .road-line { position: relative; display: grid; grid-template-columns: repeat(8, 1fr); margin: 48px 0 var(--space-5); }
+  .road-line::before, .road-line > .gone { content: ""; position: absolute; left: 6.25%; right: 6.25%; top: 14px; height: 3px; border-radius: var(--radius-pill); background: var(--line); }
+  .road-line > .gone { background: var(--done); transform-origin: left; transform: scaleX(calc(var(--at) / 7)); }
+  .dot { position: relative; display: grid; justify-items: center; gap: var(--space-1); min-height: 52px; padding: 4px 0 0; border: 0; background: none; font: inherit; font-size: var(--text-label); color: var(--soft); cursor: pointer; }
+  .dot::before { content: ""; box-sizing: border-box; width: 24px; height: 24px; border: 3px solid var(--edge); border-radius: var(--radius-pill); background: var(--sunk); }
+  .dot:hover { color: var(--ink); }
+  .dot.past::before { border-color: var(--done); background: var(--done); }
+  .dot[aria-current] { color: var(--ink); font-weight: 680; }
+  .dot[aria-current]::before { border-color: var(--ink); background: var(--card); }
+  .piece { position: absolute; top: -40px; left: 0; display: grid; place-items: center; width: 12.5%; pointer-events: none; transform: translateX(calc(100% * var(--at))); }
+  .piece > b { padding: 4px var(--space-3); border: 2px solid var(--hue, var(--edge)); border-radius: var(--radius-md); background: var(--card); box-shadow: var(--shadow-lift); font-size: var(--text-label); white-space: nowrap; }
+  .moves { display: flex; gap: var(--space-2); margin-top: var(--space-4); }
+  .moves > button { min-height: 44px; padding: 0 var(--space-4); border: var(--stroke) solid var(--edge); border-radius: var(--radius-pill); background: var(--card); color: var(--ink); font: inherit; font-weight: 600; cursor: pointer; }
+  .moves > .play { display: none; position: relative; overflow: hidden; min-width: 88px; border-color: var(--ink); background: var(--ink); color: var(--page); }
+  .moves > [aria-disabled="true"] { color: var(--soft); border-color: var(--line); }
+}
+
+.roles, .commands { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr)); gap: var(--space-4); margin: var(--space-4) 0 var(--space-8); }
+.commands { grid-template-columns: repeat(auto-fit, minmax(min(100%, 400px), 1fr)); margin-bottom: var(--space-4); }
+.roles p { color: var(--soft); }
+.roles ul { margin: var(--space-3) 0 0; padding-left: var(--space-5); }
+.group ul { margin: var(--space-2) 0 0; padding: 0; list-style: none; }
+.group li + li { border-top: 1px solid var(--line); }
+.group summary { position: relative; display: grid; min-height: 44px; padding: var(--space-2) var(--space-6) var(--space-2) 0; }
+.group summary::before { position: absolute; top: 16px; right: var(--space-2); }
+.group summary > code { font-weight: 680; }
+.group summary > span { font-size: var(--text-label); color: var(--soft); }
+.group details > p { margin: 0 0 var(--space-3); }
+.try > code { display: inline-block; padding: var(--space-1) var(--space-3); border-radius: var(--radius-sm); background: var(--sunk); overflow-wrap: anywhere; }
+.group > dl { columns: 3 280px; column-gap: var(--space-6); margin: var(--space-2) 0 0; }
+.group .entry { break-inside: avoid; }
+.group > dl > .entry { padding-bottom: var(--space-3); }
+.group dt { font-weight: 650; }
+.group dd { margin: 0; font-size: var(--text-label); color: var(--soft); }
+.guide-search:not([hidden]) { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .road-line > .gone, .piece { transition: transform var(--dur-3) var(--ease-out); }
+  .road:has(:focus-visible) :is(.gone, .piece) { transition: none; }  /* by the keyboard it is there at once */
+  .moves > .play { display: block; }
+  .playing .play::after { content: ""; position: absolute; inset: auto 0 0; height: 4px; background: var(--done); transform-origin: left; animation: wait 6s linear infinite; }
+}
+@keyframes wait { from { transform: scaleX(0); } }
+/* Eight names have no room there: the line and the card say the step, Back and Next move. */
+@media (max-width: 759px) {
+  .road.on { padding: var(--space-3); }
+  .dot { display: none; }
+  .road-line { height: 32px; margin-bottom: 0; }
+}
+@media print { .guide-search { display: none; } .step { break-inside: avoid; } }

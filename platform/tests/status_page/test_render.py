@@ -92,7 +92,7 @@ def test_the_seven_sections_in_order_each_named_by_its_heading_and_asking_its_qu
         ("history", "How did the past cycles go?"),
         ("decisions", "What was decided, and does it still hold?"),
         ("versions", "Which nstack is used here, and what did it change?"),
-        ("guide", "What do these words and figures mean?"),
+        ("guide", "How does a team work with nstack, and what does this page say?"),
     ]
     for one in sections:
         assert one.attrs["aria-labelledby"] == one.find("h2")[0].attrs["id"]

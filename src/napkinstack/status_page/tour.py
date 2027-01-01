@@ -40,8 +40,8 @@ _STEPS = {
         "When the two differ, it says what to do.",
     ),
     "guide": (
-        "#sources > h3",
-        "This tab explains the words and figures of the page. "
+        "#the-road > h3",
+        "This tab shows how a team works with nstack, step by step, then its commands and its words. "
         "Look here when one is unclear, or when part of the project was not read.",
     ),
 }

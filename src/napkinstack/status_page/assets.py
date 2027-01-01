@@ -16,6 +16,7 @@ STYLE_FILES = (
     _HERE / "style" / "map.css",
     _HERE / "style" / "plan.css",
     _HERE / "style" / "guide.css",
+    _HERE / "style" / "guide_work.css",
     _HERE / "style" / "decisions.css",
     _HERE / "style" / "versions.css",
     _HERE / "style" / "motion.css",

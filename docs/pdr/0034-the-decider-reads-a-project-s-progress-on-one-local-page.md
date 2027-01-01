@@ -232,3 +232,16 @@ local, read-only page.
   by its number, and the page says where it runs from.
 - **The command is said, never run**: taking a version stays a branch, a review and a merge.
 - **Six versions, the rest linked**: the whole file would double the page.
+
+## Clarification of 2027-01-01: the Guide shows how a team works
+
+Added in D476. The Guide explained the page's signs; it now also answers how a team works with nstack, for
+who joins a project. The decision is unchanged: one local, read-only page.
+
+- **Nothing is written twice**: what a command is for comes from the text of its `--help`, a word's meaning
+  from the page's own hints. The eight steps and the three roles are the only new text; the method itself
+  stays in the kernel and the playbooks, and the Guide names no rule they do not hold.
+- **An example, never the project**: the work followed, D7, is invented and says so. The project's own
+  state stays in the other tabs, which each step links to.
+- **Played only when asked**: the road stands still until *Play* is pressed, and stops when the reader acts,
+  scrolls it out of sight, leaves the tab or asks for less motion. By the keyboard each step is there at once.

@@ -56,8 +56,8 @@ body | on: page
 header | in body: 0 0 0 -
 header h1 | text: 20/21 680 ink -0.9; lines: 1
 header .name-row > p | beside: 16
-nav a:not([aria-selected="true"]) | text: 13/18.9 400 soft
-nav a[aria-selected="true"] | text: 13/18.9 650 ink; under: 1 solid ink
+header nav a:not([aria-selected="true"]) | text: 13/18.9 400 soft
+header nav a[aria-selected="true"] | text: 13/18.9 650 ink; under: 1 solid ink
 .read-line time | text: 13/18.9 400 soft mono
 header > .theme | line: 0 none ink; round: 8; on: none
 .question:not(.sr) | text: 15/21.8 400 soft; below: 0
@@ -65,11 +65,11 @@ header > .theme | line: 0 none ink; round: 8; on: none
 .unread:not(.run-cell) | round: 8; pad: 17 - - -; line: 1 dashed edge
 :is(ul, ol):not(.life ~ ul, .more ul, .changed ul, #guide section ul) | bullet: none
 button:not(.term), summary, .cycle-pile | cursor: pointer
-nav a | off li: 0
-nav ul | scrolls: auto auto
-nav li:first-child a | pad: 4 - 4 -
+header nav a | off li: 0
+header nav ul | scrolls: auto auto
+header nav li:first-child a | pad: 4 - 4 -
 footer a, .merges .request a | pad: 0 - 0 -
-nav a::after | in a: 0 43 0 1; faint: 0
+header nav a::after | in a: 0 43 0 1; faint: 0
 footer | below: 40
 // overview
 .said > .pen | in .said: 0 - 0 0; pen: waiting 1.5 none
@@ -262,8 +262,13 @@ summary:not(.row, .more-needs > summary)::before | turn: -45; size: 6 6; under: 
 .life :is(.done, .accepted) .i | pen: done 1.9 none
 .life ~ ul .{waiting deferred} .i | pen: @ 1.9 none
 .life ~ ul :is(.dropped, .unknown) .i | pen: soft 1.9 none
-#guide dt | text: 15/21.8 640 ink
-#guide dd | text: 15/21.8 400 soft; in dl: 0 - 0 -
+.road.on | on: sunk; round: 14
+.step.now | on: card; round: 14; shadow: lift
+.moves > button | size: - 44+
+.roles > article, .group | on: card; round: 14; shadow: lift
+.group summary | size: - 44+
+.group dt | text: 15/21.8 650 ink
+.group dd | text: 13/18.9 400 soft
 #guide .marks .num | pad: - - 5.1 -
 .marks | sticks: absolute 0px 2
 h2:not(.sr):not(.tour h2) | text: 20/24 670 ink -0.4

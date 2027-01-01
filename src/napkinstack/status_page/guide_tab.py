@@ -1,10 +1,7 @@
-"""Guide tab: what the words and figures mean.
+"""Guide tab: how a team works with nstack, and what the page's words, drawings and figures mean.
 
-Returns HTML with four sections, each a <section> with its <h3>:
-1. How to read a lot
-2. The life of a deliverable
-3. Where the figures come from
-4. Words used here
+Each part is a <section> with its <h3>: those of `guide_work.py`, then how to read a lot, the life of a
+deliverable and where the figures come from.
 """
 
 from __future__ import annotations
@@ -12,7 +9,8 @@ from __future__ import annotations
 import html
 from datetime import date, datetime
 
-from .hints import FIGURE_SOURCES, GUIDE_WORDS, LIFE, term
+from .guide_work import commands_and_words, road, roles
+from .hints import FIGURE_SOURCES, LIFE
 from .lots_map import WORDS, card, icon
 from .model import Cycle, Deliverable, Lot, LotState, Page, Project, State
 from .reads import sources
@@ -83,10 +81,6 @@ def _lot_state_for_lot(page: Page) -> LotState:
     return states[_INVENTED_LOT.id]
 
 
-def _capitalise_first_char(word: str) -> str:
-    return word[:1].upper() + word[1:]
-
-
 # The four rarer states listed below the main five, one sentence each.
 _BELOW = (
     (
@@ -136,27 +130,18 @@ def _life_li(state: State, true_sentence: str, next_sentence: str | None = None)
     """One <li> of the life section: the state's class, its icon and word, then one or two sentences."""
     drawing = icon(state)
     word = WORDS[state]
-    true = html.escape(true_sentence)
-    if state == State.ACCEPTED:  # the tab's first "cycle"
-        true = true.replace("cycle", term("cycle", "cycle"))
-    parts = [f'<p class="is">{drawing}{html.escape(word)}</p>', f"<p>{true}</p>"]
+    parts = [f'<p class="is">{drawing}{html.escape(word)}</p>', f"<p>{html.escape(true_sentence)}</p>"]
     if next_sentence is not None:
         parts.append(f"<p>{html.escape(next_sentence)}</p>")
     return f'<li class="{state.value}">' + "".join(parts) + "</li>"
 
 
 def _note(number: int, word: str, text: str) -> str:
-    """One note; the first two hold the tab's first "lot" and "deliverable"."""
-    said = html.escape(text)
-    if number == 1:
-        said = said.replace("lot", term("lot", "lot"))
-    if number == 2:
-        word = term("deliverable", word)
-    return f'<li><span class="num">{number}</span> <strong>{word}</strong>: {said}</li>'
+    return f'<li><span class="num">{number}</span> <strong>{word}</strong>: {html.escape(text)}</li>'
 
 
 def _part1_how_to_read() -> str:
-    """First section: a real lot card inside a napkin, six numbered marks on it, six notes."""
+    """A real lot card inside a napkin, six numbered marks on it, six notes."""
     invent_page = _build_invented_page()
     lot_state = _lot_state_for_lot(invent_page)
     lot_card = card(invent_page, _INVENTED_LOT, lot_state)
@@ -178,7 +163,7 @@ def _part1_how_to_read() -> str:
 
 
 def _part2_life_of_deliverable() -> str:
-    """Second section: five main sheets in an ordered list and four rarer states below."""
+    """Five main sheets in an ordered list and four rarer states below."""
     five = "".join(
         _life_li(state, true_sentence, next_sentence) for state, true_sentence, next_sentence in LIFE
     )
@@ -193,7 +178,7 @@ def _part2_life_of_deliverable() -> str:
 
 
 def _part3_sources(page: Page) -> str:
-    """Third section: sources read or not read, wrapped in a list."""
+    """Sources read or not read, wrapped in a list."""
     figures = "".join(
         f'<p id="figure-{name}">{html.escape(said)}</p>' for name, said in FIGURE_SOURCES.items()
     )
@@ -206,23 +191,25 @@ def _part3_sources(page: Page) -> str:
     )
 
 
-def _part4_words() -> str:
-    """Fourth section: the words list, each word capitalised on its first character."""
-    dt_dd = "\n".join(
-        f"<dt>{_capitalise_first_char(word)}</dt><dd>{html.escape(definition)}</dd>"
-        for word, definition in GUIDE_WORDS.items()
-    )
-    return (
-        f'<section id="words-used-here" aria-labelledby="words-used-here-title">\n'
-        f'  <h3 id="words-used-here-title">Words used here</h3>\n'
-        f"  <dl>\n{dt_dd}\n  </dl>\n"
-        f"</section>"
-    )
+# What the Guide holds, in order; the links at its top name each part.
+_PARTS = (
+    ("the-road", "The road"),
+    ("who-decides", "Who does what"),
+    ("commands-and-words", "Commands and words"),
+    ("how-to-read-a-lot", "Read a lot"),
+    ("the-life-of-a-deliverable", "States"),
+    ("sources", "Figures"),
+)
 
 
 def guide_tab(page: Page) -> str:
-    part1 = _part1_how_to_read()
-    part2 = _part2_life_of_deliverable()
-    part3 = _part3_sources(page)
-    part4 = _part4_words()
-    return f"{part1}\n\n{part2}\n\n{part3}\n\n{part4}"
+    links = "".join(f'<li><a href="#{ident}">{name}</a></li>' for ident, name in _PARTS)
+    return "\n\n".join((
+        f'<nav class="guide-nav" aria-label="In the Guide"><ul>{links}</ul></nav>',
+        road(),
+        roles(),
+        commands_and_words(),
+        _part1_how_to_read(),
+        _part2_life_of_deliverable(),
+        _part3_sources(page),
+    ))

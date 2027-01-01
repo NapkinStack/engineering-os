@@ -1,4 +1,4 @@
-"""The Guide tab: what the words and figures mean."""
+"""The Guide tab: how a team works with nstack, and what the words and figures mean."""
 
 import re
 
@@ -7,8 +7,10 @@ import pytest
 from page_css import CSS
 from page_html import _reaches, read
 
+from napkinstack.purpose import PURPOSE
 from napkinstack.status_page.assets import STYLE_FILES
 from napkinstack.status_page.guide_tab import guide_tab
+from napkinstack.status_page.guide_work import COMMANDS, ROAD, commands_and_words
 from napkinstack.status_page.lots_map import icon
 from napkinstack.status_page.model import State, Unread
 from napkinstack.status_page.render import render
@@ -28,14 +30,18 @@ def part(ident):
     return found
 
 
-def test_the_four_parts_in_order_each_named_by_its_title():
+def test_the_parts_in_order_each_named_by_its_title_and_led_to_by_a_link():
     sections = guide().find("section")
     assert [one.find("h3")[0].text for one in sections] == [
+        "From an idea to a delivery",
+        "Who does what",
+        "Find a command or a word",
         "How to read a lot",
         "The life of a deliverable",
         "Where the figures come from",
-        "Words used here",
     ]
+    (nav,) = guide().find("nav")
+    assert [one.attrs["href"] for one in nav.find("a")] == [f"#{one.attrs['id']}" for one in sections]
     for one in sections:
         assert one.attrs["aria-labelledby"] == one.find("h3")[0].attrs["id"]
 
@@ -48,7 +54,49 @@ def test_no_id_is_written_twice_on_a_page_with_the_same_lot():
 
 
 def test_the_words_of_the_guide_carry_no_dash_ellipsis_or_arrow():
-    assert not set("\u2014\u2026\u2192\u2190\u21d2\u21d0") & set(guide_tab(build.page()))
+    """What a command is for is said by `purpose.py`, in the words of `--help`."""
+    own = re.sub(r'<div class="commands">.*?</ul></div>\n</div>', "", guide_tab(build.page()), flags=re.S)
+    assert "nstack claim" in own and "nstack doctor" not in own
+    assert not set("\u2014\u2026\u2192\u2190\u21d2\u21d0") & set(own)
+
+
+def test_the_road_has_eight_steps_that_each_say_who_what_and_what_you_do():
+    steps = part("the-road").find("li", "step")
+    assert [one.find("span", "num")[0].text for one in steps] == list("12345678")
+    assert [one.find("dt")[0].text for one in steps] == ["You"] * 8
+    assert [one.find("p", "by")[0].text for one in steps] == [
+        "You and an agent", "You decide", "You decide", "An agent or a person",
+        "Its holder", "Someone else", "Its holder", "You decide",
+    ]
+    assert "by your CI or by the command below" in steps[5].find("p", "what")[0].text, "where a CI runs them"
+    assert part("the-road").find("ol", "steps")[0].attrs["aria-live"] == "polite", "a step shown is read out"
+    drawn = [one.find("dd", "example") for one in steps]
+    assert [one[0].classes[1] if one else None for one in drawn] == [
+        None, None, "free", "progress", "progress", "review", "done", "accepted",
+    ]
+    assert all(one[0].find("svg") for one in drawn if one)
+    tabs = {one.attrs["href"] for one in part("the-road").find("a")}
+    assert tabs == {"#overview", "#plan", "#who", "#history"}
+
+
+def test_the_decider_has_three_choices_at_the_end_date_of_a_cycle():
+    (you, *_) = part("who-decides").find("article")
+    assert "Choose to ship, reframe or stop when a cycle reaches its end date" in [one.text for one in you.find("li")]
+
+
+def test_each_command_the_guide_names_exists_and_says_its_purpose():
+    shown = [name for _, names in COMMANDS for name in names]
+    assert len(shown) == len(set(shown)) and set(shown) <= set(PURPOSE)
+    assert {one.command for one in ROAD if one.command} <= set(shown)
+    entries = read(commands_and_words()).find("li", "entry")
+    for name, one in zip(shown, entries, strict=True):
+        purpose, examples = PURPOSE[name]
+        (summary,) = one.find("summary")
+        assert summary.find("code")[0].text == f"nstack {name}"
+        said = summary.find("span")[0].text[:-1] + " " + one.find("p")[0].text
+        letters = [re.sub(r"\W", "", text).lower() for text in (said, purpose)]
+        assert letters[0] == letters[1], "the whole purpose, in two parts"
+        assert one.find("p", "try")[0].text == examples[0][1]
 
 
 def test_the_example_is_a_lot_in_progress_numbered_at_six_places_and_not_read_out():
@@ -135,7 +183,7 @@ def test_the_life_of_a_deliverable_gives_each_state_its_drawing_and_meaning():
     ],
 )
 def test_each_word_used_is_defined(word, meaning):
-    words = part("words-used-here")
+    (words,) = [one for one in guide().find("div", "group") if one.attrs.get("id") == "words-used-here"]
     pairs = dict(zip([n.text for n in words.find("dt")], [n.text for n in words.find("dd")], strict=True))
     assert len(pairs) == 14 and meaning in pairs[word]
 
@@ -151,7 +199,6 @@ def _selectors():
 LAID_OUT = (
     ["section", ".leaders", ".napkin", ".marks", ".marks .num", ".marks::after", "li.unread"]
     + ["ol.notes", "ol.notes > li", "ol.notes .num", "ol.life", "ol.life > li", "ol.life ~ ul"]
-    + ["dl", "dl > dt", "dl > dd"]
 )
 
 

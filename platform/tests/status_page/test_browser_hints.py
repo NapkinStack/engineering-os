@@ -114,6 +114,8 @@ def test_every_tooltip_touches_its_word_and_stays_on_a_narrow_screen(opened: Any
         tab.click(f"#tab-{name}")
         tab.mouse.move(0, 0)  # a word scrolled under the mouse would take the tooltip
         for word in tab.query_selector_all(f"#{name} .term"):
+            if not word.is_visible():  # a step of the Guide's road not reached
+                continue
             word.evaluate("w => w.scrollIntoView({block: 'end'})")
             word.focus()
             assert tab.evaluate(SAID), name
