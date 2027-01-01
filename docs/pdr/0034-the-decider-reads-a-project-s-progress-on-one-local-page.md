@@ -182,7 +182,7 @@ Added in D472. The page moves where a movement says something: where a panel com
 choice was made on, what is new to the eye. The decision is unchanged.
 
 - **The page is whole before anything moves**: a movement plays towards what the page already holds,
-  takes no click, and lasts under half a second. A number that counts up is a drawing over the number,
+  takes no click, and lasts under half a second; what a tab plays as it opens is over in 0.6 second. A number that counts up is a drawing over the number,
   which a screen reader reads at once.
 - **Never imposed**: nothing for who uses the keyboard, asks their system for less motion, prints, or
   reads the page without its script.

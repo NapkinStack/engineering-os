@@ -4,6 +4,7 @@ from typing import Any
 
 import pytest
 from page_samples import overview_page
+from page_serving import STILL
 
 from napkinstack.status_page.render import render
 
@@ -96,6 +97,7 @@ def test_paper_prints_the_folded_merges(opened: Any) -> None:
 @pytest.mark.parametrize("width", [1440, 390])
 def test_a_number_stands_level_with_its_request(opened: Any, width: int) -> None:
     tab = opened(viewport={"width": width, "height": 900})
+    tab.wait_for_function(STILL)  # the list rises as the page opens
     row = tab.locator(".merges .request").first
     link = row.locator("a").evaluate("e => { const r = e.getClientRects()[0]; return r.top + r.height / 2 }")
     top = row.evaluate("e => e.getBoundingClientRect().top + parseFloat(getComputedStyle(e, '::before').top)")

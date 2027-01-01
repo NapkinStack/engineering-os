@@ -75,7 +75,9 @@ document.documentElement.classList.add("js");
   // One that finishes later, in the live page, is not celebrated here.
   const ended = document.querySelector("main .cycle .all");
   let growing = [];
+  let landed = () => {}; // ends the flight of a lot's letter
   const settle = () => {
+    landed();
     growing.forEach((motion) => motion.finish());
     growing = [];
     reached.disconnect();
@@ -106,7 +108,8 @@ document.documentElement.classList.add("js");
   // The count is a drawing of the sheet: the number in the page never changes.
   const count = (number) => {
     const to = Number(number.textContent);
-    if (!to) return [];
+    // Forced colours would show the number under its drawing.
+    if (!to || matchMedia("(forced-colors: active)").matches) return [];
     const one = number.animate({ "--count": [0, to] }, { duration: 420, easing: style.getPropertyValue("--ease-out") });
     number.classList.add("counting");
     const end = () => number.classList.remove("counting");
@@ -725,17 +728,21 @@ document.documentElement.classList.add("js");
   let byHand = false;
   addEventListener("pointerdown", () => { byHand = true; }, true);
   addEventListener("keydown", () => { byHand = false; }, true);
-  let landed = () => {};
   const fly = (letter, boxes, duration, empty, arrived = () => {}) => {
     const ghost = document.createElement("div");
-    if (calm.matches || !ghost.showPopover) return;
-    ghost.className = `${letter.closest(".plan-lot").className} ghost`;
+    const block = letter.closest(".plan-lot");
+    // A longer name is cut on its card and wraps in the panel: no copy is both.
+    if (calm.matches || !ghost.showPopover || block.matches(".wordy")) return;
+    ghost.className = `${block.className} ghost`;
     ghost.popover = "manual";
     ghost.setAttribute("aria-hidden", "true");
-    ghost.append(letter.cloneNode(true));
+    // In a title, as in the panel: its colours are read there.
+    const title = document.createElement("h3");
+    title.append(letter.cloneNode(true));
+    ghost.append(title);
     dialog.after(ghost);
     ghost.showPopover();
-    const own = ghost.firstChild.offsetHeight;
+    const own = title.firstChild.offsetHeight;
     empty.forEach((one) => one.classList.add("awaited"));
     const move = ghost.animate({ transform: boxes.map((box) => `translate(${box.left}px, ${box.top}px) scale(${box.height / own})`) },
       { duration, easing: style.getPropertyValue("--ease-out"), fill: "both" });
@@ -752,7 +759,6 @@ document.documentElement.classList.add("js");
     const [box, panel] = [letter, dialog].map((one) => one.getBoundingClientRect());
     return { left: box.left - panel.left, top: box.top - panel.top, width: box.width, height: box.height };
   };
-  addEventListener("beforeprint", () => landed());
   // A finished lot is cheered as its letter lands, once.
   const cheered = new Set();
   const cheer = (letter) => {
@@ -818,7 +824,8 @@ document.documentElement.classList.add("js");
 
   let from; // where the letter was as a pointer closed the panel: it goes back from there
   const leave = () => {
-    from = byHand && slot.querySelector(".letter")?.getBoundingClientRect();
+    const letter = slot.querySelector(".letter");
+    from = byHand && letter && inView(letter) && letter.getBoundingClientRect();
     dialog.close();
   };
   close.addEventListener("click", leave);

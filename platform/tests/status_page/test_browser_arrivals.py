@@ -69,6 +69,11 @@ def test_the_drawing_counts_up_to_the_number(opened: Any) -> None:
     assert drawn == number > 0
 
 
+def test_no_number_counts_in_forced_colours(opened: Any) -> None:
+    tab = opened(init=AT_ONCE, forced_colors="active")
+    assert [one for one in tab.evaluate(MOVING) if "--count" in one[2]] == []
+
+
 def test_paper_shows_the_numbers_themselves(opened: Any) -> None:
     tab = opened(init=AT_ONCE)
     tab.evaluate("dispatchEvent(new Event('beforeprint'))")

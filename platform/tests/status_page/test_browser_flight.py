@@ -197,3 +197,66 @@ def test_a_longer_name_of_a_lot_keeps_its_own_room(opened: Any, tmp_path: Path) 
     box = tab.evaluate(BOX, ".panel .letter")
     assert tab.evaluate(words) >= box[0] + box[2]
     assert tab.evaluate(BOX, ".panel .plan-lot > .is")[1] >= box[1] + box[3]
+
+
+LOOK = (
+    "s => { const c = getComputedStyle(document.querySelector(s));"
+    " return [c.backgroundColor, c.borderTopColor, c.borderTopStyle, c.borderTopWidth, c.color, c.fontFamily, c.fontSize]; }"
+)
+
+
+@pytest.mark.parametrize("state", list(State))
+def test_the_letter_in_flight_has_the_colours_of_the_title(opened: Any, tmp_path: Path, state: State) -> None:
+    file = tmp_path / "state.html"
+    file.write_text(
+        render(build.page((build.deliverable("D1", state),), (build.lot("A", ("D1",), name="One"),))), encoding="utf-8"
+    )
+    tab = opened(page=file.as_uri())
+    tab.click(CARDS)
+    assert tab.evaluate(LOOK, ".ghost .letter") == tab.evaluate(LOOK, ".panel .letter")
+
+
+def test_a_longer_name_does_not_fly(opened: Any, tmp_path: Path) -> None:
+    file = tmp_path / "long.html"
+    lots = (build.lot("Payments-and-refunds", ("D1",), name="One"),)
+    file.write_text(render(build.page((build.deliverable("D1", State.DONE),), lots)), encoding="utf-8")
+    tab = opened(page=file.as_uri())
+    tab.click(CARDS)
+    assert tab.is_visible("#panel[open]") and tab.evaluate(LEFT) == 0
+
+
+def test_another_tab_ends_the_flight(opened: Any) -> None:
+    tab = opened()
+    tab.click(f"{CARDS} >> nth=1")
+    tab.evaluate(ENDED)
+    tab.click(".panel .close")
+    tab.wait_for_selector(".ghost")
+    tab.click("#tab-plan")
+    assert tab.evaluate("document.querySelectorAll('.ghost, .awaited').length") == 0
+
+
+def test_a_letter_scrolled_out_of_the_panel_does_not_go_back(opened: Any) -> None:
+    tab = opened(viewport={"width": 1440, "height": 300})
+    tab.evaluate("document.querySelector('.field .lot').scrollIntoView()")
+    tab.click(f"{CARDS} >> nth=0")
+    tab.evaluate(ENDED)
+    tab.evaluate("document.querySelector('.panel-slot').scrollTop = 200")
+    tab.click(".panel .close")
+    tab.wait_for_function("() => !document.querySelector('.lot.opened')")
+    assert tab.evaluate("document.querySelectorAll('.ghost, .awaited').length") == 0
+
+
+def test_the_keyboard_after_the_pointer_makes_no_letter_fly(opened: Any) -> None:
+    tab = opened()
+    tab.click("#tab-plan")
+    tab.click("#tab-overview")
+    tab.evaluate(ENDED)
+    tab.focus(f"{CARDS} >> nth=0")
+    tab.keyboard.press("Enter")
+    assert tab.is_visible("#panel[open]") and tab.evaluate(LEFT) == 0
+    tab.evaluate(ENDED)
+    tab.mouse.click(1200, 700)  # in the panel, then closed by the key
+    tab.focus(".panel .close")
+    tab.keyboard.press("Enter")
+    tab.wait_for_function("() => !document.querySelector('.lot.opened')")
+    assert tab.evaluate(LEFT) == 0

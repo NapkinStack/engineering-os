@@ -50,12 +50,12 @@ nav a::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px;
 /* A number counts up in a drawing over it: the number itself stays, for a screen reader and for its place. */
 @property --count { syntax: "<integer>"; inherits: true; initial-value: 0; }
 .counting { position: relative; color: transparent; }
-.counting::after { content: counter(count); content: counter(count) / ""; counter-reset: count var(--count); position: absolute; inset: 0; color: var(--ink); }
-.count.counting::after { text-align: right; }
+.counting::after { content: counter(count); content: counter(count) / ""; counter-reset: count var(--count); position: absolute; inset: 0; text-align: right; color: var(--ink); }
 
 /* The letter that travels between a card and the panel: above both, and its place stays empty meanwhile. */
-.ghost { position: fixed; inset: 0 auto auto 0; margin: 0; padding: 0; border: 0; overflow: visible; background: none; transform-origin: 0 0; pointer-events: none; }
-.awaited { visibility: hidden; }
+.ghost { position: fixed; color: var(--ink); inset: 0 auto auto 0; margin: 0; padding: 0; border: 0; overflow: visible; background: none; transform-origin: 0 0; pointer-events: none; }
+.ghost > h3 { margin: 0; }
+.awaited { opacity: 0; }  /* still part of the panel's name */
 /* What a finished lot throws when its letter lands. */
 .bit { position: absolute; left: 0; top: 0; z-index: 2; width: 9px; height: 9px; border-radius: 2px; background: var(--done); pointer-events: none; }
 @media print { .ghost, .bit { display: none; } }
