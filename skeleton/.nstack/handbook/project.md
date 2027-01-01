@@ -198,7 +198,8 @@ Legend: blue, what is read; grey, read when it is there; green, the command; bro
   where the browser gives no clipboard, the text is selected for you to copy.
 - **It moves a little, and never to be waited for**: a lot's letter goes from its card to the panel it
   opens, a tab builds its drawing the first time it is seen. The page is already whole and takes every
-  click meanwhile. Nothing moves when you use the keyboard, or when your system asks for less motion.
+  click meanwhile. When you use the keyboard, only the side panel slides; nothing moves when your system
+  asks for less motion.
 - **The project's decisions have a tab**, read from `docs/adr` and `docs/pdr` at its root: which are in
   force, replaced, abandoned or still proposed, and which check date has passed. A check date is the one
   rule C10 reads, written in bold in the success criterion; it counts as read once a line *Read at …'s

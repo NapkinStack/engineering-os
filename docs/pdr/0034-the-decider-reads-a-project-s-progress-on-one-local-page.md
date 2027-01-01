@@ -185,5 +185,5 @@ choice was made on, what is new to the eye. The decision is unchanged.
   takes no click, and lasts under half a second; what a tab plays as it opens is over in 0.6 second, the
   line drawn under a finished cycle in 0.8. A number that counts up is a drawing over the number, which a
   screen reader reads at once.
-- **Never imposed**: nothing for who uses the keyboard, asks their system for less motion, prints, or
-  reads the page without its script.
+- **Never imposed**: for who uses the keyboard, only the side panel slides; nothing moves for who asks
+  their system for less motion, prints, or reads the page without its script.
