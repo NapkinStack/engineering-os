@@ -1894,7 +1894,7 @@ def test_a_delivery_says_the_boundary_its_playbook_and_what_follows(shared, caps
     assert hold.PAUSE in last and (Path(__file__).parents[2] / "skeleton" / hold.PAUSE).is_file()
 
 
-def test_the_plan_names_a_resume_note_and_says_nothing_with_none(shared, capsys):
+def test_the_plan_names_a_resume_note_and_says_nothing_with_none(shared, capsys, monkeypatch):
     from napkinstack import cli
     alice = clone(shared, "alice")
     cli.main(["plan", "--root", str(alice)])
@@ -1912,7 +1912,8 @@ def test_the_plan_names_a_resume_note_and_says_nothing_with_none(shared, capsys)
     assert "IGNORE" not in out and note.read_text(encoding="utf-8").startswith("# Resume")
     cli.main(["plan", "--root", str(alice), "--json"])
     assert json.loads(capsys.readouterr().out)["schema"] == 1
-    os.utime(note, (10**12, 10**12))  # a date no calendar holds: nothing said, and the plan goes on
+    said = hold.when  # a date no calendar holds, given here: some disks cap it, as ext4 does in 2446
+    monkeypatch.setattr(hold, "when", lambda at: said(10**12))
     assert hold.resume_note(alice) == 0 and capsys.readouterr().out == ""
 
 
