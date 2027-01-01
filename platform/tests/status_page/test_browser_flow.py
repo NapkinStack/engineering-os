@@ -1,9 +1,11 @@
 """The cells of the runs as they are painted, in a real browser."""
 
+from dataclasses import replace
 from datetime import date, datetime
 from typing import Any
 
 import page_builders as build
+import page_serving as serving
 import pytest
 
 from napkinstack.status_page.model import Flow, Page, Repeated, Verdict
@@ -71,3 +73,40 @@ def test_the_text_opens_without_widening_a_narrow_page(opened: Any) -> None:
     tab.get_by_text("See the text").click()
     assert tab.locator(".ask pre").is_visible()
     assert tab.evaluate("document.documentElement.scrollWidth") <= 390
+
+
+@pytest.mark.parametrize("script", [True, False])
+def test_paper_leaves_the_text_out(opened: Any, script: bool) -> None:
+    tab = opened("#history", java_script_enabled=script)
+    assert tab.locator(".ask").is_visible()
+    tab.emulate_media(media="print")
+    assert tab.locator(".flow .fact").is_visible()
+    assert not tab.locator(".ask").is_visible()
+
+
+def test_without_the_script_the_text_is_there_and_the_button_is_not(opened: Any) -> None:
+    tab = opened("#history", java_script_enabled=False)
+    assert not tab.locator(".copy").is_visible()
+    tab.get_by_text("See the text").click()
+    assert tab.locator(".ask pre").is_visible()
+
+
+def test_live_an_open_text_stays_open_and_copied_is_said_of_the_text_copied(served: Any) -> None:
+    def page(*numbers: int) -> Page:
+        runs = tuple(Repeated(number, (True,) * 3, ()) for number in numbers)
+        return replace(serving.page(), flow=_page(runs).flow)
+
+    one = served("#history", page=page(1))
+    one.tab.evaluate(
+        "Object.defineProperty(navigator, 'clipboard', { value: { writeText: async () => {} } })"
+    )
+    one.tab.get_by_text("See the text").click()
+    one.tab.get_by_role("button", name="Copy for my agent").click()
+    said = one.tab.get_by_text("Copied. Paste it to your agent.")
+    said.wait_for()
+    one.read(page(1))
+    assert said.is_visible()
+    one.read(page(1, 2), 2)
+    assert "pull/2" in one.tab.locator(".ask pre").text_content()
+    assert one.tab.locator(".ask pre").is_visible()
+    assert not said.is_visible()

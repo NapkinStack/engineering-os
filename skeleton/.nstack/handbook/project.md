@@ -187,9 +187,9 @@ Legend: blue, what is read; grey, read where the project is on it; green, the co
   again for a newer one, or keep it open with `--live`. Opening it needs no network.
 - **What was not read is said so**, never shown as zero or free. With no forge the page is written all the
   same, and says that pull requests were not read: a deliverable in review may then show as in progress.
-- **Work that may have been done twice has a text for your agent.** Under *History*, three rules look at the
-  open cycle, or at the last one that ended: checks run again, a deliverable in many pull requests, changes over the
-  review budget. Each one that found something has a *Copy for my agent* button: the text holds what was found,
+- **Work that may have been done twice has a text for your agent.** Under *History*, three rules look for
+  it: checks run again and a deliverable in many pull requests, in the open cycle or else the last one that
+  ended; changes over the review budget, in the last twenty pull requests checked. Each one that found something has a *Copy for my agent* button: the text holds what was found,
   the links, the rule and one question, was it waste or justified. A rule can be wrong, so the text asks
   the agent to check and answer, and to change nothing before you do.
 - **It holds people's names**, and titles. It goes to a new folder outside the project, whose path is

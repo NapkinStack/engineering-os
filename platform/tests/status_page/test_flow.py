@@ -199,6 +199,9 @@ def test_the_text_of_the_other_two_rules_names_what_was_found():
     assert f"- D1 in 2 pull requests: {acme}/3 {acme}/4" in pieces
     assert f"- {acme}/11: 612 lines (400 allowed)" in budget
     assert "1 of the last 20 checked pull requests" in budget
+    # That rule looks back past the first day of the cycle.
+    assert "Cycle looked at" in pieces and "Cycle looked at" not in budget
+    assert "may be older than the cycle First sale, 1 Dec 2026 to 14 Dec 2026" in budget
 
 
 def test_without_a_forge_the_text_names_the_pull_request_by_its_number():

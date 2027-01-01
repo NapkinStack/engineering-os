@@ -191,7 +191,6 @@ main > .read-line {
   .more-needs::details-content, .merges details::details-content, .col details::details-content,
   .work-table::details-content, .all-cycles::details-content,
   .flow details::details-content { content-visibility: visible; block-size: auto; }
-  .ask { display: none; }  /* to copy, not to print: it says the card again */
 }
 
 /* The guided tour: one card at the bottom right, not modal. No `display` on it,
@@ -381,6 +380,7 @@ h2.ringed { outline-offset: 0; } /* the question stands right under the heading 
 .copy { min-height: 44px; padding: 0 var(--space-4); border: var(--stroke) solid var(--ink); border-radius: var(--radius-md); font: inherit; font-weight: 650; color: var(--card); background: var(--ink); cursor: pointer; }
 .copy:active { transform: scale(.98); }
 html:not(.js) .copy { display: none; }
+@media print { .ask { display: none; } }  /* it says the card again */
 .copied { font-size: var(--text-label); color: var(--soft); }
 .ask > details { flex-basis: 100%; min-width: 0; }
 .ask summary { font-size: var(--text-label); line-height: 44px; }

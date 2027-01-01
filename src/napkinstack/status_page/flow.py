@@ -1,7 +1,8 @@
 """The last section of the History tab: what the rules of `advice.py` say was paid for twice.
 
 Pure: a model in, HTML out. Every text read is escaped.
-A fact, its rule, its links, one suggestion, and a text to copy to one's agent; no name, no score, and what was not read is said.
+A fact, its rule, its links, one suggestion, and a text to copy to one's agent.
+No name, no score, and what was not read is said.
 """
 
 from __future__ import annotations
@@ -185,7 +186,7 @@ def _budget(project: Project, seen: Flow, verdict: Verdict) -> str:
             said = _found(fact, [_over(project, over) for over in item.over])
             lines = [f"{address(project, over.pull)}: {_excess(over.budget)}" for over in item.over]
             question = "were these changes too large, or does the budget no longer fit the work?"
-            asked = ask(seen, verdict, rule, f"{fact} are over their budget", lines, question)
+            asked = ask(seen, verdict, rule, f"{fact} over their budget", lines, question, older=True)
             consider = "smaller changes, or a budget that fits the work."
     return _card(
         "Changes over the review budget",

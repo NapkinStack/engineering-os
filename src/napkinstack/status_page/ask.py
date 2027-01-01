@@ -19,9 +19,21 @@ def address(project: Project, number: int) -> str:
     return f"{project.url}/pull/{number}"
 
 
-def ask(seen: Flow, verdict: Verdict, rule: str, fact: str, lines: Sequence[str], question: str) -> str:
-    """The button, and its text to read before it is copied."""
-    text = _text(seen, verdict, rule, fact, lines, question)
+def ask(
+    seen: Flow,
+    verdict: Verdict,
+    rule: str,
+    fact: str,
+    lines: Sequence[str],
+    question: str,
+    *,
+    older: bool = False,
+) -> str:
+    """The button, and its text to read before it is copied; `older`, when the rule looks back past
+    the first day of the cycle."""
+    cycle = f"{seen.name}, {day_label(seen.first)} to {day_label(seen.last)}{', in progress' if seen.live else ''}"
+    where = f"Some of these may be older than the cycle {cycle}." if older else f"Cycle looked at: {cycle}."
+    text = _text(where, verdict, rule, fact, lines, question)
     return (
         '<div class="ask"><button type="button" class="copy">Copy for my agent</button>'
         '<span class="copied" role="status"></span>'
@@ -29,15 +41,14 @@ def ask(seen: Flow, verdict: Verdict, rule: str, fact: str, lines: Sequence[str]
     )
 
 
-def _text(seen: Flow, verdict: Verdict, rule: str, fact: str, lines: Sequence[str], question: str) -> str:
-    dates = f"{day_label(seen.first)} to {day_label(seen.last)}"
+def _text(where: str, verdict: Verdict, rule: str, fact: str, lines: Sequence[str], question: str) -> str:
     unread = [f"Not read: {item.what}, {item.reason}." for item in verdict.unread]
     return "\n".join(
         [
             "The project's dashboard (nstack dashboard) found work that may have been done twice. "
             "Check whether it is true, then tell me. Change nothing before I answer.",
             "",
-            f"Cycle looked at: {seen.name}, {dates}{', in progress' if seen.live else ''}.",
+            where,
             f"Found: {fact}.",
             *(f"- {line}" for line in lines),
             *unread,
