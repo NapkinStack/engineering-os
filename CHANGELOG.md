@@ -22,6 +22,26 @@ a patch.
 
 ---
 
+## v0.55.0 — 2027-01-01
+
+D467: a delivery, the plan and a new module say what follows. D468: a change is read against the words it made false elsewhere.
+
+A minor: nothing green turns red.
+
+**In the engine**
+
+- **`nstack deliver`**, once a delivery is recorded, ends on the work boundary, the playbook that says when to restart, and `nstack plan`; while the deliverable's lot is not whole, on what is left to record or to deliver instead (D467).
+- **`nstack plan`** says that the clone holds a resume note, and its date, never its content. `--json` is unchanged (D467).
+- **`nstack new-module --user-facing`** names `ux.md` among the next steps; for every module, the last step gives `nstack bootstrap` first (D467).
+
+**In your project**
+
+- **`verification.md`**: once the diff is read, the verifier searches the project for the words the change removed, renamed or contradicts, and reports each line now false (D468).
+- **`documentation.md`**: the author makes the same search before the pull request (D468).
+- **`project.md`** and **`commands.md`** describe what `nstack deliver`, `nstack plan` and `nstack new-module` now say (D467).
+
+**Migration.** Nothing to do beyond `nstack update`.
+
 ## v0.54.0 — 2027-01-01
 
 D442, D443, D445, D446, D449, D455 to D457: `nstack dashboard` writes a read-only page of a project's progress (PDR-0034). D461: `nstack update` says what it changes in the project. D440, D441: an issue's empty start branches are named and removed, and the hold branches of closed cycles are counted. D444, D452: where the work starts, and a text to give your agent. D451: refusals say what to do next. D462, D463: `nstack plan` names a deliverable that grew, `nstack doctor` a start command nobody wrote. D450, D458 to D460: playbooks corrected. D466: the last false sentences found by an audit. D465: a delivered job that can write restores no cache. D464 concerns the framework's repository alone.
