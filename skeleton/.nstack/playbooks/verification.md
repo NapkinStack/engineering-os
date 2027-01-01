@@ -131,6 +131,9 @@ You verify on someone's machine, beside work that goes on. Leave it as you found
    question of its tests: **is the entry point a real user calls exercised the way they call
    it?** A suite that always passes what the user never passes is green on a path nobody takes.
 6. **Confirm what the sheet cannot say**: the change delivers the deliverable it names — each of a lot's, by its own rows (`D<n> — Given …`, or a `Deliverable` column; T2 checks each has some) — (its acceptance criteria, not another change's), a code change carries its oracle, and the summary claims only what was run.
+   Then search the project for the words the change removed, renamed or contradicts (*nothing is
+   sent*, once something is): report the words searched and each line now false, quoted, or *none*.
+   Dated records and decisions are history, not false.
 7. **Report** the failures first — observed, expected, evidence — then any optional
    remark, marked as such.
 
