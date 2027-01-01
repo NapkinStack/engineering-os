@@ -26,7 +26,7 @@ a patch.
 
 D442, D443, D445, D446, D449, D455 to D457: `nstack dashboard` writes a read-only page of a project's progress (PDR-0034). D461: `nstack update` says what it changes in the project. D440, D441: an issue's empty start branches are named and removed, and the hold branches of closed cycles are counted. D444, D452: where the work starts, and a text to give your agent. D451: refusals say what to do next. D462, D463: `nstack plan` names a deliverable that grew, `nstack doctor` a start command nobody wrote. D450, D458 to D460: playbooks corrected. D466: the last false sentences found by an audit. D465: a delivered job that can write restores no cache. D464 concerns the framework's repository alone.
 
-A minor: nothing green turns red, but for one case: in the check records, a failed run whose output, or a void whose reason, held U+2028 or U+0085 was not read, and now counts.
+A minor: nothing green turns red, but for one case: in the check records, a failed run whose output held U+2028 or U+0085 was not read, and now counts.
 
 **In the engine**
 
@@ -37,7 +37,7 @@ A minor: nothing green turns red, but for one case: in the check records, a fail
 - **`nstack doctor`** says, as information, that no start command is named for a verifier's session, where several agents' Apps commit or `approval` is `agent` (D463).
 - **`nstack init`** ends on `AGENTS.md` and `nstack discover`; without a terminal, its refusal names `--forge none` (D444, D452).
 - **Some thirty refusals** that only stated a fact now say what to do next (D451).
-- **The check record** of `nstack pr-scope` gains `budget`; one whose output, or a void whose reason, held U+2028 or U+0085 is now read (D443, D446).
+- **The check record** of `nstack pr-scope` gains `budget`; one whose output held U+2028 or U+0085 is now read (D443, D446).
 
 **In your project**
 
