@@ -1,6 +1,6 @@
 # PDR-0034 — The decider reads a project's progress on one local page
 
-- **Status**: Accepted (2026-12-31, D442), from #830; clarified the same day
+- **Status**: Accepted (2026-12-31, D442), from #830; clarified the same day and on 2027-01-01
 - **Date**: 2026-12-31
 - **Decision makers**: NapkinStack maintainers (`@NapkinStack/maintainers`)
 - **Modules affected**: a new command `nstack dashboard` and its package, `PRODUCT.md` §6, the
@@ -141,3 +141,22 @@ Added in D455, before any version held the command. It was accepted as `nstack s
 `nstack dashboard`. "Status page" commonly names the page that says whether a service is up, while
 this one shows lots, people and history, and is called a dashboard by the two tools of the prior art
 that have one. The rest of the decision is unchanged: one local, read-only page, never a service.
+
+## Clarification of 2027-01-01: tokens and models, when they are found
+
+Added in D469. *Out of scope* left tokens and models out of the first version and said they may come
+later, as an optional addition for those who use the one agent tool whose files give them. They come
+now: under *Who did what*, the tokens of the sessions a cycle's commits and holds name, one row per
+model, read from Claude Code's files on the person's machine.
+
+- **No option, and nothing said when nothing is found**: a project without that tool has no gap to
+  read about. It is the one exception to *not read* in the goal above. Once a session is found, what is
+  missing is said: how many were found, and how many could not be read.
+- **An addition, never a base**: no state, count or advice of the page depends on it. Claude Code
+  publishes no format for these files: if it changes, the sessions are said not read.
+- **No total, no money, no person**: the exclusion of a score or a ranking stands, and the counts are by
+  model alone.
+- **Personal data**: of a session's file, only model names and counts reach the page, never its words,
+  its identifier or its path. They are shown to whoever reads the page, with `--host` too.
+
+Still open, to be studied apart: a record of the model and the tokens at delivery, for any tool.

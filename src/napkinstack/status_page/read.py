@@ -11,14 +11,15 @@ from datetime import date, datetime, time, timedelta, tzinfo
 from pathlib import Path
 
 from .advice import judge
-from .model import Cycle, Deliverable, Flow, Page, PastCycle, Project, State, Unread
+from .model import Cycle, Deliverable, Flow, Ledger, Page, PastCycle, Project, State, Unread
 from .sources.checks import ReadError
 from .sources.forge import MERGED, Forge, PullRequest, read_forge, read_merged
-from .sources.git import read_git
+from .sources.git import read_git, read_trailers
 from .sources.plan import Hold, Plan, read_plan, shareable
 from .sources.plan_cycles import Cycle as PlannedCycle
 from .sources.plan_cycles import Planned
 from .sources.records import read_records
+from .sources.sessions import Kept, read_sessions
 from .state import Facts, deliverable_state
 from .work import build_work, holders_of
 
@@ -263,6 +264,32 @@ def _read_flow(
     return Flow(name, first, last, cycle is not None, verdicts)
 
 
+def _read_ledger(root: Path, plan: Plan | None, read_at: datetime, kept: Kept | None) -> Ledger | None:
+    """The tokens of the sessions that the cycle's commits name, and its holds still in progress: the
+    open cycle up to now, past its planned end too, else the last one that ended."""
+    if plan is None:
+        return None
+    cycle = _current(plan.cycles, plan.cycle)
+    ended = [one for one in plan.cycles if one.status in _PAST_STATUSES]
+    held: set[str] = set()
+    if cycle is not None:
+        last, until = _make_cycle(cycle, read_at).last, None
+        for item in plan.holds or ():
+            if _hold_facts(item)[1]:
+                held.update(item.sessions)
+    elif ended:
+        cycle = max(ended, key=lambda one: one.number)
+        last = until = _past((cycle,))[0].last
+    else:
+        return None
+    first = _first_day(cycle, plan.cycles)
+    named, problem = read_trailers(root, first, until, read_at.tzinfo)
+    wanted = named | held
+    found = read_sessions(wanted, kept)
+    return Ledger(_title(cycle.title, cycle.name), first, last, until is None, len(wanted), found.found, found.unreadable,
+                  found.tokens, (problem,) if problem is not None else ())
+
+
 def ask_forge(root: Path, plan: Plan | None) -> ForgeAnswer:
     """Ask the forge about the cycle the plan says is open, else about the last one that ended."""
     if plan is None:
@@ -279,9 +306,11 @@ def ask_forge(root: Path, plan: Plan | None) -> ForgeAnswer:
     return ForgeAnswer(None, merged, (problem,) if problem is not None else ())
 
 
-def read_page(root: Path, read_at: datetime, answers: tuple[PlanAnswer, ForgeAnswer] | None = None) -> Page:
+def read_page(root: Path, read_at: datetime, answers: tuple[PlanAnswer, ForgeAnswer] | None = None,
+              kept: Kept | None = None) -> Page:
     """Read one project into a `Page`; unreadable data is said, never raised. `answers`, when given,
-    stand for the plan's and the forge's, which are then not asked: the live page."""
+    stand for the plan's and the forge's, which are then not asked: the live page,
+    which also hands back what it `kept` of the transcripts."""
     live = answers is not None
     if answers is None:
         said = ask_plan(root)
@@ -336,4 +365,5 @@ def read_page(root: Path, read_at: datetime, answers: tuple[PlanAnswer, ForgeAns
         stage=plan.stage if plan is not None else None,
         work=work,
         flow=_read_flow(root, current, past, asked, read_at),
+        ledger=_read_ledger(root, plan, read_at, kept),
     )
