@@ -44,7 +44,8 @@ ROAD = (
          "The proof comes first, and is seen failing. Then the smallest change that makes it pass.",
          "Nothing.", "test", ("plan", "Plan"), State.PROGRESS),
     Step("Check", "Someone else",
-         "Every check runs and is recorded. When a test sheet is asked for, someone who did not write the change runs it.",
+         "Every check runs and is recorded, by your CI or by the command below. "
+         "When a test sheet is asked for, someone who did not write the change runs it.",
          "Approve the change, when it waits for you.", "attest", ("overview", "Overview"), State.REVIEW),
     Step("Deliver", "Its holder",
          "The change is merged. What proves each criterion is recorded with it.",
@@ -56,7 +57,8 @@ ROAD = (
 
 ROLES = (
     ("You, the decider", "The person who owns the project.",
-     ("Accept the charter and each cycle", "Accept a change of scope", "Choose when a cycle reaches its end date")),
+     ("Accept the charter and each cycle", "Accept a change of scope",
+      "Choose to ship, reframe or stop when a cycle reaches its end date")),
     ("The agents", "They propose, build and record.",
      ("Ask instead of guessing", "Take one piece of work at a time", "Leave a proof of what they did")),
     ("The verifier", "Never the one who wrote the change.",

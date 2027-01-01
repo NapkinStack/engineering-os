@@ -75,7 +75,7 @@
   .road-line > .gone, .piece { transition: transform var(--dur-3) var(--ease-out); }
   .road:has(:focus-visible) :is(.gone, .piece) { transition: none; }  /* by the keyboard it is there at once */
   .moves > .play { display: block; }
-  .playing .play::after { content: ""; position: absolute; inset: auto 0 0; height: 4px; background: var(--done); transform-origin: left; animation: wait 3.2s linear infinite; }
+  .playing .play::after { content: ""; position: absolute; inset: auto 0 0; height: 4px; background: var(--done); transform-origin: left; animation: wait 6s linear infinite; }
 }
 @keyframes wait { from { transform: scaleX(0); } }
 /* Eight names have no room there: the line and the card say the step, Back and Next move. */

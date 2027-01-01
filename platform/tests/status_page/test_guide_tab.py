@@ -64,6 +64,11 @@ def test_the_road_has_eight_steps_that_each_say_who_what_and_what_you_do():
     steps = part("the-road").find("li", "step")
     assert [one.find("span", "num")[0].text for one in steps] == list("12345678")
     assert [one.find("dt")[0].text for one in steps] == ["You"] * 8
+    assert [one.find("p", "by")[0].text for one in steps] == [
+        "You and an agent", "You decide", "You decide", "An agent or a person",
+        "Its holder", "Someone else", "Its holder", "You decide",
+    ]
+    assert part("the-road").find("ol", "steps")[0].attrs["aria-live"] == "polite", "a step shown is read out"
     drawn = [one.find("dd", "example") for one in steps]
     assert [one[0].classes[1] if one else None for one in drawn] == [
         None, None, "free", "progress", "progress", "review", "done", "accepted",

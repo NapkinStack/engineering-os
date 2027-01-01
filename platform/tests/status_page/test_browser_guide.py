@@ -18,14 +18,21 @@ AT = """() => {
   return Math.round((piece.x - line.x) / (line.width / 8) * 100) / 100;
 }"""
 PIECE = "[document.querySelector('.piece').className, document.querySelector('.piece').textContent]"
+PAST = "[...document.querySelectorAll('.dot.past')].map(e => e.textContent)"
+# How much of the line between the first and the last step is green, from 0 to 7.
+GREEN = """() => {
+  const [line, gone] = ['.road-line', '.gone'].map(s => document.querySelector(s).getBoundingClientRect());
+  return Math.round(gone.width / (line.width / 8) * 100) / 100;
+}"""
 CURRENT = "[...document.querySelectorAll('.dot[aria-current]')].map(e => e.textContent)"
 # The bar under "Pause" comes to its end, as it does by itself after some seconds.
 FULL = """() => new Promise(done => {
   const play = document.querySelector('.play');
   play.addEventListener('animationiteration', () => requestAnimationFrame(() => done(null)), { once: true });
-  play.getAnimations({ subtree: true })[0].currentTime = 3199;
+  play.getAnimations({ subtree: true })[0].currentTime = 5999;
 })"""
 # The bar is drawn: a click is told before the frame that starts it.
+HALTED = "() => !document.querySelector('.playing')"
 PLAYING = "() => document.querySelector('.play').getAnimations({ subtree: true })[0]?.currentTime > 0"
 ENTRIES = "[...document.querySelectorAll('#commands-and-words .entry')].filter(e => e.checkVisibility()).map(e => e.querySelector('code, dt').textContent)"
 
@@ -43,13 +50,18 @@ def _press(tab: Any, name: str) -> None:
 
 def _stands(tab: Any, no: int) -> None:
     assert tab.evaluate(SHOWN) == tab.evaluate(CURRENT) == [NAMES[no]]
-    assert tab.evaluate(AT) == no
+    assert tab.evaluate(AT) == tab.evaluate(GREEN) == no
+    assert tab.evaluate(PAST) == NAMES[:no]
+    for name, end in (("Back", 0), ("Next", 7)):
+        button = tab.get_by_role("button", name=name, exact=True)
+        assert button.get_attribute("aria-disabled") == str(no == end).lower()
 
 
 def test_the_road_is_walked_by_its_names_and_by_back_and_next(opened: Any) -> None:
     tab = opened("#guide", reduced_motion="reduce")
     _stands(tab, 0)
     assert tab.evaluate(PIECE) == ["piece ", "Idea"]
+    assert tab.get_attribute(".piece", "aria-hidden") == "true", "the card says it in words"
     tab.click(".moves > button:nth-child(2)", force=True)  # said disabled, and still takes the focus
     _stands(tab, 0)
     _press(tab, "Next")
@@ -60,7 +72,6 @@ def test_the_road_is_walked_by_its_names_and_by_back_and_next(opened: Any) -> No
     _press(tab, "Close")
     tab.click(".moves > button:nth-child(3)", force=True)
     _stands(tab, 7)
-    assert tab.get_by_role("button", name="Next", exact=True).get_attribute("aria-disabled") == "true"
 
 
 def test_the_road_is_walked_by_the_keyboard(opened: Any) -> None:
@@ -100,9 +111,21 @@ def test_play_goes_from_step_to_step_and_ends_with_the_road(opened: Any) -> None
     assert tab.evaluate(SHOWN) == ["Close"] and tab.inner_text(".play") == "Play"
     _press(tab, "Play")
     assert tab.evaluate(SHOWN) == ["Idea"], "from its start again"
+    _press(tab, "Deliver")
+    _press(tab, "Play")
+    assert tab.evaluate(SHOWN) == ["Close"] and tab.inner_text(".play") == "Play", "nothing left to play"
+    assert tab.locator(".playing").count() == 0
 
 
-@pytest.mark.parametrize("how", ["Pause", "Next", "Plan", "another tab"])
+def test_play_leaves_the_time_to_read_a_step(opened: Any) -> None:
+    tab = opened("#guide", reduced_motion="no-preference")
+    _press(tab, "Play")
+    tab.wait_for_function(PLAYING)
+    bar = "document.querySelector('.play').getAnimations({ subtree: true })[0].effect.getTiming().duration"
+    assert tab.evaluate(bar) == 6000
+
+
+@pytest.mark.parametrize("how", ["Pause", "Next", "Plan", "another tab", "a press", "a key", "a scroll"])
 def test_play_stops_when_the_reader_acts_or_leaves(opened: Any, how: str) -> None:
     tab = opened("#guide", reduced_motion="no-preference")
     _press(tab, "Play")
@@ -111,9 +134,17 @@ def test_play_stops_when_the_reader_acts_or_leaves(opened: Any, how: str) -> Non
         tab.click("#tab-plan")
         tab.wait_for_function("() => !document.querySelector('.playing')")
         tab.click("#tab-guide")
+    elif how == "a press":
+        tab.click("#who-decides-title")
+    elif how == "a key":
+        tab.evaluate("document.querySelector('#guide-search').focus({ preventScroll: true })")
+        assert tab.locator(".playing").count() == 1
+        tab.evaluate("document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', bubbles: true }))")
+    elif how == "a scroll":
+        tab.evaluate("document.querySelector('#words-used-here').scrollIntoView({ behavior: 'instant', block: 'end' })")
     else:
         _press(tab, how) if how != "Plan" else tab.click(".dot:nth-of-type(3)")
-    tab.wait_for_function("() => !document.querySelector('.playing')")
+    tab.wait_for_function(HALTED)
     assert tab.inner_text(".play") == "Play"
     assert tab.evaluate("document.querySelector('.play').getAnimations({ subtree: true }).length") == 0
 
@@ -125,12 +156,13 @@ def test_with_less_motion_nothing_plays_by_itself(opened: Any) -> None:
     _press(tab, "Play")
     tab.wait_for_function(PLAYING)
     tab.emulate_media(reduced_motion="reduce")
-    tab.wait_for_function("() => !document.querySelector('.playing')")
+    tab.wait_for_function(HALTED)
 
 
 def test_the_search_finds_commands_and_words_and_says_how_many(opened: Any) -> None:
     tab = opened("#guide")
     said, search = "#commands-and-words [role=status]", "#guide-search"
+    assert tab.locator(said).count() == 1, "how many are found is read out"
     every = tab.evaluate(ENTRIES)
     assert "nstack claim" in every and "Verifier" in every and tab.inner_text(said) == ""
     tab.fill(search, "  VERIFIER ")
@@ -139,7 +171,9 @@ def test_the_search_finds_commands_and_words_and_says_how_many(opened: Any) -> N
     tab.fill(search, "nstack claim")
     assert tab.evaluate(ENTRIES)[0] == "nstack claim"
     assert all(one.locator(".entry:not([hidden])").count() for one in tab.locator("#commands-and-words .group:visible").all())
-    tab.fill(search, "zzz")
+    tab.fill(search, "  taker   CLAIM")
+    assert "nstack claim" in tab.evaluate(ENTRIES), "each word counts, in any order"
+    tab.fill(search, "claim zzz")
     assert tab.evaluate(ENTRIES) == [] and tab.inner_text(said) == "Nothing found"
     tab.fill(search, "")
     assert tab.evaluate(ENTRIES) == every and tab.inner_text(said) == ""

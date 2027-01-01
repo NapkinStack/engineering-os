@@ -1115,6 +1115,11 @@ document.documentElement.classList.add("js");
       if (stopAt === stops.length - 1) halt();
     });
     play.addEventListener("animationcancel", halt);
+    // So does a press or a key anywhere else, and the road scrolled out of sight.
+    ["pointerdown", "keydown"].forEach((kind) => document.addEventListener(kind, (event) => {
+      if (!way.contains(event.target)) halt();
+    }));
+    new IntersectionObserver((entries) => { if (!entries.at(-1).isIntersecting) halt(); }).observe(way);
     const moves = made("div", "moves", "");
     moves.append(play, back, onward);
     way.prepend(line);
@@ -1128,11 +1133,11 @@ document.documentElement.classList.add("js");
     const entries = [...index.querySelectorAll(".entry")].map((one) => [one, fold(one.textContent)]);
     asked.closest("[hidden]").hidden = false;
     asked.addEventListener("input", () => {
-      const wanted = fold(asked.value.trim());
-      entries.forEach(([one, text]) => { one.hidden = !text.includes(wanted); });
+      const words = fold(asked.value).split(/\s+/).filter(Boolean);
+      entries.forEach(([one, text]) => { one.hidden = !words.every((word) => text.includes(word)); });
       index.querySelectorAll(".group").forEach((one) => { one.hidden = !one.querySelector(".entry:not([hidden])"); });
       const left = entries.filter(([one]) => !one.hidden).length;
-      index.querySelector("[role=status]").textContent = wanted && (left ? `${left} found` : "Nothing found");
+      index.querySelector("[role=status]").textContent = !words.length ? "" : left ? `${left} found` : "Nothing found";
     });
   }
 }

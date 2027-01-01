@@ -17,8 +17,9 @@ WRITTEN = {name for element in ELEMENTS for name in element.classes}
 SELECTORS = {selector for rule in RULES for selector in rule.selectors}
 THEMES = ("light", "dark")
 # The script puts a block of Plan there, its letter dressed as the title; the Guide's road is walked by it.
-MADE = re.compile(r"^\.panel-slot |\.letter|\.(?:road\.on|road-line|dot|piece|moves|playing)(?![\w-])")
-MOVED = {one for one in SELECTORS if MADE.search(one)}
+ROAD = re.compile(r"\.(?:road\.on|road-line|dot|piece|moves|playing)(?![\w-])")
+WALKED = {one for one in SELECTORS if ROAD.search(one)}
+MOVED = WALKED | {one for one in SELECTORS if one.startswith(".panel-slot ") or ".letter" in one}
 
 
 def _reaches(selector: str) -> bool:
@@ -157,7 +158,7 @@ def test_what_is_hidden_until_the_script_runs_is_given_no_display() -> None:
         for rule in RULES
         if rule.body.get("display", "none") != "none"
         for one in rule.selectors
-        if ":not([hidden])" not in one and one not in MOVED and pattern(one, WRITTEN).search(hidden)
+        if ":not([hidden])" not in one and one not in WALKED and pattern(one, WRITTEN).search(hidden)
     }
     assert shown == set()
 

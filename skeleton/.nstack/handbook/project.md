@@ -212,7 +212,7 @@ Legend: blue, what is read; grey, read when it is there; green, the command; bro
   followed in eight steps, from the idea to the end of its cycle, with who acts, what the decider does and
   the command; then who does what, and one search over the main commands and the words of the page. Each
   command opens on when to use it, in the words of its `--help`. *Play* walks the road by itself and stops
-  when you act, leave the tab or ask your system for less motion. Without the script, and on paper, the
+  when you act, scroll it out of sight, leave the tab or ask your system for less motion. Without the script, and on paper, the
   eight steps stand one under the other.
 - **It holds people's names**, and titles. It goes to a new folder outside the project, whose path is
   printed; `--out DIR` names another, where it replaces the page already there. Share it as you
