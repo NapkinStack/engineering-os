@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 import subprocess
 from dataclasses import dataclass
+from datetime import date, datetime, tzinfo
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -14,6 +15,8 @@ from ..model import Unread
 
 _HOST = re.compile(r"[A-Za-z0-9.-]+")
 _PATH = re.compile(r"(/[A-Za-z0-9._~+-]+)+")
+# In the whole message, where git reads the last paragraph alone: a squash keeps it above its co-authors.
+_SESSION = re.compile(r"^Agent-Session:[ \t]*(\S.*)$", re.M | re.I)
 _SCP_LIKE = re.compile(r"(?P<user>[^@/:]+)@(?P<host>[^@/:]+):(?P<path>.+)")
 
 
@@ -125,3 +128,25 @@ def read_git(root: Path) -> Git:
         return _failed("git timed out")
     except (OSError, ValueError):
         return _failed("git unavailable")
+
+
+def read_trailers(root: Path, first: date, last: date | None, zone: tzinfo | None) -> tuple[set[str], Unread | None]:
+    """The sessions the default branch's commits name from `first` to `last`, both included;
+    and why some may be missing."""
+    named: set[str] = set()
+    try:
+        commit = _resolve_branch(root)
+        if commit is None:
+            return named, None
+        shallow = _run(root, "rev-parse", "--is-shallow-repository").stdout.strip() == "true"
+        log = _run(root, "log", "-z", "--no-show-signature", "--format=%ct%n%B", commit, "--")
+        if log.returncode != 0:
+            raise ValueError("git log failed")
+        for entry in filter(None, log.stdout.split("\0")):
+            when, _, message = entry.partition("\n")
+            day = datetime.fromtimestamp(int(when), zone).date()
+            if first <= day and (last is None or day <= last):
+                named.update(one.strip() for one in _SESSION.findall(message))
+    except (subprocess.TimeoutExpired, OSError, ValueError, OverflowError):
+        return set(), Unread(what="git", reason="commit trailers not read")
+    return named, Unread(what="git", reason="a shallow clone, without its older commits") if shallow else None

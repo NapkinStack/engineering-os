@@ -414,6 +414,13 @@ html:not(.js) .copy { display: none; }
   .cycle-pile .stand { min-width: 44px; }
 }
 
+/* The tokens: one row by model, a bar under each figure. */
+.tokens > .scroll { overflow-x: auto; }
+.tokens th, .tokens td { text-align: left; padding: var(--space-1) var(--space-3) var(--space-1) 0; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.tokens td { min-width: 96px; }
+.tokens .figure { font-weight: 650; }
+.token-bar { display: block; fill: var(--soft); }
+
 /* The question a tab answers, under its title, in every tab. */
 
 .question { margin: 0 0 var(--space-2); color: var(--soft); }

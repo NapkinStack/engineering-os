@@ -241,6 +241,32 @@ class Flow:
 
 
 @dataclass(frozen=True)
+class Tokens:
+    """One model's counts, the four kinds kept apart."""
+
+    model: str
+    input: int
+    output: int
+    cache_read: int
+    cache_written: int
+
+
+@dataclass(frozen=True)
+class Ledger:
+    """What the sessions of the open cycle used, else those of the last one that ended."""
+
+    name: str
+    first: date
+    last: date  # the last day planned when the cycle is open
+    live: bool
+    wanted: int  # sessions named
+    found: int  # on this machine
+    unreadable: int  # among those found
+    tokens: tuple[Tokens, ...]  # by model, alphabetical
+    unread: tuple[Unread, ...]  # why some may not be named
+
+
+@dataclass(frozen=True)
 class Page:
     project: Project
     cycle: Cycle | None
@@ -253,4 +279,5 @@ class Page:
     stage: str | None = None
     work: Work | None = None  # none without an open cycle
     flow: Flow | None = None  # none without a cycle, open or ended
+    ledger: Ledger | None = None  # none without a cycle, open or ended
     reads: tuple[Reading, ...] = ()  # the live page's alone

@@ -150,7 +150,8 @@ PURPOSE: dict[str, tuple[str, tuple[tuple[str, str], ...]]] = {
     "dashboard": ("Writes one HTML page that says where the project stands — what waits for a person, the lots, "
                   "the past cycles, who did what — and opens it; it changes nothing in the project. Use it "
                   "when the person who decides wants to see the project without asking an agent. Not for "
-                  "choosing the next work (use nstack plan). The page holds people's names.",
+                  "choosing the next work (use nstack plan). The page holds people's names, and the tokens "
+                  "used when Claude Code's files are on this machine.",
                   (("write the page and open it", "nstack dashboard"),
                    ("write it to a folder, for a script or an agent", "nstack dashboard --out ../dashboard --no-open"),
                    ("keep it open and up to date while agents work, until Ctrl-C", "nstack dashboard --live"))),
