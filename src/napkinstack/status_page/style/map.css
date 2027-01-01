@@ -168,15 +168,12 @@
   overflow: visible;
 }
 
-/* `list-item`, not `flex`: a flex summary loses its marker, and "3 more" lost
-   its triangle. The 44px tap target comes from the line height. */
+/* The 44px tap target comes from the line height. */
 .col summary {
   min-height: 44px;
-  display: list-item;
   line-height: 44px;
   font-size: var(--text-label);
   color: var(--soft);
-  cursor: pointer;
 }
 
 .col summary:focus-visible {

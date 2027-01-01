@@ -76,9 +76,9 @@ footer | below: 40
 .needs-card | below: 16; on: card; shadow: lift; round: 8; line: 1 solid waiting
 ul.needs > li.of | in .needs-card: 17 - 17 -
 .needs > li[data-key]::before | round: 8; align: center
-details.need > summary | starts: 15; lines: 2
+details.need > summary | starts: 17; lines: 2
 details.need > summary::before | size: 6 6; under: 1 solid soft; turn: -45
-.more-needs > summary | pad: 21 - - -; text: 13/18.9 400 soft
+.more-needs > summary | pad: 17 - - -; text: 13/18.9 400 soft
 .more-needs > summary::before | turn: -45; under: 1 solid soft; size: 6 6
 .unread-line | text: 13/18.9 400 ink
 .cycle-name | text: 13/18.9 400 soft; in .cycle: 0 0 0 -
@@ -209,8 +209,13 @@ ul.days > li:not(.past, .today) | on: dot
 .shelf-label | below: 16; size: - 150
 .shelf-label h3 + p | below: 4
 .flow | below: 8
-.flow .copy | size: 44+ 44+; text: 15/21.8 650 card; on: ink; round: 8
-.flow .ask summary | size: - 44+
+.run-legend | text: 13/18.9 400 soft; below: 12
+.run-legend > span | gap: 8 -
+.ask > .hand | text: 13/18.9 400 soft
+.flow .copy | size: 164 36+; text: 13/18.9 600 ink; on: card; round: 18+; line: 1 solid edge
+.flow .copy svg | size: 16 16
+.flow .ask summary | size: - 36+
+summary:not(.row, .more-needs > summary)::before | turn: -45; size: 6 6; under: 1 solid soft
 .flow h4 | in article: 17 17 17 -
 .flow ul | below: 12
 // decisions

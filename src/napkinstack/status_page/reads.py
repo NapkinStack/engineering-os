@@ -8,6 +8,7 @@ from html import escape
 from .dates import day_label, plural
 from .model import Page, Reading, State
 from .sources.forge import OPEN
+from .tokens import shown
 
 _LAST = {
     "plan": "The plan was",
@@ -47,7 +48,9 @@ def pulls_unread(page: Page) -> str:
 def sources(page: Page) -> str:
     """Every source with its time in the live page, else only those not read."""
     items = [_item(item, page.project.read_at) for item in page.reads]
-    items += [f'<li class="unread">{escape(item.what)}: {escape(item.reason)}</li>' for item in page.unread]
+    ledger = shown(page)
+    unread = [*page.unread, *page.decisions_unread, *(ledger.unread if ledger else ())]
+    items += [f'<li class="unread">{escape(item.what)}: {escape(item.reason)}</li>' for item in unread]
     if not items:
         return "<p>Every source was read.</p>"
     return "<ul>\n" + "\n".join(items) + "\n</ul>"

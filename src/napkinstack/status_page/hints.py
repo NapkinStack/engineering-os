@@ -24,6 +24,9 @@ GUIDE_WORDS = {
     "attest": "A run of every check on one exact version of a change, recorded as proof.",
     "ADR": "Architecture decision record: one technical choice written down, with its reasons.",
     "PDR": "Product decision record: one choice about what the product does, written down with its reasons.",
+    "check date": "When a decision's file says to look back and see whether it was right.",
+    "reading": "A dated line in a decision's file: whether what it was to achieve was met.",
+    "session": "One conversation with an agent, named in its commits and its holds.",
     "holder": "Who has taken the work, so that nobody else does it at the same time.",
 }
 

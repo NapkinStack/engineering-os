@@ -16,6 +16,7 @@ from napkinstack.status_page import command
 from napkinstack.status_page import read as read_module
 from napkinstack.status_page.model import Ledger, Tokens, Unread
 from napkinstack.status_page.read import ForgeAnswer, _read_ledger
+from napkinstack.status_page.render import render
 from napkinstack.status_page.sources import git as git_module
 from napkinstack.status_page.sources import sessions as sessions_module
 from napkinstack.status_page.sources.git import read_trailers
@@ -362,6 +363,17 @@ def test_what_could_not_be_read_is_said_beside_the_counts_alone():
     assert "2 of them could not be read" in said
     assert "Not read: git, shallow clone." in said
     assert "<table" not in said
+
+
+def test_between_two_cycles_the_page_shows_those_of_the_last_one():
+    html = plain(render(replace(page(counted(MODEL, live=False)), cycle=None)))
+    assert "No cycle is open." in html and "<h3>Tokens</h3>" in html and "acme-1" in html
+
+
+def test_the_guide_lists_what_the_tokens_miss_once_they_are_shown():
+    lost = (Unread("git", "shallow clone"),)
+    assert "git: shallow clone" in render(page(counted(MODEL, unread=lost)))
+    assert "Every source was read." in render(page(counted(found=0, unread=lost)))
 
 
 def test_a_cycle_s_name_is_escaped():

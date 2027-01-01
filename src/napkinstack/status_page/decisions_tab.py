@@ -73,7 +73,7 @@ def _age(one: Decision) -> tuple[date, str]:
 def _count(found: tuple[Decision, ...]) -> str:
     late = sum(one.standing is Standing.LATE for one in found)
     held = sum(one.standing in _IN_FORCE for one in found)
-    again = f", {late} to check again" if late else ""
+    again = f", {late} past {"its" if late == 1 else "their"} check date" if late else ""
     return f'<p class="in-force">{plural(held, "decision")} in force{again}</p>'
 
 
@@ -248,7 +248,7 @@ def _look(found: tuple[Decision, ...], page: Page) -> str:
         return ""
     return (
         '<div class="worth"><h3>Worth a look</h3>'
-        '<p class="soft">A check date that passed with no reading found, a criterion read as missed or superseded, '
+        f'<p class="soft">A {term("check date", "check date")} that passed with no {term("reading", "reading")} found, a criterion read as missed or superseded, '
         "or a decision still marked as proposed. "
         f"The file may simply be behind.</p>{_list([*late, *unmet, *proposed], page)}</div>"
     )

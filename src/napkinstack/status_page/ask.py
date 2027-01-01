@@ -19,6 +19,18 @@ def address(project: Project, number: int) -> str:
     return f"{project.url}/pull/{number}"
 
 
+_ICON = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="{}"/></svg>'
+_SHEETS = _ICON.format("M7.5 5.5h4a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2zM3.5 10.5a1 1 0 0 1-1-1v-5a2 2 0 0 1 2-2h5a1 1 0 0 1 1 1")
+_CHECK = _ICON.format("M3.5 8.5l3 3 6-7")
+# Each face holds what it says before and after: the button keeps one width.
+_BUTTON = (
+    '<button type="button" class="copy">'
+    f'<span class="face"><span>{_SHEETS}</span><span class="after">{_CHECK}</span></span>'
+    '<span class="face"><span>Copy for my agent</span><span class="after" aria-hidden="true">Copied</span></span>'
+    "</button>"
+)
+
+
 def ask(
     seen: Flow,
     verdict: Verdict,
@@ -35,7 +47,8 @@ def ask(
     where = f"Some of these may be older than the cycle {cycle}." if older else f"Cycle looked at: {cycle}."
     text = _text(where, verdict, rule, fact, lines, question)
     return (
-        '<div class="ask"><button type="button" class="copy">Copy for my agent</button>'
+        '<div class="ask"><p class="hand">Not sure? Copy this text for your agent. '
+        f"It checks, answers, and changes nothing.</p>{_BUTTON}"
         '<span class="copied" role="status"></span>'
         f'<details><summary>See the text</summary><pre tabindex="0">{escape(text)}</pre></details></div>'
     )

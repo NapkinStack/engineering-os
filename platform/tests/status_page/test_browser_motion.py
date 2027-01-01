@@ -91,7 +91,7 @@ def test_overview_grows_its_bars_and_underlines_within_the_times(opened: Any) ->
     tab = opened()
     moving = tab.evaluate(MOVING)
     wave = {"band b0", "band b1", "band b2", "top", "mark", "check"}
-    assert {name for _, name, _, _ in moving} == {"days", "strip", "pen", "lot done"} | wave
+    assert {name for _, name, _, _ in moving} == {"days", "strip", "pen", "lot done", "counting"} | wave
     assert {section for section, _, _, _ in moving} == {"overview"}
     assert max(end for _, name, _, end in moving if name in ("days", "strip")) == 600
     assert max(end for _, name, _, end in moving if name.startswith("band")) <= 450
@@ -134,6 +134,8 @@ def test_an_unfinished_cycle_plays_no_celebration(opened: Any, unfinished: str) 
         "pen",
         "sheet",
         "lot progress",
+        "counting",
+        "count counting",
     }
 
 

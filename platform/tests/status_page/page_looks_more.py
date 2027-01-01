@@ -197,21 +197,23 @@ details[open] > .row::before | turn: 45
 html | scrolls: hidden hidden
 .panel | line: 0 none ink; shadow: high; on: card
 .panel::backdrop | on: shadow-veil
-.close | text: 15/21.8 400 ink; pad: 13 - 13 -; on: card; round: 8; cursor: pointer
-.panel-slot | in .panel: 0 52 0 0; scrolls: auto auto
-.panel .plan-lot | in .panel-slot: 16 0 16 -
-.panel .plan-lot > h3 | in .plan-lot: 0 0 0 -
+.close | size: 44 44; on: card; round: 22; cursor: pointer; line: 1 solid line; in .panel: - 16 16 -
+.close svg | size: 16 16; pen: ink 1.8 -
+.panel-slot | in .panel: 0 0 0 0; scrolls: auto auto
+.panel .plan-lot | in .panel-slot: 24 24 24 -
+.panel .plan-lot > h3 | in .plan-lot: 0 0 52 -; text: 22/26.4 650 ink -0.4
+.panel .letter | in .plan-lot: 0 0 - -; size: 72+ 48; lines: 2; round: 12; on: review/13; text: 20/20 700 ink mono -0.4
+.panel .plan-lot > .is | in .plan-lot: 0 - 0 -
 .panel .row > .id | even: 1
 .panel .row > .state | in .row: 20 - 0 -
 """,
     ("full", "390", "panel"): """
 .panel | window: 0 0 0 0
-.close | in .panel: - 8 16 -
 """,
     ("full", "1280", "panel"): """
 .panel | window: - 12 12 12; round: 14
 .panel .row::before | in .row: 2 14 - -
-.panel .row | size: 508 110.3
+.panel .row | size: 492 110.3
 """,
     ("full", "1280", "paper"): """
 body | in html: 0 0 0 24; on: card
