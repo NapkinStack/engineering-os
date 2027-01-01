@@ -83,4 +83,5 @@ document the project does not hold yet, and never fill a form with what nobody h
 - [ ] The diagram comes first, with its legend — or there is nothing to draw, and no diagram
 - [ ] Every claim about the outside world names its source
 - [ ] Every decision and every criterion carries its date
-- [ ] Every document this change makes untrue is brought current in the same pull request
+- [ ] Every document this change makes untrue is brought current in the same pull request: search the
+      project for the old words, and for what the change contradicts; a line in another module is reported

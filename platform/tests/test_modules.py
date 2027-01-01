@@ -6,6 +6,8 @@ Run by platform/tests/run.sh.
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from napkinstack import modules
 from test_compat import change, project
 
@@ -93,3 +95,10 @@ def test_a_new_module_s_next_steps_name_the_tooling_review_before_code(tmp_path)
     review = next(i for i, step in enumerate(steps) if ".nstack/playbooks/tooling-review.md" in step)
     code = next(i for i, step in enumerate(steps) if step.startswith("Before its first file of code"))
     assert review < code, steps
+
+
+def test_a_user_facing_module_s_next_steps_name_the_ux_playbook_and_no_other_s_do(tmp_path):
+    said = {seen: "\n".join(modules.next_steps(tmp_path, "web", "standard", seen)) for seen in (True, False)}
+    assert ".nstack/playbooks/ux.md" in said[True] and "ux.md" not in said[False], said
+    assert (Path(__file__).parents[2] / "skeleton/.nstack/playbooks/ux.md").is_file()
+    assert said[False].index("nstack bootstrap web") < said[False].index("nstack check web") < said[False].index("nstack fitness"), said

@@ -53,8 +53,11 @@ import yaml
 from napkinstack.attest import _remote
 from napkinstack.fitness import lots, plan
 from napkinstack.project import ANSWERS
+from napkinstack.purpose import NEXT
 
 PREFIX = "nstack/hold"
+PAUSE = ".nstack/playbooks/pause-and-resume.md"
+RESUME = Path(".nstack/local/resume.md")  # the note a session leaves in its clone: an agent writes it, never nstack (D282)
 MIRROR = "refs/nstack-remote"  # what the remote holds, as last fetched: holds, and work branches
 LIMIT = 7  # days without work before a hold is stale, unless the project's answer hold_days says otherwise
 DAY = 86400
@@ -1574,6 +1577,15 @@ def deliver(root: Path, ident: str, given: list[str], session: str | None = None
         print(line)
     if kept:
         print("WARNING [deliver] its empty start branch is not removed:\n" + "\n".join(kept))
+    _, together = lots.mates(lots.of_cycle(root, data)[0], ident) or (None, [])
+    items = {str(item.get("id")): item.get("state") for item in data["deliverables"] if isinstance(item, dict)}
+    left = [mate for mate in together if plan.one_of(items.get(mate), TAKEABLE | {"proposed"}) and not _stands(root, name, cycle, mate, read(root, cycle, mate), seen, (path, data))]
+    left = [f"{mate}, still proposed" if not plan.one_of(items.get(mate), TAKEABLE) else
+            f"{mate} has a merge, to record once each criterion holds: nstack deliver {mate} --held …" if merges.get(mate) else
+            f"{mate} to deliver" for mate in left]
+    print(f"Its lot is not whole yet: {'; '.join(left)}." if left else
+          f"This is a work boundary: {PAUSE} says when to restart and what to note. "
+          f"What follows: {NEXT['deliver']}.")
     return 0
 
 
@@ -1631,6 +1643,17 @@ def _unread(root: Path, base: str, ident: str, data: dict) -> str:
     return ("      Merged since the cycle started, mentioning it in words deliver does not read:\n"
             + "".join(f"        {sha[:9]} {subject}\n" for sha, subject in found)
             + f"      If one delivered it: nstack deliver {ident} --merged {found[0][0][:9]} --held … (each merge, once).\n")
+
+
+def resume_note(root: Path) -> int:
+    """`nstack plan` says a note is there, for a session that starts without having been told (D467)."""
+    try:
+        at = when(int((root / RESUME).stat().st_mtime)) if (root / RESUME).is_file() else None
+    except (OSError, OverflowError, ValueError):  # unreadable, or a date no calendar holds
+        at = None
+    if at is not None:
+        print(f"A session here left a note, {at}: when you start, {RESUME.as_posix()} says where it stopped, {PAUSE} how to resume.")
+    return 0
 
 
 def deliver_command(root: Path, ident: str | None, given: list[str], session: str | None, person: str | None, states: bool,

@@ -180,7 +180,7 @@ def build_parser() -> argparse.ArgumentParser:
          lambda a: boundaries.run(a.root))
     pn = _add(sub, "plan", "says what needs a person, then the discovery, charter, cycles and who holds what",
               lambda a: hold.prune_starts(a.root) if a.prune else _plan_json(a.root) if a.json else
-              hold.refresh(a.root) | plan.needs(a.root) | plan.run(a.root) | plan.show(a.root) | hold.show(a.root))
+              hold.refresh(a.root) | plan.needs(a.root) | hold.resume_note(a.root) | plan.run(a.root) | plan.show(a.root) | hold.show(a.root))
     pn.add_argument("--json", action="store_true",
                     help="the same reading as one JSON object (schema 1, .nstack/handbook/project.md, *Who holds a deliverable*), for a team's "
                          "own status page or script — so that nothing parses the text, which may change; never with --prune")
@@ -214,7 +214,8 @@ def build_parser() -> argparse.ArgumentParser:
                          "settles it (.nstack/handbook/05-workflow.md §7)")
     nm.add_argument("--user-facing", action="store_true",
                     help="a user sees this module: from standard up, its pull requests carry a "
-                         "test sheet (.nstack/handbook/05-workflow.md §7)")
+                         "test sheet (.nstack/handbook/05-workflow.md §7), and its next steps name "
+                         ".nstack/playbooks/ux.md")
     for verb, help_text in (("bootstrap", "prepares one module, or all, with its declared bootstrap command"),
                             ("format", "says whether one module's files, or all, are formatted; writes nothing"),
                             ("check", "lints and type-checks one module, or all, with its declared check command"),
