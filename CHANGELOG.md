@@ -25,13 +25,13 @@ a patch.
 
 ## v0.57.1 — 2027-01-01
 
-D477: `nstack dashboard --live` starts without asking the network for this machine's name.
+D477: `nstack dashboard --live --host 0.0.0.0` starts without asking the network for this machine's name.
 
 A patch: nothing that was green turns red.
 
 **In the engine**
 
-- **`nstack dashboard --live`** no longer looks for the name of this machine as it starts. nstack never used that name, and where the network is slow to give it, as can happen on a Mac, the page could take more than ten seconds to open (D477).
+- **`nstack dashboard --live`** no longer looks for the name of this machine as it starts. nstack never used that name, and with `--host 0.0.0.0`, where the network is slow to give it, as can happen on a Mac, the page could take more than ten seconds to open (D477).
 
 **In your project**
 
