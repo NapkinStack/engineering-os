@@ -6,6 +6,7 @@ from typing import Any
 import page_serving as serving
 import page_showcase as show
 import pytest
+from page_moving import ENDED, HOLD, MOVING
 
 from napkinstack.status_page.render import render
 
@@ -72,6 +73,18 @@ def test_the_road_is_walked_by_the_keyboard(opened: Any) -> None:
         tab.keyboard.press("Space")
         _stands(tab, no)
     assert tab.evaluate("document.activeElement.textContent") == "Next", "the focus stays at the end"
+
+
+def test_the_road_moves_by_hand_and_is_there_at_once_by_the_keyboard(opened: Any) -> None:
+    tab = opened("#guide", reduced_motion="no-preference", init=HOLD)
+    tab.evaluate(ENDED)
+    tab.click(".dot:nth-of-type(3)")
+    moving = sorted((who.split()[0], how) for who, _, how, _ in tab.evaluate(MOVING))
+    assert moving == [("gone", "transform"), ("piece", "transform"), ("step", "opacity,transform")]
+    tab.evaluate(ENDED)
+    tab.keyboard.press("Tab")
+    tab.keyboard.press("Enter")
+    assert tab.evaluate(SHOWN) == ["Take"] and tab.evaluate(MOVING) == []
 
 
 def test_play_goes_from_step_to_step_and_ends_with_the_road(opened: Any) -> None:

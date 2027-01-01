@@ -1078,6 +1078,9 @@ document.documentElement.classList.add("js");
       stopAt = Math.max(0, Math.min(at, stops.length - 1));
       way.dataset.at = stopAt;
       stops.forEach((step, no) => step.classList.toggle("now", no === stopAt));
+      if (way.matches(".on:not(:has(:focus-visible))") && !calm.matches) {
+        enter(stops[stopAt], { opacity: 0, transform: "translateY(8px)" }, 200);
+      }
       dots.forEach((dot, no) => {
         dot.classList.toggle("past", no < stopAt);
         if (no === stopAt) dot.setAttribute("aria-current", "step");
@@ -1116,8 +1119,8 @@ document.documentElement.classList.add("js");
     moves.append(play, back, onward);
     way.prepend(line);
     way.append(moves);
-    way.classList.add("on");
     stepTo(0);
+    way.classList.add("on");
 
     // Its search: commands and words, in what is shown and in what opens.
     const index = document.getElementById("commands-and-words");

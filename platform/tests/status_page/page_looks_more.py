@@ -13,11 +13,12 @@ MORE_LOOKS = {
 .row > .state | in .row: 20 - 0 -
 """,
     ("full", "800 1280", ""): """
+.dot | size: - 52+
 // the page and its head
-nav li + li | beside: 12
+header nav li + li | beside: 12
 main > .read-line | text: nothing
 footer > * + * | after: 24
-nav li:first-child a | in header: - - - 13
+header nav li:first-child a | in header: - - - 13
 // overview
 .needs-card | in #overview: 0 - - -
 .unread-line | below: 16
@@ -48,8 +49,8 @@ nav li:first-child a | in header: - - - 13
 """,
     ("full", "390", ""): """
 // the page and its head
-nav li:first-child a | in header: 0 52 - 1
-nav li + li | beside: 16
+header nav li:first-child a | in header: 0 52 - 1
+header nav li + li | beside: 16
 header > .tour-button | in header: - 4 48 49
 header > button | size: 44 44
 // overview
@@ -226,6 +227,8 @@ body | in html: 0 0 0 24; on: card
 .cycle | in #overview: 989 0 0 -
 """,
     ("full", "1280", "no script"): """
+.example.{free progress review} > .i | size: 14 14; pen: @ 1.9 none
+.example:is(.done, .accepted) > .i | size: 14 14; pen: done 1.9 none
 .map > h3 + p | beside: 8
 """,
     ("long", "390 800 1280", ""): """
