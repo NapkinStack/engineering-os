@@ -1053,4 +1053,80 @@ document.documentElement.classList.add("js");
       said.textContent = "Not copied: the text is selected, copy it from here.";
     }
   });
+
+  // The Guide's road: one step at a time, on a line its example travels. The steps are written in the
+  // page and never change, so the live page leaves what is added here.
+  const way = document.querySelector(".road");
+  const stops = [...way.querySelectorAll(".step")];
+  const made = (tag, name, text, press) => {
+    const one = document.createElement(tag);
+    one.className = name;
+    one.textContent = text;
+    if (press) {
+      one.type = "button";
+      one.addEventListener("click", press);
+    }
+    return one;
+  };
+  let stopAt = 0;
+  let playing;
+  const halt = () => {
+    clearInterval(playing);
+    playing = undefined;
+    play.textContent = "Play";
+  };
+  const reach = (at) => {
+    stopAt = Math.max(0, Math.min(at, stops.length - 1));
+    way.style.setProperty("--at", stopAt);
+    stops.forEach((step, no) => step.classList.toggle("now", no === stopAt));
+    dots.forEach((dot, no) => {
+      dot.classList.toggle("past", no < stopAt);
+      if (no === stopAt) dot.setAttribute("aria-current", "step");
+      else dot.removeAttribute("aria-current");
+    });
+    const state = stops[stopAt].querySelector(".example")?.classList[1];
+    piece.className = `piece ${state ?? ""}`;
+    piece.firstChild.textContent = state ? "D7" : "Idea";
+    back.setAttribute("aria-disabled", stopAt === 0);
+    onward.setAttribute("aria-disabled", stopAt === stops.length - 1);
+  };
+  const walk = (at) => () => { halt(); reach(at()); };
+  const dots = stops.map((step, no) => made("button", "dot", step.querySelector(".step-name").textContent, walk(() => no)));
+  const piece = made("span", "piece", "");
+  piece.append(made("b", "", ""));
+  piece.setAttribute("aria-hidden", "true");
+  const line = made("div", "road-line", "");
+  line.append(made("span", "gone", ""), piece, ...dots);
+  const back = made("button", "", "Back", walk(() => stopAt - 1));
+  const onward = made("button", "", "Next", walk(() => stopAt + 1));
+  const play = made("button", "play", "Play", () => {
+    if (playing) return halt();
+    reach(stopAt === stops.length - 1 ? 0 : stopAt + 1);
+    play.textContent = "Pause";
+    playing = setInterval(() => {
+      // Out of sight, or at its end: it stops there.
+      if (document.hidden || !way.checkVisibility()) return halt();
+      reach(stopAt + 1);
+      if (stopAt === stops.length - 1) halt();
+    }, 3200);
+  });
+  const moves = made("div", "moves", "");
+  moves.append(play, back, onward);
+  way.prepend(line);
+  way.append(moves);
+  way.classList.add("on");
+  reach(0);
+
+  // Its search: commands and words, in what is shown and in what opens.
+  const index = document.getElementById("commands-and-words");
+  const asked = index.querySelector("input");
+  const entries = [...index.querySelectorAll(".entry")].map((one) => [one, fold(one.textContent)]);
+  asked.closest("[hidden]").hidden = false;
+  asked.addEventListener("input", () => {
+    const wanted = fold(asked.value.trim());
+    entries.forEach(([one, text]) => { one.hidden = !text.includes(wanted); });
+    index.querySelectorAll(".group").forEach((one) => { one.hidden = !one.querySelector(".entry:not([hidden])"); });
+    const left = entries.filter(([one]) => !one.hidden).length;
+    index.querySelector("[role=status]").textContent = wanted && (left ? `${left} found` : "Nothing found");
+  });
 }

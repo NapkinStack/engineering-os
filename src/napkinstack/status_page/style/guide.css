@@ -61,8 +61,7 @@
 
 /* Guide tab: the annotated napkin. The six notes sit beside the invented lot
    card, their numbers matching the places they explain; the five life sheets
-   read as a row, the four rarer states as a plain list under them; the words
-   list keeps its two columns at any width that fits them. */
+   read as a row, the four rarer states as a plain list under them. */
 
 #guide > section { margin-top: var(--space-5); }
 
@@ -133,9 +132,6 @@
 #guide ol.life > li { flex: 1 1 150px; background: var(--card); border: 1px solid var(--edge); border-radius: var(--radius-md); padding: var(--space-3); }
 #guide ol.life ~ ul { margin: var(--space-3) 0 0; padding-left: var(--space-5); }
 #guide li.unread { color: var(--soft); }
-#guide dl { margin: var(--space-3) 0 0; }
-#guide dl > dt { font-weight: 640; margin-top: var(--space-3); }
-#guide dl > dd { margin: 0; color: var(--soft); }
 
 /* The life section: each li carries the state's own class, and its icon takes
    the state's colour, so no inline style is needed. */

@@ -86,7 +86,7 @@ _SECTIONS: dict[str, tuple[str, str, Callable[[Page], str]]] = {
     "decisions": ("Decisions", "What was decided, and does it still hold?", decisions_tab),
     "guide": (
         "Guide",
-        "What do these words and figures mean?",
+        "How does a team work with nstack, and what does this page say?",
         lambda page: guide_tab(page),  # a lambda: _SECTIONS is built at import
     ),
 }

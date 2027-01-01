@@ -35,8 +35,8 @@ _STEPS = {
         "When decisions stand on the shelf, choose one to read it.",
     ),
     "guide": (
-        "#sources > h3",
-        "This tab explains the words and figures of the page. "
+        "#the-road > h3",
+        "This tab shows how a team works with nstack, step by step, then its commands and its words. "
         "Look here when one is unclear, or when part of the project was not read.",
     ),
 }
