@@ -3,14 +3,15 @@
 What each published version changes, and what it costs to take it.
 
 Every entry separates two things, because they are installed differently and **only one of
-them is in the published package**:
+them is installed with the package**:
 
 - **In the engine** — what `uv tool install napkinstack==X.Y.Z` brings. This is what the wheel
   and the source archive on PyPI contain.
 - **In your project** — what `nstack update` merges into the files your project owns. This comes
   from the skeleton, which Copier reads **from this repository at the tag** (ADR-0001), and
-  which the published package does not carry. Comparing two releases of the package cannot show
-  it; this section is the only place it is written down.
+  which the published package does not carry. Comparing the code of two releases cannot show
+  it; this section is the only place it is written down. The package carries this file, which
+  `nstack dashboard` reads.
 
 A **Migration** paragraph appears whenever taking the version costs more than reading it.
 
@@ -31,8 +32,8 @@ A minor: nothing green turns red.
 **In the engine**
 
 - **`nstack dashboard`** has a *Decisions* tab, read from `docs/adr` and `docs/pdr`: which decisions are in force, replaced, abandoned or still proposed, which check date has passed, and what is worth a look (D471).
-- **Under *Who did what***, it shows the tokens used by the sessions of the open cycle, else of the last one that ended, one row per model, when Claude Code's files are on this machine; when none is found, it says nothing of them. The page takes the models and the counts, never a session's words. They are on the page you share, and with `--host` too (D469).
-- **Under *History***, each rule that found work that may have been done twice has a *Copy for my agent* button: a text with the facts, the links and one question, which asks the agent to change nothing before you answer (D470).
+- **Under *Who did what*,** it shows the tokens used by the sessions of the open cycle, else of the last one that ended, one row per model, when Claude Code's files are on this machine; when none is found, it says nothing of them. The page takes the models and the counts, never a session's words. They are on the page you share, and with `--host` too (D469).
+- **Under *History*,** each rule that found work that may have been done twice has a *Copy for my agent* button: a text with the facts, the links and one question, which asks the agent to change nothing before you answer (D470).
 - **The page moves a little, and explains more**: a lot's letter goes from its card to the panel it opens, and a tab builds its drawing the first time it is seen. Nothing waits for it, and nothing moves on paper or when your system asks for less motion; by the keyboard, only the side panel slides, as before. *Copied* goes away after two seconds, *Checks run again* has a legend, and the Guide explains check date, reading and session (D472).
 
 **In your project**

@@ -214,7 +214,7 @@ def test_a_chain_followed_the_tour_and_a_selection_stay(served: Any) -> None:
     tab.click(".tour-next")
     tab.evaluate("getSelection().selectAllChildren(document.querySelector('#plan .title'))")
     one.read(serving.having(page, D1=State.DONE, D2=State.DONE))
-    assert tab.inner_text(".tour-count:visible") == "2 of 6"
+    assert tab.inner_text(".tour-count:visible") == "2 of 7"
     assert tab.locator("#plan .ringed").count() == 1
     assert tab.evaluate("getSelection().toString()") == "Title 1"
     tab.click(".tour-close")

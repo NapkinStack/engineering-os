@@ -1,0 +1,38 @@
+/* The Versions tab, as `versions_tab.py` writes it: the two versions side by side, then one stop a
+   version on a line, filled once the project has taken it, grey when that cannot be said. */
+.pair { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4) var(--space-5); margin: var(--space-5) 0 var(--space-8); }
+.pair > p { margin: 0; }
+.pair > p > span { display: block; font-size: var(--text-label); color: var(--soft); }
+.pair > p:not(.verdict) > strong { font-size: var(--text-display); font-weight: 680; letter-spacing: -.045em; line-height: 1.1; overflow-wrap: anywhere; }
+.pair > svg { width: 96px; height: 24px; fill: none; stroke: var(--done); stroke-width: 2.5; stroke-linecap: round; }
+.pair.apart > svg { stroke: var(--waiting); stroke-dasharray: 6 7; }
+.verdict { flex: 1 1 280px; max-width: 52ch; padding-left: var(--space-5); border-left: var(--stroke) solid var(--line); overflow-wrap: anywhere; }
+.verdict > strong { display: block; font-size: var(--text-lead); }
+.versions { list-style: none; margin: var(--space-4) 0; padding: 0; max-width: 860px; }
+.versions > li { position: relative; padding: 0 0 var(--space-4) 36px; }
+.versions > li::before { content: ""; position: absolute; left: 7px; top: 22px; bottom: -14px; width: 2px; background: var(--line); }
+.versions > li:last-child::before { display: none; }
+.versions > li::after { content: ""; box-sizing: border-box; position: absolute; left: 0; top: 14px; width: 16px; height: 16px; border-radius: var(--radius-pill); background: var(--done); border: 3px solid var(--page); outline: 2px solid var(--done); }
+.versions > li.unsaid::after { background: var(--page); outline-color: var(--soft); }
+.versions > li.new::after { background: var(--page); outline: 2px dashed var(--waiting); }
+.versions summary { display: grid; grid-template-columns: auto auto 1fr; align-items: center; gap: 2px var(--space-3); min-height: 44px; padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); }
+.versions summary::before { display: none; }  /* the stop on the line and the words say it opens */
+.versions summary:hover { background: var(--sunk); }
+.versions .no { font-size: var(--text-lead); font-weight: 680; }
+.versions .on { font-size: var(--text-label); color: var(--soft); }
+.versions .where { grid-column: 3; display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-2); }
+.versions .here { padding: 1px 10px; border-radius: var(--radius-pill); font-size: var(--text-label); font-weight: 600; color: var(--card); background: var(--done); }
+.versions .here.machine { background: var(--ink); }
+.versions .lead { grid-column: 1 / -1; color: var(--soft); }
+.versions details:not([open]) .lead { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.versions .changed { margin: var(--space-2) var(--space-3) 0; padding: var(--space-1) var(--space-5) var(--space-3); background: var(--card); border-radius: var(--radius-md); box-shadow: var(--shadow-lift); overflow-wrap: anywhere; }
+.versions .changed h4 { margin: var(--space-4) 0 var(--space-1); }
+.versions .changed ul { margin: 0; padding-left: var(--space-5); }
+.versions .changed li { margin: var(--space-2) 0; }
+.versions .changed pre { overflow-x: auto; }
+@media print { .versions details:not([open]) .lead { display: block; } }
+@media (max-width: 759px) {
+  .verdict { padding: 0; border: 0; }
+  .pair > svg { width: 48px; }
+  .versions > li { padding-left: 28px; }
+}

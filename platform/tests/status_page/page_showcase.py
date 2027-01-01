@@ -21,6 +21,7 @@ from napkinstack.status_page.model import (
     Tokens,
     Unread,
     Verdict,
+    Versions,
 )
 
 LONG = "Meetings, notes and everything that follows them across the whole team and its guests"
@@ -46,6 +47,15 @@ def decisions() -> tuple[Decision, ...]:
         build.decision(8, on=None),
         build.decision(7, on=date(2026, 12, 10), due=date(2026, 12, 30), criterion=("By **2026-12-30**, all.",)),
     )
+
+
+def versions() -> Versions:
+    """A project two versions behind this machine, and a text with each part the CHANGELOG has."""
+    text = "A word, **bold with `code`**.\n\n- One\n- Two\n\n```bash\nnstack update\n```"
+    return build.versions("v1.5.0", "v1.7.0", releases=(
+        build.release(7, engine=text, project="One file.", migration="Nothing."),
+        *(build.release(no, lead=LONG * 3) for no in range(6, -1, -1)),
+    ))
 
 
 def full() -> Page:
@@ -144,19 +154,21 @@ def full() -> Page:
         flow=flow,
         ledger=ledger,
         decisions=decisions(),
+        versions=versions(),
     )
 
 
 def board() -> Page:
-    """The same deliverables without a lot, nothing needed: the board of the states and the calm headline."""
-    return replace(full(), lots=(), needs=())
+    """The same deliverables without a lot, nothing needed, no version recorded: the board of the states."""
+    return replace(full(), lots=(), needs=(), versions=build.versions(None))
 
 
 def finished() -> Page:
     """Everything is delivered."""
     items = tuple(build.deliverable(f"D{no}", State.DONE) for no in range(1, 31))
     return build.page(
-        items, (build.lot("A", (item.id for item in items)),), project=ACME, cycle=CYCLE, needs=()
+        items, (build.lot("A", (item.id for item in items)),), project=ACME, cycle=CYCLE, needs=(),
+        versions=build.versions(),
     )
 
 
@@ -179,5 +191,6 @@ def one(state: State) -> Page:
 
 def every_page() -> list[Page]:
     alone = [one(state) for state in (State.PROGRESS, State.FREE, State.UNKNOWN)]
-    here = build.page(project=build.project(), decisions=(build.decision(),))  # no web address
+    here = build.page(project=build.project(), decisions=(build.decision(),),
+                      versions=build.versions(None))  # no web address
     return [full(), board(), finished(), sizes(), *alone, here]

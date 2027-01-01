@@ -89,4 +89,4 @@ def test_every_tab_link_leads_to_a_section_of_main():
         for one in root.find("main")[0].children
         if one.tag == "section" and one.attrs["aria-labelledby"] == f"{one.attrs['id']}-title"
     ]
-    assert len(targets) == 6 and named == targets
+    assert len(targets) == 7 and named == targets

@@ -21,6 +21,7 @@ from .sources.plan_cycles import Cycle as PlannedCycle
 from .sources.plan_cycles import Planned
 from .sources.records import read_records
 from .sources.sessions import Kept, read_sessions
+from .sources.versions import read_versions
 from .state import Facts, deliverable_state
 from .work import build_work, holders_of
 
@@ -350,6 +351,7 @@ def read_page(root: Path, read_at: datetime, answers: tuple[PlanAnswer, ForgeAns
         if item is not None
     )
     decisions, decisions_unread = read_decisions(root, read_at.date())
+    versions, versions_unread = read_versions(root)
     return Page(
         project=Project(
             name=_project_name(git.url, root),
@@ -370,4 +372,6 @@ def read_page(root: Path, read_at: datetime, answers: tuple[PlanAnswer, ForgeAns
         ledger=_read_ledger(root, plan, read_at, kept),
         decisions=decisions,
         decisions_unread=decisions_unread,
+        versions=versions,
+        versions_unread=versions_unread,
     )

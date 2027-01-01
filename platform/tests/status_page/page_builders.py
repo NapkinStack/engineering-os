@@ -16,9 +16,11 @@ from napkinstack.status_page.model import (
     Page,
     PastCycle,
     Project,
+    Release,
     Standing,
     State,
     Thread,
+    Versions,
     Work,
 )
 
@@ -73,6 +75,16 @@ def decision(number: int = 1, kind: str = "adr", **fields: Any) -> Decision:
         "on": date(2026, 12, 1),
     }
     return Decision(**{**defaults, **fields})
+
+
+def release(number: int = 0, **fields: Any) -> Release:
+    """v1.0.0, v1.1.0 and so on."""
+    defaults = {"name": f"v1.{number}.0", "day": date(2026, 12, 1), "lead": f"What came {number}."}
+    return Release(**{**defaults, **fields})
+
+
+def versions(project: str | None = "v1.0.0", engine: str = "v1.0.0", **fields: Any) -> Versions:
+    return Versions(**{"project": project, "engine": engine, "releases": (release(),), **fields})
 
 
 def page(deliverables: Iterable[Deliverable] = (), lots: Iterable[Lot] = (), **fields: Any) -> Page:

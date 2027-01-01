@@ -165,7 +165,7 @@ already closed, as a duplicate of the deliverable.
 ### The dashboard: on one page
 
 `nstack dashboard` writes one HTML file and opens it, for the person who decides: what waits for
-them, the lots and what each unlocks, the past cycles, who did what, the decisions. An agent choosing its work reads
+them, the lots and what each unlocks, the past cycles, who did what, the decisions, the versions. An agent choosing its work reads
 `nstack plan` instead.
 
 ```mermaid
@@ -208,6 +208,12 @@ Legend: blue, what is read; grey, read when it is there; green, the command; bro
   closure has passed: `nstack plan` does. A record with neither says *No check date read*. *Worth a look*
   lists the dates passed with no reading found, the criteria read as missed or superseded, and the
   decisions still marked as proposed: it is what the files say, and a file may be behind. To change what the page says, change the record.
+- **The nstack used has a tab**: the version the project records in `.copier-answers.yml`, and the one on
+  this machine, which wrote the page. When they differ, it says which is behind and what to do: between two
+  cycles, `nstack update` for the project, or the command that installs the project's version on this
+  machine. It then shows what each of the six newest versions changed, in the words of the CHANGELOG that
+  comes with nstack: no network, and nothing newer than this machine's version. `nstack doctor` is what
+  says that a newer one is published.
 - **It holds people's names**, and titles. It goes to a new folder outside the project, whose path is
   printed; `--out DIR` names another, where it replaces the page already there. Share it as you
   would those names.

@@ -115,6 +115,12 @@ def judged_by(root: Path) -> str:
             + ": these rules are no published version.")
 
 
+def install(version: str) -> str:
+    """The command that gives this workstation a published version."""
+    return (f'uv tool install "napkinstack=={version.removeprefix("v")}" --refresh-package napkinstack '
+            "--with-executables-from pre-commit")
+
+
 def behind(root: Path) -> str | None:
     """What a workstation is told when its engine is older than the project it runs in (D90).
 
@@ -135,4 +141,4 @@ def behind(root: Path) -> str | None:
         return None
     return (f"This workstation runs nstack {version}; the project is on {project}. A command it names "
             "may not exist here, and a verdict given here is not CI's.\n"
-            f'      Action: uv tool install "napkinstack=={wanted}" --refresh-package napkinstack --with-executables-from pre-commit')
+            f"      Action: {install(wanted)}")
