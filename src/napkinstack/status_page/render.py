@@ -45,7 +45,9 @@ _TOOLTIP = '<div id="tip" class="tip" role="tooltip" hidden></div>'
 _PANEL = "\n".join(
     [
         '<dialog id="panel" class="panel" aria-labelledby="panel-title">',
-        '<div class="panel-head"><button type="button" class="close">Close</button></div>',
+        '<div class="panel-head"><button type="button" class="close">'
+        '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13"/></svg>'
+        '<span class="sr">Close</span></button></div>',
         '<div class="panel-slot"></div>',
         "</dialog>",
     ]
@@ -263,7 +265,7 @@ def _delivered(delivered: int, total: int, unread: int) -> str:
     """ "5 of 9 delivered, 2 not read"; no count at all when no state was read."""
     if unread and unread == total:
         return "Deliveries <strong>not read</strong>"
-    count = f"<strong>{delivered} of {total}</strong>"
+    count = f'<strong><span class="count">{delivered}</span> of {total}</strong>'
     if total and delivered == total:
         # A cycle of one delivery is not "All 1".
         words = f"<strong>All {total}</strong>" if total > 1 else count

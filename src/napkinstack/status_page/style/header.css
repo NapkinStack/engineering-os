@@ -304,7 +304,9 @@ h2.ringed { outline-offset: 0; } /* the question stands right under the heading 
 }
 @media (prefers-reduced-motion: no-preference) {
   .tip:not(.instant) { animation: tip-wait 150ms; }
+  .tip.eased:not(.instant) { animation: tip-wait 150ms, tip-in 140ms 150ms var(--ease-out) backwards; }
 }
+@keyframes tip-in { from { opacity: 0; transform: translateY(4px); } }
 @keyframes tip-wait { from, to { visibility: hidden; } }
 @media print {
   .tip { visibility: hidden; }
@@ -329,7 +331,7 @@ h2.ringed { outline-offset: 0; } /* the question stands right under the heading 
 .weave rect { fill: color-mix(in srgb, var(--hue) var(--tint), var(--card)); stroke: var(--hue); }
 .weave text { fill: var(--ink); font-family: var(--font-mono); font-size: var(--text-label); }
 .weave .check { fill: none; stroke: var(--hue); stroke-width: 2px; }
-.work-table > summary { min-height: 44px; cursor: pointer; }
+.work-table > summary { min-height: 44px; }
 .work-table > .scroll { overflow-x: auto; }
 .work-table th, .work-table td { text-align: left; padding: var(--space-1) var(--space-3) var(--space-1) 0; border-bottom: 1px solid var(--line); white-space: nowrap; font-size: var(--text-label); }
 @media (max-width: 759px) {
@@ -347,7 +349,7 @@ h2.ringed { outline-offset: 0; } /* the question stands right under the heading 
 .cycle-pile { position: relative; flex: 1 1 40px; max-width: 72px; }  /* holds its screen reader sentence inside the frame */
 .cycle-pile > .sr { top: 0; }  /* under the number, it would give the frame a scrollbar */
 .cycle-pile .stand { display: flex; justify-content: center; min-width: 40px; padding: 0 var(--space-1); border-bottom: 2px solid var(--ink); }
-.sheets { display: block; }
+.sheets { display: block; transform-origin: bottom; }
 .sheets .d { fill: var(--done); }
 .sheets .r { stroke: var(--deferred); }  /* hatched by its fill attribute */
 .sheets .o { fill: none; stroke: var(--edge); }
@@ -359,7 +361,7 @@ h2.ringed { outline-offset: 0; } /* the question stands right under the heading 
 .pen path { vector-effect: non-scaling-stroke; }
 .shelf-label { min-height: 150px; margin-top: var(--space-4); }  /* its five lines, so the table stays put */
 .shelf-label h3, .shelf-label p { margin: 0 0 var(--space-1); }
-.all-cycles > summary { min-height: 44px; cursor: pointer; }
+.all-cycles > summary { min-height: 44px; }
 .all-cycles > .scroll { overflow-x: auto; }
 .all-cycles caption { text-align: left; font-size: var(--text-label); color: var(--soft); }
 .all-cycles th, .all-cycles td { text-align: left; padding: var(--space-1) var(--space-3) var(--space-1) 0; border-bottom: 1px solid var(--line); white-space: nowrap; font-size: var(--text-label); }
@@ -374,23 +376,43 @@ h2.ringed { outline-offset: 0; } /* the question stands right under the heading 
 .flow li { padding: var(--space-2) 0; border-top: 1px solid var(--line); }
 .flow .why { display: block; font-size: var(--text-label); color: var(--soft); }
 .flow .rule { margin: 0; font-size: var(--text-label); color: var(--soft); }
-.flow summary { min-height: 44px; cursor: pointer; }
+.flow summary { min-height: 44px; line-height: 44px; }
 /* The text for one's agent: the button needs the script, the text does not. */
-.ask { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-3); margin: 0 0 var(--space-3); }
-.copy { min-height: 44px; padding: 0 var(--space-4); border: var(--stroke) solid var(--ink); border-radius: var(--radius-md); font: inherit; font-weight: 650; color: var(--card); background: var(--ink); cursor: pointer; }
+.ask { display: grid; grid-template-columns: auto 1fr; gap: var(--space-1) var(--space-3); margin: 0 0 var(--space-3); padding-top: var(--space-3); border-top: 1px solid var(--line); }
+.ask > .hand { grid-column: 1 / -1; margin: 0; font-size: var(--text-label); color: var(--soft); }
+.copy { display: inline-flex; align-items: center; gap: var(--space-2); min-height: 36px; padding: 0 var(--space-3); border: var(--stroke) solid var(--edge); border-radius: var(--radius-pill); font: inherit; font-size: var(--text-label); font-weight: 600; color: var(--ink); background: var(--card); cursor: pointer; }
+.copy:hover { border-color: var(--ink); background: var(--sunk); }
 .copy:active { transform: scale(.98); }
 html:not(.js) .copy { display: none; }
+/* What it says before and after share one place; the check is drawn by its clip. */
+.copy .face { display: grid; align-items: center; justify-items: start; }
+.copy .face > * { grid-area: 1 / 1; }
+.copy svg { display: block; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.copy .after { opacity: 0; transform: translateY(6px); }
+.copy .after svg { clip-path: inset(0 100% 0 0); }
+.copy.did { border-color: var(--done); color: var(--done); background: color-mix(in srgb, var(--done) var(--tint), var(--card)); }
+.copy.did .face > * { opacity: 0; transform: translateY(-6px); }
+.copy.did .face > .after { opacity: 1; transform: none; }
+.copy.did .after svg { clip-path: inset(0); }
 @media print { .ask { display: none; } }  /* it says the card again */
-.copied { font-size: var(--text-label); color: var(--soft); }
-.ask > details { flex-basis: 100%; min-width: 0; }
-.ask summary { font-size: var(--text-label); line-height: 44px; }
+.copied { grid-column: 1 / -1; order: 1; font-size: var(--text-label); color: var(--soft); }
+.ask > details { min-width: 0; }
+.ask > details[open] { grid-column: 1 / -1; }
+.ask summary { min-height: 36px; font-size: var(--text-label); line-height: 36px; color: var(--soft); }
+.ask summary:hover { color: var(--ink); }
 .ask pre { margin: 0; padding: var(--space-3); border-radius: var(--radius-sm); font: var(--text-label)/1.5 var(--font-mono); white-space: pre-wrap; background: var(--sunk); }
+@media (pointer: coarse), (max-width: 759px) {
+  .copy, .ask summary { min-height: 44px; }
+  .ask summary { line-height: 44px; }
+}
 /* Request links wrap on close lines, each still a target. */
 .flow li a { justify-content: center; min-width: 24px; min-height: 24px; }
 @media (pointer: coarse), (max-width: 759px) {
   .flow li a { min-width: 44px; min-height: 44px; }
 }
 .runs { max-width: calc(100% - 72px); margin-left: var(--space-2); vertical-align: -2px; }
+.run-legend { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); font-size: var(--text-label); color: var(--soft); }
+.run-legend > span { display: flex; align-items: center; gap: var(--space-2); }
 /* The three cells every run uses. */
 .run-cells { position: absolute; }
 .run-cell { fill: none; stroke: var(--edge); }

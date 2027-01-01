@@ -52,14 +52,14 @@ html:not(.js) .choice { display: none; }
 .record p, .record ul { max-width: 75ch; }
 .elapsed { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); font-size: var(--text-label); }
 .elapsed > svg { flex: 1 1 140px; height: 8px; border-radius: var(--radius-pill); }
-.elapsed rect { fill: var(--hue); }
+.elapsed rect { fill: var(--hue); transform-origin: left; }
 .elapsed .whole { fill: color-mix(in srgb, var(--edge) 20%, var(--card)); }
 
 .worth > h3 { margin-bottom: 0; }
 .records { margin: var(--space-3) 0 var(--space-6); padding: 0; list-style: none; }
 .record-row:not([hidden]) { display: grid; grid-template-columns: 88px minmax(0, 1fr) 190px 230px; gap: var(--space-3); align-items: center; min-height: 44px; border-top: 1px solid var(--line); }
 .record-title > .soft { display: block; }
-.all-records > summary { min-height: 44px; line-height: 44px; cursor: pointer; }
+.all-records > summary { min-height: 44px; line-height: 44px; }
 @media (max-width: 899px) {
   .record-row:not([hidden]) { grid-template-columns: 88px minmax(0, 1fr); gap: 2px var(--space-3); padding: var(--space-2) 0; }
   .record-row > :nth-child(n + 3) { grid-column: 2; }

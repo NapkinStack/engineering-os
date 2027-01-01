@@ -175,3 +175,14 @@ is unchanged: one local, read-only page.
   file may be behind. A state or a date that is not read is said, and so is a record without a check date.
 - **No verdict**: a date that passed with no reading found, or a criterion read as missed, is worth a look; the page does not say that
   the decision failed.
+
+## Clarification of 2027-01-01: what moves
+
+Added in D472. The page moves where a movement says something: where a panel comes from, which side a
+choice was made on, what is new to the eye. The decision is unchanged.
+
+- **The page is whole before anything moves**: a movement plays towards what the page already holds,
+  takes no click, and lasts under half a second. A number that counts up is a drawing over the number,
+  which a screen reader reads at once.
+- **Never imposed**: nothing for who uses the keyboard, asks their system for less motion, prints, or
+  reads the page without its script.

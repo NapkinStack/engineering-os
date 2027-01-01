@@ -41,32 +41,16 @@ ul.needs li { margin: var(--space-2) 0; }
 .needs > li.of { position: relative; padding-left: 48px; min-height: 24px; }
 .needs > li[data-key]::before { content: attr(data-key); content: attr(data-key) / ""; box-sizing: border-box; position: absolute; left: 0; top: -3px; }
 
-/* The word that says one can open: quiet, at least 24px high, its own chevron
-   drawn in CSS (no image, no character in the HTML), turning at the opening. */
+/* The word that says one can open: quiet, at least 24px high. */
 .more-needs { margin: var(--space-2) 0 0; }
 
 .more-needs > summary {
   min-height: 24px;
   display: flex;
   align-items: center;
-  gap: var(--space-3);
   color: var(--soft);
   font-size: var(--text-label);
-  cursor: pointer;
 }
-
-.more-needs > summary::before {
-  content: "";
-  flex: none;
-  margin-left: 2px;
-  width: 6px;
-  height: 6px;
-  border-right: 1.5px solid var(--soft);
-  border-bottom: 1.5px solid var(--soft);
-  transform: rotate(-45deg);
-}
-
-.more-needs[open] > summary::before { transform: rotate(45deg); }
 
 @media (pointer: coarse), (max-width: 759px) {
   .more-needs > summary { min-height: 44px; }
@@ -85,7 +69,6 @@ details.need > summary {
   -webkit-box-orient: vertical;
   overflow: hidden;
   min-height: 24px;
-  cursor: pointer;
 }
 
 details.need[open] > summary {
@@ -103,19 +86,6 @@ details.need[open] > summary {
     overflow: visible;
   }
 }
-
-details.need > summary::before {
-  content: "";
-  display: inline-block;
-  width: 6px;
-  height: 6px;
-  border-right: 1.5px solid var(--soft);
-  border-bottom: 1.5px solid var(--soft);
-  transform: rotate(-45deg);
-  margin-right: var(--space-2);
-}
-
-details.need[open] > summary::before { transform: rotate(45deg); }
 
 details.need > summary:focus-visible {
   outline: var(--ring) solid var(--link);
@@ -257,7 +227,7 @@ dl.states .unknown .i { stroke: var(--edge); }
 .merges .request::before { border: 1px solid var(--edge); border-radius: var(--radius-pill); }
 .merges .coming { color: var(--soft); }
 .merges li a { min-height: 24px; }
-.merges summary { min-height: 24px; cursor: pointer; font-size: var(--text-label); color: var(--soft); }
+.merges summary { min-height: 24px; font-size: var(--text-label); color: var(--soft); }
 @media (pointer: coarse), (max-width: 759px) {
   .merges li a, .merges .title a { min-height: 44px; }
   .merges li:has(a)::before { top: 13px; }  /* level with the first line of a taller link */

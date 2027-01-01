@@ -37,7 +37,9 @@ def test_the_mouse_opens_after_a_moment_and_may_go_onto_the_tooltip(opened: Any)
     tab = opened("#plan", init=TELL_WAITS)
     tab.hover(PLAN_LOTS)
     tab.wait_for_selector("#tip", state="visible")
-    assert tab.evaluate("waits") == ["tip-wait"]
+    assert tab.evaluate("waits")[0] == "tip-wait"
+    fades = "getComputedStyle(document.querySelector('#tip')).animationName"
+    assert tab.evaluate(fades) == "tip-wait, tip-in"
     assert tab.evaluate(SAID) == GUIDE_WORDS["lot"]
     tab.hover("#tip")
     assert tab.evaluate(SAID) == GUIDE_WORDS["lot"]

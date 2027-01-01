@@ -153,7 +153,7 @@ JUMBLED = """() => {
   const lines = [], walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   while (walk.nextNode()) {
     const node = walk.currentNode, own = node.parentElement;
-    if (!node.data.trim() || !own.checkVisibility() || own.closest('.sr, svg')) continue;
+    if (!node.data.trim() || !own.checkVisibility({ checkOpacity: true }) || own.closest('.sr, svg')) continue;
     const range = document.createRange();
     range.selectNodeContents(node);
     for (const { left, top, right, bottom } of range.getClientRects()) {

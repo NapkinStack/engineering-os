@@ -22,7 +22,7 @@ nav a::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px;
 
 /* A drawn chevron turns; by the keyboard it is there at once. */
 @media (prefers-reduced-motion: no-preference) {
-  summary.row::before, .more-needs > summary::before, details.need > summary::before { transition: transform var(--dur-1) var(--ease-out); }
+  summary::before { transition: transform var(--dur-1) var(--ease-out); }
   details > summary:focus-visible::before { transition: none; }
 }
 
@@ -45,6 +45,27 @@ nav a::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px;
       transition: opacity 180ms var(--ease-out), overlay 180ms allow-discrete, display 180ms allow-discrete;
     }
   }
+}
+
+/* A number counts up in a drawing over it: the number itself stays, for a screen reader and for its place. */
+@property --count { syntax: "<integer>"; inherits: true; initial-value: 0; }
+.counting { position: relative; color: transparent; }
+.counting::after { content: counter(count); content: counter(count) / ""; counter-reset: count var(--count); position: absolute; inset: 0; color: var(--ink); }
+.count.counting::after { text-align: right; }
+
+/* The letter that travels between a card and the panel: above both, and its place stays empty meanwhile. */
+.ghost { position: fixed; inset: 0 auto auto 0; margin: 0; padding: 0; border: 0; overflow: visible; background: none; transform-origin: 0 0; pointer-events: none; }
+.awaited { visibility: hidden; }
+/* What a finished lot throws when its letter lands. */
+.bit { position: absolute; left: 0; top: 0; z-index: 2; width: 9px; height: 9px; border-radius: 2px; background: var(--done); pointer-events: none; }
+@media print { .ghost, .bit { display: none; } }
+
+/* The button that copies answers in its own place; by the keyboard it is there at once. */
+@media (prefers-reduced-motion: no-preference) {
+  .copy { transition: background var(--dur-1), border-color var(--dur-1), color var(--dur-1), transform var(--dur-1) var(--ease-out); }
+  .copy .face > * { transition: opacity var(--dur-1), transform var(--dur-2) var(--ease-out); }
+  .copy.did .after svg { transition: clip-path 260ms 80ms var(--ease-out); }
+  .copy:focus-visible, .copy:focus-visible .face > *, .copy:focus-visible .after svg { transition: none; }
 }
 
 /* The theme's cross-fade. */

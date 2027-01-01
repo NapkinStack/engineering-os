@@ -12,6 +12,8 @@ from napkinstack.status_page.model import Flow, Page, Repeated, Verdict
 from napkinstack.status_page.render import render
 
 ANSWERS = (True, False, None)
+SAID = "() => document.querySelector('.copied').textContent === 'Copied. Paste it to your agent.'"
+CLIPBOARD = "Object.defineProperty(navigator, 'clipboard', { value: { writeText: async () => {} } })"
 
 
 def _page(runs: tuple[Repeated, ...]) -> Page:
@@ -20,6 +22,11 @@ def _page(runs: tuple[Repeated, ...]) -> Page:
     )
     acme = build.project(commit="abc", read_at=datetime(2026, 12, 10, 9, 0))
     return build.page(project=acme, flow=seen)
+
+
+def _live(*numbers: int) -> Page:
+    runs = tuple(Repeated(number, (True,) * 3, ()) for number in numbers)
+    return replace(serving.page(), flow=_page(runs).flow)
 
 
 @pytest.fixture(scope="module")
@@ -52,9 +59,55 @@ def test_the_button_copies_the_text_and_says_so(opened: Any) -> None:
         "Object.defineProperty(navigator, 'clipboard',"
         " { value: { writeText: async (text) => { window.copied = text; } } })"
     )
-    tab.get_by_role("button", name="Copy for my agent").click()
-    tab.get_by_text("Copied. Paste it to your agent.").wait_for()
+    button = tab.get_by_role("button", name="Copy for my agent")
+    wide = button.bounding_box()["width"]
+    button.click()
+    tab.wait_for_function(SAID)
     assert tab.evaluate("window.copied") == tab.locator(".ask pre").text_content()
+    faces = "[...document.querySelectorAll('.copy .face > *')].map(e => getComputedStyle(e).opacity)"
+    tab.wait_for_function(f"() => {faces}.join() === '0,1,0,1'")
+    assert button.bounding_box()["width"] == wide, "it answers in its own place"
+    assert tab.locator(".copied").bounding_box()["width"] <= 1, "said to a screen reader alone"
+    tab.wait_for_function(f"() => !document.querySelector('.copy.did') && {faces}.join() === '1,0,1,0'")
+    assert tab.locator(".copied").text_content() == ""
+
+
+def test_a_second_press_keeps_the_answer_for_as_long_again(served: Any) -> None:
+    one = served("#history", page=_live(1))
+    one.tab.evaluate(CLIPBOARD)
+    button = one.tab.get_by_role("button", name="Copy for my agent")
+    button.click()
+    one.tab.wait_for_function(SAID)
+    one.tab.clock.run_for(1500)
+    button.click()
+    one.tab.clock.run_for(1500)
+    assert one.tab.locator(".copy.did").count() == 1
+    one.tab.clock.run_for(800)
+    assert one.tab.locator(".copy.did").count() == 0
+
+
+@pytest.mark.parametrize("how", ["keyboard", "reduced"])
+def test_the_button_answers_at_once_without_motion(opened: Any, how: str) -> None:
+    tab = opened("#history", **({"reduced_motion": "reduce"} if how == "reduced" else {}))
+    tab.evaluate("Promise.all(document.getAnimations().map(a => a.finish())).then(() => 0)")
+    tab.evaluate(CLIPBOARD)
+    if how == "keyboard":
+        tab.keyboard.press("Tab")
+        tab.focus(".copy")
+        tab.keyboard.press("Enter")
+    else:
+        tab.click(".copy")
+    tab.wait_for_function(SAID)
+    assert tab.evaluate("document.querySelector('.copy').getAnimations({ subtree: true }).length") == 0
+
+
+def test_the_cells_drawn_have_their_words_and_no_other(opened: Any, tmp_path: Any) -> None:
+    tab = opened("#history")
+    assert tab.locator(".run-legend > span").all_inner_texts() == ["passed", "failed", "not read"]
+    file = tmp_path / "passed.html"
+    file.write_text(render(_page((Repeated(1, (True,) * 3, ()),))), encoding="utf-8")
+    tab = opened("#history", page=file.as_uri())
+    assert tab.locator(".run-legend > span").all_inner_texts() == ["passed"]
 
 
 def test_where_the_clipboard_is_refused_the_text_is_shown_and_selected(opened: Any) -> None:
@@ -92,21 +145,35 @@ def test_without_the_script_the_text_is_there_and_the_button_is_not(opened: Any)
 
 
 def test_live_an_open_text_stays_open_and_copied_is_said_of_the_text_copied(served: Any) -> None:
-    def page(*numbers: int) -> Page:
-        runs = tuple(Repeated(number, (True,) * 3, ()) for number in numbers)
-        return replace(serving.page(), flow=_page(runs).flow)
-
-    one = served("#history", page=page(1))
-    one.tab.evaluate(
-        "Object.defineProperty(navigator, 'clipboard', { value: { writeText: async () => {} } })"
-    )
+    one = served("#history", page=_live(1))
+    one.tab.evaluate(CLIPBOARD)
     one.tab.get_by_text("See the text").click()
-    one.tab.get_by_role("button", name="Copy for my agent").click()
-    said = one.tab.get_by_text("Copied. Paste it to your agent.")
-    said.wait_for()
-    one.read(page(1))
-    assert said.is_visible()
-    one.read(page(1, 2), 2)
-    assert "pull/2" in one.tab.locator(".ask pre").text_content()
+    button = one.tab.get_by_role("button", name="Copy for my agent")
+    did = one.tab.locator(".copy.did")
+    # Pressed a second before the answer comes: it is still said as the page changes.
+    one.tab.clock.run_for(4500)
+    button.click()
+    one.tab.wait_for_function(SAID)
+    one.page = serving.later(_live(1))
+    one.wait(1)
+    assert did.count() == 1
+    one.wait(3.5)
+    button.click()
+    one.tab.wait_for_function(SAID)
+    one.page = serving.later(_live(1, 2), 2)
+    one.wait(1)
+    one.tab.get_by_text("pull/2").first.wait_for()  # the answer waits for the button to end its movement
     assert one.tab.locator(".ask pre").is_visible()
-    assert not said.is_visible()
+    assert did.count() == 0 and one.tab.locator(".copied").text_content() == ""
+
+
+def test_live_the_failure_stays_until_the_text_changes(served: Any) -> None:
+    one = served("#history", page=_live(1))
+    one.tab.evaluate("Object.defineProperty(navigator, 'clipboard', { value: undefined })")
+    one.tab.get_by_role("button", name="Copy for my agent").click()
+    said = one.tab.get_by_text("Not copied: the text is selected, copy it from here.")
+    said.wait_for()
+    one.read(_live(1))
+    assert said.is_visible() and said.bounding_box()["width"] > 100
+    one.read(_live(1, 2), 2)
+    assert said.count() == 0

@@ -98,7 +98,7 @@ def test_the_page_holds_one_tooltip_hidden() -> None:
 def test_the_two_figures_of_the_overview_point_at_their_source_in_the_guide() -> None:
     html = render(_page())
     figures = re.findall(r'<span [^>]*data-figure aria-describedby="([^"]+)">(.*?)</span>', html)
-    assert figures == [("figure-needs", "3"), ("figure-delivered", "<strong>0 of 2</strong>")]
+    assert figures == [("figure-needs", "3"), ("figure-delivered", '<strong><span class="count">0</span> of 2</strong>')]
     for ident, _ in figures:
         source = re.search(rf'<p id="{ident}">(.+?)</p>', guide_tab(_page()), re.S)
         assert source and source[1].strip()

@@ -28,7 +28,7 @@
 /* Pressed reads without colour: the border doubles, in ink. */
 .pill[aria-pressed="true"] { border-color: var(--ink); box-shadow: inset 0 0 0 var(--stroke) var(--ink); background: color-mix(in srgb, var(--hue) var(--tint), var(--card)); }
 .clear { cursor: pointer; }
-.choices > summary { line-height: 40px; cursor: pointer; }
+.choices > summary { line-height: 40px; }
 .found { flex-basis: 100%; margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); min-height: 44px; }
 @media (min-width: 760px) {
   .choices > summary { display: none; }
@@ -67,28 +67,14 @@
 
 .rows { list-style: none; margin: var(--space-3) 0 0; padding: 0; border: none; }
 
-/* A `summary` in a grid loses its triangle: the chevron is drawn in CSS,
-   decorative, before the id, and turns when the `details` opens. */
-details > summary.row { cursor: pointer; list-style: none; }
-
-details > summary.row::-webkit-details-marker { display: none; }
-
 /* The chevron is out of the flow: a grid child of the `summary` would open a
    sixth column and push the pull request to the next line. */
 details > summary.row::before {
-  content: "";
   position: absolute;
   left: 2px;
   top: 50%;
-  width: 6px;
-  height: 6px;
-  border-right: 1.5px solid var(--soft);
-  border-bottom: 1.5px solid var(--soft);
-  transform: rotate(-45deg);
   margin: -4px 0 0;
 }
-
-details[open] > summary.row::before { transform: rotate(45deg); }
 
 details > summary.row:focus-visible {
   outline: var(--ring) solid var(--link);
@@ -259,22 +245,38 @@ details > .more > ul { margin: var(--space-1) 0 0; max-width: 75ch; }
   .panel[open] { display: none; }
 }
 
-.panel-head { display: flex; justify-content: flex-end; padding: var(--space-2) var(--space-4) 0; }
+/* The round close stays over what scrolls. */
+.panel-head { position: absolute; top: var(--space-4); right: var(--space-4); z-index: 1; }
 .panel-head > .close {
-  min-width: 44px;
-  min-height: 44px;
-  padding: 0 var(--space-3);
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
   border: var(--stroke) solid var(--line);
-  border-radius: var(--radius-md);
-  font: inherit;
+  border-radius: var(--radius-pill);
   color: var(--ink);
   background: var(--card);
   cursor: pointer;
 }
+.panel-head > .close:hover { background: var(--sunk); }
+.panel-head svg { width: 16px; height: 16px; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
 .panel-head > .close:active { transform: scale(.98); }
 
-.panel-slot { container: panel / inline-size; flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 0 var(--space-4) var(--space-4); }
+.panel-slot { container: panel / inline-size; flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: var(--space-6); }
 .panel-slot > article { margin: 0; border-top: 0; padding-top: 0; }
+.panel-slot > .gone { margin-right: 52px; }
+
+/* The lot's letter, large, is the panel's title; its name and its state stand beside it. A longer
+   name of a lot takes its own room, and the state goes under it. */
+.key.letter { display: grid; place-items: center; box-sizing: border-box; min-width: 48px; min-height: 48px; margin: 0; border-radius: 12px; font-size: var(--text-title); line-height: 1; }
+.plan-lot.done .letter, .plan-lot.accepted .letter { background: var(--done); color: var(--card); }
+.panel-slot .plan-lot > h3 { position: relative; align-items: flex-start; min-height: 26px; margin: 0 52px 0 0; padding-left: 62px; font-size: 22px; line-height: 1.2; }
+.panel-slot .plan-lot > h3 > .letter { position: absolute; left: 0; top: 0; }
+.panel-slot .plan-lot > .is { margin: 2px 0 var(--space-5) 62px; }
+.panel-slot .plan-lot.wordy > h3 { padding-left: 0; }
+.panel-slot .plan-lot.wordy > h3 > .letter { position: static; flex: none; max-width: 50%; }
+.panel-slot .plan-lot.wordy > .is { margin-left: 0; }
 
 /* Five columns do not fit in the panel: its rows stack as on a narrow screen,
    by the same declarations as the rule below 900px. */
