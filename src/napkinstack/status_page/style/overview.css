@@ -128,7 +128,9 @@ ul.days li { flex: 1; background: var(--dot); border-radius: 2px; }
 ul.days li.past { background: var(--soft); }
 ul.days li.today { background: var(--ink); }
 
-.dates { font-size: var(--text-label); color: var(--soft); margin: var(--space-2) 0; }
+.dates, .tokens-line { font-size: var(--text-label); color: var(--soft); margin: var(--space-2) 0; }
+.tokens-line a { display: inline-flex; align-items: center; min-height: 24px; }
+@media (pointer: coarse), (max-width: 759px) { .tokens-line a { min-height: 44px; } }
 
 dl.states { margin: var(--space-4) 0; }
 

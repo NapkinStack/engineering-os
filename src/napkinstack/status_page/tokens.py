@@ -1,4 +1,5 @@
-"""The tokens under "Who did what": how many sessions were found, then one row per model.
+"""The tokens under "Who did what": how many sessions were found, then one row per model; and the
+line of Overview that leads there.
 
 Pure. Each column has its own scale; no total, no money, and no session is named.
 """
@@ -7,7 +8,7 @@ from __future__ import annotations
 
 from html import escape
 
-from .dates import day_label
+from .dates import day_label, plural
 from .hints import term
 from .model import Ledger, Page, Tokens
 
@@ -35,7 +36,23 @@ def tokens(page: Page) -> str:
         f'<p class="unread">Not read: {escape(item.what)}, {escape(item.reason)}.</p>' for item in ledger.unread
     )
     table = _table(ledger.tokens) if ledger.tokens else ""
-    return f'<div class="tokens"><h3>Tokens</h3><p>{_coverage(ledger)}</p>{unread}{table}</div>'
+    return f'<div class="tokens" id="tokens"><h3>Tokens</h3><p>{_coverage(ledger)}</p>{unread}{table}</div>'
+
+
+def tokens_line(page: Page) -> str:
+    """What was found, in one line that leads to the table, or nothing."""
+    ledger = shown(page)
+    if ledger is None:
+        return ""
+    said = "not read"
+    if ledger.tokens:
+        read = ledger.found - ledger.unreadable
+        whole = plural(ledger.wanted, "session")
+        said = f"{plural(len(ledger.tokens), 'model')}, {whole if read == ledger.wanted else f'{read} of {whole} read'}"
+    if ledger.unread:
+        said += ", some commits not read"
+    of = "" if ledger.live else f" of the last cycle, {escape(ledger.name)}"
+    return f'<p class="tokens-line"><a href="#tokens">Tokens{of}: {said}</a></p>'
 
 
 def _coverage(ledger: Ledger) -> str:

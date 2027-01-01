@@ -370,6 +370,38 @@ def test_between_two_cycles_the_page_shows_those_of_the_last_one():
     assert "No cycle is open." in html and "<h3>Tokens</h3>" in html and "acme-1" in html
 
 
+def told(html):
+    line = re.search(r'<p class="tokens-line"><a href="#tokens">(.*?)</a></p>', html)
+    return line and line[1]
+
+
+OTHER = Tokens("acme-2", 1, 1, 0, 0)
+
+
+@pytest.mark.parametrize(("ledger", "said"), [
+    (counted(MODEL, OTHER, wanted=3, found=3), "Tokens: 2 models, 3 sessions"),
+    (counted(MODEL, wanted=1, found=1), "Tokens: 1 model, 1 session"),
+    (counted(MODEL, wanted=9, found=7, unreadable=1), "Tokens: 1 model, 6 of 9 sessions read"),
+    (counted(MODEL, wanted=3, found=3, unreadable=1), "Tokens: 1 model, 2 of 3 sessions read"),
+    (counted(MODEL, wanted=1, found=1, unread=(Unread("git", "shallow"),)), "Tokens: 1 model, 1 session, some commits not read"),
+    (counted(unreadable=2), "Tokens: not read"),
+    (None, None),
+    (counted(found=0), None),
+])
+def test_overview_says_in_one_line_what_was_found_and_leads_to_the_table(ledger, said):
+    html = render(replace(page(ledger), cycle=build.cycle()))
+    assert told(html) == said
+    assert html.count('id="tokens"') == (said is not None)
+    if said:
+        assert html.index('<p class="dates">') < html.index('<p class="tokens-line">') < html.index('<section id="plan"')
+
+
+def test_with_no_cycle_open_the_line_names_the_cycle_it_counts():
+    html = render(replace(page(replace(counted(MODEL, wanted=2, live=False), name="<i>")), cycle=None))
+    assert told(html) == "Tokens of the last cycle, &lt;i&gt;: 1 model, 2 sessions"
+    assert html.index("No cycle is open.") < html.index('<p class="tokens-line">') < html.index('<section id="plan"')
+
+
 def test_the_guide_lists_what_the_tokens_miss_once_they_are_shown():
     lost = (Unread("git", "shallow clone"),)
     assert "git: shallow clone" in render(page(counted(MODEL, unread=lost)))

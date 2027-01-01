@@ -158,6 +158,8 @@ model, read from Claude Code's files on the person's machine.
   model alone.
 - **Personal data**: of a session's file, only model names and counts reach the page, never its words,
   its identifier or its path. They are shown to whoever reads the page, with `--host` too.
+- **One line on Overview leads to them** (D474, the same day): how many models and sessions, nothing when
+  nothing is found. Read at the end of another tab alone, they were not seen to exist.
 
 Still open, to be studied apart: a record of the model and the tokens at delivery, for any tool.
 
