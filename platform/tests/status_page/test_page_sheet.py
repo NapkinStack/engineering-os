@@ -194,9 +194,9 @@ def test_paper_holds_no_control_and_cuts_no_block() -> None:
     gone |= {one for one, body in paper.items() if body.get("visibility") == "hidden"}
     assert gone >= {
         *("nav", "header > .theme", "header > .tour-button", ".tour", ".tip", ".panel[open]"),
-        *(".find", ".choices", ".clear", ".filters:not(.filtered)"),
+        *(".find", ".choices", ".clear", ".filters:not(.filtered)", ".record-filters:not(.filtered)"),
     }
     whole = {one for one, body in paper.items() if body.get("break-inside") == "avoid"}
-    assert whole >= {".row-item", ".lot", ".next", ".lane", ".merges li", ".needs > li", ".flow li", "tr"}
+    assert whole >= {".row-item", ".lot", ".next", ".lane", ".merges li", ".needs > li", ".flow li", ".record", ".record-row", "tr"}
     unfolded = {one for one, body in paper.items() if body.get("content-visibility") == "visible"}
-    assert {one.partition("::")[0] for one in unfolded} >= {".more-needs", ".work-table", ".all-cycles"}
+    assert {one.partition("::")[0] for one in unfolded} >= {".more-needs", ".work-table", ".all-cycles", ".all-records"}

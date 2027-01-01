@@ -13,6 +13,7 @@ from pathlib import Path
 from .advice import judge
 from .model import Cycle, Deliverable, Flow, Ledger, Page, PastCycle, Project, State, Unread
 from .sources.checks import ReadError
+from .sources.decisions import read_decisions
 from .sources.forge import MERGED, Forge, PullRequest, read_forge, read_merged
 from .sources.git import read_git, read_trailers
 from .sources.plan import Hold, Plan, read_plan, shareable
@@ -348,6 +349,7 @@ def read_page(root: Path, read_at: datetime, answers: tuple[PlanAnswer, ForgeAns
         )
         if item is not None
     )
+    decisions, decisions_unread = read_decisions(root, read_at.date())
     return Page(
         project=Project(
             name=_project_name(git.url, root),
@@ -366,4 +368,6 @@ def read_page(root: Path, read_at: datetime, answers: tuple[PlanAnswer, ForgeAns
         work=work,
         flow=_read_flow(root, current, past, asked, read_at),
         ledger=_read_ledger(root, plan, read_at, kept),
+        decisions=decisions,
+        decisions_unread=decisions_unread,
     )

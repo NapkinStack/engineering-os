@@ -1,11 +1,11 @@
-/* The search and filters of Plan, as `filters.py` writes them. No `display` on
+/* The search and filters of Plan, as `filters.py` writes them, and of Decisions. No `display` on
    anything the script hides: it would undo `hidden`. */
-.filters:not([hidden]), .choice-row, .pills { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: center; }
-.filters { margin-block: var(--space-4) 0; }
+.filters:not([hidden]), .record-filters:not([hidden]), .choice-row, .pills { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: center; }
+.filters, .record-filters { margin-block: var(--space-4) 0; }
 .choices { min-width: 0; max-width: 100%; }  /* a long name shortens inside its list */
 .find, .choose { display: flex; align-items: center; gap: var(--space-2); max-width: 100%; }
 .choose select { flex: 1; }
-.filters label { flex: none; }
+:is(.filters, .record-filters) label { flex: none; }
 .find input, .choose select, .pill, .clear, .slash, .choices > summary {
   min-height: 40px;
   font: inherit;
@@ -19,7 +19,7 @@
   border-radius: var(--radius-md);
   background: var(--card);
 }
-.filters label, .slash, .found { font-size: var(--text-label); }
+.find label, .choose label, .slash, .found { font-size: var(--text-label); }
 .slash { flex: none; padding: 0; border: 0; background: none; color: var(--soft); cursor: pointer; }
 .slash[aria-pressed="false"] { text-decoration: line-through; }
 .slash kbd { font-family: var(--font-mono); border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 0 var(--space-1); }
@@ -50,7 +50,7 @@
 }
 /* Filters on paper: the rows as filtered, and how many, never the controls. */
 @media print {
-  .filters:not(.filtered), .find, .choices, .clear { display: none; }
+  .filters:not(.filtered), .record-filters:not(.filtered), .find, .choices, .record-filters .pills, .clear { display: none; }
 }
 
 /* The Plan tab, as `plan_tab.py` places it: one block per lot, one row per

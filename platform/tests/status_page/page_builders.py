@@ -7,7 +7,20 @@ from collections.abc import Iterable
 from datetime import date, datetime
 from typing import Any
 
-from napkinstack.status_page.model import Cycle, Deliverable, Lane, Lot, Page, PastCycle, Project, State, Thread, Work
+from napkinstack.status_page.model import (
+    Cycle,
+    Decision,
+    Deliverable,
+    Lane,
+    Lot,
+    Page,
+    PastCycle,
+    Project,
+    Standing,
+    State,
+    Thread,
+    Work,
+)
 
 READ_AT = datetime(2026, 12, 28, 19, 2)
 
@@ -49,6 +62,17 @@ def lot(
     id: str = "A", deliverables: Iterable[str] = (), after: Iterable[str] = (), name: str | None = None
 ) -> Lot:
     return Lot(id=id, name=id if name is None else name, deliverables=tuple(deliverables), after=tuple(after))
+
+
+def decision(number: int = 1, kind: str = "adr", **fields: Any) -> Decision:
+    defaults = {
+        "id": f"{kind.upper()}-{number:04d}",
+        "title": f"Choice {number}",
+        "file": f"docs/{kind}/{number:04d}-choice.md",
+        "standing": Standing.HOLDS,
+        "on": date(2026, 12, 1),
+    }
+    return Decision(**{**defaults, **fields})
 
 
 def page(deliverables: Iterable[Deliverable] = (), lots: Iterable[Lot] = (), **fields: Any) -> Page:

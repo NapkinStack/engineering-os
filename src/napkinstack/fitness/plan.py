@@ -799,7 +799,7 @@ def _check_adoption(path: Path, fail) -> None:
 
 RECORDS = (Path("docs") / "pdr", Path("docs") / "adr")
 CRITERION = re.compile(r"^## Success criterion[^\n]*\n(.*?)(?=^## |\Z)", re.S | re.M)
-READING = re.compile(r"Read at `?(.+?)`?'s closure, (\d{4}-\d{2}-\d{2}): (?:met|missed|superseded)\b", re.I)
+READING = re.compile(r"Read at `?(.+?)`?'s closure, (\d{4}-\d{2}-\d{2}): (met|missed|superseded)\b", re.I)
 DAY = re.compile(r"\*\*(\d{4}-\d{2}-\d{2})\*\*")  # a due date is written in bold (PDR-0023); another is not read
 # A plain date is never due; one the closure reached is said, so a due date left plain is not lost silently.
 PLAIN = re.compile(r"(?<![\d-])\d{4}-\d{2}-\d{2}(?![\d-])")
@@ -813,7 +813,27 @@ NUMBERED = re.compile(r"\bcycle\s+0*(\d+)\b", re.I)
 HEADER = re.compile(r"^[-*\s]*\**(Status|Date)\**\s*:\**\s*(\S+)", re.M | re.I)
 
 
-def _names(text: str, stem: str) -> bool:
+def records(root: Path, folders: tuple[Path, ...] = RECORDS) -> list[Path]:
+    """Every decision record of these folders, their index and drafts aside."""
+    return sorted(p for folder in folders if (root / folder).is_dir()
+                  for p in (root / folder).glob("*.md")
+                  if p.is_file() and p.name != "README.md" and not p.name.startswith("_"))
+
+
+def read_record(text: str) -> tuple[dict[str, str], str | None, list[tuple[str, datetime.date, str]]]:
+    """What C10 and `nstack dashboard` read of a record: its Status and Date, one word each; its success
+    criterion, none without one, its comments, its readings and its fallback paragraph aside; its readings: the cycle, the day, the outcome."""
+    header = {key.lower(): value.strip("*,.") for key, value in HEADER.findall(text.split("\n## ", 1)[0])}
+    section = CRITERION.search(text)
+    if section is None:
+        return header, None, []
+    criterion = re.sub(r"<!--.*?-->", "", section[1], flags=re.S)
+    readings = [(name, day, outcome.lower()) for name, on, outcome in READING.findall(criterion) if (day := as_date(on))]
+    criterion = FALLBACK.sub("", "\n".join(line for line in criterion.splitlines() if not READING.search(line)))
+    return header, criterion, readings
+
+
+def names_cycle(text: str, stem: str) -> bool:
     """Whether `text` names the cycle of file `stem`: by its file (`03-the-window`), or as `cycle 03`."""
     number = re.match(r"\d+", stem)
     return bool(re.search(rf"(?<![\w-]){re.escape(stem)}(?![\w-])", text)
@@ -836,29 +856,22 @@ def _due(root: Path, read: list[tuple[Path, dict | None]]) -> list[str]:
     if not closures:
         return []
     said = []
-    for path in sorted(p for folder in RECORDS if (root / folder).is_dir()
-                       for p in (root / folder).glob("*.md")
-                       if p.is_file() and p.name != "README.md" and not p.name.startswith("_")):
-        text = path.read_text(encoding="utf-8", errors="replace")
-        header = {key.lower(): value.strip("*,.") for key, value in HEADER.findall(text.split("\n## ", 1)[0])}
-        section = CRITERION.search(text)
-        if header.get("status", "").lower() != "accepted" or not section:
+    for path in records(root):
+        header, criterion, readings = read_record(path.read_text(encoding="utf-8", errors="replace"))
+        if header.get("status", "").lower() != "accepted" or criterion is None:
             continue
-        criterion = re.sub(r"<!--.*?-->", "", section[1], flags=re.S)
-        readings = [(name, day) for name, on in READING.findall(criterion) if (day := as_date(on))]
-        criterion = FALLBACK.sub("", "\n".join(line for line in criterion.splitlines() if not READING.search(line)))
         since = as_date(header.get("date", ""))
         open_ = [(ended, stem) for ended, stem in closures if since is None or ended >= since]
-        due = {closure for closure in open_ if _names(criterion, closure[1])}
+        due = {closure for closure in open_ if names_cycle(criterion, closure[1])}
         for day in filter(None, map(as_date, DAY.findall(criterion))):
             # A reading on or after the date has seen it pass, at whichever closure it was written.
             reached = next((closure for closure in open_ if closure[0] >= day), None)
-            if reached and not any(on >= day for _, on in readings):
+            if reached and not any(on >= day for _, on, _ in readings):
                 due.add(reached)
         if not DAY.search(criterion) and not NUMBERED.search(criterion) \
-                and not any(_names(criterion, p.stem) for p, _ in read):
+                and not any(names_cycle(criterion, p.stem) for p, _ in read):
             plain = [(day, reached) for day in filter(None, map(as_date, PLAIN.findall(AMENDED.sub("", criterion))))
-                     if not any(on >= day for _, on in readings)
+                     if not any(on >= day for _, on, _ in readings)
                      and (reached := next((closure for closure in open_ if closure[0] >= day), None))]
             if plain:
                 day, (ended, stem) = min(plain)
@@ -867,7 +880,7 @@ def _due(root: Path, read: list[tuple[Path, dict | None]]) -> list[str]:
                             "is never read as due (.nstack/handbook/06-decisions.md §5).\n      Action: put the due date in bold, "
                             f"**YYYY-MM-DD** — **{day}** if it is this one — in its success criterion.")
         for ended, stem in sorted(due):
-            if not any(_names(name, stem) and on >= ended for name, on in readings):
+            if not any(names_cycle(name, stem) and on >= ended for name, on, _ in readings):
                 said.append(f"[C10] {path.relative_to(root)}\n      its success criterion is due at {stem}'s "
                             f"closure ({ended}), and holds no line saying it was read.\n      Action: read it, and "
                             f"write in its success criterion: \"Read at {stem}'s closure, <YYYY-MM-DD>: met | "

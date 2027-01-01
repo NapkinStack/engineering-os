@@ -160,3 +160,18 @@ model, read from Claude Code's files on the person's machine.
   its identifier or its path. They are shown to whoever reads the page, with `--host` too.
 
 Still open, to be studied apart: a record of the model and the tokens at delivery, for any tool.
+
+## Clarification of 2027-01-01: the project's decisions
+
+Added in D471. The page also reads the decision records, `docs/adr` and `docs/pdr` at the project's
+root, and shows them in a tab of their own: what was decided, and whether it still holds. The decision
+is unchanged: one local, read-only page.
+
+- **One reading**: the records are read by the same code as rule C10. A check date is the one it reads,
+  in bold, and a reading is the line it accepts, shown with its outcome; nothing else is taken for one.
+  The page counts days where C10 waits for a closure, and names the cycle a criterion waits for
+  without saying that it has passed.
+- **The file's word, never a guess**: *Proposed* is what the file says, never *waits for you*, since a
+  file may be behind. A state or a date that is not read is said, and so is a record without a check date.
+- **No verdict**: a date that passed with no reading found, or a criterion read as missed, is worth a look; the page does not say that
+  the decision failed.

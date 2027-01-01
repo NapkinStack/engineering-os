@@ -213,6 +213,26 @@ ul.days > li:not(.past, .today) | on: dot
 .flow .ask summary | size: - 44+
 .flow h4 | in article: 17 17 17 -
 .flow ul | below: 12
+// decisions
+.in-force | text: 30/34.5 680 ink -1.2; below: 16
+.soft | text: 13/18.9 400 soft
+.tile-legend li | gap: 8 -
+.tile.adr | round: 4
+.tile.pdr | round: 7+
+.tile:not(i) | size: 68+ 26+
+.tile.holds:not([aria-selected="true"]) | on: done/13; line: 1 solid done
+.tile.late | on: deferred/13; line: 1 solid deferred
+.tile.proposed | on: card; line: 1 dashed waiting
+.tile[aria-selected="true"] | on: ink; line: 1 solid ink
+.tile[aria-selected="true"] .rid | text: 12/12 600 page
+.tile.{replaced abandoned} | line: 1 solid soft; on: none
+.tile.late .i, .standing-word .i | size: 14 14
+.tiles | under: 2 solid ink
+.weeks-frame | scrolls: auto auto
+.record | on: card; round: 8; shadow: lift
+.record h3 | text: 20/27 650 ink -0.4
+.elapsed > svg | size: - 8
+.record-row | size: - 44+
 // guide
 .napkin | on: sunk drawn
 .marks .num | round: 9; text: 13/13 600 card mono; on: ink

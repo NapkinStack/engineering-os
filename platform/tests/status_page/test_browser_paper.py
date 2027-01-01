@@ -37,7 +37,7 @@ def address(tmp_path_factory: pytest.TempPathFactory) -> str:
     return file.as_uri()
 
 
-@pytest.mark.parametrize("tab_name", ["overview", "plan", "who", "history", "guide"])
+@pytest.mark.parametrize("tab_name", ["overview", "plan", "who", "history", "decisions", "guide"])
 def test_a_finger_finds_every_control(opened: Any, tab_name: str) -> None:
     tab = opened(viewport={"width": 390, "height": 850}, has_touch=True, is_mobile=True)
     tab.click(f"#tab-{tab_name}")

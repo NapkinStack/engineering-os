@@ -108,7 +108,7 @@ PLACED = """(word) => {
 @pytest.mark.parametrize("height", [800, 300])
 def test_every_tooltip_touches_its_word_and_stays_on_a_narrow_screen(opened: Any, height: int) -> None:
     tab = opened(viewport={"width": 390, "height": height}, reduced_motion="reduce")
-    for name in ("overview", "plan", "history", "guide"):
+    for name in ("overview", "plan", "history", "decisions", "guide"):
         tab.click(f"#tab-{name}")
         tab.mouse.move(0, 0)  # a word scrolled under the mouse would take the tooltip
         for word in tab.query_selector_all(f"#{name} .term"):

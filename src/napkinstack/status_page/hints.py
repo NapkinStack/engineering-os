@@ -23,6 +23,7 @@ GUIDE_WORDS = {
     "verifier": "Someone who did not write the change and who runs its test sheet.",
     "attest": "A run of every check on one exact version of a change, recorded as proof.",
     "ADR": "Architecture decision record: one technical choice written down, with its reasons.",
+    "PDR": "Product decision record: one choice about what the product does, written down with its reasons.",
     "holder": "Who has taken the work, so that nobody else does it at the same time.",
 }
 

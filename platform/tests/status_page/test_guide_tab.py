@@ -127,13 +127,14 @@ def test_the_life_of_a_deliverable_gives_each_state_its_drawing_and_meaning():
         ("Verifier", "did not write"),
         ("Attest", "recorded as proof"),
         ("ADR", "decision record"),
+        ("PDR", "what the product does"),
         ("Holder", "taken the work"),
     ],
 )
 def test_each_word_used_is_defined(word, meaning):
     words = part("words-used-here")
     pairs = dict(zip([n.text for n in words.find("dt")], [n.text for n in words.find("dd")], strict=True))
-    assert len(pairs) == 10 and meaning in pairs[word]
+    assert len(pairs) == 11 and meaning in pairs[word]
 
 
 def _selectors():

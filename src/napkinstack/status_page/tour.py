@@ -1,4 +1,4 @@
-"""The guided tour: its button in the header and its card, five steps, one per tab.
+"""The guided tour: its button in the header and its card, one step per tab.
 
 Pure. The words stand here; the script shows one step at a time and rings what
 `data-ring` names in that step's tab, or the tab's heading when the tab holds none.
@@ -28,6 +28,11 @@ _STEPS = {
         ".shelf-frame",
         "This tab shows how past cycles went. When piles of sheets are shown, "
         "choose one to read its dates and counts.",
+    ),
+    "decisions": (
+        ".weeks-frame",
+        "This tab shows what was decided and whether it still holds. "
+        "When decisions stand on the shelf, choose one to read it.",
     ),
     "guide": (
         "#sources > h3",
