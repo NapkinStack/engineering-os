@@ -187,3 +187,16 @@ choice was made on, what is new to the eye. The decision is unchanged.
   screen reader reads at once.
 - **Never imposed**: for who uses the keyboard, only the side panel slides; nothing moves for who asks
   their system for less motion, prints, or reads the page without its script.
+
+## Clarification of 2027-01-01: the Guide shows how a team works
+
+Added in D476. The Guide explained the page's signs; it now also answers how a team works with nstack, for
+who joins a project. The decision is unchanged: one local, read-only page.
+
+- **Nothing is written twice**: what a command is for comes from the text of its `--help`, a word's meaning
+  from the page's own hints. The eight steps and the three roles are the only new text; the method itself
+  stays in the kernel and the playbooks, and the Guide names no rule they do not hold.
+- **An example, never the project**: the work followed, D7, is invented and says so. The project's own
+  state stays in the other tabs, which each step links to.
+- **Played only when asked**: the road stands still until *Play* is pressed, and stops when the reader acts,
+  leaves the tab or asks for less motion. By the keyboard each step is there at once.
