@@ -83,10 +83,11 @@ def _notes(here: Versions) -> str:
 
 def _release(one: Release, here: Versions, first: bool) -> str:
     ours, key = _key(here.project), _key(one.name)
-    new = bool(ours and key and key > ours)
+    kind, spoken = ("unsaid", "not compared with this project") if not (ours and key) else (
+        ("new", "not taken by this project yet") if key > ours else ("taken", ""))
     where = " ".join(
-        f'<span class="here {kind}">{said}</span>'
-        for kind, said, name in (("ours", "This project", here.project), ("machine", "This machine", here.engine))
+        f'<span class="here {whose}">{said}</span>'
+        for whose, said, name in (("ours", "This project", here.project), ("machine", "This machine", here.engine))
         if name == one.name
     )
     parts = "".join(
@@ -101,9 +102,9 @@ def _release(one: Release, here: Versions, first: bool) -> str:
     day = f'<span class="on">{day_label(one.day)}</span>' if one.day else ""
     lead = f'<span class="lead">{_marked(one.lead)}</span>' if one.lead else ""
     return (
-        f'<li class="{"new" if new else "taken" if ours and key else "unsaid"}"><details{" open" if first else ""}><summary>'
+        f'<li class="{kind}"><details{" open" if first else ""}><summary>'
         f'<span class="no">{escape(one.name)}</span>{day}<span class="where">{where}'
-        f'{' <span class="sr">not taken by this project yet</span>' if new else ""}</span>{lead}</summary>'
+        f'{f' <span class="sr">{spoken}</span>' if spoken else ""}</span>{lead}</summary>'
         f'<div class="changed">{parts or "<p>Nothing more is written.</p>"}</div></details></li>'
     )
 

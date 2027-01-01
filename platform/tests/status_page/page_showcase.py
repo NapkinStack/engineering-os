@@ -159,8 +159,8 @@ def full() -> Page:
 
 
 def board() -> Page:
-    """The same deliverables without a lot, nothing needed: the board of the states and the calm headline."""
-    return replace(full(), lots=(), needs=())
+    """The same deliverables without a lot, nothing needed, no version recorded: the board of the states."""
+    return replace(full(), lots=(), needs=(), versions=build.versions(None))
 
 
 def finished() -> Page:

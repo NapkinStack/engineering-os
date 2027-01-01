@@ -128,6 +128,7 @@ details.need[open] > summary::before | turn: 45
 details[open] > .row::before | turn: 45
 """,
     ("board", "390 1280", ""): """
+.versions > li.unsaid::after | size: 16 16; on: page
 .said.calm > .pen | pen: done 1.5 none
 .needs-card.none | line: 1 solid none
 .needs-card.none p | in .needs-card: 17 17 17 17

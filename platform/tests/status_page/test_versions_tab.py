@@ -60,6 +60,7 @@ def test_each_version_says_whether_the_project_has_it() -> None:
 def test_no_version_is_drawn_as_taken_when_nothing_compares(project) -> None:
     rows = _here(project, "v1.3.0").find("ol", "versions")[0].find("li")
     assert {one.classes for one in rows} == {("unsaid",)}
+    assert all("not compared with this project" in one.find(cls="where")[0].text for one in rows)
 
 
 def test_the_newest_are_written_and_the_rest_is_one_link_away() -> None:
