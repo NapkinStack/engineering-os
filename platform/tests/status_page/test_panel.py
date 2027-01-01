@@ -32,7 +32,9 @@ def test_the_page_holds_one_closed_empty_dialog_outside_main() -> None:
     assert html.count("<dialog") == 1
     dialog = (
         '<dialog id="panel" class="panel" aria-labelledby="panel-title">\n'
-        '<div class="panel-head"><button type="button" class="close">Close</button></div>\n'
+        '<div class="panel-head"><button type="button" class="close">'
+        '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13"/></svg>'
+        '<span class="sr">Close</span></button></div>\n'
         '<div class="panel-slot"></div>\n'
         "</dialog>"
     )

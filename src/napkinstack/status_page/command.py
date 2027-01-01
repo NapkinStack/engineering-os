@@ -68,7 +68,8 @@ def _watch(root: Path, show: bool, host: str) -> int:
         print(address)
         if shared is not None:
             print(f"From another machine: {shared}\n"
-                  "Whoever has this address can read the page, people's names included, and it travels unencrypted.")
+                  "Whoever has this address can read the page, people's names and the tokens shown included,\n"
+                  "and it travels unencrypted.")
         print("Press Ctrl-C to stop.", flush=True)
         if show:
             # What a browser is started with is seen by every account: a private file leads there.

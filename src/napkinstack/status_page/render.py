@@ -26,6 +26,7 @@ from .plan_tab import forge_link, plan_tab
 from .reads import pulls_unread, unread_line
 from .stack import stack
 from .state import DELIVERED
+from .tokens import tokens
 from .tour import TOUR_BUTTON, tour_card
 from .who_tab import who_tab
 
@@ -45,7 +46,9 @@ _TOOLTIP = '<div id="tip" class="tip" role="tooltip" hidden></div>'
 _PANEL = "\n".join(
     [
         '<dialog id="panel" class="panel" aria-labelledby="panel-title">',
-        '<div class="panel-head"><button type="button" class="close">Close</button></div>',
+        '<div class="panel-head"><button type="button" class="close">'
+        '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13"/></svg>'
+        '<span class="sr">Close</span></button></div>',
         '<div class="panel-slot"></div>',
         "</dialog>",
     ]
@@ -70,7 +73,10 @@ _SECTIONS: dict[str, tuple[str, str, Callable[[Page], str]]] = {
     "who": (
         "Who did what",
         "Who works on what, and what was delivered?",
-        lambda page: _cycle_missing(page, term("cycle", "cycle")) if page.cycle is None else who_tab(page),
+        lambda page: (
+            # With no cycle open, the tokens are those of the last one that ended.
+            _cycle_missing(page, term("cycle", "cycle")) + tokens(page) if page.cycle is None else who_tab(page)
+        ),
     ),
     "history": (
         "History",
@@ -263,7 +269,7 @@ def _delivered(delivered: int, total: int, unread: int) -> str:
     """ "5 of 9 delivered, 2 not read"; no count at all when no state was read."""
     if unread and unread == total:
         return "Deliveries <strong>not read</strong>"
-    count = f"<strong>{delivered} of {total}</strong>"
+    count = f'<strong><span class="count">{delivered}</span> of {total}</strong>'
     if total and delivered == total:
         # A cycle of one delivery is not "All 1".
         words = f"<strong>All {total}</strong>" if total > 1 else count

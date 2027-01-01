@@ -30,7 +30,7 @@ def test_a_finished_cycle_says_all_and_underlines_it() -> None:
 
 def test_one_delivery_is_not_said_as_all() -> None:
     figure = _figure(_page((State.DONE,)))
-    assert "<strong>1 of 1</strong>" in figure
+    assert '<strong><span class="count">1</span> of 1</strong>' in figure
     assert 'class="pen"' in figure
 
 

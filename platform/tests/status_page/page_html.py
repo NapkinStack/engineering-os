@@ -132,7 +132,7 @@ def _carries(element: Element, name: str) -> bool:
 
 def plain(markup: str) -> str:
     """The page as it reads: each word or figure mark replaced by its text."""
-    return re.sub(r'<span class="term" [^>]*>(.*?)</span>', r"\1", markup)
+    return re.sub(r'<span class="term" [^>]*>((?:<span class="count">.*?</span>|.)*?)</span>', r"\1", markup)
 
 
 def unlined(markup: str) -> str:

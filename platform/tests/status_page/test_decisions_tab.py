@@ -8,6 +8,7 @@ from page_html import Element, read
 
 from napkinstack.status_page.decisions_tab import decisions_tab
 from napkinstack.status_page.model import Decision, Standing, Unread
+from napkinstack.status_page.render import render
 
 URL = f"{show.ACME.url}/blob/{show.ACME.commit}/docs/adr/0001-choice.md"
 
@@ -22,7 +23,7 @@ def _texts(found: list[Element]) -> list[str]:
 
 def test_every_standing_has_its_tile_its_pill_and_its_row() -> None:
     tab = _tab(*show.decisions())
-    assert _texts(tab.find(cls="in-force")) == ["4 decisions in force, 1 to check again"]
+    assert _texts(tab.find(cls="in-force")) == ["4 decisions in force, 1 past its check date"]
     assert _texts(tab.find("button", "pill")) == [
         "In force 4", "Check date passed 1", "Proposed 1", "Replaced 1", "Abandoned 1", "State not read 1",
     ]
@@ -148,3 +149,13 @@ def test_only_undated_decisions_have_no_shelf_and_a_list() -> None:
 def test_a_name_no_address_can_hold_is_written_safe() -> None:
     (sheet,) = _tab(build.decision(file='docs/adr/1 "a"<b>.md')).find("article")
     assert " " not in sheet.attrs["id"] and "<" not in sheet.attrs["id"]
+
+
+def test_the_guide_never_says_all_was_read_when_a_folder_was_not() -> None:
+    html = render(build.page(decisions_unread=(Unread("docs/adr", "no right to read"),)))
+    assert "docs/adr: no right to read" in html and "Every source was read." not in html
+
+
+def test_the_words_of_a_check_are_explained() -> None:
+    worth = decisions_tab(build.page(project=show.ACME, decisions=show.decisions())).split('class="worth"')[1]
+    assert all(f">{word}</span>" in worth for word in ("check date", "reading"))

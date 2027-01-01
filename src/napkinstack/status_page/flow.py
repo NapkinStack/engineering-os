@@ -18,6 +18,7 @@ from .plan_tab import forge_link
 
 _SHOWN = 5  # the rest is folded
 _CELL = 14  # one run
+_STEP = _CELL + 3
 
 _SAID = {
     Cause.UNSTABLE: "two answers on the same commit",
@@ -86,15 +87,15 @@ def _card(title: str, rule: str, verdict: Verdict, found: str, consider: str | N
     )
 
 
-def _found(fact: str, rows: Sequence[str]) -> str:
-    """The figure, then its rows, folded past the first ones."""
+def _found(fact: str, rows: Sequence[str], legend: str = "") -> str:
+    """The figure, the legend of its drawings, then its rows, folded past the first ones."""
 
     def items(some: Sequence[str]) -> str:
         return f"<ul>{''.join(f'<li>{row}</li>' for row in some)}</ul>"
 
     folded = rows[_SHOWN:]
     more = f"<details><summary>{len(folded)} more</summary>{items(folded)}</details>" if folded else ""
-    return f'<p class="fact">{fact}</p>{items(rows[:_SHOWN])}{more}'
+    return f'<p class="fact">{fact}</p>{legend}{items(rows[:_SHOWN])}{more}'
 
 
 def _pull(project: Project, number: int) -> str:
@@ -116,7 +117,7 @@ def _checks(project: Project, seen: Flow, verdict: Verdict) -> str:
         "Checks run again",
         rule,
         verdict,
-        _found(fact, [_runs(project, item) for item in found]),
+        _found(fact, [_runs(project, item) for item in found], _legend(found)),
         _CONSIDER[most] if causes[most] else None,
         ask(seen, verdict, rule, fact, lines, "were these runs needed, or was the same check paid for twice?")
         if found
@@ -133,13 +134,24 @@ def _in_words(item: Repeated) -> tuple[str, str]:
     return f"{plural(len(answers), 'run')}: {said}", f"{causes[:1].upper()}{causes[1:]}"
 
 
+def _legend(found: Sequence[Repeated]) -> str:
+    """What each cell drawn below means, on one line."""
+    seen = {_ANSWERS[answer] for item in found for answer in item.answers}
+    keys = "".join(
+        f'<span><svg width="{_CELL}" height="{_CELL}" aria-hidden="true"><use href="#run-{answer}"/></svg>'
+        f"{_WORDS.get(answer, answer)}</span>"
+        for answer in _ANSWERS.values()
+        if answer in seen
+    )
+    return f'<p class="run-legend">{keys}</p>'
+
+
 def _runs(project: Project, item: Repeated) -> str:
     """The link, one drawn cell per run, then the same in words with the cause of each repeat."""
     answers = [_ANSWERS[answer] for answer in item.answers]
     said, causes = _in_words(item)
-    step = _CELL + 3
-    width = len(answers) * step - 3
-    cells = "".join(f'<use href="#run-{answer}" x="{at * step}"/>' for at, answer in enumerate(answers))
+    width = len(answers) * _STEP - 3
+    cells = "".join(f'<use href="#run-{answer}" x="{at * _STEP}"/>' for at, answer in enumerate(answers))
     return (
         f"{_pull(project, item.pull)} "
         f'<svg class="runs" width="{width}" height="{_CELL}" viewBox="0 0 {width} {_CELL}" '

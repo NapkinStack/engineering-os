@@ -75,16 +75,54 @@ document.documentElement.classList.add("js");
   // One that finishes later, in the live page, is not celebrated here.
   const ended = document.querySelector("main .cycle .all");
   let growing = [];
+  let landed = () => {}; // ends the flight of a lot's letter
   const settle = () => {
+    landed();
     growing.forEach((motion) => motion.finish());
     growing = [];
+    reached.disconnect();
+    document.querySelectorAll(".counting").forEach((number) => number.classList.remove("counting"));
     document.querySelector(".celebrate")?.classList.remove("celebrate");
   };
   // One frame the element comes from, to where the sheet holds it.
   const enter = (element, from, duration, delay = 0) => element.animate([{ ...from, offset: 0 }], {
     duration, delay, easing: style.getPropertyValue("--ease-out"), fill: "backwards",
   });
-  // Overview arrives: its line is drawn, the sheets land, the cards rise column by column.
+  const inView = (element) => {
+    const box = element.getBoundingClientRect();
+    return box.height > 0 && box.bottom > 0 && box.top < innerHeight;
+  };
+  // What lies lower rises once it is reached, by a hand that scrolls and not by the keyboard.
+  const rise = (element, at) => enter(element, { opacity: .6, transform: "translateY(10px)" }, 280, 40 * Math.min(at, 5));
+  const reached = new IntersectionObserver((entries) => entries.filter((one) => one.isIntersecting)
+    .forEach(({ target }, at) => {
+      reached.unobserve(target);
+      growing.push(rise(target, at));
+    }));
+  addEventListener("keydown", () => reached.disconnect());
+  const reach = (elements) => [...elements].flatMap((element, at) => {
+    if (inView(element)) return rise(element, at);
+    reached.observe(element);
+    return [];
+  });
+  // The count is a drawing of the sheet: the number in the page never changes.
+  const count = (number) => {
+    const to = Number(number.textContent);
+    // Forced colours would show the number under its drawing.
+    if (!to || matchMedia("(forced-colors: active)").matches) return [];
+    const one = number.animate({ "--count": [0, to] }, { duration: 420, easing: style.getPropertyValue("--ease-out") });
+    number.classList.add("counting");
+    const end = () => number.classList.remove("counting");
+    one.finished.then(end, end);
+    return one;
+  };
+  // One after the other, the last no later than `most`.
+  const inTurn = (all, step, most) => (at) => at * Math.min(step, most / Math.max(all.length - 1, 1));
+  // How much of its time a decision has used.
+  const spend = (record) => [...record.querySelectorAll(".elapsed rect:not(.whole)")]
+    .map((bar) => enter(bar, { transform: "scaleX(0)" }, 420, 120));
+  // Overview arrives: its line is drawn, the sheets land, the cards rise column by column, the links
+  // are drawn after them, and its numbers count.
   const arrive = (panel) => {
     const line = panel.querySelector(".said > .pen");
     const moves = line ? [enter(line, { transform: "scaleX(0)" }, 300)] : [];
@@ -98,8 +136,27 @@ document.documentElement.classList.add("js");
     panel.querySelectorAll(".field .col").forEach((column, at) => column.querySelectorAll(".lot")
       .forEach((card) => moves.push(enter(card, { transform: "translateY(8px)", opacity: .6 }, 240,
         Math.min(50 * at, 360)))));
-    return moves;
+    panel.querySelectorAll(".links").forEach((links) => moves.push(links.animate(
+      { clipPath: ["inset(0 100% 0 0)", "inset(0)"] }, { duration: 380, delay: 220, easing: "ease-in-out", fill: "backwards" })));
+    panel.querySelectorAll(".states dd, .figure .count").forEach((number) => moves.push(...[count(number)].flat()));
+    return [...moves, ...reach(panel.querySelectorAll(".merges .next, .merges > ol > li"))];
   };
+  // History arrives: its piles grow, and what may have been done twice rises.
+  const pileUp = (panel) => {
+    const piles = [...panel.querySelectorAll(".cycle-pile .sheets")];
+    const turn = inTurn(piles, 45, 200);
+    return [...piles.map((pile, at) => enter(pile, { transform: "scaleY(0)" }, 400, turn(at))),
+      ...reach(panel.querySelectorAll(".flow > article"))];
+  };
+  // Decisions arrives: its tiles land week by week, and the record shown says its time.
+  const land = (panel) => {
+    const weeks = [...panel.querySelectorAll(".weeks > li")];
+    const turn = inTurn(weeks, 22, 240);
+    return [...weeks.flatMap((week, at) => [...week.querySelectorAll(".tile")].map((tile, up) => enter(tile,
+      { opacity: 0, transform: "translateY(-14px)" }, 260, turn(at) + 20 * Math.min(up, 5)))),
+      ...[...panel.querySelectorAll(".record:not([hidden])")].flatMap(spend)];
+  };
+  const arrivals = { overview: arrive, history: pileUp, decisions: land };
   const display = (panel, moving) => {
     // Unseen while the page is in the background: its first view is still to come.
     if (document.hidden || seen.has(panel)) return;
@@ -122,7 +179,7 @@ document.documentElement.classList.add("js");
         pseudoElement: covered ? "::before" : null,
       });
     });
-    if (panel.id === "overview") growing.push(...arrive(panel));
+    growing.push(...(arrivals[panel.id]?.(panel) ?? []));
     const finished = ended && panel.querySelector(".cycle .all");
     if (finished) {
       const cycle = finished.closest(".cycle");
@@ -152,8 +209,8 @@ document.documentElement.classList.add("js");
 
   // The underline comes from the tab left, or from where a glide still has it.
   let gliding = [];
-  const lineOf = (tab) => {
-    const { m11, m41 } = new DOMMatrix(getComputedStyle(tab, "::after").transform);
+  const lineOf = (tab, drawn = "::after") => {
+    const { m11, m41 } = new DOMMatrix(getComputedStyle(tab, drawn).transform);
     return { tab, left: tab.getBoundingClientRect().left + m41, width: tab.offsetWidth * m11 };
   };
   const glide = (was, tab) => {
@@ -426,10 +483,21 @@ document.documentElement.classList.add("js");
         cards.forEach((each, at) => { if (name) each.id = `${name}-${at}`; });
         own.querySelectorAll(`li:not(${one})`).forEach((column) => column.setAttribute("role", "presentation"));
       };
-      const pick = (chosen) => {
+      const pick = (chosen, moving) => {
+        const before = piles.indexOf(picked);
+        const was = moving && !calm.matches && before >= 0 && before !== chosen && lineOf(picked, "::before");
         picked = piles[chosen];
         mark(chosen);
         cards.forEach((each, at) => { each.hidden = at !== chosen; });
+        if (!was) return;
+        // What is read comes from the side chosen, and a pile's box glides there.
+        [...cards[chosen].children].forEach((part, at) => enter(part,
+          { opacity: 0, transform: `translateX(${chosen > before ? 14 : -14}px)` }, 240, 25 * Math.min(at, 5)));
+        spend(cards[chosen]);
+        if (name) {
+          picked.animate({ transform: [`translateX(${was.left - picked.getBoundingClientRect().left}px)`, "none"] },
+            { duration: 240, easing: style.getPropertyValue("--ease-out"), pseudoElement: "::before" });
+        }
       };
       // The card the page shows; with no past cycle it shows none, and the current one is last.
       const first = () => {
@@ -505,6 +573,12 @@ document.documentElement.classList.add("js");
     };
     form.addEventListener("submit", (event) => event.preventDefault());
     search.addEventListener("input", apply);
+    search.addEventListener("keydown", (event) => {
+      if (event.key !== "Escape" || !search.value) return;
+      event.preventDefault();
+      search.value = "";
+      apply();
+    });
     form.addEventListener("click", (event) => {
       const pill = event.target.closest(".pill");
       if (pill) pill.setAttribute("aria-pressed", pill.getAttribute("aria-pressed") !== "true");
@@ -577,7 +651,8 @@ document.documentElement.classList.add("js");
   // A lot followed, by the mouse or the keyboard: its chain is lit and said under
   // the map's title. The page holds the ranks and the sentences.
   const LOTS = ".field[data-rest] [data-lot]";
-  const points = matchMedia("(any-hover: hover)").matches;
+  // On a narrow screen the map draws no chain to follow.
+  const points = matchMedia("(any-hover: hover) and (min-width: 760px)").matches;
   let hovered;
   let entered;
   let said;
@@ -647,13 +722,80 @@ document.documentElement.classList.add("js");
     [copy, ...copy.querySelectorAll("[hidden]")].forEach((element) => { element.hidden = false; });
     copy.querySelector(".ringed")?.classList.remove("ringed");
     copy.querySelector("h3").id = "panel-title";
+    const letter = copy.querySelector("h3 > .key");
+    letter?.classList.add("letter");
+    copy.classList.toggle("wordy", letter?.textContent.length > 3);
     return copy;
+  };
+
+  // The letter of a lot travels from its card to the panel's title, and back: a copy of it, above
+  // both, while the places of `empty` stay empty. Only a pointer makes it travel.
+  // A key pressed on a link says a press of the mouse in Firefox: the last thing done tells.
+  let byHand = false;
+  addEventListener("pointerdown", () => { byHand = true; }, true);
+  addEventListener("keydown", () => { byHand = false; }, true);
+  const fly = (letter, boxes, duration, empty, arrived = () => {}) => {
+    const ghost = document.createElement("div");
+    const block = letter.closest(".plan-lot");
+    // A longer name is cut on its card and wraps in the panel: no copy is both.
+    if (calm.matches || !ghost.showPopover || block.matches(".wordy")) return;
+    ghost.className = `${block.className} ghost`;
+    ghost.popover = "manual";
+    ghost.setAttribute("aria-hidden", "true");
+    // In a title, as in the panel: its colours are read there.
+    const title = document.createElement("h3");
+    title.append(letter.cloneNode(true));
+    ghost.append(title);
+    dialog.after(ghost);
+    ghost.showPopover();
+    const own = title.firstChild.offsetHeight;
+    empty.forEach((one) => one.classList.add("awaited"));
+    const move = ghost.animate({ transform: boxes.map((box) => `translate(${box.left}px, ${box.top}px) scale(${box.height / own})`) },
+      { duration, easing: style.getPropertyValue("--ease-out"), fill: "both" });
+    landed = () => {
+      landed = () => {};
+      move.cancel();
+      ghost.remove();
+      empty.forEach((one) => one.classList.remove("awaited"));
+    };
+    move.finished.then(() => { landed(); arrived(); }, () => {});
+  };
+  // Where it stands in the panel, which may still be on its way.
+  const inPanel = (letter) => {
+    const [box, panel] = [letter, dialog].map((one) => one.getBoundingClientRect());
+    return { left: box.left - panel.left, top: box.top - panel.top, width: box.width, height: box.height };
+  };
+  // A finished lot is cheered as its letter lands, once.
+  const cheered = new Set();
+  const cheer = (letter) => {
+    if (cheered.has(lot) || !letter.closest(".done, .accepted")) return;
+    cheered.add(lot);
+    const box = inPanel(letter);
+    const at = (x, y) => `translate(${box.left + box.width / 2 - 4 + x}px, ${box.top + box.height / 2 - 4 + y}px)`;
+    for (let no = 0; no < 12; no += 1) {
+      const bit = document.createElement("i");
+      const turn = (no / 12) * 2 * Math.PI;
+      bit.className = "bit";
+      dialog.append(bit);
+      const gone = () => bit.remove();
+      bit.animate([
+        { opacity: 1, transform: `${at(0, 0)} rotate(0deg)` },
+        { opacity: 1, offset: .6 },
+        { opacity: 0, transform: `${at(Math.cos(turn) * (44 + (no % 3) * 14), Math.sin(turn) * (40 + (no % 2) * 16))} rotate(${no * 40}deg)` },
+      ], { duration: 480, easing: style.getPropertyValue("--ease-out"), fill: "both" }).finished.then(gone, gone);
+    }
   };
 
   // The card of the lot shown keeps its ring while the panel is open.
   const ringCard = (shown) => document.querySelectorAll(".lot a").forEach((link) => {
     link.closest(".lot").classList.toggle("opened", link.hash === `#${shown}`);
   });
+
+  // In sight, and not scrolled out of the map's own frame.
+  const onMap = (key) => {
+    const [box, frame] = [key, key.closest(".canvas")].map((one) => one.getBoundingClientRect());
+    return inView(key) && box.left >= frame.left && box.right <= frame.right;
+  };
 
   // The links of a card and those inside the panel; a modified click keeps its meaning.
   document.addEventListener("click", (event) => {
@@ -662,6 +804,7 @@ document.documentElement.classList.add("js");
     const block = document.getElementById(link.hash.slice(1));
     if (!block) return;
     event.preventDefault();
+    landed();
     lot = block.id;
     copied = copyOf(block);
     slot.replaceChildren(copied.cloneNode(true));
@@ -671,6 +814,13 @@ document.documentElement.classList.add("js");
       const root = document.documentElement;
       root.style.setProperty("--gutter", `${innerWidth - root.clientWidth}px`);
       dialog.showModal();
+      const letter = slot.querySelector(".letter");
+      const key = byHand && link.closest(".lot").querySelector(".key");
+      if (letter && key) {
+        const { left, top, height } = inPanel(letter);
+        const there = { left: left + dialog.offsetLeft, top: top + dialog.offsetTop, height };
+        fly(letter, [key.getBoundingClientRect(), there], 320, [letter], () => cheer(letter));
+      }
     }
     ringCard(lot);
     // Following a link inside the panel removed it: the focus starts again.
@@ -678,12 +828,18 @@ document.documentElement.classList.add("js");
     slot.scrollTop = 0;
   });
 
-  close.addEventListener("click", () => dialog.close());
+  let from; // where the letter was as a pointer closed the panel: it goes back from there
+  const leave = () => {
+    const letter = slot.querySelector(".letter");
+    from = byHand && letter && inView(letter) && letter.getBoundingClientRect();
+    dialog.close();
+  };
+  close.addEventListener("click", leave);
   // The veil is the dialog itself. A selection dragged out of the panel is released
   // there too: only a press that also began there closes.
   dialog.addEventListener("pointerdown", (event) => { pressed = event.target; });
   dialog.addEventListener("click", (event) => {
-    if (event.target === dialog && pressed === dialog) dialog.close();
+    if (event.target === dialog && pressed === dialog) leave();
   });
   dialog.addEventListener("close", () => {
     ringCard();
@@ -693,6 +849,13 @@ document.documentElement.classList.add("js");
     // The card may have been drawn again since: the same link, else what now names the page.
     const back = opener.isConnected ? opener : document.querySelector(`.lot a[href="#${CSS.escape(lot)}"]`);
     (back || document.querySelector("main > .shown")).focus({ preventScroll: true });
+    // Only to the card it came from: a link followed in the panel shows another lot.
+    const [letter, key] = [slot.querySelector(".letter"), back?.closest(".lot").querySelector(".key")];
+    landed();
+    if (from && letter && key && opener.hash === `#${lot}` && onMap(key)) {
+      fly(letter, [from, key.getBoundingClientRect()], 240, [letter, key]);
+    }
+    from = undefined;
   });
   // The panel follows its lot, or says that it is gone.
   renewed((morph) => {
@@ -756,6 +919,7 @@ document.documentElement.classList.add("js");
   });
   // Its steps add no entry to the browser's history: the address follows in place.
   const go = (to, moving) => {
+    if (card.hidden && moving && !calm.matches) enter(card, { opacity: 0, transform: "translateY(4px)" }, 200);
     card.hidden = false;
     root.classList.add("touring");
     choose(panels[to], moving, true);
@@ -806,6 +970,7 @@ document.documentElement.classList.add("js");
     owner = next;
     tip.hidden = !owner;
     tip.classList.toggle("instant", instant);
+    tip.classList.toggle("eased", Boolean(pointed));
     if (!owner) return;
     // A figure's source is in the Guide, which already describes it.
     tip.textContent = owner.dataset.tip
@@ -854,24 +1019,37 @@ document.documentElement.classList.add("js");
     if (now && (now.top !== at.top || now.left !== at.left)) dismiss();
   }, { capture: true, passive: true });
 
-  // A signal's text goes to the clipboard; where the browser gives none, it is shown and selected.
-  const given = new WeakMap();  // what was copied, by the line that says so
-  renewed(() => document.querySelectorAll(".copied").forEach((said) => {
-    if (given.has(said) && given.get(said) !== said.parentElement.querySelector("pre").textContent) said.textContent = "";
+  // A signal's text goes to the clipboard, and its button says so, then is ready again; where the
+  // browser gives no clipboard, the text is shown and selected, and the line under it stays.
+  const given = new WeakMap(); // what was copied, by its button
+  const resting = new WeakMap();
+  const ready = (button) => {
+    clearTimeout(resting.get(button));
+    button.classList.remove("did");
+    button.parentElement.querySelector(".copied").textContent = "";
+  };
+  renewed(() => document.querySelectorAll(".copy").forEach((button) => {
+    if (given.has(button) && given.get(button) !== button.parentElement.querySelector("pre").textContent) ready(button);
   }));
   document.addEventListener("click", async (event) => {
     const button = event.target.closest(".copy");
     if (!button) return;
     const text = button.parentElement.querySelector("pre");
     const said = button.parentElement.querySelector(".copied");
-    given.set(said, text.textContent);
+    given.set(button, text.textContent);
     try {
-      await navigator.clipboard.writeText(given.get(said));
+      await navigator.clipboard.writeText(given.get(button));
+      clearTimeout(resting.get(button));
+      button.classList.add("did");
+      said.classList.add("sr"); // the button shows it
       said.textContent = "Copied. Paste it to your agent.";
+      resting.set(button, setTimeout(() => ready(button), 2200));
     } catch {
+      ready(button);
       button.parentElement.querySelector("details").open = true;
       text.focus();
       getSelection().selectAllChildren(text);
+      said.classList.remove("sr");
       said.textContent = "Not copied: the text is selected, copy it from here.";
     }
   });

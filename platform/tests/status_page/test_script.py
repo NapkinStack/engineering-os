@@ -43,8 +43,14 @@ def test_no_script_can_close_its_element_or_writes_markup(file):
     + ["setInterval", "setTimeout", "requestAnimationFrame"],
 )
 def test_the_script_of_a_file_asks_nothing_and_runs_no_timer(banned):
-    # One value only the browser knows: the width of its scrollbar, handed to the sheet.
-    assert banned not in SCRIPT.replace('root.style.setProperty("--gutter", ', "", 1)
+    # One value only the browser knows: the width of its scrollbar, handed to the sheet. And one
+    # wait, after a press: the button that copied is ready again.
+    allowed = ('root.style.setProperty("--gutter", ', "setTimeout(() => ready(button), 2200)")
+    script = SCRIPT
+    for one in allowed:
+        assert SCRIPT.count(one) == 1
+        script = script.replace(one, "")
+    assert banned not in script
 
 
 def test_the_first_line_of_the_script_says_that_scripts_run():

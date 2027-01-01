@@ -16,8 +16,8 @@ PATHS = paths(ELEMENTS)
 WRITTEN = {name for element in ELEMENTS for name in element.classes}
 SELECTORS = {selector for rule in RULES for selector in rule.selectors}
 THEMES = ("light", "dark")
-# The script moves a block of Plan there.
-MOVED = {".panel-slot > article"}
+# The script puts a block of Plan there, its letter dressed as the title.
+MOVED = {one for one in SELECTORS if one.startswith(".panel-slot ") or ".letter" in one}
 
 
 def _reaches(selector: str) -> bool:

@@ -208,6 +208,7 @@ def test_the_other_native_details_fade_in_too(opened: Any) -> None:
 GESTURES = {
     "tab": lambda tab: tab.click("#tab-plan"),
     "panel": lambda tab: (tab.click(CARD), tab.evaluate(ENDED), tab.click("#panel .close")),
+    "letter": lambda tab: tab.click(CARD),
     "filter": lambda tab: (tab.click("#tab-plan"), tab.evaluate(ENDED), tab.click("#plan .pill.free")),
     "details": lambda tab: (
         tab.click("#tab-plan"),

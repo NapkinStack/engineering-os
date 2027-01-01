@@ -68,6 +68,7 @@ def test_every_kind_of_change_ends_as_the_page_written_anew(served: Any) -> None
     for minute, change in enumerate(changes, 1):
         one.read(change, minute)
         fresh = served(page=serving.later(change, minute))
+        fresh.tab.wait_for_function(serving.STILL)  # its numbers have counted
         assert one.tab.evaluate(content) == fresh.tab.evaluate(content), minute
 
 

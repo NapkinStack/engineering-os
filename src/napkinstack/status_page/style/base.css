@@ -156,6 +156,22 @@ a {
   border-radius: var(--radius-sm);
 }
 
+/* One chevron for all that opens, drawn: it turns as its `details` opens. */
+summary { cursor: pointer; list-style: none; }
+summary::-webkit-details-marker { display: none; }
+summary::before {
+  content: "";
+  display: inline-block;
+  flex: none;
+  width: 6px;
+  height: 6px;
+  margin: 0 var(--space-2) 2px 2px;
+  border: solid var(--soft);
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(-45deg);
+}
+details[open] > summary::before { transform: rotate(45deg); }
+
 /* The skip link: out of sight until it takes focus. `transform` only, never
    `display: none` or `visibility: hidden`, which would leave the keyboard. */
 .skip {

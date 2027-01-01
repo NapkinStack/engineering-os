@@ -194,7 +194,11 @@ Legend: blue, what is read; grey, read when it is there; green, the command; bro
   one that ended; changes over the review budget, in the twenty pull requests checked last by then. Each
   one that found something has a *Copy for my agent* button: the text holds what was found, the links,
   the rule and one question, was it waste or justified. A rule can be wrong, so the text asks the agent
-  to check and answer, and to change nothing before you do.
+  to check and answer, and to change nothing before you do. The button says *Copied* for two seconds;
+  where the browser gives no clipboard, the text is selected for you to copy.
+- **It moves a little, and never to be waited for**: a lot's letter goes from its card to the panel it
+  opens, a tab builds its drawing the first time it is seen. The page is already whole and takes every
+  click meanwhile. Nothing moves when you use the keyboard, or when your system asks for less motion.
 - **The project's decisions have a tab**, read from `docs/adr` and `docs/pdr` at its root: which are in
   force, replaced, abandoned or still proposed, and which check date has passed. A check date is the one
   rule C10 reads, written in bold in the success criterion; it counts as read once a line *Read at …'s
