@@ -35,6 +35,17 @@ def _status(address: str, host: str) -> int:
         connection.close()
 
 
+@pytest.mark.parametrize("host", ["127.0.0.1", "0.0.0.0"])
+def test_it_starts_without_looking_for_the_name_of_this_machine(
+    monkeypatch: pytest.MonkeyPatch, host: str
+) -> None:
+    """Python's own server asks the network for it, which can take more than ten seconds on a Mac."""
+    asked: list[str] = []
+    monkeypatch.setattr("socket.getfqdn", lambda name="": asked.append(name) or "a-name")
+    here, _ = _served(host)
+    assert asked == [] and _status(here, "127.0.0.1") == 200
+
+
 def test_every_address_is_open_only_when_asked() -> None:
     assert _served("127.0.0.1")[1] is None
     here, shared = _served("0.0.0.0")

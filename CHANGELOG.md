@@ -23,6 +23,22 @@ a patch.
 
 ---
 
+## v0.57.1 — 2027-01-01
+
+D477: `nstack dashboard --live --host 0.0.0.0` starts without asking the network for this machine's name.
+
+A patch: nothing that was green turns red.
+
+**In the engine**
+
+- **`nstack dashboard --live`** no longer looks for the name of this machine as it starts. nstack never used that name, and with `--host 0.0.0.0`, where the network is slow to give it, as can happen on a Mac, the page could take more than ten seconds to open (D477).
+
+**In your project**
+
+Nothing changes.
+
+**Migration.** Nothing to do.
+
 ## v0.57.0 — 2027-01-01
 
 D473 to D476: `nstack dashboard` says which nstack is used and what each version changed, its Guide shows how a team works with nstack, and Overview leads to the tokens. The rules a change to that page answers to are for this repository alone (D473).
