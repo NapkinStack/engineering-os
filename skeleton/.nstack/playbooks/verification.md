@@ -37,7 +37,7 @@ commented on the pull request, under their own account.
 
 **No sheet is owed** — a `prototype`, or a `standard` module no user sees: you are the reviewer.
 Write the scenarios yourself from the need, run them, and only then read the diff, its oracle and its
-checks. Report as step 7 says; there is no sheet to sign. An agent that
+checks. Search as step 6 says, and report as step 7 does; there is no sheet to sign. An agent that
 approves names its session and what it is expert in (`.nstack/handbook/07-governance.md`, *Agents and
 approval*, which also says when an approval counts).
 

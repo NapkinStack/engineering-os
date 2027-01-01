@@ -1580,7 +1580,8 @@ def deliver(root: Path, ident: str, given: list[str], session: str | None = None
     _, together = lots.mates(lots.of_cycle(root, data)[0], ident) or (None, [])
     items = {str(item.get("id")): item.get("state") for item in data["deliverables"] if isinstance(item, dict)}
     left = [mate for mate in together if plan.one_of(items.get(mate), TAKEABLE | {"proposed"}) and not _stands(root, name, cycle, mate, read(root, cycle, mate), seen, (path, data))]
-    left = [f"{mate} merged, to record once each criterion holds: nstack deliver {mate} --held …" if merges.get(mate) else
+    left = [f"{mate}, still proposed" if not plan.one_of(items.get(mate), TAKEABLE) else
+            f"{mate} has a merge, to record once each criterion holds: nstack deliver {mate} --held …" if merges.get(mate) else
             f"{mate} to deliver" for mate in left]
     print(f"Its lot is not whole yet: {'; '.join(left)}." if left else
           f"This is a work boundary: {PAUSE} says when to restart and what to note. "

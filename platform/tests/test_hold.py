@@ -3267,7 +3267,9 @@ def test_a_lot_waits_only_for_what_the_cycle_still_delivers(tmp_path, capsys, st
     git(root, "commit", "-q", "-m", "first")
     git(root, "commit", "-q", "--allow-empty", "-m", "the work (D1) (#7)")
     assert hold.deliver(root, "D1", ["#7"], person="@alice") == 0
-    assert ("This is a work boundary" if state in ("dropped", "deferred", "accepted") else "not whole") in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert ("This is a work boundary" if state in ("dropped", "deferred", "accepted") else "not whole") in out
+    assert ("D2, still proposed." in out) == (state == "proposed"), out  # deliver refuses it: no command is named
 
 
 def test_a_lot_merged_at_once_is_recorded_one_by_one_and_a_reverted_mate_is_to_deliver(tmp_path, capsys):
@@ -3284,7 +3286,7 @@ def test_a_lot_merged_at_once_is_recorded_one_by_one_and_a_reverted_mate_is_to_d
     lot = git(root, "rev-parse", "HEAD").strip()
     assert hold.deliver(root, "D2", ["#7"], person="@alice") == 0
     out = capsys.readouterr().out
-    assert "not whole yet: D1 merged, to record once each criterion holds: nstack deliver D1 --held …" in out, out
+    assert "not whole yet: D1 has a merge, to record once each criterion holds: nstack deliver D1 --held …" in out, out
     assert "to deliver" not in out and "work boundary" not in out, out
     git(root, "commit", "-q", "--allow-empty", "-m", f'Revert "the lot (D1, D2) (#7)" (#8)\n\nThis reverts commit {lot}.')
     git(root, "commit", "-q", "--allow-empty", "-m", "the work again (D1) (#9)")
