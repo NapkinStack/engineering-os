@@ -24,6 +24,8 @@ FULL = """() => new Promise(done => {
   play.addEventListener('animationiteration', () => requestAnimationFrame(() => done(null)), { once: true });
   play.getAnimations({ subtree: true })[0].currentTime = 3199;
 })"""
+# The bar is drawn: a click is told before the frame that starts it.
+PLAYING = "() => document.querySelector('.play').getAnimations({ subtree: true })[0]?.currentTime > 0"
 ENTRIES = "[...document.querySelectorAll('#commands-and-words .entry')].filter(e => e.checkVisibility()).map(e => e.querySelector('code, dt').textContent)"
 
 
@@ -47,7 +49,7 @@ def test_the_road_is_walked_by_its_names_and_by_back_and_next(opened: Any) -> No
     tab = opened("#guide", reduced_motion="reduce")
     _stands(tab, 0)
     assert tab.evaluate(PIECE) == ["piece ", "Idea"]
-    _press(tab, "Back")
+    tab.click(".moves > button:nth-child(2)", force=True)  # said disabled, and still takes the focus
     _stands(tab, 0)
     _press(tab, "Next")
     _stands(tab, 1)
@@ -55,7 +57,7 @@ def test_the_road_is_walked_by_its_names_and_by_back_and_next(opened: Any) -> No
     _stands(tab, 5)
     assert tab.evaluate(PIECE) == ["piece review", "D7"]
     _press(tab, "Close")
-    _press(tab, "Next")
+    tab.click(".moves > button:nth-child(3)", force=True)
     _stands(tab, 7)
     assert tab.get_by_role("button", name="Next", exact=True).get_attribute("aria-disabled") == "true"
 
@@ -91,6 +93,7 @@ def test_play_goes_from_step_to_step_and_ends_with_the_road(opened: Any) -> None
 def test_play_stops_when_the_reader_acts_or_leaves(opened: Any, how: str) -> None:
     tab = opened("#guide", reduced_motion="no-preference")
     _press(tab, "Play")
+    tab.wait_for_function(PLAYING)
     if how == "another tab":
         tab.click("#tab-plan")
         tab.wait_for_function("() => !document.querySelector('.playing')")
@@ -107,6 +110,7 @@ def test_with_less_motion_nothing_plays_by_itself(opened: Any) -> None:
     assert tab.locator(".play").is_hidden() and tab.get_by_role("button", name="Next", exact=True).is_visible()
     tab.emulate_media(reduced_motion="no-preference")
     _press(tab, "Play")
+    tab.wait_for_function(PLAYING)
     tab.emulate_media(reduced_motion="reduce")
     tab.wait_for_function("() => !document.querySelector('.playing')")
 

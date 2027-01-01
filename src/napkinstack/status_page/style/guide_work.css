@@ -14,7 +14,7 @@
 .step dl { display: flex; flex-wrap: wrap; gap: var(--space-3) var(--space-8); margin: 0 0 var(--space-3); }
 .step dt { font-size: var(--text-label); color: var(--soft); }
 .step dd { margin: 0; font-weight: 600; }
-.example > .i { width: 14px; height: 14px; margin-right: var(--space-1); vertical-align: -2px; fill: none; stroke: var(--hue); }
+.example > .i { width: 14px; height: 14px; margin-right: var(--space-1); vertical-align: -2px; fill: none; stroke: var(--hue); stroke-width: 1.9; }
 .example.free, .piece.free { --hue: var(--free); }
 .example.progress, .piece.progress { --hue: var(--progress); }
 .example.review, .piece.review { --hue: var(--review); }

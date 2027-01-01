@@ -250,8 +250,16 @@ summary:not(.row, .more-needs > summary)::before | turn: -45; size: 6 6; under: 
 .life :is(.done, .accepted) .i | pen: done 1.9 none
 .life ~ ul .{waiting deferred} .i | pen: @ 1.9 none
 .life ~ ul :is(.dropped, .unknown) .i | pen: soft 1.9 none
-#guide dt | text: 15/21.8 640 ink
-#guide dd | text: 15/21.8 400 soft; in dl: 0 - 0 -
+.road.on | on: sunk; round: 12
+.step.now | on: card; round: 12; shadow: lift
+.example.{free progress review} > .i | size: 14 14; pen: @ 1.9 none
+.example:is(.done, .accepted) > .i | size: 14 14; pen: done 1.9 none
+.dot | size: - 52+
+.moves > button | size: - 44+
+.roles > article, .group | on: card; round: 12; shadow: lift
+.group summary | size: - 44+
+.group dt | text: 15/21.8 650 ink
+.group dd | text: 13/18.9 400 soft
 #guide .marks .num | pad: - - 5.1 -
 .marks | sticks: absolute 0px 2
 h2:not(.sr):not(.tour h2) | text: 20/24 670 ink -0.4

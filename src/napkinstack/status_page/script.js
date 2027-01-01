@@ -1056,78 +1056,80 @@ document.documentElement.classList.add("js");
 
   // The Guide's road: one step at a time, on a line its example travels. The steps are written in the
   // page and never change, so the live page leaves what is added here.
-  const way = document.querySelector(".road");
-  const stops = [...way.querySelectorAll(".step")];
-  const made = (tag, name, text, press) => {
-    const one = document.createElement(tag);
-    one.className = name;
-    one.textContent = text;
-    if (press) {
-      one.type = "button";
-      one.addEventListener("click", press);
-    }
-    return one;
-  };
-  let stopAt = 0;
-  const halt = () => {
-    way.classList.remove("playing");
-    play.textContent = "Play";
-  };
-  const stepTo = (at) => {
-    stopAt = Math.max(0, Math.min(at, stops.length - 1));
-    way.dataset.at = stopAt;
-    stops.forEach((step, no) => step.classList.toggle("now", no === stopAt));
-    dots.forEach((dot, no) => {
-      dot.classList.toggle("past", no < stopAt);
-      if (no === stopAt) dot.setAttribute("aria-current", "step");
-      else dot.removeAttribute("aria-current");
+  {
+    const way = document.querySelector(".road");
+    const stops = [...way.querySelectorAll(".step")];
+    const made = (tag, name, text, press) => {
+      const one = document.createElement(tag);
+      one.className = name;
+      one.textContent = text;
+      if (press) {
+        one.type = "button";
+        one.addEventListener("click", press);
+      }
+      return one;
+    };
+    let stopAt = 0;
+    const halt = () => {
+      way.classList.remove("playing");
+      play.textContent = "Play";
+    };
+    const stepTo = (at) => {
+      stopAt = Math.max(0, Math.min(at, stops.length - 1));
+      way.dataset.at = stopAt;
+      stops.forEach((step, no) => step.classList.toggle("now", no === stopAt));
+      dots.forEach((dot, no) => {
+        dot.classList.toggle("past", no < stopAt);
+        if (no === stopAt) dot.setAttribute("aria-current", "step");
+        else dot.removeAttribute("aria-current");
+      });
+      const state = stops[stopAt].querySelector(".example")?.classList[1];
+      piece.className = `piece ${state ?? ""}`;
+      piece.firstChild.textContent = state ? "D7" : "Idea";
+      back.setAttribute("aria-disabled", stopAt === 0);
+      onward.setAttribute("aria-disabled", stopAt === stops.length - 1);
+    };
+    const walk = (at) => () => { halt(); stepTo(at()); };
+    const dots = stops.map((step, no) => made("button", "dot", step.querySelector(".step-name").textContent, walk(() => no)));
+    const piece = made("span", "piece", "");
+    piece.append(made("b", "", ""));
+    piece.setAttribute("aria-hidden", "true");
+    const line = made("div", "road-line", "");
+    line.append(made("span", "gone", ""), piece, ...dots);
+    const back = made("button", "", "Back", walk(() => stopAt - 1));
+    const onward = made("button", "", "Next", walk(() => stopAt + 1));
+    const play = made("button", "play", "Play", () => {
+      if (way.classList.contains("playing")) return halt();
+      stepTo(stopAt === stops.length - 1 ? 0 : stopAt + 1);
+      if (stopAt === stops.length - 1) return;
+      play.textContent = "Pause";
+      way.classList.add("playing");
     });
-    const state = stops[stopAt].querySelector(".example")?.classList[1];
-    piece.className = `piece ${state ?? ""}`;
-    piece.firstChild.textContent = state ? "D7" : "Idea";
-    back.setAttribute("aria-disabled", stopAt === 0);
-    onward.setAttribute("aria-disabled", stopAt === stops.length - 1);
-  };
-  const walk = (at) => () => { halt(); stepTo(at()); };
-  const dots = stops.map((step, no) => made("button", "dot", step.querySelector(".step-name").textContent, walk(() => no)));
-  const piece = made("span", "piece", "");
-  piece.append(made("b", "", ""));
-  piece.setAttribute("aria-hidden", "true");
-  const line = made("div", "road-line", "");
-  line.append(made("span", "gone", ""), piece, ...dots);
-  const back = made("button", "", "Back", walk(() => stopAt - 1));
-  const onward = made("button", "", "Next", walk(() => stopAt + 1));
-  const play = made("button", "play", "Play", () => {
-    if (way.classList.contains("playing")) return halt();
-    stepTo(stopAt === stops.length - 1 ? 0 : stopAt + 1);
-    if (stopAt === stops.length - 1) return;
-    play.textContent = "Pause";
-    way.classList.add("playing");
-  });
-  // The bar that fills under "Pause" is the clock: each time it is full, the next step. Out of sight,
-  // or once less motion is asked for, the sheet takes the bar away and the road stops there.
-  play.addEventListener("animationiteration", () => {
-    stepTo(stopAt + 1);
-    if (stopAt === stops.length - 1) halt();
-  });
-  play.addEventListener("animationcancel", halt);
-  const moves = made("div", "moves", "");
-  moves.append(play, back, onward);
-  way.prepend(line);
-  way.append(moves);
-  way.classList.add("on");
-  stepTo(0);
+    // The bar that fills under "Pause" is the clock: each time it is full, the next step. Out of sight,
+    // or once less motion is asked for, the sheet takes the bar away and the road stops there.
+    play.addEventListener("animationiteration", () => {
+      stepTo(stopAt + 1);
+      if (stopAt === stops.length - 1) halt();
+    });
+    play.addEventListener("animationcancel", halt);
+    const moves = made("div", "moves", "");
+    moves.append(play, back, onward);
+    way.prepend(line);
+    way.append(moves);
+    way.classList.add("on");
+    stepTo(0);
 
-  // Its search: commands and words, in what is shown and in what opens.
-  const index = document.getElementById("commands-and-words");
-  const asked = index.querySelector("input");
-  const entries = [...index.querySelectorAll(".entry")].map((one) => [one, fold(one.textContent)]);
-  asked.closest("[hidden]").hidden = false;
-  asked.addEventListener("input", () => {
-    const wanted = fold(asked.value.trim());
-    entries.forEach(([one, text]) => { one.hidden = !text.includes(wanted); });
-    index.querySelectorAll(".group").forEach((one) => { one.hidden = !one.querySelector(".entry:not([hidden])"); });
-    const left = entries.filter(([one]) => !one.hidden).length;
-    index.querySelector("[role=status]").textContent = wanted && (left ? `${left} found` : "Nothing found");
-  });
+    // Its search: commands and words, in what is shown and in what opens.
+    const index = document.getElementById("commands-and-words");
+    const asked = index.querySelector("input");
+    const entries = [...index.querySelectorAll(".entry")].map((one) => [one, fold(one.textContent)]);
+    asked.closest("[hidden]").hidden = false;
+    asked.addEventListener("input", () => {
+      const wanted = fold(asked.value.trim());
+      entries.forEach(([one, text]) => { one.hidden = !text.includes(wanted); });
+      index.querySelectorAll(".group").forEach((one) => { one.hidden = !one.querySelector(".entry:not([hidden])"); });
+      const left = entries.filter(([one]) => !one.hidden).length;
+      index.querySelector("[role=status]").textContent = wanted && (left ? `${left} found` : "Nothing found");
+    });
+  }
 }
