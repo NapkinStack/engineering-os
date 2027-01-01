@@ -53,7 +53,7 @@ def test_each_tab_explains_its_words_where_they_first_appear() -> None:
     assert _words(_section(html, "overview")) == ["Cycle", "lot", "lot"]  # the line at rest, then its copy
     assert _words(_section(html, "plan")) == ["lots", "deliverable"]
     assert _words(_section(html, "history")) == ["cycles"]
-    assert _words(_section(html, "guide")) == ["lot", "Deliverables", "cycle"]
+    assert _words(_section(html, "guide")) == ["deliverable", "cycle"]
     html = render(_page(needs=None))  # a need is the project's own text
     for name in ("overview", "plan", "history", "decisions", "guide"):
         before = _section(html, name).split('class="term"')

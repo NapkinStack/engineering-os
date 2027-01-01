@@ -1069,15 +1069,13 @@ document.documentElement.classList.add("js");
     return one;
   };
   let stopAt = 0;
-  let playing;
   const halt = () => {
-    clearInterval(playing);
-    playing = undefined;
+    way.classList.remove("playing");
     play.textContent = "Play";
   };
-  const reach = (at) => {
+  const stepTo = (at) => {
     stopAt = Math.max(0, Math.min(at, stops.length - 1));
-    way.style.setProperty("--at", stopAt);
+    way.dataset.at = stopAt;
     stops.forEach((step, no) => step.classList.toggle("now", no === stopAt));
     dots.forEach((dot, no) => {
       dot.classList.toggle("past", no < stopAt);
@@ -1090,7 +1088,7 @@ document.documentElement.classList.add("js");
     back.setAttribute("aria-disabled", stopAt === 0);
     onward.setAttribute("aria-disabled", stopAt === stops.length - 1);
   };
-  const walk = (at) => () => { halt(); reach(at()); };
+  const walk = (at) => () => { halt(); stepTo(at()); };
   const dots = stops.map((step, no) => made("button", "dot", step.querySelector(".step-name").textContent, walk(() => no)));
   const piece = made("span", "piece", "");
   piece.append(made("b", "", ""));
@@ -1100,22 +1098,25 @@ document.documentElement.classList.add("js");
   const back = made("button", "", "Back", walk(() => stopAt - 1));
   const onward = made("button", "", "Next", walk(() => stopAt + 1));
   const play = made("button", "play", "Play", () => {
-    if (playing) return halt();
-    reach(stopAt === stops.length - 1 ? 0 : stopAt + 1);
+    if (way.classList.contains("playing")) return halt();
+    stepTo(stopAt === stops.length - 1 ? 0 : stopAt + 1);
+    if (stopAt === stops.length - 1) return;
     play.textContent = "Pause";
-    playing = setInterval(() => {
-      // Out of sight, or at its end: it stops there.
-      if (document.hidden || !way.checkVisibility()) return halt();
-      reach(stopAt + 1);
-      if (stopAt === stops.length - 1) halt();
-    }, 3200);
+    way.classList.add("playing");
   });
+  // The bar that fills under "Pause" is the clock: each time it is full, the next step. Out of sight,
+  // or once less motion is asked for, the sheet takes the bar away and the road stops there.
+  play.addEventListener("animationiteration", () => {
+    stepTo(stopAt + 1);
+    if (stopAt === stops.length - 1) halt();
+  });
+  play.addEventListener("animationcancel", halt);
   const moves = made("div", "moves", "");
   moves.append(play, back, onward);
   way.prepend(line);
   way.append(moves);
   way.classList.add("on");
-  reach(0);
+  stepTo(0);
 
   // Its search: commands and words, in what is shown and in what opens.
   const index = document.getElementById("commands-and-words");
