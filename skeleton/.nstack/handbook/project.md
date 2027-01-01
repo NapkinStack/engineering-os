@@ -168,7 +168,7 @@ them, the lots and what each unlocks, the past cycles, who did what. An agent ch
 flowchart LR
     P["nstack plan --json"]:::src --> S["nstack dashboard"]:::eng
     C["Check records"]:::src --> S
-    F["The forge"]:::opt -.-> S
+    F["GitHub"]:::opt -.-> S
     S --> H["index.html"]:::out
 
     classDef src fill:#1e3a5f,color:#fff
@@ -177,7 +177,7 @@ flowchart LR
     classDef out fill:#92400e,color:#fff
 ```
 
-Legend: blue, what is read; grey, read when there is one; green, the command; brown, what opens.
+Legend: blue, what is read; grey, read where the project is on it; green, the command; brown, what opens.
 
 - **It changes nothing** in the project or on the forge, and shows the moment it was written: run it
   again for a newer one, or keep it open with `--live`. Opening it needs no network.

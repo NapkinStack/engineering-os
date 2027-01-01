@@ -172,7 +172,7 @@ or a command's output meant to alter what an agent does follows
 [*Changing what guides an agent*](CONTRIBUTING.md#changing-what-guides-an-agent).
 
 **The oracle, here, is `platform/tests/run.sh`** (`uv run bash platform/tests/run.sh`),
-which also runs every pytest case of `platform/tests/` — the rules' failure cases among them
+which also runs every pytest case of `platform/tests/`, the status page's browser tests apart — the rules' failure cases among them
 (`platform/tests/test_guardrails.py`). For every new check, first write the case that
 proves it fails when the rule is broken, and watch it fail. The pattern exists in both
 files: a fitness function rule gains a parameterised case there, a command behaviour gains
