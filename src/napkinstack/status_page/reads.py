@@ -49,7 +49,7 @@ def sources(page: Page) -> str:
     """Every source with its time in the live page, else only those not read."""
     items = [_item(item, page.project.read_at) for item in page.reads]
     ledger = shown(page)
-    unread = [*page.unread, *page.decisions_unread, *(ledger.unread if ledger else ())]
+    unread = [*page.unread, *page.decisions_unread, *page.versions_unread, *(ledger.unread if ledger else ())]
     items += [f'<li class="unread">{escape(item.what)}: {escape(item.reason)}</li>' for item in unread]
     if not items:
         return "<p>Every source was read.</p>"

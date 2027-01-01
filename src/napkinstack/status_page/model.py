@@ -295,6 +295,28 @@ class Decision:
 
 
 @dataclass(frozen=True)
+class Release:
+    """One published version of nstack, in the CHANGELOG's words."""
+
+    name: str  # v0.56.0
+    day: date | None
+    lead: str
+    engine: str = ""
+    project: str = ""
+    migration: str = ""
+
+
+@dataclass(frozen=True)
+class Versions:
+    """Which nstack the project records, which one wrote the page, and what each version changed."""
+
+    project: str | None  # a tag, or what git describes; none when nothing records it
+    engine: str  # v0.56.0
+    published: bool = True  # the engine: false when it runs from sources
+    releases: tuple[Release, ...] = ()  # the newest first; none when the CHANGELOG was not read
+
+
+@dataclass(frozen=True)
 class Page:
     project: Project
     cycle: Cycle | None
@@ -310,4 +332,6 @@ class Page:
     ledger: Ledger | None = None  # none without a cycle, open or ended
     decisions: tuple[Decision, ...] = ()
     decisions_unread: tuple[Unread, ...] = ()  # the folders, said in their tab and the Guide
+    versions: Versions | None = None
+    versions_unread: tuple[Unread, ...] = ()
     reads: tuple[Reading, ...] = ()  # the live page's alone

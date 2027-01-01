@@ -10,6 +10,8 @@ import html
 import re
 from collections.abc import Callable
 
+from napkinstack.provenance import PUBLISHED
+
 from .assets import policy, scripts, sheet
 from .board import state_board
 from .dates import day_label
@@ -28,6 +30,7 @@ from .stack import stack
 from .state import DELIVERED
 from .tokens import tokens
 from .tour import TOUR_BUTTON, tour_card
+from .versions_tab import versions_tab
 from .who_tab import who_tab
 
 # A sun and a moon; the script names the button.
@@ -84,6 +87,7 @@ _SECTIONS: dict[str, tuple[str, str, Callable[[Page], str]]] = {
         history_tab,
     ),
     "decisions": ("Decisions", "What was decided, and does it still hold?", decisions_tab),
+    "versions": ("Versions", "Which nstack is used here, and what did it change?", versions_tab),
     "guide": (
         "Guide",
         "What do these words and figures mean?",
@@ -108,7 +112,7 @@ def render(page: Page, live: bool = False) -> str:
     body = "\n".join(
         [
             '<a class="skip" href="#content">Skip to content</a>',
-            _header(project, page.cycle),
+            _header(page),
             # After the header: from its last button, Tab goes on into the page.
             tour_card({ident: row[0] for ident, row in _SECTIONS.items()}),
             _main(page),
@@ -145,12 +149,15 @@ def _title(project: Project, cycle: Cycle | None) -> str:
     return f"{_escape(project.name)}, cycle {cycle.number}"
 
 
-def _header(project: Project, cycle: Cycle | None) -> str:
+def _header(page: Page) -> str:
+    project = page.project
+    used = page.versions.project if page.versions else None
+    number = f" {_escape(used.removeprefix('v'))}" if used and PUBLISHED.fullmatch(used) else ""
     links = "\n".join(f'<li><a href="#{ident}">{row[0]}</a></li>' for ident, row in _SECTIONS.items())
     name_row = (
         '<div class="name-row">'
         f"<h1>{_escape(project.name)}</h1>"
-        '<p><a href="https://pypi.org/project/napkinstack/">Powered by nstack</a></p>'
+        f'<p><a href="#versions">Powered by nstack{number}</a></p>'
         "</div>"
     )
     return "\n".join(

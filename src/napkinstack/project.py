@@ -23,6 +23,7 @@ import sys
 import tempfile
 import urllib.parse
 import urllib.request
+from collections.abc import Iterator
 from pathlib import Path
 
 import yaml
@@ -138,7 +139,22 @@ def release_notes(source: str, previous: str, current: str) -> str:
 # The heads a version's section of the CHANGELOG is cut by, each opening its line.
 _PARTS = re.compile(r"^\*\*(In the engine|In your project|In this repository only|Migration|Legend)\b\.?\*\*\.?[ \t]*", re.M)
 # The framework's own records, (D437) or (D283, #522): a project's D437 is a deliverable, its #522 an issue.
-_RECORDS = re.compile(r"[ \t]*\((?:(?:D|#|ADR-|PDR-)\d+(?:,\s+|\s+and\s+)?)+\)")
+_RECORDS = re.compile(r"[ \t]*\((?:(?:D|#|ADR-|PDR-)\d+(?:,\s+|\s+and\s+|\s+to\s+)?)+\)")
+
+
+def sections(changelog: str) -> Iterator[tuple[str, str, dict[str, str]]]:
+    """Each version of a CHANGELOG, the newest first: its title, what comes before the first head, and the
+    text under each head."""
+    for section in re.split(r"^## (?=v\d)", changelog, flags=re.M)[1:]:
+        title, _, body = section.partition("\n")
+        lead, *cut = _PARTS.split(body)
+        yield title.strip(), lead.strip(), {head: text.strip().removesuffix("---").strip().lstrip("—: ")
+                                            for head, text in zip(cut[::2], cut[1::2])}
+
+
+def without_records(text: str) -> str:
+    """A text of the CHANGELOG without the framework's own records, which mean nothing in a project."""
+    return _RECORDS.sub("", text)
 
 
 def changes(changelog: str, previous: str) -> str:
@@ -147,22 +163,19 @@ def changes(changelog: str, previous: str) -> str:
     section for `previous`, or none above it. Written for a commit message, where a forge reads what the
     CHANGELOG only shows: the framework's own records are left out, and `@name` notifies nobody."""
     crossed, found = [], re.match(r"(v[^-\s]+)(?:-\d+-g[0-9a-f]+)?$", previous)
-    for section in re.split(r"^## (?=v\d)", changelog, flags=re.M)[1:]:
-        title, _, body = section.partition("\n")
+    for title, _, parts in sections(changelog):
         if found and title.split()[0] == found[1]:
             break
-        cut = _PARTS.split(body)  # what comes before the first head, then each head and its text
-        parts = {head: text.strip().removesuffix("---").strip().lstrip("—: ") for head, text in zip(cut[1::2], cut[2::2])}
         said = [f"{head}:\n{parts[head]}" for head in ("In your project", "Migration") if parts.get(head)]
-        crossed.append("\n\n".join([title.strip(), *(said or ["Nothing in your project."])]))
+        crossed.append("\n\n".join([title, *(said or ["Nothing in your project."])]))
     else:
         return ""
-    return re.sub(r"(?<![\w/.])@(\w[\w-]*)(?![\w-]*\.md)", r"@<\1>", _RECORDS.sub("", "\n\n".join(reversed(crossed))))
+    return re.sub(r"(?<![\w/.])@(\w[\w-]*)(?![\w-]*\.md)", r"@<\1>", without_records("\n\n".join(reversed(crossed))))
 
 
 def _changelog(source: str, ref: str) -> str | None:
     """The framework's CHANGELOG at `ref`, read as Copier has just read the skeleton — same source, a mirror
-    or a folder included, same access, same cache —, since the published package does not carry it (D63).
+    or a folder included, same access, same cache —: the one in the package stops at the engine's version (D475).
     None when it cannot be read: an update already merged never fails for its notes."""
     import warnings
 
