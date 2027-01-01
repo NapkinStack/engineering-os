@@ -23,6 +23,25 @@ a patch.
 
 ---
 
+## v0.57.0 — 2027-01-01
+
+D473 to D476: `nstack dashboard` says which nstack is used and what each version changed, its Guide shows how a team works with nstack, and Overview leads to the tokens. The rules a change to that page answers to are for this repository alone (D473).
+
+A minor: nothing green turns red.
+
+**In the engine**
+
+- **`nstack dashboard`** has a *Versions* tab: the version your project records beside the one on this machine; when they differ, which one is behind and what to run. Below, what each of the six newest versions changed. It reads the `CHANGELOG` that now comes with the package, so it asks no network and shows nothing newer than the engine; `nstack doctor` stays the one that says what is published. The header's *Powered by nstack* now names your project's version and opens this tab (D475).
+- **The Guide opens on how a team works with nstack**: one invented piece of work followed in eight steps, from the idea to the end of its cycle, with who acts, what the decider does and the command. Then who does what, and one search over the main commands and the words of the page. *Play* walks the steps by itself, only when asked (D476).
+- **Overview** says in one line, under the cycle's dates, that tokens were found, and leads to their table; when none is found, it says nothing (D474).
+- **Two readings corrected**: bold text that holds code now shows as bold on every tab, and the notes `nstack update` writes no longer keep this repository's record numbers when they are given as a range (D475).
+
+**In your project**
+
+- **`project.md`** describes the three, and **`commands.md`** the *Versions* tab (D474 to D476).
+
+**Migration.** Nothing to do beyond `nstack update`.
+
 ## v0.56.0 — 2027-01-01
 
 D469 to D472: `nstack dashboard` shows the tokens used, gives a text to hand to one's agent, shows what the project decided, and moves to say where things come from.
