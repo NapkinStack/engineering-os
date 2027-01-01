@@ -15,6 +15,7 @@ from datetime import datetime
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from ipaddress import IPv4Address, ip_address
+from socketserver import TCPServer
 from typing import Any
 
 from .kept import PARTS, Late, answered, current, keep_forge, keep_plan
@@ -146,6 +147,11 @@ def _about(plan: Plan | None) -> tuple[str | None, str | None]:
 
 
 class _Server(ThreadingHTTPServer):
+    def server_bind(self) -> None:
+        """Python's own also looks for this machine's name, never used here: a slow question on a Mac."""
+        TCPServer.server_bind(self)
+        self.server_name, self.server_port = str(self.server_address[0]), self.server_address[1]
+
     def handle_error(self, request: Any, client_address: Any) -> None:
         """A visitor who leaves before the end is no error of the command; its terminal says the others."""
         if not isinstance(sys.exception(), (ConnectionError, TimeoutError)):
