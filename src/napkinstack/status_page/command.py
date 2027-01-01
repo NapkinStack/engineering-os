@@ -15,6 +15,7 @@ from .live import LOCAL, Live, serve
 from .model import Reading
 from .read import ForgeAnswer, PlanAnswer, ask_forge, ask_plan, read_page
 from .render import render
+from .sources.sessions import Kept
 
 
 def run(root: Path, out: Path | None, show: bool, live: bool = False, host: str | None = None) -> int:
@@ -58,9 +59,10 @@ def _write(root: Path, out: Path | None, show: bool) -> int:
 
 def _watch(root: Path, show: bool, host: str) -> int:
     """Serve the page at `host`, read again while someone looks at it, until Ctrl-C."""
+    kept: Kept = {}
 
     def draw(plan: PlanAnswer, forge: ForgeAnswer, reads: tuple[Reading, ...]) -> str:
-        return render(replace(read_page(root, _now(), (plan, forge)), reads=reads), live=True)
+        return render(replace(read_page(root, _now(), (plan, forge), kept), reads=reads), live=True)
 
     def ready(address: str, shared: str | None) -> None:
         print(address)

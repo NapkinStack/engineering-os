@@ -106,7 +106,7 @@ document.documentElement.classList.add("js");
     const each = parseFloat(style.getPropertyValue("--dur-3"));
     const bars = [...panel.querySelectorAll(
       ".days:has(.past, .today), .strip:has(.done, .accepted, .review, .progress), "
-      + ".track:has(.on)",
+      + ".track:has(.on), .token-bar rect",
     )];
     growing = bars.map((bar, at) => {
       const covered = bar.matches(".track");

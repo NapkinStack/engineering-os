@@ -8,7 +8,7 @@ from typing import Any
 import page_builders as build
 import pytest
 
-from napkinstack.status_page.model import Page, State
+from napkinstack.status_page.model import Ledger, Page, State, Tokens
 from napkinstack.status_page.render import render
 
 # What moves just now: the element, its pseudo-element, and when it ends.
@@ -57,7 +57,8 @@ def _page(*states: State) -> Page:
         name="Now", file="cycles/now.md", start=date(2026, 12, 15), end=date(2026, 12, 28), length=13
     )
     project = build.project(read_at=datetime(2026, 12, 20, 9, 0))
-    return build.page(items, lots, project=project, cycle=cycle, needs=())
+    ledger = Ledger("Now", cycle.start, cycle.last, True, 1, 1, 0, (Tokens("model", 4, 3, 2, 1),), ())
+    return build.page(items, lots, project=project, cycle=cycle, needs=(), ledger=ledger)
 
 
 def _write(folder: Path, name: str, page: Page) -> str:
@@ -146,6 +147,12 @@ def test_a_tab_grows_its_bars_once_by_the_mouse_and_no_icon_is_scaled(opened: An
     tab.click("#tab-overview")
     tab.click("#tab-plan")
     assert [m for m in tab.evaluate(MOVING) if m[1] not in ("shown fade", "A")] == []  # "A": the tab's line
+
+
+def test_the_token_bars_grow(opened: Any) -> None:
+    tab = opened()
+    tab.click("#tab-who")
+    assert [name for section, name, _, _ in tab.evaluate(MOVING) if section == "who" and name == "rect"] == ["rect"] * 4
 
 
 def test_the_keyboard_moves_nothing_then_or_later(opened: Any) -> None:

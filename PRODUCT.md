@@ -213,7 +213,8 @@ Do not build, do not propose:
 - abstraction or configuration for a single use;
 - a web interface, a dashboard, a service. One exception (PDR-0034): a command, `nstack dashboard`,
   that writes one read-only HTML file about the project, from what the repository, its remote and
-  its forge already say; with `--live`, the same page served for as long as the command runs, to
+  its forge already say, and the tokens its sessions used when Claude Code's files on the machine
+  hold them; with `--live`, the same page served for as long as the command runs, to
   this machine only by default, at another address only when the person names it;
 - an AI embedded in `nstack` (an API key, a model call): the team's agent uses the
   framework, and its proposals go through the same guardrails as everything else.

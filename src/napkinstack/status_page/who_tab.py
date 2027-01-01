@@ -16,6 +16,7 @@ from .lots_map import WORDS, listing, short_name, stale_names
 from .model import Cycle, Lane, Page, Thread, Work
 from .plan_tab import forge_link
 from .state import DELIVERED
+from .tokens import tokens
 
 CAPTION = "A thread is the time between first and last work, not the effort."
 _NOTE = (
@@ -45,6 +46,10 @@ class _Grid:
 
 def who_tab(page: Page) -> str:
     """The whole tab."""
+    return _work(page) + tokens(page)
+
+
+def _work(page: Page) -> str:
     work = page.work
     if work is None or page.cycle is None or not (work.lanes or work.threads):
         return _empty(page)

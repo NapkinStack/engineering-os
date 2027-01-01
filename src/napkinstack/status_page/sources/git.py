@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 import subprocess
 from dataclasses import dataclass
+from datetime import date, datetime, tzinfo
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -125,3 +126,26 @@ def read_git(root: Path) -> Git:
         return _failed("git timed out")
     except (OSError, ValueError):
         return _failed("git unavailable")
+
+
+def read_trailers(root: Path, first: date, last: date | None, zone: tzinfo | None) -> tuple[set[str], Unread | None]:
+    """The sessions the default branch's commits name from `first` to `last`, both included, as git
+    reads their trailers; and why some may be missing."""
+    failed = Unread(what="git", reason="commit trailers not read")
+    try:
+        commit = _resolve_branch(root)
+        if commit is None:
+            return set(), None
+        shallow = _run(root, "rev-parse", "--is-shallow-repository").stdout.strip() == "true"
+        log = _run(root, "log", "--format=%ct%x1f%(trailers:key=Agent-Session,valueonly,separator=%x1f)%x1e", commit, "--")
+    except (subprocess.TimeoutExpired, OSError, ValueError):
+        return set(), failed
+    if log.returncode != 0:
+        return set(), failed
+    named: set[str] = set()
+    for entry in filter(str.strip, log.stdout.split("\x1e")):
+        when, *sessions = entry.strip().split("\x1f")
+        day = datetime.fromtimestamp(int(when), zone).date()
+        if first <= day and (last is None or day <= last):
+            named.update(one.strip() for one in sessions)
+    return named - {""}, Unread(what="git", reason="a shallow clone, without its older commits") if shallow else None

@@ -8,6 +8,7 @@ import page_builders as build
 from napkinstack.status_page.model import (
     Budget,
     Flow,
+    Ledger,
     Need,
     Over,
     OverBudget,
@@ -15,6 +16,7 @@ from napkinstack.status_page.model import (
     Repeated,
     Scattered,
     State,
+    Tokens,
     Unread,
     Verdict,
 )
@@ -88,6 +90,8 @@ def full() -> Page:
         build.lane("ann", (one.deliverable for one in threads), held=2, delivered=1),
         build.lane("zoe", ("D22",), held=1),
     )
+    ledger = Ledger("Now", CYCLE.start, CYCLE.last, True, 20, 12, 0,
+                    (Tokens("model-a", 40, 30, 20, 10), Tokens("model-b", 4, 3, 2, 1)), ())
     flow = Flow(
         "Now",
         CYCLE.start,
@@ -121,6 +125,7 @@ def full() -> Page:
         unread=(Unread("issues", "not read"),),
         work=build.work(lanes, (*threads, build.thread("D22", holders=("zoe",)))),
         flow=flow,
+        ledger=ledger,
     )
 
 

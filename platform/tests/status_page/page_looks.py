@@ -175,6 +175,10 @@ ul.days > li:not(.past, .today) | on: dot
 .weave .today | pen: ink 1.5 rgb(0,0,0)
 .weave .done rect, .weave .accepted rect | pen: done 1 done/13
 .weave .check | pen: done 2 none
+.tokens :is(th, td) | align: left
+.tokens td | pad: 0 - 12 5
+.tokens .figure | text: 15/21.8 650 ink
+.token-bar | pen: none 1 soft
 // history
 .shelf-legend | in #history: 0 - 0 -; text: 13/18.9 400 soft; below: 13; pad: 0 0 - 0
 .shelf-legend li + li | after: 16

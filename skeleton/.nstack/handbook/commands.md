@@ -855,7 +855,8 @@ Writes one HTML page that says where the project stands — what waits for a
 person, the lots, the past cycles, who did what — and opens it; it changes
 nothing in the project. Use it when the person who decides wants to see the
 project without asking an agent. Not for choosing the next work (use nstack
-plan). The page holds people's names.
+plan). The page holds people's names, and the tokens used when Claude Code's
+files are on this machine.
 
 options:
   -h, --help      show this help message and exit
