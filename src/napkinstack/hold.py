@@ -1579,8 +1579,10 @@ def deliver(root: Path, ident: str, given: list[str], session: str | None = None
         print("WARNING [deliver] its empty start branch is not removed:\n" + "\n".join(kept))
     _, together = lots.mates(lots.of_cycle(root, data)[0], ident) or (None, [])
     items = {str(item.get("id")): item.get("state") for item in data["deliverables"] if isinstance(item, dict)}
-    left = [mate for mate in together if plan.one_of(items.get(mate), TAKEABLE) and not _stands(root, name, cycle, mate, read(root, cycle, mate), seen, (path, data))]
-    print(f"Its lot is not whole yet: {', '.join(left)} to deliver too." if left else
+    left = [mate for mate in together if plan.one_of(items.get(mate), TAKEABLE | {"proposed"}) and not _stands(root, name, cycle, mate, read(root, cycle, mate), seen, (path, data))]
+    left = [f"{mate} merged, to record once each criterion holds: nstack deliver {mate} --held …" if merges.get(mate) else
+            f"{mate} to deliver" for mate in left]
+    print(f"Its lot is not whole yet: {'; '.join(left)}." if left else
           f"This is a work boundary: {PAUSE} says when to restart and what to note. "
           f"What follows: {NEXT['deliver']}.")
     return 0
@@ -1645,11 +1647,11 @@ def _unread(root: Path, base: str, ident: str, data: dict) -> str:
 def resume_note(root: Path) -> int:
     """`nstack plan` says a note is there, for a session that starts without having been told (D467)."""
     try:
-        at = int((root / RESUME).stat().st_mtime) if (root / RESUME).is_file() else None
-    except OSError:
+        at = when(int((root / RESUME).stat().st_mtime)) if (root / RESUME).is_file() else None
+    except (OSError, OverflowError, ValueError):  # unreadable, or a date no calendar holds
         at = None
     if at is not None:
-        print(f"A session here left a note, {when(at)}: when you start, {RESUME.as_posix()} says where it stopped, {PAUSE} how to resume.")
+        print(f"A session here left a note, {at}: when you start, {RESUME.as_posix()} says where it stopped, {PAUSE} how to resume.")
     return 0
 
 

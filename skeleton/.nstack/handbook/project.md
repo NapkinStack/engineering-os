@@ -92,7 +92,7 @@ nstack deliver D30 --merged 9c66ca9e --held '#412' --session alice-d30   # a mer
 ```
 
 Once recorded, its last line says the work boundary and the playbook that says when to restart (`.nstack/playbooks/pause-and-resume.md`), then
-`nstack plan`; while the deliverable's lot is not whole, it names what is left to deliver instead.
+`nstack plan`; while the deliverable's lot is not whole, it names what is left to record or to deliver instead.
 
 A merge counts when its message names the deliverable as `deliver` reads it: its subject opening `D<n> —`, `D<n>:`, `D<n> (1/2) —`
 or `D<n> export:`, ending `(D<n>)`, or a `Deliverable: D<n>` line in its body. A squash keeps the pull request's title, not always
