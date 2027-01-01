@@ -309,5 +309,5 @@ class Page:
     flow: Flow | None = None  # none without a cycle, open or ended
     ledger: Ledger | None = None  # none without a cycle, open or ended
     decisions: tuple[Decision, ...] = ()
-    decisions_unread: tuple[Unread, ...] = ()  # the folders, said in their tab alone
+    decisions_unread: tuple[Unread, ...] = ()  # the folders, said in their tab and the Guide
     reads: tuple[Reading, ...] = ()  # the live page's alone
