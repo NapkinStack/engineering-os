@@ -185,11 +185,11 @@ main > .read-line {
   nav, header p, header > .tour-button, header > .theme { display: none; }
   body { width: 100%; background: var(--card); }
   h2, h3, h4, dt { break-after: avoid; }
-  .row-item, .lot, .next, .lane, .merges li, .needs > li, .flow li, tr { break-inside: avoid; }
+  .row-item, .lot, .next, .lane, .merges li, .needs > li, .flow li, .record, .record-row, tr { break-inside: avoid; }
   /* Paper opens nothing: what "N more" folds is printed, and the tables, which hold
      whole what a wide drawing cuts. A deliverable's proof stays folded: it would bury the plan. */
   .more-needs::details-content, .merges details::details-content, .col details::details-content,
-  .work-table::details-content, .all-cycles::details-content,
+  .work-table::details-content, .all-cycles::details-content, .all-records::details-content,
   .flow details::details-content { content-visibility: visible; block-size: auto; }
 }
 

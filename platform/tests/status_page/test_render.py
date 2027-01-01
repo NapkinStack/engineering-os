@@ -61,6 +61,7 @@ def test_the_header_names_the_project_and_links_the_sections_and_nstack():
         ("#plan", "Plan"),
         ("#who", "Who did what"),
         ("#history", "History"),
+        ("#decisions", "Decisions"),
         ("#guide", "Guide"),
     ]
 
@@ -81,13 +82,14 @@ def test_when_it_was_read_stands_in_the_header_and_first_in_the_content(moment, 
         assert (line.text, when.attrs["datetime"]) == (f"Read {label}", moment.isoformat())
 
 
-def test_the_five_sections_in_order_each_named_by_its_heading_and_asking_its_question():
+def test_the_six_sections_in_order_each_named_by_its_heading_and_asking_its_question():
     sections = [one for one in read(render()).find("main")[0].children if one.tag == "section"]
     assert [(one.attrs["id"], one.find(cls="question")[0].text) for one in sections] == [
         ("overview", "What needs you? Where is the cycle? What is moving?"),
         ("plan", "Which lots, in which order, what is each deliverable waiting for?"),
         ("who", "Who works on what, and what was delivered?"),
         ("history", "How did the past cycles go?"),
+        ("decisions", "What was decided, and does it still hold?"),
         ("guide", "What do these words and figures mean?"),
     ]
     for one in sections:

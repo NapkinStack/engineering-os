@@ -26,8 +26,8 @@
     ? shows.get(old.firstChild).parentNode : shows.get(old));
 
   // What makes a child the same one in two answers: its id, else the words that name it, else its place.
-  const NAMED = ".row-item, .lot, .item, .cycle-pile, .shelf-label, .lane, .needs > li, tr, option";
-  const NAME = ".id, .key, .number, .lane-name, th, h3";
+  const NAMED = ".row-item, .lot, .item, .cycle-pile, .shelf-label, .lane, .needs > li, tr, option, .tile, .record-row";
+  const NAME = ".id, .key, .number, .lane-name, th, h3, .rid";
   const names = (nodes) => {
     const found = new Map();
     const count = new Map();

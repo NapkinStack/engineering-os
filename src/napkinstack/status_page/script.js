@@ -141,8 +141,8 @@ document.documentElement.classList.add("js");
   const list = document.querySelector("header nav ul");
   const tabs = [...list.querySelectorAll("a")];
   const panels = tabs.map((tab) => document.querySelector(tab.getAttribute("href")));
-  let shelfSeen = false;
 
+  const shelves = new Set(); // the tabs whose shelf has been seen
   tabs.forEach((tab) => tab.parentElement.setAttribute("role", "presentation"));
   // Firefox stops on whatever scrolls, and the tabs already are a stop.
   list.tabIndex = -1;
@@ -188,12 +188,12 @@ document.documentElement.classList.add("js");
     if (was) glide(was, tab);
     // Back to an address outside the panels brings back the panel seen there.
     history.replaceState(chosen.id, "");
-    // A narrow shelf opens on its last pile, the current cycle. Only once: the
-    // reader's own scrolling is kept afterwards.
-    const shelf = chosen.querySelector(".shelf-frame");
-    if (!shelfSeen && shelf) {
+    // A narrow shelf opens on its last pile, the current cycle, or its last decisions.
+    // Only once: the reader's own scrolling is kept afterwards.
+    const shelf = chosen.querySelector(".shelf-frame, .weeks-frame");
+    if (shelf && !shelves.has(panels.indexOf(chosen))) {
       shelf.scrollLeft = shelf.scrollWidth;
-      shelfSeen = true;
+      shelves.add(panels.indexOf(chosen));
     }
     // Days of work wider than their frame open on today, once.
     const day = chosen.querySelector(".loom:not([data-seen]) .now");
@@ -216,6 +216,9 @@ document.documentElement.classList.add("js");
     select(panel, fade);
   };
 
+  // What a search compares: case and accents apart.
+  const fold = (text) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+
   // The search and filters of Plan; `reveal` shows a block they hide.
   let reveal = () => {};
   let filters;
@@ -234,8 +237,7 @@ document.documentElement.classList.add("js");
     const summary = choices.querySelector("summary");
     const line = form.querySelector("[role=status]");
     const clear = form.querySelector(".clear");
-    // Case and accents apart; a line break between fields, so no word bridges two.
-    const fold = (text) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+    // A line break between fields, so no word bridges two.
     const read = () => [...plan.querySelectorAll(".row-item")].map((row) => ({
       row,
       ident: row.querySelector(".id").textContent,
@@ -361,6 +363,8 @@ document.documentElement.classList.add("js");
       if (finger.matches || slash.getAttribute("aria-pressed") !== "true") return;
       if (document.getElementById("panel").open) return;
       event.preventDefault();
+      const near = document.querySelector("main > .shown .record-filters input");
+      if (near) return near.focus();
       choose(plan);
       search.focus();
     }, here);
@@ -399,49 +403,120 @@ document.documentElement.classList.add("js");
   follow();
   arriving = false;
 
-  // A pile chosen shows its label card, written in the page; the address stays.
-  let shelf;
-  const forShelf = lasting();
-  const stand = () => {
-    if (shelf === (document.querySelector(".shelf-frame") || undefined)) return;
-    const here = forShelf();
-    shelf = document.querySelector(".shelf-frame") || undefined;
-    if (!shelf) return;
-    const own = shelf;
-    const piles = [];
-    const cards = [];
-    let picked;
-    const read = () => {
-      piles.splice(0, piles.length, ...own.querySelectorAll(".cycle-pile"));
-      cards.splice(0, cards.length, ...own.parentElement.querySelectorAll(".shelf-label"));
-      cards.forEach((card, at) => { card.id = `cycle-card-${at}`; });
-    };
-    const pick = (chosen) => {
-      picked = piles[chosen];
-      mark(chosen);
-      cards.forEach((card, at) => { card.hidden = at !== chosen; });
-    };
-    // The card the page shows; with no past cycle it shows none, and the current one is last.
-    const first = () => {
-      const shown = cards.findIndex((card) => !card.hidden);
-      pick(shown < 0 ? cards.length - 1 : shown);
-    };
-    read();
-    // The frame's name and its keyboard stop go to the piles: one stop, not two.
-    // -1 and not nothing: Firefox stops on whatever scrolls.
-    const { mark, dress } = tabbed(own.firstElementChild, own.getAttribute("aria-label"), piles, cards, pick);
-    ["role", "aria-label"].forEach((name) => own.removeAttribute(name));
-    own.tabIndex = -1;
-    first();
-    renewed(() => {
+  // What stands on a shelf, a cycle's pile or a decision's tile, shows its card when chosen; the
+  // cards are written in the page, and the address stays. `name`, for cards that bring no id.
+  const standing = (frame, one, card, name) => {
+    let shelf;
+    const forShelf = lasting();
+    const stand = () => {
+      if (shelf === (document.querySelector(frame) || undefined)) return;
+      const here = forShelf();
+      shelf = document.querySelector(frame) || undefined;
+      if (!shelf) return;
+      const own = shelf;
+      const piles = [];
+      const cards = [];
+      let picked;
+      const read = () => {
+        piles.splice(0, piles.length, ...own.querySelectorAll(one));
+        cards.splice(0, cards.length, ...own.parentElement.querySelectorAll(card));
+        cards.forEach((each, at) => { if (name) each.id = `${name}-${at}`; });
+        own.querySelectorAll(`li:not(${one})`).forEach((column) => column.setAttribute("role", "presentation"));
+      };
+      const pick = (chosen) => {
+        picked = piles[chosen];
+        mark(chosen);
+        cards.forEach((each, at) => { each.hidden = at !== chosen; });
+      };
+      // The card the page shows; with no past cycle it shows none, and the current one is last.
+      const first = () => {
+        const shown = cards.findIndex((each) => !each.hidden);
+        pick(shown < 0 ? cards.length - 1 : shown);
+      };
       read();
-      dress();
-      if (piles.includes(picked)) pick(piles.indexOf(picked));
-      else first();
-    }, here);
+      // The frame's name and its keyboard stop go to the piles: one stop, not two.
+      // -1 and not nothing: Firefox stops on whatever scrolls.
+      const { mark, dress } = tabbed(own.firstElementChild, own.getAttribute("aria-label"), piles, cards, pick);
+      ["role", "aria-label"].forEach((name) => own.removeAttribute(name));
+      own.tabIndex = -1;
+      first();
+      renewed(() => {
+        if (!own.isConnected) return;
+        read();
+        dress();
+        if (piles.includes(picked)) pick(piles.indexOf(picked));
+        else first();
+      }, here);
+    };
+    stand();
+    renewed(stand);
   };
-  stand();
-  renewed(stand);
+  standing(".shelf-frame", ".cycle-pile", ".shelf-label", "cycle-card");
+  standing(".weeks-frame", ".tile", ".record");
+
+  // The search and the states of Decisions: the lists keep what matches, the shelf fades the rest.
+  let sought;
+  const forRecords = lasting();
+  const seek = () => {
+    if (sought === document.querySelector(".record-filters")) return;
+    const here = forRecords();
+    sought = document.querySelector(".record-filters");
+    if (!sought) return;
+    const form = sought;
+    const section = form.closest("section");
+    const search = form.querySelector("input");
+    const line = form.querySelector("[role=status]");
+    const clear = form.querySelector(".clear");
+    const all = section.querySelector(".all-records");
+    let opened = false; // the whole list, by a search
+    const apply = () => {
+      const asked = fold(search.value).split(/\s+/).filter(Boolean);
+      const states = [...form.querySelectorAll('.pill[aria-pressed="true"]')].map((pill) => pill.dataset.standing);
+      // A decision past its check date is still in force.
+      if (states.includes("holds")) states.push("late");
+      const on = asked.length + states.length > 0;
+      const rows = [...section.querySelectorAll(".record-row")];
+      // "ADR 7", as the shelf writes it, is that one alone.
+      const named = rows.some((row) => fold(row.dataset.short) === asked.join(" "));
+      const found = new Set();
+      rows.forEach((row) => {
+        const text = fold([".rid", ".record-title"].map((cell) => row.querySelector(cell).textContent).join("\n"));
+        const match = (!states.length || states.includes(row.dataset.standing))
+          && (named ? fold(row.dataset.short) === asked.join(" ") : asked.every((word) => text.includes(word)));
+        row.hidden = !match;
+        if (match) found.add(row.dataset.record);
+      });
+      section.querySelectorAll(".tile[data-record]").forEach((tile) => {
+        tile.classList.toggle("faded", !found.has(tile.dataset.record));
+      });
+      const worth = section.querySelector(".worth");
+      if (worth) worth.hidden = !worth.querySelector(".record-row:not([hidden])");
+      if (on && !all.open) all.open = opened = true;
+      if (!on && opened) all.open = opened = false;
+      const whole = `${form.dataset.total} decision${form.dataset.total === "1" ? "" : "s"}`;
+      const said = !on ? whole : !found.size ? "No decision matches." : `${found.size} of ${whole} shown`;
+      if (line.textContent !== said) line.textContent = said;
+      form.classList.toggle("filtered", on);
+      clear.hidden = !on;
+    };
+    form.addEventListener("submit", (event) => event.preventDefault());
+    search.addEventListener("input", apply);
+    form.addEventListener("click", (event) => {
+      const pill = event.target.closest(".pill");
+      if (pill) pill.setAttribute("aria-pressed", pill.getAttribute("aria-pressed") !== "true");
+      else if (event.target === clear) {
+        search.value = "";
+        form.querySelectorAll(".pill").forEach((one) => one.setAttribute("aria-pressed", "false"));
+        search.focus();
+      } else return;
+      apply();
+    });
+    form.hidden = false;
+    apply();
+    renewed(apply, here);
+  };
+  seek();
+  renewed(seek);
 
   // Theme: the system's, until the person chooses.
   const button = document.querySelector("header > .theme");
@@ -675,7 +750,7 @@ document.documentElement.classList.add("js");
   renewed(() => {
     if (!document.querySelector("main .ringed")) toured(panels[step], true);
   });
-  // Five steps add no entry to the browser's history: the address follows in place.
+  // Its steps add no entry to the browser's history: the address follows in place.
   const go = (to, moving) => {
     card.hidden = false;
     root.classList.add("touring");

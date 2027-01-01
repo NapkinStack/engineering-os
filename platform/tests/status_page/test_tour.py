@@ -8,7 +8,7 @@ from page_css import CSS
 
 from napkinstack.status_page.render import render
 
-TABS = ["overview", "plan", "who", "history", "guide"]
+TABS = ["overview", "plan", "who", "history", "decisions", "guide"]
 HTML = render(build.page(project=build.project(read_at=datetime(2026, 12, 24, 19, 2))))
 CARD = HTML[HTML.index('<div class="tour"') : HTML.index("<main")]
 
@@ -26,10 +26,10 @@ def test_the_card_is_hidden_in_the_page_and_is_not_modal() -> None:
     assert "aria-modal" not in opening and not CARD.startswith("<dialog")
 
 
-def test_five_steps_follow_the_tabs_and_each_is_counted_and_named() -> None:
+def test_six_steps_follow_the_tabs_and_each_is_counted_and_named() -> None:
     assert re.findall(r'data-tab="([a-z]+)"', CARD) == TABS
-    assert re.findall(r">(\d of 5)<", CARD) == [f"{n} of 5" for n in range(1, 6)]
-    for tab, title in zip(TABS, ["Overview", "Plan", "Who did what", "History", "Guide"], strict=True):
+    assert re.findall(r">(\d of 6)<", CARD) == [f"{n} of 6" for n in range(1, 7)]
+    for tab, title in zip(TABS, ["Overview", "Plan", "Who did what", "History", "Decisions", "Guide"], strict=True):
         assert f'id="tour-title-{tab}">{title}</h2>' in CARD
         assert f'id="tour-text-{tab}"' in CARD
 

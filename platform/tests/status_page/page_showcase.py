@@ -7,6 +7,7 @@ import page_builders as build
 
 from napkinstack.status_page.model import (
     Budget,
+    Decision,
     Flow,
     Ledger,
     Need,
@@ -15,6 +16,7 @@ from napkinstack.status_page.model import (
     Page,
     Repeated,
     Scattered,
+    Standing,
     State,
     Tokens,
     Unread,
@@ -29,6 +31,21 @@ CYCLE = build.cycle(
 )
 # The state of the one deliverable of each lot; the lot `waiting` comes after `free`.
 STATES = [state for state in State if state is not State.WAITING]
+
+
+def decisions() -> tuple[Decision, ...]:
+    """Every standing, both kinds, an empty run of weeks, and one without a date."""
+    return (
+        build.decision(1, on=date(2026, 9, 1)),
+        build.decision(2, "pdr", on=date(2026, 11, 2), standing=Standing.LATE, due=date(2026, 12, 1),
+                       criterion=("By **2026-12-01**, `one` of them:", "a", "b")),
+        build.decision(3, "pdr", on=date(2026, 11, 3), standing=Standing.PROPOSED, title=LONG),
+        build.decision(4, on=date(2026, 11, 17), standing=Standing.REPLACED, by="ADR-0007"),
+        build.decision(5, on=date(2026, 11, 18), standing=Standing.ABANDONED),
+        build.decision(6, on=date(2026, 12, 2), standing=Standing.UNKNOWN),
+        build.decision(8, on=None),
+        build.decision(7, on=date(2026, 12, 10), due=date(2026, 12, 30), criterion=("By **2026-12-30**, all.",)),
+    )
 
 
 def full() -> Page:
@@ -126,6 +143,7 @@ def full() -> Page:
         work=build.work(lanes, (*threads, build.thread("D22", holders=("zoe",)))),
         flow=flow,
         ledger=ledger,
+        decisions=decisions(),
     )
 
 
@@ -161,4 +179,5 @@ def one(state: State) -> Page:
 
 def every_page() -> list[Page]:
     alone = [one(state) for state in (State.PROGRESS, State.FREE, State.UNKNOWN)]
-    return [full(), board(), finished(), sizes(), *alone]
+    here = build.page(project=build.project(), decisions=(build.decision(),))  # no web address
+    return [full(), board(), finished(), sizes(), *alone, here]

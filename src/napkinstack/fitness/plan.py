@@ -813,6 +813,26 @@ NUMBERED = re.compile(r"\bcycle\s+0*(\d+)\b", re.I)
 HEADER = re.compile(r"^[-*\s]*\**(Status|Date)\**\s*:\**\s*(\S+)", re.M | re.I)
 
 
+def records(root: Path) -> list[Path]:
+    """Every decision record, its folder's index and drafts aside."""
+    return sorted(p for folder in RECORDS if (root / folder).is_dir()
+                  for p in (root / folder).glob("*.md")
+                  if p.is_file() and p.name != "README.md" and not p.name.startswith("_"))
+
+
+def read_record(text: str) -> tuple[dict[str, str], str | None, list[tuple[str, datetime.date]]]:
+    """What C10 and `nstack dashboard` read of a record: its Status and Date, one word each; its success
+    criterion, none without one, its comments, its readings and its fallback paragraph aside; its readings."""
+    header = {key.lower(): value.strip("*,.") for key, value in HEADER.findall(text.split("\n## ", 1)[0])}
+    section = CRITERION.search(text)
+    if section is None:
+        return header, None, []
+    criterion = re.sub(r"<!--.*?-->", "", section[1], flags=re.S)
+    readings = [(name, day) for name, on in READING.findall(criterion) if (day := as_date(on))]
+    criterion = FALLBACK.sub("", "\n".join(line for line in criterion.splitlines() if not READING.search(line)))
+    return header, criterion, readings
+
+
 def _names(text: str, stem: str) -> bool:
     """Whether `text` names the cycle of file `stem`: by its file (`03-the-window`), or as `cycle 03`."""
     number = re.match(r"\d+", stem)
@@ -836,17 +856,10 @@ def _due(root: Path, read: list[tuple[Path, dict | None]]) -> list[str]:
     if not closures:
         return []
     said = []
-    for path in sorted(p for folder in RECORDS if (root / folder).is_dir()
-                       for p in (root / folder).glob("*.md")
-                       if p.is_file() and p.name != "README.md" and not p.name.startswith("_")):
-        text = path.read_text(encoding="utf-8", errors="replace")
-        header = {key.lower(): value.strip("*,.") for key, value in HEADER.findall(text.split("\n## ", 1)[0])}
-        section = CRITERION.search(text)
-        if header.get("status", "").lower() != "accepted" or not section:
+    for path in records(root):
+        header, criterion, readings = read_record(path.read_text(encoding="utf-8", errors="replace"))
+        if header.get("status", "").lower() != "accepted" or criterion is None:
             continue
-        criterion = re.sub(r"<!--.*?-->", "", section[1], flags=re.S)
-        readings = [(name, day) for name, on in READING.findall(criterion) if (day := as_date(on))]
-        criterion = FALLBACK.sub("", "\n".join(line for line in criterion.splitlines() if not READING.search(line)))
         since = as_date(header.get("date", ""))
         open_ = [(ended, stem) for ended, stem in closures if since is None or ended >= since]
         due = {closure for closure in open_ if _names(criterion, closure[1])}

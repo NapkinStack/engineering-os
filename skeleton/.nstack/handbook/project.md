@@ -165,13 +165,14 @@ already closed, as a duplicate of the deliverable.
 ### The dashboard: on one page
 
 `nstack dashboard` writes one HTML file and opens it, for the person who decides: what waits for
-them, the lots and what each unlocks, the past cycles, who did what. An agent choosing its work reads
+them, the lots and what each unlocks, the past cycles, who did what, the decisions. An agent choosing its work reads
 `nstack plan` instead.
 
 ```mermaid
 flowchart LR
     P["nstack plan --json"]:::src --> S["nstack dashboard"]:::eng
     C["Check records"]:::src --> S
+    D["docs/adr, docs/pdr"]:::src --> S
     F["GitHub"]:::opt -.-> S
     T["Claude Code's files"]:::opt -.-> S
     S --> H["index.html"]:::out
@@ -194,6 +195,13 @@ Legend: blue, what is read; grey, read when it is there; green, the command; bro
   one that found something has a *Copy for my agent* button: the text holds what was found, the links,
   the rule and one question, was it waste or justified. A rule can be wrong, so the text asks the agent
   to check and answer, and to change nothing before you do.
+- **The project's decisions have a tab**, read from `docs/adr` and `docs/pdr` at its root: which are in
+  force, replaced, abandoned or still proposed, and which check date has passed. A check date is the one
+  rule C10 reads, written in bold in the success criterion; it counts as read once a line *Read at …'s
+  closure, <date>: met* answers it, as at a closure. The page calls a date passed from the next day on,
+  where C10 waits for a closure. A record with no such date says *No check date read*. *Worth a look*
+  lists the dates passed with nothing written and the decisions still marked as proposed: it is what the
+  files say, and a file may be behind. To change what the page says, change the record.
 - **It holds people's names**, and titles. It goes to a new folder outside the project, whose path is
   printed; `--out DIR` names another, where it replaces the page already there. Share it as you
   would those names.

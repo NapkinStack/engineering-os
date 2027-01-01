@@ -13,6 +13,7 @@ from collections.abc import Callable
 from .assets import policy, scripts, sheet
 from .board import state_board
 from .dates import day_label
+from .decisions_tab import decisions_tab
 from .guide_tab import guide_tab
 from .hints import figure, term
 from .history_tab import history_tab
@@ -76,6 +77,7 @@ _SECTIONS: dict[str, tuple[str, str, Callable[[Page], str]]] = {
         f"How did the past {term('cycle', 'cycles')} go?",
         history_tab,
     ),
+    "decisions": ("Decisions", "What was decided, and does it still hold?", decisions_tab),
     "guide": (
         "Guide",
         "What do these words and figures mean?",

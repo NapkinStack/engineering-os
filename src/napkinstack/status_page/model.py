@@ -266,6 +266,32 @@ class Ledger:
     unread: tuple[Unread, ...]  # why some may not be named
 
 
+class Standing(StrEnum):
+    """Whether a decision still holds, as its file says it."""
+
+    HOLDS = "holds"
+    LATE = "late"  # it holds, and a check date passed with no reading written
+    PROPOSED = "proposed"
+    REPLACED = "replaced"
+    ABANDONED = "abandoned"
+    UNKNOWN = "unknown"
+
+
+@dataclass(frozen=True)
+class Decision:
+    """One decision record; `None` is what its file does not say, or not in a way that is read."""
+
+    id: str  # "ADR-0007", or "ADR" for a file without a number
+    title: str
+    file: str  # relative to the project's root
+    standing: Standing
+    on: date | None = None
+    by: str | None = None  # the decision that replaced it
+    due: date | None = None  # the first check date with no reading after it
+    checked: date | None = None  # its last reading
+    criterion: tuple[str, ...] = ()  # the paragraph that holds `due`, then the list it announces
+
+
 @dataclass(frozen=True)
 class Page:
     project: Project
@@ -280,4 +306,6 @@ class Page:
     work: Work | None = None  # none without an open cycle
     flow: Flow | None = None  # none without a cycle, open or ended
     ledger: Ledger | None = None  # none without a cycle, open or ended
+    decisions: tuple[Decision, ...] = ()
+    decisions_unread: tuple[Unread, ...] = ()  # the folders, said in their tab alone
     reads: tuple[Reading, ...] = ()  # the live page's alone
