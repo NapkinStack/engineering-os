@@ -224,7 +224,7 @@ no other's, so a test kept elsewhere never sees it:
   command (V1).
 
 Contract tests run in the CI of **both modules**: a change to a contract version runs the
-checks of the module that provides it and of every module that declares it in `consumes`,
+checks of every module that provides it and of every module that declares it in `consumes`,
 read from the manifests (`nstack modules --with-contract-sides`, wired into the module
 workflow). A contract change that breaks a declared consumer is caught before merge,
 without a meeting.

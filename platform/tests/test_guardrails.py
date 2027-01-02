@@ -288,6 +288,29 @@ def test_a_contract_read_and_declared_is_the_real_graph(tmp_path, capsys):
     assert "billing → customers (contract customers-api)" in output and "WARNING" not in output, output
 
 
+@pytest.mark.parametrize("named", ["customers", "orders"])
+def test_a_contract_two_modules_provide_is_consumed_from_either(tmp_path, capsys, named):
+    """#871: the last manifest read was taken for the only producer, and B6 refused the other's name."""
+    write_contract(tmp_path, "customers-api/v1")
+    write_module(tmp_path, "billing", {**VALID, "consumes": [
+        {"contract": "customers-api", "version": "v1", "module": named}]}, READS)
+    write_module(tmp_path, "customers", PRODUCER)
+    write_module(tmp_path, "orders", provides(degrade(module__name="orders"), "customers"))
+    code, output = boundaries.run(tmp_path), capsys.readouterr().out
+    assert code == 0 and f"billing → {named} (contract customers-api)" in output, output
+
+
+def test_the_graph_shows_the_provider_named_for_a_later_version(tmp_path, capsys):
+    """#871's reviewer: the graph took the first version's last provider, and a circle nobody declared."""
+    write_contract(tmp_path, "customers-api/v1", "customers-api/v2")
+    write_module(tmp_path, "billing", consumes(VALID, "customers", "v2"),
+                 {"src/client.py": 'B = "contracts/customers-api/v2/x"\n'})
+    for name in ("customers", "orders"):
+        write_module(tmp_path, name, provides(degrade(module__name=name), "customers", ("v1", "v2")))
+    code, output = boundaries.run(tmp_path), capsys.readouterr().out
+    assert code == 0 and "billing → customers (contract customers-api)" in output, output
+
+
 def write_contract(root: Path, *versions: str) -> None:
     """Contract documents under contracts/, the module that holds them in every project."""
     (root / "contracts").mkdir(exist_ok=True)

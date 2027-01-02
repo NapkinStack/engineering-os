@@ -245,8 +245,19 @@ def contract_patterns(modules: dict[str, dict]) -> list[tuple[str, str | None, r
 
 def check_contracts(root: Path, modules: dict[str, dict]) -> dict[str, dict[str, set[str]]]:
     """B6, B7, B1 and B4. Returns module -> producer -> contracts it reads from it."""
-    provided = {(p.get("contract"), p.get("version")): name
-                for name, mod in modules.items() for p in mod["provides"]}
+    provided: dict[tuple, list[str]] = {}  # a version may have several providers
+    for name, mod in modules.items():
+        for p in mod["provides"]:
+            provided.setdefault((p.get("contract"), p.get("version")), []).append(name)
+
+    def producer_of(key: tuple, mod: dict) -> str | None:
+        """The provider the module names in consumes — for this version, or for another of the contract —,
+        else the last one read."""
+        names = provided.get(key, [])
+        entries = sorted((c for c in mod["consumes"] if c.get("contract") == key[0]),
+                         key=lambda c: c.get("version") != key[1])
+        return next((c.get("module") for c in entries if c.get("module") in names), names[-1] if names else None)
+
     holders = [m.parent.relative_to(root).as_posix() for m in find_manifests(root)]
 
     for name, mod in modules.items():
@@ -264,15 +275,16 @@ def check_contracts(root: Path, modules: dict[str, dict]) -> dict[str, dict[str,
         # B6 - what a module consumes is provided
         for c in mod["consumes"]:
             key = (c.get("contract"), c.get("version"))
-            producer = provided.get(key)
-            offered = ", ".join(f"{k[0]} {k[1]} by {v}" for k, v in sorted(provided.items(), key=str)) or "none"
+            producer = producer_of(key, mod)
+            offered = ", ".join(f"{k[0]} {k[1]} by {' and '.join(v)}"
+                                for k, v in sorted(provided.items(), key=str)) or "none"
             if producer is None:
                 fail("B6", name, f"consumes {key[0]} {key[1]}, which no module provides (provided: {offered}).\n"
                                  "      Action: consume a provided version, or have its producer declare it first, "
                                  "in a pull request of its own (.nstack/handbook/03-contracts.md §4).")
-            elif c.get("module") not in (None, producer):
+            elif c.get("module") not in (None, *provided[key]):
                 fail("B6", name, f"consumes {key[0]} {key[1]} from '{c.get('module')}', which is "
-                                 f"provided by '{producer}'.\n      Action: name the producer.")
+                                 f"provided by {' and '.join(map(repr, provided[key]))}.\n      Action: name the producer.")
             # B8 - a deprecated producer. Reported, not refused: what is already declared is
             # bounded by the removal date, which M5 turns red once it has passed.
             elif modules[producer]["lifecycle"] == "deprecated":
@@ -302,7 +314,7 @@ def check_contracts(root: Path, modules: dict[str, dict]) -> dict[str, dict[str,
                     # unless the module consumes that contract: then it is its read (D259).
                     if pieces and not pieces.search(line) and contract not in declared:
                         continue
-                    producer = next((v for k, v in provided.items() if k[0] == contract), None)
+                    producer = next((producer_of(k, mod) for k in provided if k[0] == contract), None)
                     if producer:
                         reads[name].setdefault(producer, set()).add(contract)
                     where = f"{mod['path'].relative_to(root) / relative}:{lineno}"
