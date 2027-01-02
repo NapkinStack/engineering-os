@@ -10,7 +10,7 @@ name: Modules
 # after another, through .nstack/check-modules.sh. Each job is billed at least a minute: one job
 # costs what the modules' verbs take, where a job per module, a listing and a summary cost three.
 #
-# A change to a contract version also runs the checks of the module that provides it and of
+# A change to a contract version also runs the checks of every module that provides it and of
 # every module that declares it in consumes: the contract tests of both sides, which is what
 # .nstack/handbook/03-contracts.md section 5 promises.
 #

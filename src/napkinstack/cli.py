@@ -239,7 +239,7 @@ def build_parser() -> argparse.ArgumentParser:
     md = _add(sub, "modules", "lists the project's modules, or those changed since a base", _modules)
     md.add_argument("--changed-since", metavar="BASE", help="only the modules with a file changed since BASE")
     md.add_argument("--with-contract-sides", action="store_true",
-                    help="also the producer and the declared consumers of a contract version "
+                    help="also every provider and the declared consumers of a contract version "
                          "this change touches (with --changed-since)")
     md.add_argument("--json", action="store_true", help="a JSON list, for CI")
     ps = _add(sub, "pr-scope", "checks a change stays within one module and the review budget",

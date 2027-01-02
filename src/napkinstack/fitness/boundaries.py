@@ -236,7 +236,7 @@ def contract_patterns(modules: dict[str, dict]) -> list[tuple[str, str | None, r
             n, v = re.escape(name), re.escape(version)
             paths = [rf"(?<![\w-]){n}/{v}(?![\w-])"]
             if isinstance(provided.get("path"), str):
-                paths.append(re.escape(provided["path"].strip("/")))
+                paths.append(re.escape(provided["path"].strip("/")) + r"(?![\w-])")
             patterns.append((name, version, re.compile("|".join(paths)), None))
             patterns.append((name, None, re.compile(rf"[\"'`]{n}[\"'`]"),
                              re.compile(rf"[\"'`](?:contracts|{v})[\"'`]")))
@@ -275,7 +275,7 @@ def check_contracts(root: Path, modules: dict[str, dict]) -> dict[str, dict[str,
         # B6 - what a module consumes is provided
         for c in mod["consumes"]:
             key = (c.get("contract"), c.get("version"))
-            producer = producer_of(key, mod)
+            producer = c.get("module") if c.get("module") in provided.get(key, []) else producer_of(key, mod)
             offered = ", ".join(f"{k[0]} {k[1]} by {' and '.join(v)}"
                                 for k, v in sorted(provided.items(), key=str)) or "none"
             if producer is None:
@@ -298,9 +298,11 @@ def check_contracts(root: Path, modules: dict[str, dict]) -> dict[str, dict[str,
     patterns = contract_patterns(modules)
     reads: dict[str, dict[str, set[str]]] = {name: {} for name in modules}
     for name, mod in modules.items():
-        own = {p.get("contract") for p in mod["provides"]}
+        own = {(p.get("contract"), p.get("version")) for p in mod["provides"]}
         consumed = {(c.get("contract"), c.get("version")) for c in mod["consumes"]}
         declared = {contract for contract, _ in consumed}
+        # Of a contract it provides too, a module reads another's version only where it consumes it.
+        provides_too = {contract for contract, _ in own}
         seen: set[tuple[str, str | None]] = set()
         for relative, lines in read_files(mod):
             prose = comment_lines(Path(relative).suffix, lines)
@@ -308,15 +310,24 @@ def check_contracts(root: Path, modules: dict[str, dict]) -> dict[str, dict[str,
                 if lineno in prose:
                     continue
                 for contract, version, pattern, pieces in patterns:
-                    if contract in own or not pattern.search(line):
+                    if contract in provides_too and not any(c == contract for c, _ in consumed - own):
+                        continue
+                    if not pattern.search(line):
                         continue
                     # A word that happens to be its name (an event's, a label's) reads nothing,
                     # unless the module consumes that contract: then it is its read (D259).
                     if pieces and not pieces.search(line) and contract not in declared:
                         continue
-                    # The version the line names; its name alone, every version consumed; else the first one.
+                    # The version the line names, in its path or quoted; its name alone, every version
+                    # consumed; else the first one.
                     keys = [k for k in provided if k[0] == contract]
-                    keys = [k for k in keys if (k[1] == version if version else k in consumed)] or keys[:1]
+                    named = {version} if version else {
+                        k[1] for k in keys if re.search(rf"[\"'`]{re.escape(str(k[1]))}[\"'`]", line)}
+                    keys = [k for k in keys if (k[1] in named if named else k in consumed)] or keys[:1]
+                    if contract in provides_too:
+                        keys = [k for k in keys if k in consumed - own]
+                        if not keys:
+                            continue
                     producers = [producer_of(k, mod) for k in keys]
                     for producer in producers:
                         reads[name].setdefault(producer, set()).add(contract)
