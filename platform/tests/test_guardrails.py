@@ -311,6 +311,80 @@ def test_the_graph_shows_the_provider_named_for_a_later_version(tmp_path, capsys
     assert code == 0 and "billing → customers (contract customers-api)" in output, output
 
 
+# A contract whose versions come from two modules: `customers` provides v1, `orders` provides v2.
+@pytest.mark.parametrize(("consumed", "sources", "back", "edges", "circle"), [
+    ({"v2": "orders"}, {"src/client.py": 'B = "contracts/customers-api/v2/x"\n'}, "orders",
+     ["orders"], "billing → orders → billing"),
+    ({"v2": "orders"}, {"src/client.py": 'B = "contracts/customers-api/v2/x"\n'}, "customers", ["orders"], None),
+    ({"v2": "orders"}, {"src/client.py": 'B = ROOT / "contracts" / "customers-api" / "v2"\n'}, "orders",
+     ["orders"], "billing → orders → billing"),
+    ({"v1": "customers", "v2": "orders"}, {"src/client.py": 'A = "contracts/customers-api/v1/x"\n'
+                                           'B = "contracts/customers-api/v2/x"\n'}, "orders",
+     ["customers", "orders"], "billing → orders → billing")],
+    ids=["a circle is seen", "no circle is invented", "the path in pieces", "both versions read"])
+def test_the_graph_follows_the_version_read(tmp_path, capsys, consumed, sources, back, edges, circle):
+    """D480: the graph took the contract's first version, whichever the consumer reads: a circle through
+    the later version's provider was not seen, and one through the first's was made up."""
+    write_contract(tmp_path, "customers-api/v1", "customers-api/v2", "billing-api/v1")
+    write_module(tmp_path, "billing", {**provides(VALID, "billing"), "consumes": [
+        {"contract": "customers-api", "version": version, "module": module} for version, module in consumed.items()]},
+        sources)
+    for name, version in (("customers", "v1"), ("orders", "v2")):
+        producer = provides(degrade(module__name=name), "customers", (version,))
+        write_module(tmp_path, name, *((consumes(producer, "billing"), {"src/c.py": 'A = "contracts/billing-api/v1/x"\n'})
+                                       if name == back else (producer,)))
+    code, output = boundaries.run(tmp_path), capsys.readouterr().out
+    shown = ", ".join(f"{name} (contract customers-api)" for name in edges)
+    assert f"  billing → {shown}\n" in output and code == (1 if circle else 0), output
+    assert (f"[B3] {circle}" in output) if circle else "FAIL" not in output, output
+
+
+def two_providers(root: Path, billing: dict, line: str, back: str) -> None:
+    """`customers` provides customers-api v1, `orders` v2; `back` reads billing's contract."""
+    write_contract(root, "customers-api/v1", "customers-api/v2", "customers-api/v10", "billing-api/v1")
+    write_module(root, "billing", billing, {"src/client.py": line})
+    for name, versions in (("customers", ("v1",)), ("orders", ("v2", "v10"))):
+        producer = provides(degrade(module__name=name), "customers", versions)
+        write_module(root, name, *((consumes(producer, "billing"), {"src/c.py": 'A = "contracts/billing-api/v1/x"\n'})
+                                   if name == back else (producer,)))
+
+
+def entries(**consumed: str) -> list[dict]:
+    return [{"contract": "customers-api", "version": version, "module": module} for version, module in consumed.items()]
+
+
+@pytest.mark.parametrize(("consumed", "line"), [
+    ({"v1": "customers", "v2": "orders"}, 'B = ROOT / "contracts" / "customers-api" / "v2"\n'),
+    ({"v10": "orders"}, 'B = "contracts/customers-api/v10/x"\n')], ids=["in pieces", "v10 is not v1"])
+def test_a_line_that_names_a_version_reads_no_other(tmp_path, capsys, consumed, line):
+    """D480's reviewer: the version's provider alone is read, so no circle is invented through another's."""
+    two_providers(tmp_path, {**provides(VALID, "billing"), "consumes": entries(**consumed)}, line, "customers")
+    code, output = boundaries.run(tmp_path), capsys.readouterr().out
+    assert code == 0 and "  billing → orders (contract customers-api)\n" in output, output
+
+
+@pytest.mark.parametrize("line", ['A = "contracts/customers-api/v1/x"\n', 'A = D / "contracts" / "customers-api" / "v1"\n'])
+def test_a_module_that_provides_a_version_reads_another_modules(tmp_path, capsys, line):
+    """D480: providing one version hid every read of the contract: a circle unseen, and a false B4."""
+    write_contract(tmp_path, "customers-api/v1", "customers-api/v2")
+    write_module(tmp_path, "customers", {**PRODUCER, "consumes": entries(v2="orders")},
+                 {"src/c.py": 'B = "contracts/customers-api/v2/x"\n'})
+    write_module(tmp_path, "orders", {**provides(degrade(module__name="orders"), "customers", ("v2",)),
+                                      "consumes": entries(v1="customers")}, {"src/c.py": line})
+    code, output = boundaries.run(tmp_path), capsys.readouterr().out
+    assert code == 1 and "[B3] customers → orders → customers" in output and "[B4]" not in output, output
+
+
+def test_a_deprecated_provider_is_said_beside_an_active_one(tmp_path, capsys):
+    """D480's audit: of two providers of one version, B8 judged the first one named for both."""
+    write_contract(tmp_path, "customers-api/v1")
+    write_module(tmp_path, "billing", {**VALID, "consumes": [*entries(v1="customers"), *entries(v1="orders")]}, READS)
+    write_module(tmp_path, "customers", PRODUCER)
+    write_module(tmp_path, "orders", provides(degrade(module__name="orders", module__lifecycle="deprecated"), "customers"))
+    boundaries.run(tmp_path)
+    assert "from 'orders', which is deprecated" in capsys.readouterr().out
+
+
 def write_contract(root: Path, *versions: str) -> None:
     """Contract documents under contracts/, the module that holds them in every project."""
     (root / "contracts").mkdir(exist_ok=True)
