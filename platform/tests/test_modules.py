@@ -9,7 +9,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from napkinstack import modules
-from test_compat import change, project
+from test_compat import change, git, project
 
 
 def folders(root, base, sides=False) -> list[str]:
@@ -22,6 +22,17 @@ def test_a_contract_change_lists_both_sides(tmp_path):
     base = project(tmp_path)
     change(tmp_path)
     assert folders(tmp_path, base) == ["contracts"]
+    assert folders(tmp_path, base, sides=True) == ["modules/billing", "modules/customers", "contracts"]
+
+
+def test_a_contract_two_manifests_provide_lists_them_all(tmp_path):
+    """#871: contracts/ declared the version beside its producer; the last manifest read replaced the
+    first, and the producer's checks never ran on a change of the contract alone."""
+    project(tmp_path)
+    change(tmp_path, "contracts/MANIFEST.yaml", "module: {name: contracts}\n"
+           "provides: [{contract: customers-api, version: v1, path: contracts/customers-api/v1}]\n")
+    base = git(tmp_path, "rev-parse", "HEAD")
+    change(tmp_path)
     assert folders(tmp_path, base, sides=True) == ["modules/billing", "modules/customers", "contracts"]
 
 

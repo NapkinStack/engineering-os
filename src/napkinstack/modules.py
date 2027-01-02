@@ -305,10 +305,10 @@ def _load(manifest: Path) -> dict:
 
 def _contract_sides(root: Path, changed: list[str]) -> set[str]:
     """The folders of the modules on either side of a contract version the change touches: the
-    module that provides it, and those that declare it in consumes. The handbook asks for the
+    modules that provide it, and those that declare it in consumes. The handbook asks for the
     checks of both sides (.nstack/handbook/03-contracts.md §5); the declared graph says who they are, so
     one repository needs no broker to know (D53)."""
-    provided: dict[tuple[str, str], tuple[str, str]] = {}
+    provided: list[tuple[tuple[str, str], str, str]] = []  # a version may have several providers
     declared: list[tuple[str, list[dict]]] = []
     for manifest in find_manifests(root):
         data = _load(manifest)
@@ -316,12 +316,13 @@ def _contract_sides(root: Path, changed: list[str]) -> set[str]:
         for entry in contract_entries(data, "provides"):
             key, path = (entry.get("contract"), entry.get("version")), entry.get("path")
             if isinstance(path, str) and all(isinstance(part, str) for part in key):
-                provided[key] = (path.strip("/"), folder)
+                provided.append((key, path.strip("/"), folder))
         declared.append((folder, contract_entries(data, "consumes")))
-    touched = {key: folder for key, (path, folder) in provided.items()
+    touched = {key for key, path, _ in provided
                if any(file == path or file.startswith(f"{path}/") for file in changed)}
-    return set(touched.values()) | {folder for folder, consumes in declared for entry in consumes
-                                    if (entry.get("contract"), entry.get("version")) in touched}
+    return {folder for key, _, folder in provided if key in touched} | {
+        folder for folder, consumes in declared for entry in consumes
+        if (entry.get("contract"), entry.get("version")) in touched}
 
 
 def listing(root: Path, base: str | None = None,
