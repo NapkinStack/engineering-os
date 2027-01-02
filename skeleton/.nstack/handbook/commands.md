@@ -564,7 +564,7 @@ options:
                         this one or above; else the current folder)
   --changed-since BASE  only the modules with a file changed since BASE
   --with-contract-sides
-                        also the producer and the declared consumers of a contract version this
+                        also every provider and the declared consumers of a contract version this
                         change touches (with --changed-since)
   --json                a JSON list, for CI
 

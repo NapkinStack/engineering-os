@@ -131,7 +131,7 @@ that reads the repository without running nstack ([#674](https://github.com/Napk
 | `nstack dashboard [--out DIR] [--no-open] [--live] [--host ADDRESS]` | Writes one HTML page for the person who decides — what waits for them, the lots, the past cycles, who did what, the decisions and whether they still hold, the nstack version used and what each changed, and the tokens used when Claude Code's files are on this machine — and opens it; `--live` serves it instead, kept up to date until Ctrl-C, to this machine alone unless `--host` says more ([PDR-0034](docs/pdr/0034-the-decider-reads-a-project-s-progress-on-one-local-page.md)) |
 | `nstack fitness` | Manifests, boundaries between modules, skills, plan, hygiene — each also runs alone: `manifests`, `boundaries`, `skills`, `plan`, `hygiene` |
 | `nstack pr-scope` | One PR = one module, review budget |
-| `nstack modules [--changed-since <base>]` | The project's modules, or those with a file changed since a base |
+| `nstack modules [--changed-since <base> [--with-contract-sides]]` | The project's modules, or those with a file changed since a base; with the second option, also every provider and the declared consumers of a contract version the change touches |
 | `nstack compat [module] --base <base>` | A contract version consumed, stable or deprecated changes only with the project's merged comparator |
 | `nstack e2e [module]` | Runs the module's end-to-end scenarios, when declared — one run at a time on a machine, unless the module declares it sealed |
 | `nstack release [module] [args]` | Makes each module's artefacts into `dist/<module>/`, each after what it assembles; what follows a named module goes to its command |
