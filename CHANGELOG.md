@@ -27,7 +27,7 @@ a patch.
 
 D478 to D480: a contract version keeps every module that provides it, and the graph of the modules follows the version each one reads.
 
-A minor: in two cases, a green project can turn red. Both need one contract provided by several manifests, and the Migration says how to look first.
+A minor: in two cases, a green project can turn red. Both need one contract provided by several manifests, and the Migration says how to look at each first.
 
 **In the engine**
 
@@ -48,7 +48,7 @@ A minor: in two cases, a green project can turn red. Both need one contract prov
 uvx --from napkinstack==0.58.0 nstack boundaries --root .
 ```
 
-A circle it reports (B3) was there already: the two modules depend on each other. Merge them or split them differently (`02-modules.md` §9), or stay on your version until it is done. A producer whose checks did not run on a change of its contract now runs them, and they can fail on what was not seen.
+A circle it reports (B3) was there already: these modules depend on each other. Merge them or split them differently (`02-modules.md` §9), or stay on your version until it is done. The second case does not show there: on a change of the contract, the checks of a provider, or of a consumer, that were left out now run, and can fail on what was not seen. Run `nstack check <module>` and `nstack test <module>` on each of them before the update.
 
 ## v0.57.1 — 2027-01-01
 
