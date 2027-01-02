@@ -47,7 +47,8 @@ decider's, recorded with a dated criterion, and no agent installs anything.
 - **Installing, enabling or configuring** a tool: the person's gesture, outside the agent's session.
 - **A tool's name in the kernel or the playbooks**: the tooling profile alone names tools (unchanged).
 - **A timer, a doctor rule on tools**: a market survey is no deterministic fact.
-- **Measuring agent cost**: PDR-0024 and #620's work; this PDR consumes their measurement.
+- **Measuring agent cost**: #620's work, or a project's own measurement, counted as PDR-0024 describes
+  (rejected 2027-01-02, its counting kept); this PDR consumes it.
 
 ---
 
@@ -86,7 +87,7 @@ known before a module is cut.
 | Scope | Examples | Needs a measured cost first? |
 |---|---|---|
 | **Product** — this project's nature | driving a desktop UI and reading its accessibility tree, a browser for a web app, contract tests for an API, fixtures for a data pipeline, load or accessibility tools | **No**: the need follows from the product |
-| **Agent efficiency** — any project | compact output, search then excerpt, model routing (PDR-0024), restarts (#620), context hygiene | **Yes**, and the tool-free levers first |
+| **Agent efficiency** — any project | compact output, search then excerpt, model routing (PDR-0024, since rejected: on a measured cost only), restarts (#620), context hygiene | **Yes**, and the tool-free levers first |
 
 The playbook, exposed as a skill (`nstack skills`, ADR-0011), runs this sequence:
 
@@ -206,7 +207,7 @@ a review from measured usage that covers both scopes; the rules of §3 stay.
 | Recommendation bias toward what is popular | Live primary sources, independent measurements, "no measurement" said |
 | A malicious or renamed package | Canonical address and coordinates; the person installs, after reading |
 | Licence drift after adoption | The way out recorded; replay at a closure |
-| The efficiency scope never fires | Accepted: no measurement, no proposal; it waits for PDR-0024 and #620 |
+| The efficiency scope never fires | Accepted: no measurement, no proposal; it waits for a project's measurement or #620 |
 
 ## Impacts
 

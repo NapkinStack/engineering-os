@@ -91,7 +91,7 @@ and the code holds them.
 
 | Item | Where it goes |
 |---|---|
-| A guardrail red-team as a conformance suite, replayed per release | **M12**, with its own plan |
+| A guardrail red-team as a conformance suite, replayed per release | **M12**, closed on 2027-01-02 without a suite of its own (D479): `platform/tests` does it |
 | Ceremony proportional to the work | **PDR-0007** — a project may be *unframed*, and the cycle rules then do not apply |
 | Simplify the first hour | **PDR-0008** — the repository's settings become one command, and PDR-0004's routing (M11) |
 | A machine-readable "why may this merge" record | **PDR-0009** — the merge record, after the pilot's first cycle |
