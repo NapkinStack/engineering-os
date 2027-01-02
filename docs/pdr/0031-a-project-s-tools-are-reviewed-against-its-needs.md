@@ -47,7 +47,8 @@ decider's, recorded with a dated criterion, and no agent installs anything.
 - **Installing, enabling or configuring** a tool: the person's gesture, outside the agent's session.
 - **A tool's name in the kernel or the playbooks**: the tooling profile alone names tools (unchanged).
 - **A timer, a doctor rule on tools**: a market survey is no deterministic fact.
-- **Measuring agent cost**: PDR-0024 and #620's work; this PDR consumes their measurement.
+- **Measuring agent cost**: #620's work, or a project's own measurement, counted as PDR-0024 describes
+  (rejected 2027-01-02, its counting kept); this PDR consumes it.
 
 ---
 
@@ -206,7 +207,7 @@ a review from measured usage that covers both scopes; the rules of §3 stay.
 | Recommendation bias toward what is popular | Live primary sources, independent measurements, "no measurement" said |
 | A malicious or renamed package | Canonical address and coordinates; the person installs, after reading |
 | Licence drift after adoption | The way out recorded; replay at a closure |
-| The efficiency scope never fires | Accepted: no measurement, no proposal; it waits for PDR-0024 and #620 |
+| The efficiency scope never fires | Accepted: no measurement, no proposal; it waits for a project's measurement or #620 |
 
 ## Impacts
 
