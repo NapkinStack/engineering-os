@@ -300,6 +300,17 @@ def test_a_contract_two_modules_provide_is_consumed_from_either(tmp_path, capsys
     assert code == 0 and f"billing → {named} (contract customers-api)" in output, output
 
 
+def test_the_graph_shows_the_provider_named_for_a_later_version(tmp_path, capsys):
+    """#871's reviewer: the graph took the first version's last provider, and a circle nobody declared."""
+    write_contract(tmp_path, "customers-api/v1", "customers-api/v2")
+    write_module(tmp_path, "billing", consumes(VALID, "customers", "v2"),
+                 {"src/client.py": 'B = "contracts/customers-api/v2/x"\n'})
+    for name in ("customers", "orders"):
+        write_module(tmp_path, name, provides(degrade(module__name=name), "customers", ("v1", "v2")))
+    code, output = boundaries.run(tmp_path), capsys.readouterr().out
+    assert code == 0 and "billing → customers (contract customers-api)" in output, output
+
+
 def write_contract(root: Path, *versions: str) -> None:
     """Contract documents under contracts/, the module that holds them in every project."""
     (root / "contracts").mkdir(exist_ok=True)

@@ -251,10 +251,12 @@ def check_contracts(root: Path, modules: dict[str, dict]) -> dict[str, dict[str,
             provided.setdefault((p.get("contract"), p.get("version")), []).append(name)
 
     def producer_of(key: tuple, mod: dict) -> str | None:
-        """The provider the module names in consumes, else the last one read."""
+        """The provider the module names in consumes — for this version, or for another of the contract —,
+        else the last one read."""
         names = provided.get(key, [])
-        named = [c.get("module") for c in mod["consumes"] if (c.get("contract"), c.get("version")) == key]
-        return next((name for name in named if name in names), names[-1] if names else None)
+        entries = sorted((c for c in mod["consumes"] if c.get("contract") == key[0]),
+                         key=lambda c: c.get("version") != key[1])
+        return next((c.get("module") for c in entries if c.get("module") in names), names[-1] if names else None)
 
     holders = [m.parent.relative_to(root).as_posix() for m in find_manifests(root)]
 
@@ -274,12 +276,13 @@ def check_contracts(root: Path, modules: dict[str, dict]) -> dict[str, dict[str,
         for c in mod["consumes"]:
             key = (c.get("contract"), c.get("version"))
             producer = producer_of(key, mod)
-            offered = ", ".join(f"{k[0]} {k[1]} by {' and '.join(v)}" for k, v in sorted(provided.items(), key=str)) or "none"
+            offered = ", ".join(f"{k[0]} {k[1]} by {' and '.join(v)}"
+                                for k, v in sorted(provided.items(), key=str)) or "none"
             if producer is None:
                 fail("B6", name, f"consumes {key[0]} {key[1]}, which no module provides (provided: {offered}).\n"
                                  "      Action: consume a provided version, or have its producer declare it first, "
                                  "in a pull request of its own (.nstack/handbook/03-contracts.md §4).")
-            elif c.get("module") not in (None, producer):
+            elif c.get("module") not in (None, *provided[key]):
                 fail("B6", name, f"consumes {key[0]} {key[1]} from '{c.get('module')}', which is "
                                  f"provided by {' and '.join(map(repr, provided[key]))}.\n      Action: name the producer.")
             # B8 - a deprecated producer. Reported, not refused: what is already declared is
