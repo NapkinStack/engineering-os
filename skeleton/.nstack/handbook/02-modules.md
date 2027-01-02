@@ -330,7 +330,8 @@ forbidden paths.
 
 - a direct import of another module's internal code;
 - direct access to another module's database;
-- a circular dependency between modules;
+- a circular dependency between modules, through their code or the contracts they read: a contract
+  version leads to the module that provides that version;
 - business logic shared between distinct domains;
 - a shared database without a justifying ADR.
 

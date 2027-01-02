@@ -314,8 +314,11 @@ def check_contracts(root: Path, modules: dict[str, dict]) -> dict[str, dict[str,
                     # unless the module consumes that contract: then it is its read (D259).
                     if pieces and not pieces.search(line) and contract not in declared:
                         continue
-                    producer = next((producer_of(k, mod) for k in provided if k[0] == contract), None)
-                    if producer:
+                    # The version the line names; its name alone, every version consumed; else the first one.
+                    keys = [k for k in provided if k[0] == contract]
+                    keys = [k for k in keys if (k[1] == version if version else k in consumed)] or keys[:1]
+                    producers = [producer_of(k, mod) for k in keys]
+                    for producer in producers:
                         reads[name].setdefault(producer, set()).add(contract)
                     where = f"{mod['path'].relative_to(root) / relative}:{lineno}"
                     versions = {v for c, v in consumed if c == contract}
@@ -326,7 +329,7 @@ def check_contracts(root: Path, modules: dict[str, dict]) -> dict[str, dict[str,
                     if not versions:
                         fail("B1", where, f"'{name}' reads contract '{contract}' without declaring it.\n"
                                           f"      Action: add {{contract: {contract}, version: "
-                                          f"{version or '<version>'}, module: {producer}}} to consumes "
+                                          f"{version or '<version>'}, module: {producers[0]}}} to consumes "
                                           "in its MANIFEST, or stop reading it.")
                     elif version is not None and version not in versions:
                         fail("B1", where, f"'{name}' reads {contract} {version} and consumes "
