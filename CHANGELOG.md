@@ -23,6 +23,33 @@ a patch.
 
 ---
 
+## v0.58.0 — 2027-01-02
+
+D478 to D480: a contract version keeps every module that provides it, and the graph of the modules follows the version each one reads.
+
+A minor: in two cases, a green project can turn red. Both need one contract provided by several manifests, and the Migration says how to look at each first.
+
+**In the engine**
+
+- **`nstack modules --with-contract-sides`** lists every module that provides the contract version a change touches. When two manifests provided it — the one of `contracts/` and the one of the module that produces it, say —, only the last one read was kept, and the other's checks never ran (D478, #871).
+- **B6** lets a consumer name any module that provides the version it consumes. It refused all of them but the last one read (D478).
+- **B3** follows the version a module reads. When two modules each provide a version of one contract, the graph took the first version's, whichever was read: a real circle could go unseen, and one that does not exist be reported (D480).
+- **B3 and B4** see a module that provides one version of a contract read another module's version, when it consumes it. Such a read was left out, and B4 said no file read it (D480).
+- **B1** no longer takes a path to `v10` for a read of `v1`, and **B8** reports a deprecated provider named beside an active one (D480).
+
+**In your project**
+
+- The handbook: a change to a contract version runs the checks of every module that provides it (`03-contracts.md` §5), and a circle is looked for through the contract versions read (`02-modules.md` §8).
+- `commands.md` and a comment of the `module-checks.yml` workflow say *every provider*, as the engine does. The workflow runs as before.
+
+**Migration.** Nothing to do, unless one contract is provided by several manifests, for one version or for several. Then, before the update, this reads the project with the new engine and changes nothing:
+
+```bash
+uvx --from napkinstack==0.58.0 nstack boundaries --root .
+```
+
+A circle it reports (B3) was there already: these modules depend on each other. Merge them or split them differently (`02-modules.md` §9), or stay on your version until it is done. The second case does not show there: on a change of the contract, the checks of a provider, or of a consumer, that were left out now run, and can fail on what was not seen. Run `nstack check <module>` and `nstack test <module>` on each of them before the update.
+
 ## v0.57.1 — 2027-01-01
 
 D477: `nstack dashboard --live --host 0.0.0.0` starts without asking the network for this machine's name.
