@@ -87,7 +87,7 @@ known before a module is cut.
 | Scope | Examples | Needs a measured cost first? |
 |---|---|---|
 | **Product** — this project's nature | driving a desktop UI and reading its accessibility tree, a browser for a web app, contract tests for an API, fixtures for a data pipeline, load or accessibility tools | **No**: the need follows from the product |
-| **Agent efficiency** — any project | compact output, search then excerpt, model routing (PDR-0024), restarts (#620), context hygiene | **Yes**, and the tool-free levers first |
+| **Agent efficiency** — any project | compact output, search then excerpt, model routing (PDR-0024, since rejected: on a measured cost only), restarts (#620), context hygiene | **Yes**, and the tool-free levers first |
 
 The playbook, exposed as a skill (`nstack skills`, ADR-0011), runs this sequence:
 

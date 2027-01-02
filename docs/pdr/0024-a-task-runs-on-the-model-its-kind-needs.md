@@ -1,7 +1,7 @@
 # PDR-0024 — A task runs on the model its kind needs
 
-- **Status**: Rejected (2027-01-02, D479): no measurement is on record by 2026-12-15, the date of its
-  criterion. It was not measured, which is not the same as measured and failed. Nothing was built. The agent
+- **Status**: Rejected (2027-01-02, D479): no measurement is on record at 2026-12-15, the date of its
+  criterion: none was completed, which is not the same as measured and failed. Nothing was built. The agent
   tools now let a project set the model of its reading agent in a few lines, and the tooling review
   (PDR-0031) proposes it on a measured cost: a project that brings that measurement reopens the question.
   Proposed 2026-11-24 (D280), from the maintainer's request to spend fewer tokens where a smaller model

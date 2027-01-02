@@ -99,7 +99,7 @@ documents the existing project; here, it is verified.
 URL, and the commit it is read at. A piloting agent then runs five stages. The human answers
 questions and decides; everything else is the agents' work.
 
-1. **Study.** The pilot, with light-tier explorers (PDR-0024), inventories the stack, the
+1. **Study.** The pilot, with light-tier explorers (the term is PDR-0024's, since rejected), inventories the stack, the
    build, run and test commands, the dependency graph and the behaviour's surface into
    `docs/project/adoption.md`. Every claim cites `file:line`; what the code cannot show is
    written as an assumption.
